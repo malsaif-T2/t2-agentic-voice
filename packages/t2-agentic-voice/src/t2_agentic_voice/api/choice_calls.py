@@ -134,9 +134,10 @@ class CallChoices:
     ) -> Chosen:
         """Keep `choice` for the joined call `call_id`, in place of any it had, a voice it names
         opened first (the module's docstring), while `unoffered` says its offer has not come;
-        nothing new kept unless it says `kept`."""
+        nothing new kept unless it says `kept`. A choice that names an agent is not offered: no
+        call runs on one an app registered (api/call_agents.py)."""
         menu = self.menu
-        if menu is None or not menu.allows(choice):
+        if menu is None or choice.agent is not None or not menu.allows(choice):
             return "not_offered"
         choice = menu.normalized(choice)
         if choice.voice is not None and await _voice(self, choice.voice) is None:

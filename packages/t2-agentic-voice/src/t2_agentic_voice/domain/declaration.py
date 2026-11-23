@@ -29,7 +29,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from datetime import timedelta, timezone
-from typing import Annotated, final
+from typing import Annotated, Literal, final
 
 from pydantic import (
     BeforeValidator,
@@ -115,9 +115,12 @@ class VoiceAgent(Declared):
     `ask_on_unlisted_answers`, whether a chat model judges an answer to an action's read-back
     that the yes rule's lists leave unplaced, within the rule's rails (D-082; False, likewise);
     and `time_zone`, its fixed offset from UTC (a `timedelta`, or a `datetime.timezone` of one;
-    UTC unless given), whose date the talker's prompt says as "Today is". It runs the talker
-    when it declares instructions (`instructed`). Frozen, with no IO; built once and handed to
-    the runtime."""
+    UTC unless given), whose date the talker's prompt says as "Today is"; `framing`, how its
+    talker's prompt opens: "support" (the default) or "general", which, in this version, opens
+    it as "support" does; and `instructions_as_evidence`, whether its own text instructions
+    count as evidence for the output guard's rule on numbers (False; in this version it changes
+    nothing). It runs the talker when it declares instructions (`instructed`). Frozen, with no
+    IO; built once and handed to the runtime."""
 
     name: str
     # Given as any sequence (a list, as the design writes it), kept as a tuple.
@@ -131,6 +134,8 @@ class VoiceAgent(Declared):
     ask_on_uncertain_overlaps: bool = False
     ask_on_unlisted_answers: bool = False
     time_zone: Annotated[timedelta, BeforeValidator(_offset_of), Field(strict=True)] = timedelta(0)
+    framing: Literal["support", "general"] = "support"
+    instructions_as_evidence: bool = False
 
     @field_validator("name")
     @classmethod

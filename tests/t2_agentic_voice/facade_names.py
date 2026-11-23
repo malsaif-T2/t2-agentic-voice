@@ -40,6 +40,7 @@ NAMES = {
     "t2_agentic_voice.identity": {"DevIdentity", "SignedJoinTokens"},
     "t2_agentic_voice.server": {
         "AccessCodeGuard",
+        "CallAgents",
         "CallChoice",
         "CallOptions",
         "ModelOffer",

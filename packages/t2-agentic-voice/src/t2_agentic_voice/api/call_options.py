@@ -91,15 +91,24 @@ class CallOptions(_Offer):
         return self
 
 
+def _no_agent(agent: str | None) -> bool:
+    """Whether a choice names no agent, so its JSON leaves `agent` out."""
+    return agent is None
+
+
 class CallChoice(BaseModel):
     """One call's choice, by its offers' ids; None in a group: the settings' own. Parsed
-    strictly from a page's body (api/choices_route.py)."""
+    strictly from a page's body (api/choices_route.py). `agent` names an agent the app
+    registered (api/call_agents.py), None for the runtime's own, and is left out of the choice's
+    JSON while it is None, so a choice of the three groups alone dumps as it always did; a choice
+    that names one is refused as an id not offered (api/choice_calls.py's `choose`)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid", strict=True, hide_input_in_errors=True)
 
     stt: OfferId | None = None
     model: OfferId | None = None
     voice: OfferId | None = None
+    agent: OfferId | None = Field(default=None, exclude_if=_no_agent)
 
     def none(self) -> bool:
         """Whether it chooses nothing: every group the settings' own."""

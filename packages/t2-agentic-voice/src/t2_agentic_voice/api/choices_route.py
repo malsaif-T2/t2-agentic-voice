@@ -62,7 +62,7 @@ class ChoiceAsk(CallChoice):
 
     def choice(self) -> CallChoice:
         """The choice alone."""
-        return CallChoice(stt=self.stt, model=self.model, voice=self.voice)
+        return CallChoice(stt=self.stt, model=self.model, voice=self.voice, agent=self.agent)
 
 
 def mount_choices(

@@ -73,6 +73,8 @@ _FIXES: dict[str, str] = {
         "give `time_zone` a fixed offset from UTC, as time_zone=timedelta(hours=3) for Riyadh "
         "(UTC+3 all year), or timezone(timedelta(hours=3)); a zone's name is not taken."
     ),
+    "framing": 'give `framing` "support" or "general".',
+    "instructions_as_evidence": "give `instructions_as_evidence` True or False.",
 }
 # The notices' FIX, by the way the language was built: through its preset, which gives the text
 # of each kind it is not given, or without one (`model_validate`), which gives none.

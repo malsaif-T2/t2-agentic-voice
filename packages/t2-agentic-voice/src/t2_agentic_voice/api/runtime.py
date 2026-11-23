@@ -67,6 +67,7 @@ from fastapi import APIRouter
 
 from t2_agentic_voice.actions.action_runner import ActionRunner
 from t2_agentic_voice.api import router as routing
+from t2_agentic_voice.api.call_agents import CallAgents
 from t2_agentic_voice.api.call_options import CallChoice, CallOptions
 from t2_agentic_voice.api.choice_calls import CallChoices, ChoiceBuilders, call_choices_of
 from t2_agentic_voice.api.dev_feed import DevFeed
@@ -113,8 +114,9 @@ class VoiceRuntime:
     """Runs one agent's calls (the design's 5.2): `agent` with `settings`, its callers verified
     by `identity` (one source; None only for `t2v dev`, which falls back to `DevIdentity`),
     through `providers`, traced on `tracer_provider`; `call_options`, what its page may choose
-    for a call under `server.call_choices`. Served by `serve()` or `t2v serve`, or
-    mounted: `app.include_router(runtime.router(), prefix="/voice")`."""
+    for a call under `server.call_choices`; and `call_agents`, the agents the app registers
+    beside `agent` (api/call_agents.py). Served by `serve()` or `t2v serve`, or mounted:
+    `app.include_router(runtime.router(), prefix="/voice")`."""
 
     def __init__(
         self,
@@ -146,9 +148,16 @@ class VoiceRuntime:
         self._stts: CallStts | None = None  # the dev console's choices, made with its routes
         self._options, self._choice_builders = call_options, _choice_builders
         self._choices: CallChoices | None = None  # an app's page's, made with their routes
+        self._call_agents = CallAgents(agent, settings)
         self._entered = False
         # Set by `serve()`, whose app answers CORS for `server.allowed_origins`.
         self._served = False
+
+    @property
+    def call_agents(self) -> CallAgents:
+        """The agents the app registers for the calls beside the runtime's own: one per
+        runtime, made with it, empty until the app puts one (api/call_agents.py)."""
+        return self._call_agents
 
     def lifespan(self, app: object) -> AbstractAsyncContextManager[None]:
         """The runtime's lifespan, for the app that serves it (FastAPI's `lifespan` shape): the
