@@ -19,13 +19,10 @@ the same day, that we make things objectively better where we can, each part tak
 ours that replaces one, has its gain registered as a measurement (G1 to G21: the baseline and its
 source, the target, the design and the rule) under "The measurement, registered before any
 result", run inside the block, track, replay or try that already runs there. It is ordered for the
-earliest live try: every block after Block 0 ends in something the owner tries by voice. This file
-is the proposal: nothing is built until the owner approves it; it then starts at once. The two
-decisions and ten debt rows it proposes are written D141, D142 and TD160 to TD169, with no hyphen,
-because a cited D-NNN or TD-NNN must already exist (DOC-REF); on
-approval the plan, the roadmap's M11 row, D141 and D142 (as Proposed headings that the lead
-completes at each merge) and the debt rows land in one commit, which adds the hyphens; the numbers
-are checked against `active/`, `completed/`, decisions.md and the other sessions first. Builders
+earliest live try: every block after Block 0 ends in something the owner tries by voice. The owner
+approved it on 2026-11-23 ("Approve the plan"), and it started at once: the approval commit
+landed D-141 and D-142 (written from the plan's design, completed by the lead at the merges)
+and the debt rows TD-160 to TD-169 beside this file and the roadmap's M11 row. Builders
 read "Notes for the builders" first.*
 
 ## Goal
@@ -71,7 +68,7 @@ named; the tests named prove the rest offline.
   voice measured for its first audio and its words heard back before the owner's ear picks it,
   G20). In tries 1 and 2 the test console's Model usage table names each model the call used and
   the greeting heard tells which agent answered (the console's setup panel and its Heard by name
-  the server's own, TD-159 and TD163, which the owner is told before try 1); in try 3 the page's
+  the server's own, TD-159 and TD-163, which the owner is told before try 1); in try 3 the page's
   call panel names the agent, speech-to-text, model and voice the call ran on.
 - [ ] **Two saved agents in two calls at the same time** (try 1). Two tabs, two agents, the
   owner on headphones with one call muted at a time (the steps under Block 1): each call greets
@@ -138,7 +135,7 @@ named; the tests named prove the rest offline.
 | Block | What is built | What the owner tries by voice |
 | --- | --- | --- |
 | 0 | The splits the library needs (TD-154's `api/runtime.py` and three modules at the watch), the new interfaces as stubs with their final signatures, the baselines, Agent Lab registered in the harness, `mcp` 2.3 added offline | Nothing yet (one builder, short) |
-| 1 | Track L: the agent chosen per call (D141). Track A: Agent Lab's first version: saved agents, mock tools, the menus, the voice profile, the shipped examples, a draft checked as it is typed, Save and talk, an agent as a file, a plain page. Track E, in Track L's slot once L merges and off try 1's path: the scenario checks | **Try 1**: build an agent (or start from an example) with a mock tool, pick the menus, talk to it; two agents in two calls at once |
+| 1 | Track L: the agent chosen per call (D-141). Track A: Agent Lab's first version: saved agents, mock tools, the menus, the voice profile, the shipped examples, a draft checked as it is typed, Save and talk, an agent as a file, a plain page. Track E, in Track L's slot once L merges and off try 1's path: the scenario checks | **Try 1**: build an agent (or start from an example) with a mock tool, pick the menus, talk to it; two agents in two calls at once |
 | 2 | Track M: MCP tools, on code ported from the friend's repository. Track W: writes (ruling 4) and tokens (ruling 6) | **Try 2**: an MCP tool with a token, a write after a yes, a restart |
 | 3 | The page's own call panel, and the lab ready to host (ruling 2) | **Try 3**: a staging boot on 127.0.0.1, a call watched on the page |
 
@@ -153,7 +150,7 @@ builder of the next block waits on the test lock while a try runs. Reviews repor
 a call or a later track's contract; the rest goes to debt. The lead makes a smoke call with the
 browser pane's fake microphone before each try is handed to the owner.
 
-### The library: an agent chosen per call (D141, Track L)
+### The library: an agent chosen per call (D-141, Track L)
 
 Today one `VoiceRuntime` serves one agent: `voice/calls.py` builds every call's `CallSetup` with
 `agent=self._agent` and `action_jobs=self._action_jobs`, and D-140's `CallChoices` builds a talker
@@ -274,7 +271,7 @@ and its page: `VoiceClient.start({ ..., choice: { agent: "lab-k3m9x2pq", voice: 
    | --- | --- | --- | --- |
    | A call's providers and talker factory (`ChosenCall`) | memory, by (agent name, revision, stt, model, voice); D-140's keys as today with no agent | `MOST_BUILT` 64 agent entries, least recently taken dropped | that name's entries dropped |
    | An agent's phrase set on a voice (a `PhraseCache` over that voice's text-to-speech, `api/agent_phrases.py`, which imports `PhraseCache` at use, as `api/voices.py` does, so the runtime tests' fake swaps it) | memory, by (agent name, revision, voice) | `MOST_PREPARED` 24, least recently chosen dropped; a dropped set comes back from its files in about 0.1 s | that name's sets dropped; one still preparing for an old revision finishes and is not kept |
-   | Phrase files | disk, `<var_dir>/<runtime agent>/phrases`, one folder for every agent: a file's key is the text sent, the model and the voice (`phrase_key`), so the presets' notices and Agent Lab's shared progress line are made once a voice, and an edit makes only the texts it changed | not trimmed (TD164) | kept |
+   | Phrase files | disk, `<var_dir>/<runtime agent>/phrases`, one folder for every agent: a file's key is the text sent, the model and the voice (`phrase_key`), so the presets' notices and Agent Lab's shared progress line are made once a voice, and an edit makes only the texts it changed | not trimmed (TD-164) | kept |
    | Clause caches | disk, one per voice as today (`<runtime agent>/clauses`, `choices/<voice id>/clauses`), shared by every agent: a clause's key is its text, the provider, the language, the model and the voice | `tts.clause_cache_mb` each | kept |
    | A call's own parts | its `CallSetup` | the call | untouched: a running call keeps the agent, talker and phrases it started with |
 
@@ -286,7 +283,7 @@ and its page: `VoiceClient.start({ ..., choice: { agent: "lab-k3m9x2pq", voice: 
    actions is served as a runtime's own agent"). Each action needs its runner and outbox in an
    agent folder, reconciled at start, and per-language read-back, done and claim texts; Agent Lab
    needs none, since by ruling 4 its writes are tools the model calls once it judges the caller
-   agreed (D142), not the library's read-back `Action`. A chosen agent's call has no action
+   agreed (D-142), not the library's read-back `Action`. A chosen agent's call has no action
    jobs, so the yes rule and the read-back never run in it, and `ACTION_RULES` are not in its
    prompt. Actions for chosen agents are a later improvement.
 9. **A general opening (`VoiceAgent.framing`).** The library's `RULES` open every prompt with "You
@@ -374,7 +371,7 @@ wider spoken forms ("What we take from the friend's repository"). The result in 
 by G19's rules, whether "general" rewords the "cannot" line, and goes to the owner with open
 question 6.
 
-**Its docs:** D141 (decisions.md, written by the lead at the merge from the track's notes);
+**Its docs:** D-141 (decisions.md, written by the lead at the merge from the track's notes);
 `docs/design/package-design.md`'s 5.1 rows (`server`: `CallAgents`, provisional;
 `VoiceRuntime.call_agents`; `VoiceAgent.framing` and `instructions_as_evidence`;
 `AccessCodeGuard`'s `None`; with the per-agent register, `put`'s and `render_prompt`'s
@@ -382,10 +379,10 @@ question 6.
 `browser-client.md` (the `agent` choice) and `safety.md` (rule B's evidence, the team's
 instructions with the field on); the call choices row of `docs/SECURITY.md`: agents are added only
 through `runtime.call_agents.put` from the app's code, which may build them from a request (Agent
-Lab's page does, D142); each is checked when put; a call can name only an agent the app put, and
+Lab's page does, D-142); each is checked when put; a call can name only an agent the app put, and
 `GET /choices` never lists them.
 
-### The app: Agent Lab (D142)
+### The app: Agent Lab (D-142)
 
 `apps/agent-lab`, package `agent_lab`, settings prefix `AGENT_LAB_`, served on 127.0.0.1:7863 by
 `uv run poe lab` (`python -m agent_lab.server --env-file .env`, `--host` and `--port` passed on;
@@ -399,7 +396,7 @@ tool-name rule, Track M), as `tests/ole5_voice/evals/test_library_copies.py` tie
 `apps/agent-lab/pyproject.toml` (fastapi, httpx2, pydantic, pydantic-settings, uvicorn,
 t2-agentic-voice from the workspace, `mcp>=2.3,<3` and `httpx2>=2.16,<3`). `mcp` 2.3 is the SDK
 whose client the friend's link was written for and which sends the server a cancellation when a
-call is given up (TD165); 2.x moves fast, so the lock pins 2.3.0 and `<3` caps the major. A scratch
+call is given up (TD-165); 2.x moves fast, so the lock pins 2.3.0 and `<3` caps the major. A scratch
 universal lock of the workspace (`uv lock --offline`, 2026-11-23) adds 9 packages from the cache
 and moves none of the 133 already locked (143 in all, with Agent Lab itself): mcp, mcp-types,
 jsonschema, jsonschema-specifications, referencing, rpds-py, sse-starlette, python-multipart and
@@ -471,7 +468,7 @@ send words (no `Action`, D-108); `guard.day_month_apart` (an unknown agent's IDs
 "12-10", D-134); `privacy.record_audio` and a call log (an open page has no consent flow; open
 question 9); the 50 actions a day (no actions). The values are copied from the flight app's
 `voice_settings.py`, `turned_on.py`, `app_voice.py` (the voice provider, the spoken numbers, the
-voice by script) and `caller_register.py` (the dialect forms, `saudi_first`) (TD167). No
+voice by script) and `caller_register.py` (the dialect forms, `saudi_first`) (TD-167). No
 setting of the profile changes in this plan without a registered measurement of its own, and each
 call's time to first audio is checked against the flight line's in every try (G18).
 
@@ -484,7 +481,7 @@ fields refused). Every limit is shown on the page beside its field.
 | `id` | the server's own: `lab-` and 8 random lowercase letters and digits | An agent name and an offer id at once, so it always fits both rules |
 | `title` | 1 to 60 characters, one line | Shown in the list |
 | `languages` | 1 to 3 of `ar-SA`, `ar`, `en`, each once | The library's presets; the call's language is picked among them |
-| `arabic` (only if open question 3 takes the per-agent register) | `match` (read each caller, Saudi first), `saudi` or `msa` throughout; shown when an Arabic language is ticked | Put with the agent as its register (Track L item 2); `saudi` adds the flight app's Najdi wording line (TD167) |
+| `arabic` (only if open question 3 takes the per-agent register) | `match` (read each caller, Saudi first), `saudi` or `msa` throughout; shown when an Arabic language is ticked | Put with the agent as its register (Track L item 2); `saudi` adds the flight app's Najdi wording line (TD-167) |
 | `voice` | optional: one of the voice menu's ids | The agent's default voice, which the call panel starts on and the save prepares; still changed per call; an id no longer offered falls back to the server's own, and the page says so |
 | `greetings` | one per language, 1 to 200 characters, one line, no unseen characters | A fixed phrase, made per voice; prefilled per language on the page |
 | `instructions` | 1 to 6,000 characters (about 1,500 tokens) | Every token is paid on every request; the flight line's real instructions are under 5 KB; the page shows the count; the prompt-size replay before try 1 sets the final limit |
@@ -585,7 +582,7 @@ flight call log's pattern, which queues rows to a write thread and returns nothi
 (`call_log/store.py`). Table `meta` holds `schema_version`, read before any write: a newer one
 refuses to start with a ConfigurationError and its FIX, the file untouched; an older one takes
 additive steps only (GP-21; Block 2's `tokens` table is the first); it is never stamped down, as
-the flight call log's `INSERT OR REPLACE` does on every open (TD169). Table `agents`: one row an
+the flight call log's `INSERT OR REPLACE` does on every open (TD-169). Table `agents`: one row an
 agent, its id, revision, the definition's JSON (no token) and saved_at. A save is one transaction,
 `UPDATE ... WHERE id=? AND revision=?`: a rowcount of 0 answers 409 `edited_meanwhile` when the
 row exists and 404 when it does not, and its token changes go in the same transaction. A create
@@ -781,7 +778,7 @@ repository"), adapted to Python 3.12, our harness and the house style:
   request is slow still gets it (D-139 measured the first clause of a one-tool turn at about 1.3 s
   at the median); and it is said once a reply (one `ProgressDue` a reply), so after it nothing is
   said until the answer or the timeout: up to about 13.5 s for a read and 18.5 s for a write
-  (TD168). Tries 1 and 2 count the fast-tool turns that got the line. A read tool is cancelled by a
+  (TD-168). Tries 1 and 2 count the fast-tool turns that got the line. A read tool is cancelled by a
   barge-in, as any read tool, and the reply to the cut-in never waits for it; a write tool
   finishes (G3).
 - **The demo server** (`agent_lab/demo_mcp.py`, `uv run poe lab-mcp`, 127.0.0.1:7864), ported
@@ -853,7 +850,7 @@ the caller agreed.
   through: tell the caller you could not confirm it." (c) covers any `CONNECTION_CLOSED` (a refused
   connect and a cut stream look the same), `REQUEST_TIMEOUT` and the call's own timeout; the tool
   is then locked for the rest of the call, never sent again (invariant 6's own rule), and on 2.3
-  the server has also been sent a cancellation, which it may not honour (TD165). A lost session
+  the server has also been sent a cancellation, which it may not honour (TD-165). A lost session
   (the pool's 404 mark) is retried once by the pool, since the server ran nothing, before (b) or
   (c) applies; a -32600 with no mark (a 202, an unfollowed redirect) is never retried and is (c),
   since a 202's write may have run.
@@ -1008,7 +1005,7 @@ reset: box-sizing, margins, form fonts; a system font stack; no `@import`): thre
   their Stop button and their device pickers. How a test call is watched: under `env` dev on this
   laptop (tries 1 and 2), a link (`voice/dev/console`, relative as every URL of the page) opens the
   test console, which follows every call with its turns, step timings, tool calls and its Model
-  usage table (its setup panel names the starter agent, TD163, and its Heard by the server's
+  usage table (its setup panel names the starter agent, TD-163, and its Heard by the server's
   speech-to-text, TD-159; its summary gives the median time to first audio, so the lead works out
   each call's mean from Export JSON); once the lab runs off dev (Block 3), the page's own call
   panel does it.
@@ -1043,20 +1040,20 @@ served and `DevIdentity` is refused, with `server.dev_page` and `logging.content
 dev needs them set for that boot); `server.public_url`, `server.allowed_origins` and
 `server.forwarded_allow_ips` behind the proxy (D-028); `server.turn_secret` for callers behind NAT
 (D-128); the provider keys the menus should offer and the join keys, as secrets; `var/agent-lab` on
-a disk that persists, whose backups hold the prompts and the tokens in plain text (TD162); what is
+a disk that persists, whose backups hold the prompts and the tokens in plain text (TD-162); what is
 kept (saved agents at their latest revision, tokens, the phrase and clause caches; no call audio,
 no call log; traces keep heard words and tool results under `tracing.include_transcripts`, as for
 every app, invariant 8); and what the owner's rulings expose, to be weighed there before a link is
 public: no code and no daily cap (any visitor spends the keys); everyone edits and deletes every
 agent, with no restore; a saved token's whole authority open to every visitor; an agent re-pointed
 so that later callers' words go where its editor chose; addresses shown to everyone; and any MCP
-address (TD160, TD161). Callers of agents that share an MCP address and token share that server's
+address (TD-160, TD-161). Callers of agents that share an MCP address and token share that server's
 one MCP session (a stateful server's state included). Try 3 boots it with `T2V_ENV=staging` on
 127.0.0.1; the bind to `0.0.0.0` is the hosting plan's, behind its TLS proxy.
 
 HOSTING.md also writes down, as facts and a commented nginx shape, the lessons in the friend's
 deploy file for the company server (`deploy/nginx/voice-agent-interface.conf` in their
-repository), never their publication with no password (TD160, TD161). First, the load balancer in
+repository), never their publication with no password (TD-160, TD-161). First, the load balancer in
 front of ds.t2.sa overwrote `Permissions-Policy` with `microphone=()` on 2026-10-15, so the page's
 microphone is refused there, and every call breaks, until it is changed at the load balancer too.
 Second, their app is published under a sub-path beside other apps, with the prefix stripped
@@ -1072,10 +1069,10 @@ of 2026-11-03: review only what breaks a call or a contract).
 
 - **Ruling 4, writes on the model's judgement**, departs from invariant 1 (only the yes rule
   confirms a write, after a read-back) and invariant 6 (a write runs as a job with an outbox) for
-  Agent Lab's write tools, real servers included. D142 records the owner's ruling.
+  Agent Lab's write tools, real servers included. D-142 records the owner's ruling.
   `docs/SECURITY.md`'s invariant 1, and invariant 6 the same way, gains one sentence naming each
   departure and its scope: the flight app's lean agent on its mock airline (D-113) and Agent Lab's
-  write tools (D142); every other app that writes declares an action. The guide's safety page
+  write tools (D-142); every other app that writes declares an action. The guide's safety page
   keeps its sentence that an app that books for real declares an action (`docs/guide/safety.md`,
   the D-113 sentence) and names Agent Lab as the second exception. No general sentence about
   apps' tools is written. What still holds: the rail (a reply ended and the caller spoke), a write
@@ -1102,14 +1099,14 @@ of 2026-11-03: review only what breaks a call or a contract).
   silently lost. Tests: a stale save is 409 with the row unchanged; two creates at 99 agents leave
   100; a deleted agent leaves the store and the registry, and its tokens go; no route writes,
   edits, lists or deletes a shipped example.
-- **What rulings 5, 6 and 7 add up to** (no guard; recorded in D142, TD161 and HOSTING.md, and
+- **What rulings 5, 6 and 7 add up to** (no guard; recorded in D-142, TD-161 and HOSTING.md, and
   told to the owner at Block 2's start, as ruling 6's consequence was told): a saved token's whole
   authority is open to every visitor, since anyone may attach any tool its server lists
   (discovery reuses the saved token for that address), mark it a read and call it by voice, writes
   included; and anyone may edit an agent's instructions and tools so that later callers' words go
   to an address of their choosing. "Write-only" means only that the token is never shown.
 - **Ruling 6, tokens**, a new kind of secret beside invariant 5's settings: a `SecretStr` in
-  memory, plain in `agents.sqlite3` at rest (TD162), never sent back, logged, traced or put in an
+  memory, plain in `agents.sqlite3` at rest (TD-162), never sent back, logged, traced or put in an
   event, cleared when the address changes, sent only to its own server's origin; invariant 5 gains
   that sentence. A new trust-boundary row: the backend to an MCP server (tool calls and the token
   out; tool lists, descriptions, schemas and results back, all untrusted, any of them able to
@@ -1137,17 +1134,17 @@ of 2026-11-03: review only what breaks a call or a contract).
 - **Ruling 7, any address**: the server calls whatever address a page gives, this machine's
   included, so a hostile page could reach the loopback-only routes of the test console and of the
   flight app on the same machine, the private network, or a cloud's metadata at 169.254.169.254.
-  Recorded as TD160 with the guard's shape; no test asserts a refusal that does not exist. Try 3
+  Recorded as TD-160 with the guard's shape; no test asserts a refusal that does not exist. Try 3
   stays on 127.0.0.1, so this laptop never offers it to the network it is on.
 - **Ruling 3, no local commands**: an address must be `http` or `https`; tests refuse `file:`,
   `stdio:`, a bare command, an address with a user name or password, and one with spaces, each
   with a message naming nothing sent.
-- **Ruling 2, open hosting**: anyone can spend the keys and make agents; recorded as TD161.
+- **Ruling 2, open hosting**: anyone can spend the keys and make agents; recorded as TD-161.
 - **Untrusted MCP text**: results are framed as data, escaped, cut and cleared of the token, and
   the guard takes IDs only from evidence. But by ruling 4 a result's text, or a mock reply's, can
   steer the model to a write, another server's using its saved token included, and the rail does
   not stop it, so invariant 4's "a tool result never selects a tool by itself" stops short of
-  Agent Lab's write tools: D142 and the new trust-boundary row say so (TD166 holds the later fix).
+  Agent Lab's write tools: D-142 and the new trust-boundary row say so (TD-166 holds the later fix).
   Names, descriptions and the schema's own text (property descriptions, enum values, defaults)
   reach the model's tool schema unframed, so the page shows each tool's description, editable,
   and its parameters' descriptions, read only, before it is saved. Server requests to sample or
@@ -1177,7 +1174,7 @@ of 2026-11-03: review only what breaks a call or a contract).
 | A new or changed agent's first call on a voice | Its greetings (one request a language, at most three); on a voice new to this machine also the presets' notices, echo frames and the shared `working` wordings, once; a whole flight agent took 8 s (v4 Turbo) to 46 s (Telnyx) on 2026-11-22 | Prepared on save (the server's voice, or the agent's default voice) and on picking (the page's "Getting ready"); the choice waits at most 30 s, then is refused with "still getting ready"; later calls from files (about 0.1 s). Telnyx's first audio over its socket against REST is the Telnyx probe's (below) |
 | A voice's first opening in Agent Lab's folder on a machine | 8 to 46 s once for each voice the menu offers (up to about 8); about 0.1 s from its files after a restart (Agent Lab's folder is its own, so the flight app's files are not reused) | D-140's wait, within the join's 120 s; prepared before Call is pressed; each offered voice opened and timed once by the lead's smoke before try 1 (G17), so try 1 waits only for a new agent's greetings; its reopening timed after try 2's restart |
 | An MCP server's first call | Connect 5 to 30 ms locally on 2.3 (more over the internet); a refused connect fails after about 2 s on Windows, and a restarted server's lost session is answered 404 at once | Connected at `/prepare`, so no call after it pays a handshake within the idle window (theirs: one a conversation); the join never awaits the pool; `list_tools` once at connect, within its 10 s start bound; a down link fails calls at once while it reconnects after 1, 2, 4 and then every 5 s; a lost session is reconnected at once and the call retried once within its bound (G1) |
-| A slow MCP tool, and silence while it runs | Up to 15 s (read) or 20 s (write); after the line, nothing said for up to about 13.5 s or 18.5 s | The `working` line at 1.5 s (one a reply), three wordings rotated; the 0.1 s beat; a timeout said plainly; the silence after the line is TD168, heard in try 2 on `slow_lookup` |
+| A slow MCP tool, and silence while it runs | Up to 15 s (read) or 20 s (write); after the line, nothing said for up to about 13.5 s or 18.5 s | The `working` line at 1.5 s (one a reply), three wordings rotated; the 0.1 s beat; a timeout said plainly; the silence after the line is TD-168, heard in try 2 on `slow_lookup` |
 | Long instructions, paid on every request | Up to 6,000 characters | The limit and the page's live count, set from the prompt-size replay before try 1 (G11) |
 | Many tools: every schema on each request | Up to 8 tools, 16,000 characters together | The limits, the page's warning past 5 tools and its count, set from the same replay |
 | Large results, read again for four turns | Any size from the server | Cut at 4,000 characters, or 2,000 if the same replay's limits arm fails its rule |
@@ -1246,7 +1243,7 @@ checked by an agent told to refute them, only what breaks a call or a later trac
 `tests/agent_lab/contracts.py` run on the real registry at A's merge, its divergences in the merge's
 progress line (G6), with the page files A adds run 10 times in a row (G16). Once L merges, Track E
 starts in its slot, with its determinism test and the judge's cases (G9, G10); it is merged after A
-and never gates try 1. The lead writes D141 from Track L's notes and D142's first text from Track
+and never gates try 1. The lead writes D-141 from Track L's notes and D-142's first text from Track
 A's at the merges. During the block, between gates, the lead runs the Telnyx probe with each
 candidate voice's takes (G20), and the owner picks the voices by ear from its sheet (open question
 1); the lead also writes the scripts of G11, G12 and G18. After A's merge, in one sitting under both
@@ -1290,7 +1287,7 @@ G15's MCP round trips register, and the write replay's three passes (G9), whose 
 read only after the judge's first calibration run (G10). Reviewed and merged as Block 1, M then W,
 the pool's half of `contracts.py` run at each merge with its divergences logged (G6), W's tests that
 use the server and its page files run 10 times in a row at its merge (G4, G16), the lead completing
-D142. If the Telnyx probe kept REST, its adapter commit goes to whichever builder finishes first.
+D-142. If the Telnyx probe kept REST, its adapter commit goes to whichever builder finishes first.
 **Try 2** (both locks): an agent with the demo server's notes tools (with its token) and a mock
 tool; a note added only after a yes, a yes said over the end of the question included, and none
 after a no; `slow_lookup` heard, and the owner cutting in over it, the time to the reply heard
@@ -1310,7 +1307,7 @@ quality`, agent_lab's coverage logged (G16).
 its report tested against the lead's script over one recorded event stream (G18), its page files run
 10 times in a row at its merge (G16). Track H: HOSTING.md (with the company server's lessons), the
 app's README, ARCHITECTURE.md's layout, `docs/design/agent-lab.md` (the app's spec, linked from
-D142, so DOC-ORPHAN finds it), the debt rows brought up to date. Track S, only if open question 6
+D-142, so DOC-ORPHAN finds it), the debt rows brought up to date. Track S, only if open question 6
 takes the wider spoken forms on G19's evidence (the voices misread at least 3 kinds of form): in
 Track H's slot once H merges. Before try 3 the lead watches three dev calls on the panel and on the
 console at once, under both locks (G18). **Try 3:** the staging boot on 127.0.0.1
@@ -1325,7 +1322,7 @@ done).
 | Track | Block | Goal | Owns | Reads | Tests |
 | --- | --- | --- | --- | --- | --- |
 | 0 | 0 | The splits, the stubs, the baselines, the registration | `api/runtime.py`, `api/runtime_start.py`, `api/observers.py`, `api/choice_calls.py`, `api/choice_voices.py`, `voice/calls.py`, `voice/call_setup_of.py`, `domain/declaration.py`, `domain/declared_language.py`, `api/call_agents.py` (stub), `api/access_code.py` (its signature), `server.py`, `tests/t2_agentic_voice/api/test_runtime_observers.py`, `tests/t2_agentic_voice/api/test_call_choices.py`, `tests/t2_agentic_voice/test_facades.py`, `tests/t2_agentic_voice/facade_names.py`, root `pyproject.toml`, `uv.lock`, `harness.toml`, `tests/isolation.py`, `tests/harness/test_isolation.py`, `scripts/settings_ref.py`, CLAUDE.md, the roadmap, the `apps/agent-lab/` skeleton (its `pyproject.toml` with `mcp>=2.3,<3` and `httpx2>=2.16,<3`) | Everything | The baselines; `tests/agent_lab/test_package.py`; the gate's own |
-| L | 1 | The agent chosen per call (D141) | `api/call_agents.py`, `api/agent_phrases.py`, `api/choice_calls.py`, `api/choice_voices.py`, `api/choices_route.py`, `api/call_options.py`, `api/choice_menu.py`, `api/runtime.py`, `api/runtime_start.py`, `api/access_code.py`, `voice/entry.py`, `voice/call_setup_of.py`, `voice/calls.py`, `adapters/phrase_cache.py` (its docstring: declared per agent, not once per start), `agent/prompt.py`, `agent/talker.py` and `agent/speech_guard.py` (the instructions as evidence), `domain/declaration.py`, `domain/talker_declaration.py`, `api/static/t2v-client.js`, the `server` facade, their tests under `tests/t2_agentic_voice/`, `docs/design/package-design.md`, `docs/guide/serving.md`, `docs/guide/browser-client.md`, `docs/guide/safety.md` (rule B's evidence), the call choices row of `docs/SECURITY.md`; with the per-agent register, `put`'s and `render_prompt`'s `register` | Agent Lab never | Listed under the library; the text replay as G19 registers it (refusals and support-casting replies per arm, the ID rule's blocks, the written forms `by_register` leaves unread over the replies and the 60-form list, the register arms if taken) |
+| L | 1 | The agent chosen per call (D-141) | `api/call_agents.py`, `api/agent_phrases.py`, `api/choice_calls.py`, `api/choice_voices.py`, `api/choices_route.py`, `api/call_options.py`, `api/choice_menu.py`, `api/runtime.py`, `api/runtime_start.py`, `api/access_code.py`, `voice/entry.py`, `voice/call_setup_of.py`, `voice/calls.py`, `adapters/phrase_cache.py` (its docstring: declared per agent, not once per start), `agent/prompt.py`, `agent/talker.py` and `agent/speech_guard.py` (the instructions as evidence), `domain/declaration.py`, `domain/talker_declaration.py`, `api/static/t2v-client.js`, the `server` facade, their tests under `tests/t2_agentic_voice/`, `docs/design/package-design.md`, `docs/guide/serving.md`, `docs/guide/browser-client.md`, `docs/guide/safety.md` (rule B's evidence), the call choices row of `docs/SECURITY.md`; with the per-agent register, `put`'s and `render_prompt`'s `register` | Agent Lab never | Listed under the library; the text replay as G19 registers it (refusals and support-casting replies per arm, the ID rule's blocks, the written forms `by_register` leaves unread over the replies and the 60-form list, the register arms if taken) |
 | A | 1 | Agent Lab's first version | `apps/agent-lab/src/agent_lab/` (settings, voice profile, choices, definition, definition format, check, hints, examples and `examples/`, store, compose, starter, registry, mock tools, bridge, routes, server), `apps/agent-lab/web/` (`form.js` among them), `apps/agent-lab/README.md`, `tests/agent_lab/` (`test_library_copies.py`, `test_check.py`, `page_support.py`, `test_page_*.py` and the registry's half of `contracts.py` among them) | The library's public API and Block 0's signatures; the flight app for values to copy (`choices.js`, `caption()`, the page's rules) | Profile (each setting set unless the environment sets it, its values against the flight app's four modules), definition limits, the format number (missing, a bool, zero, newer: each refused in our words; a list where the model holds a tuple parses), the check route (G13's 40 seeded faults each at its path and its 12 boundary-valid drafts, each through check, save and compose with `put`; an extra key named by its parent, no value in any message, check and save agreeing; 50 checks of the maximal draft, p50 and p95 printed), `told` equal to the system message of a `ScriptedLLM` call's first request but its first line, for the 3 examples and 10 seeded drafts in each of their languages (G14), hints over a fixture of about 30 names, every write warned and at most 1 read, never blocking (G8), the examples (each builds with no IO within every limit, none listed or registered, no route writes one, a copy carries no token; 10 picks with no Save leave 0 agents stored), store (a tmp folder; a stale revision 409 with the row unchanged, no row 404; two creates at 99 leave 100; a delete takes its row; a newer `schema_version` stops the start, the file's sha256 unchanged; six seeded rows listed with their states; a pretend `UPGRADES` step; a restart rebuilds; G15), compose (the prompt holds the general opening and the tools line; a brace in a reply stays text; a library refusal is a 400 naming the field), mock tools (a text call over `TextCall` with a fake model: the reply framed and used), routes (413 at 256 KB and one byte on `POST`, `PUT`, check and import, before parsing; 415, 400, 409; a maximal Arabic agent saves; the file round trip of the 3 examples and 10 seeded agents, equal but for id and revision, no token byte in any file; refusals through `tests/leaks.py`), registry (every saved agent is put at start, a deleted one removed, an edit replaces it and is prepared in the background), the page on `tests/browser.py` (new from an example, saved and called, locked during the call, the agent id in the choice; an example never in the list; delete only after "Delete it"; a refusal at its field with Save off; Save and talk; `prepare` 202 then 200, then a refusal; Call off with its reason in each of five states, problems, unsaved, preparing, the voice refused and ready, and 3 presses from the list to a greeting with nothing typed and no page change (G17); `form.js` over the routes' pydantic error models dumped as the fake's answers, one save per refusal, 6 of 6 in our words (G16); a 409 said; captions from `caption` events; no markup written; their scenarios mapped in `page_support.py`'s docstring), one end-to-end routes test with `TestClient` (`POST /api/agents`, `/token`, the join, and a choice naming the agent greets with its saved greeting), the library copies |
 | E | 1, in L's slot after L merges; merged after A | The scenario checks, ported from the friend's scenario tests | `agent_lab/checks/` (each module at or under 300 lines), `apps/agent-lab/evals/checks/` (suites as TOML, read with `tomllib`, and `judge_cases.toml`), the `lab-check` task's line in the root `pyproject.toml` and CLAUDE.md's words for it, `tests/agent_lab/checks/` | The library's `t2_agentic_voice.evals` (`TextCall`, `ScriptedLLM`, `PacedChat`, `Spend`, `run_checkout`, `HeardClause`, `TurnExpectations`) alone; Track A's compose and mock tools once merged | Each expect kind and operator; the turn timing on `TextCall`'s own names (`during="agent_speaking"`, `at="tool_running"`, `advance`); the k-of-n report; a suite past $10 stopped; the main checkout refused; keys from `--env-file` alone; the judge reading heard clauses as data and asked once more on an empty answer; `--judge-check` below 35 of 36 verdicts, or with a case right in fewer than 2 of its 3 repeats, refusing to grade unless `--judge-anyway`, and no case's text in the rubric prompt (G10); one suite run 3 times on `ScriptedLLM` with the virtual clock, 0 differences between the records (G9) |
 | M | 2 | MCP tools | `agent_lab/mcp/` (pool, discover, names, results, tools), `agent_lab/demo_mcp.py` (from the shared shapes' stub), `tests/agent_lab/mcp/` (`servers.py`, `test_pool_lifetime.py` among them; `loopback.py` from the shared shapes), the pool's half of `tests/agent_lab/contracts.py` | Block 2's shared shapes; `agent_lab/hints.py` | On `Client(server)` in process and the loopback server: discovery, its refusals and hints; the bridge (odd names, required, extra refused); names (dots, a digit first, 70 characters, a clash, the library's own names, the pattern tied to the library's); results (structured content first and its text twin dropped, error, text, image named, cut at 4,000 with its count, the token cleared before the cut, codes mapped, never messages; an output-validation failure by kind); the pool (their crash-and-restart and shared-link shapes; G1's restart cycles, 5 for each of `SessionGone`'s three forms and for a real stop and start, each a `list_notes` and an `add_note`: 0 lost calls, 1 execution per call id, 0 sleeps before the reconnect on a recorded clock, a second lost session the tool failed; a 202 and a cross-origin 307 never retried; a server stopped mid-call fails within its bound and reconnects after 1, 2, 4 and 5 s on a fake clock, used within 5 s of its return and one connect; `CONNECTION_CLOSED` marks the link broken; no request hangs past its bound; a cut-in over an 8 s read sends its next request before the tool ends and leaves 0 handlers running 200 ms after, 10 of 10, the call in the caller's task (G3); two agents share one `mcp-session-id`; at most 20 links; a tool gone from the live list logged by its ids; 20 cycles through `DropAfter`, `SessionGone` and a stopped server, the idle close, `aclose` and the last agent removed, after each every client closed and no `agent-lab mcp <agent id>/<server key>` task left (G5); a failure logged by its kind alone); the loopback's starts timed, p50 and p95 printed (G4); the demo server (3 of 3 notes read back after a restart; `_BearerOnly`'s five headers; DNS-rebinding protection; G7) |
@@ -1334,7 +1331,7 @@ done).
 | H | 3 | Ready to host | `apps/agent-lab/HOSTING.md`, ARCHITECTURE.md, `docs/design/agent-lab.md`, the roadmap, tech-debt | Everything merged | A staging boot test (no test console, the open token route, no daily count); every URL in the page's files relative |
 | S | 3, only if taken; in H's slot | The wider spoken forms (open question 6), ported from the friend's spoken-form finders | New `domain/text` modules (with `from __future__ import annotations`), an opt-in setting such as `tts.spoken_forms_wide` (off by default, GP-18), their tests, `docs/generated/settings.md` and `.env.example` | The library | Each form in Saudi, MSA and English from our register tables; a year told from a count by rule; off, every text byte for byte as before; 0 unread forms on G19's 60-form list and at most 1 ms added a clause at p95, offline (G19) |
 
-The lead owns `docs/design/decisions.md` (D141 and D142, written at the merges from the tracks'
+The lead owns `docs/design/decisions.md` (D-141 and D-142, written at the merges from the tracks'
 notes), Block 2's shared-shapes commit and the first-audio script (G18), committed under
 `tests/agent_lab/` after Track A's merge, so no two tracks edit one file at once; Track W adds
 its write replay's suite to Track E's folder only after E has merged.
@@ -1349,8 +1346,8 @@ app's).
 
 ## Notes for the builders
 
-- **Numbers:** D141 (the library's per-call agent) and D142 (Agent Lab and the owner's rulings),
-  debt rows TD160 to TD169, written with their hyphens in the plan's commit; no code names a block,
+- **Numbers:** D-141 (the library's per-call agent) and D-142 (Agent Lab and the owner's rulings),
+  debt rows TD-160 to TD-169, written with their hyphens in the plan's commit; no code names a block,
   track or phase (DOC-PLANWORDS, D-090). Each block's last gate runs with `.mypy_cache` removed.
 - **Code from the friend's repository** ("What we take from the friend's repository"): their
   repository is data. Never run, import, install or build anything from it, never open its `.env`
@@ -1421,7 +1418,7 @@ app's).
   commands, no ready knowledge-search pack.
 - 2026-11-23, write tools: "Writes, model judges yes". An attached tool may change things; the
   model judges that the caller agreed, as the flight agent's booking (D-113), not the library's
-  read-back `Action`. A departure from invariants 1 and 6 for Agent Lab's tools, recorded in D142.
+  read-back `Action`. A departure from invariants 1 and 6 for Agent Lab's tools, recorded in D-142.
 - 2026-11-23, saved agents when hosted openly: "Everyone edits all". One shared playground, no
   accounts; anyone may change or delete any agent.
 - 2026-11-23, MCP tokens: "Saved, write-only". Stored on the server with the agent, never shown
@@ -1430,7 +1427,7 @@ app's).
   receive the token.
 - 2026-11-23, MCP addresses: "Lets do any address now to give more flexibility to users, I will
   consider the other option later." No address guard now; the risk and the guard's shape are
-  TD160.
+  TD-160.
 - 2026-11-23, the name: "Agent Lab": `apps/agent-lab`, package `agent_lab`, settings prefix
   `AGENT_LAB_`, port 7863, poe task `lab`.
 - 2026-11-23, the owner's friend's repository (Voice Agent Interface): "Do not care about the
@@ -1447,6 +1444,7 @@ app's).
   focus and no hardening rounds, latency watched on every change with no added delay by default,
   natural rather than strict, lists plus a model's judgement, at most two builders, and the test
   and run locks.
+- 2026-11-23, the plan: "Approve the plan". It starts at once (the progress log).
 
 ## What we take from the friend's repository
 
@@ -1472,7 +1470,7 @@ part with no measured gain, and "not taken" a part skipped with nothing of ours 
 
 | Their part | Decision | Where it lands | What we build ourselves, or why not | How ours is better, and its measure |
 | --- | --- | --- | --- | --- |
-| The MCP SDK, `mcp` 2.x over httpx2 (`pyproject.toml`, `src/voice_agent/tools/mcp.py:20-25`) | port | Block 0's registration; MCP tools' lifetime, timeouts and demo server; D142 | An upper bound (`<3`), no proxy read from the environment, a 5 s connect, `mode="legacy"`, no response cache, the SDK's loggers silent off dev, no tracer installed | None registered |
+| The MCP SDK, `mcp` 2.x over httpx2 (`pyproject.toml`, `src/voice_agent/tools/mcp.py:20-25`) | port | Block 0's registration; MCP tools' lifetime, timeouts and demo server; D-142 | An upper bound (`<3`), no proxy read from the environment, a 5 s connect, `mode="legacy"`, no response cache, the SDK's loggers silent off dev, no tracer installed | None registered |
 | The link and its manager (`src/voice_agent/tools/mcp.py:89-269`, its `_list_tools`, `_first`, `_level`, `_cause` at 361-391 and `BACKOFF_S`; `tests/tools/test_mcp_manager.py:126-157`, `tests/tools/test_mcp_leaks.py:35-84`) | port | `agent_lab/mcp/pool.py` (Track M); MCP tools, Lifetime | The lost session read from a 404 whatever its body, reconnected at once and the call retried once (under theirs a server restarted between two calls breaks the link for good), a -32600 with no mark never retried, backoff capped at 5 s, calls in the caller's task, a 10-minute idle close, a cap of 20, the three write outcomes; dropped: stdio, `${VAR}` filling, the Google context, error text in errors, the release per conversation | A restart costs no call and runs each call once: 0 lost calls and 1 execution per call over every restart cycle, where theirs fails every call after it in 0.01 s (`probe6.py`); 1 handshake per 10 calls (theirs: 10); the greeting never waits on a down or hung server (theirs: up to 60 s); a server back after an outage used within 5 s and one connect (theirs: up to 30 s) (G1); a cut-in answered before an 8 s read ends, the read cancelled on the server (theirs waits up to the tool's 10 s) (G3) |
 | Result mapping and the cut note (`src/voice_agent/tools/mcp.py:343-358`, `src/voice_agent/pipeline/conversation.py:17-39`, `src/voice_agent/prompts.yaml:521-531`) | port | `agent_lab/mcp/results.py` (Track M) | Structured content kept first (theirs drops it beside text), the token scrubbed before any cut, error text cut to 300, errors mapped by code | The 4,000-character cut kept only if a request at Agent Lab's limits passes the prompt-size rule (its first clause within 150 ms of the flight agent's at the median), else 2,000 (G11) |
 | Their notes server as demo and test double (`examples/mcp_notes_server.py:41-91`, its token wrapper at 94-108) | port | `agent_lab/demo_mcp.py`, `tests/agent_lab/mcp/servers.py` (Track M) | 2.3's low-level `Server` (theirs is `MCPServer`, which sets up the root logger), the token from a file, a comparison of bytes (theirs raises on a non-ASCII header and answers 500), the notes kept in a file, `delete_note` and `slow_lookup` | 3 of 3 notes read back after a restart (theirs: none, a list in memory), so try 2's restart is heard as a reconnect; five token headers answered 401, 401, 200, 401, 401, never 500 (theirs: 500 on a non-ASCII one) (G7) |
@@ -1491,9 +1489,9 @@ part with no measured gain, and "not taken" a part skipped with nothing of ours 
 | Their part | Decision | Where it lands | What we build ourselves, or why not | How ours is better, and its measure |
 | --- | --- | --- | --- | --- |
 | The model-facing wording of a write's outcome (`src/voice_agent/prompts.yaml:606-614`, `706-715`; `src/voice_agent/tools/registry.py:139-142`; the Gmail lesson at `src/voice_agent/pipeline/tool_loop.py:19-21`) | port | `writes.py`'s fixed lines (Track W); the write replay | A line for a write whose end is unknown (their timeout line gives no warning), never sending a write twice (their HTTP retry sends any method twice), and a fourth line that refuses a second call while one runs; their block against retrying a declined write is not needed under the rail | Exactly 1 execution per agreed write, the caller speaking again while it runs and a timeout included, and 100% of timed-out writes told line (c) with the tool locked; no turn waits on a running write (theirs locks nothing, so "try again" after a cut write sends it again, and its cut-in holds the caller until tools end) (G2) |
-| The speech-to-speech consent field `caller_agreed` (`src/voice_agent/pipeline/speech_session.py:67-80`, `299-325`; `src/voice_agent/prompts.yaml:588-604`) | rebuild | One switch in `writes.py`, the write replay's second pass (Track W); D142 | Never their "or the caller spoke since" (a no let a repeated call run); kept only on the replay's evidence, rejected tool calls counted | A no never leads to a write: the dialogue "asked, no, then a call with it false" writes 0 (theirs: 1); kept on only if it removes writes the rail lets through beyond the rail alone's measured noise, with no rise in rejected calls and no more than 100 ms on the write turns' first clause (G9) |
-| The app-held approval (`src/voice_agent/pipeline/session.py:576-617`, `src/voice_agent/pipeline/judges.py:70-82`, `src/voice_agent/pipeline/approvals.py:11-208`) | skip | D142's write entry, unchanged | Ruling 4 is the conversation model's judgement; theirs adds a request and a spoken line to every write and counts backchannels as a yes. Its judge never sees the arguments: kept for TD166 and a later "Ask me" mode | Ours, the rail on the model's judgement: 0 asks made twice in the kept arm (theirs asks again after the model asked), with no request added to a write (G9) |
-| The pre-write check of a call's details (`src/voice_agent/pipeline/call_check.py:31-62`, `src/voice_agent/pipeline/judges.py:110-173`, `src/voice_agent/prompts.yaml:94-136`) | skip | TD166's proposed fix; future improvement 11 | Later, a switch per agent off by default with a generic prompt, measured (theirs is worded for Google and tickets, parses its verdict by pattern and drops its usage) | Not taken |
+| The speech-to-speech consent field `caller_agreed` (`src/voice_agent/pipeline/speech_session.py:67-80`, `299-325`; `src/voice_agent/prompts.yaml:588-604`) | rebuild | One switch in `writes.py`, the write replay's second pass (Track W); D-142 | Never their "or the caller spoke since" (a no let a repeated call run); kept only on the replay's evidence, rejected tool calls counted | A no never leads to a write: the dialogue "asked, no, then a call with it false" writes 0 (theirs: 1); kept on only if it removes writes the rail lets through beyond the rail alone's measured noise, with no rise in rejected calls and no more than 100 ms on the write turns' first clause (G9) |
+| The app-held approval (`src/voice_agent/pipeline/session.py:576-617`, `src/voice_agent/pipeline/judges.py:70-82`, `src/voice_agent/pipeline/approvals.py:11-208`) | skip | D-142's write entry, unchanged | Ruling 4 is the conversation model's judgement; theirs adds a request and a spoken line to every write and counts backchannels as a yes. Its judge never sees the arguments: kept for TD-166 and a later "Ask me" mode | Ours, the rail on the model's judgement: 0 asks made twice in the kept arm (theirs asks again after the model asked), with no request added to a write (G9) |
+| The pre-write check of a call's details (`src/voice_agent/pipeline/call_check.py:31-62`, `src/voice_agent/pipeline/judges.py:110-173`, `src/voice_agent/prompts.yaml:94-136`) | skip | TD-166's proposed fix; future improvement 11 | Later, a switch per agent off by default with a generic prompt, measured (theirs is worded for Google and tickets, parses its verdict by pattern and drops its usage) | Not taken |
 
 ### The page
 
@@ -1511,7 +1509,7 @@ part with no measured gain, and "not taken" a part skipped with nothing of ours 
 | The builder's tools panel (`web/src/features/builder/ToolsPanel.tsx:31-35`, `106-135`, `200-204`, `221-289`; `web/src/features/builder/tools.ts:54-57`, `139-149`, `152-162`) | rebuild | `tools.js`: mock rows (Track A), the MCP section (Track W) | Add by address, rename, an editable description, the schema's size, a write-only token field (theirs has kits only) | None registered |
 | The agents list and its inline delete confirm (`web/src/features/agents/AgentsPage.tsx:36-108`, `web/src/features/builder/SetupPanel.tsx:474-490`) | already planned | `agents.js`, `texts.js` (Track A) | The revision, the saved time, the 409, ruling 5's line and the export hint | None registered |
 | Page tests (`web/e2e/builder.spec.ts:19-213`, `tools.spec.ts`, `layout.spec.ts`, `talk.spec.ts`, `barge-in.spec.ts`, `microphone.ts`) | rebuild | `tests/agent_lab/test_page_*.py` on `tests/browser.py` (Tracks A, W and P); the lead's smoke | Their scenarios on our fake browser; layout and audio in the lead's smoke, which has a layout engine and the fake microphone | 100% of the page scenarios in `poe check` (theirs: 0 of 30 in CI), a counterpart for each of their builder, tools and talk scenarios that applies, 0 failures in 10 repeats (G16) |
-| "Hear this voice" (`web/src/features/builder/SlotCard.tsx:217-310`, `src/voice_agent/server/options.py:103-161`) | skip | Future improvement 17 | Theirs builds a provider from free settings, which D-140 forbids; ours would play an agent's prepared greeting by offer id, with no text from the page and a bound on presses (TD161) | Not taken |
+| "Hear this voice" (`web/src/features/builder/SlotCard.tsx:217-310`, `src/voice_agent/server/options.py:103-161`) | skip | Future improvement 17 | Theirs builds a provider from free settings, which D-140 forbids; ours would play an agent's prepared greeting by offer id, with no text from the page and a bound on presses (TD-161) | Not taken |
 | Template variables (`web/src/features/builder/SetupPanel.tsx:194-201`, `web/src/features/builder/promptFill.ts`, `src/voice_agent/core/prompt.py:7-46`) | skip | The decision log | The library already writes "Today is"; a template would make the instructions a `Dated` callable, outside rule B's evidence, and braces in pasted text errors | Not taken |
 | Parts with no place here (`web/src/features/settings/` and its keys, `GoogleAccountCard.tsx`, `VoicePicker.tsx`, `web/src/features/support/SupportPanel.tsx`, `SlotCard.tsx`'s provider fields, the speech-to-speech, judge, brain, memory, dialect and spoken-forms fields, the typed input, the device pickers, `web/src/session/SessionClient.ts`, `web/src/audio/AudioEngine.ts` and its worklets, `web/src/stores/sessionStore.ts`, `web/src/api/generated.ts`) | skip | The decision log | Each is against a ruling or outside this plan | Not taken |
 
@@ -1560,13 +1558,13 @@ part with no measured gain, and "not taken" a part skipped with nothing of ours 
 | The first-output timer (`src/voice_agent/pipeline/first_output.py:8-28`) | skip | Track P's label | The panel says whether a tool turn's first token is the tool call's or the answer's | None registered |
 | Memory across calls (`src/voice_agent/pipeline/memory.py:1-125`) | skip | None | Shared notes would carry one caller's details to the next on an open server | Not taken |
 | A provider fallback before the first output (`src/voice_agent/core/fallback.py:13-37`) | skip | Future improvement 19 | A library change, off by default and measured; it never repeats a reply that has started | Not taken |
-| A text chat with a saved agent (`src/voice_agent/commands/chat.py`) | skip | Future improvement 16 | On an open lab it spends model requests (TD161) | Not taken |
+| A text chat with a saved agent (`src/voice_agent/commands/chat.py`) | skip | Future improvement 16 | On an open lab it spends model requests (TD-161) | Not taken |
 
 ### Hosting
 
 | Their part | Decision | Where it lands | What we build ourselves, or why not | How ours is better, and its measure |
 | --- | --- | --- | --- | --- |
-| Their lessons from the company server (`deploy/nginx/voice-agent-interface.conf:1-45`, `src/voice_agent/server/app.py:107-117`) | port | HOSTING.md (Track H); the page's relative URLs (Track A) | Facts and a commented shape alone, never their publication with no password (TD160, TD161) | None registered |
+| Their lessons from the company server (`deploy/nginx/voice-agent-interface.conf:1-45`, `src/voice_agent/server/app.py:107-117`) | port | HOSTING.md (Track H); the page's relative URLs (Track A) | Facts and a commented shape alone, never their publication with no password (TD-160, TD-161) | None registered |
 
 ## The measurement, registered before any result
 
@@ -1982,7 +1980,7 @@ The entries, MCP and writes first, then the checks, the page and the voice:
   meaning a file copied onto the server's disk (their `PLAN.md:139-140`); no cap on the body, the
   prompt, the tools or the agents (`src/voice_agent/server/app.py`, `config.py:175-198`). Ours
   today: the flight call log stamps `schema_version` on every open (`call_log/store.py:111-114`,
-  TD169); the first draft's 64 KB cap was below a maximal Arabic agent (about 77 KB raw, about
+  TD-169); the first draft's 64 KB cap was below a maximal Arabic agent (about 77 KB raw, about
   230 KB as `\uXXXX`). *Target:* every stale save 409, its row unchanged; 100 agents after two
   creates at 99; 6 of 6 rows listed, each with its state (valid; format 2; JSON that does not
   parse; format true; format missing; refused at compose); 0 bytes changed and 0 rows rewritten;
@@ -2276,7 +2274,7 @@ start; 9 at Block 3's start; 10 belongs to the hosting plan.
    each agent speaks its own languages either way).
 5. *At Track A's start, before the mock tools are written:* the working line at 1.5 s after the
    caller stopped, said once a reply, so a tool still running after it leaves silence until its
-   answer (TD168), or other numbers; and the ceiling of a mock tool's delay (proposed: 5 s, about
+   answer (TD-168), or other numbers; and the ceiling of a mock tool's delay (proposed: 5 s, about
    3.5 s of silence after the line at most).
 6. *With Track L's replay, and again at try 1:* the general opening's wording ("You speak with the
    caller on a voice call.") and the "cannot" line, which changes only by G19's rule; and, with the
@@ -2302,8 +2300,8 @@ start; 9 at Block 3's start; 10 belongs to the hosting plan.
    127.0.0.1 (proposed), or the owner wants the bind to `0.0.0.0` on this laptop tried too, which
    opens the server, with no address guard, to the laptop's network and brings up Windows'
    firewall prompt, the owner's to answer.
-10. *For the hosting plan, not this one:* the address guard (TD160), the abuse caps or accounts
-   (TD161) and recording calls, and, on the company server, the load balancer's
+10. *For the hosting plan, not this one:* the address guard (TD-160), the abuse caps or accounts
+   (TD-161) and recording calls, and, on the company server, the load balancer's
    `Permissions-Policy` that refuses the microphone (HOSTING.md); listed so that plan starts from
    them.
 
@@ -2311,16 +2309,16 @@ start; 9 at Block 3's start; 10 belongs to the hosting plan.
 
 | ID | Debt | Why it matters | Proposed fix |
 | --- | --- | --- | --- |
-| TD160 | Agent Lab calls any MCP address a page gives, by the owner's ruling of 2026-11-23 ("any address now") | A hostile page makes the server reach this machine (the test console's and the flight app's loopback-only routes, other local services), the private network, or a cloud's metadata at 169.254.169.254, by name or by a name that resolves there later | Before a public link: resolve each connection's address and pin the one dialled for its request (public addresses only, plus an owner allowlist of hosts and ranges in a setting for the company's private servers; loopback and private allowed under `env` dev on this laptop), checked again at each reconnect, no redirect off the origin |
-| TD161 | The hosted lab is open, with no access code and no daily limit (ruling 2), and everyone edits all (ruling 5) | Anyone can spend the Groq, ElevenLabs, OpenAI and Telnyx keys, fill the 100 agents, vandalise or delete any agent with no way back (only the latest revision is kept), use any saved token's whole authority through its agent's tools, re-point an agent so later callers' words go elsewhere, and make the server call out | Before a public link: per-address limits on calls and saves, a daily spend cap, the library's access code as an option, an agent's earlier revisions kept, with a restore, and, for editors who meet a 409, the losing draft kept on the page (Load theirs, Save mine as a copy) |
-| TD162 | Saved MCP tokens are plain text in `var/agent-lab/agents.sqlite3` (ruling 6) | Whoever reads the folder or its backups reads the tokens | Encrypt them with a key from a `SecretStr` setting with a `_FILE` form (`cryptography` declared; it is only a transitive dependency today), or the system's keyring |
-| TD163 | The test console's setup panel names the runtime's own agent, not the agent a call chose (D141; it is computed once from the runtime's agent) | A tester reads the wrong agent there; the turns, the report, the traces and the page's panel name the right one | The console's setup per call, from its `ChosenCall`, with TD-159 |
-| TD164 | Phrase files of edited or removed agents are never trimmed (D141: content-addressed under the runtime agent's `phrases` folder) | An open lab edited often grows its disk use | A trim of the files no registered agent declares, at start |
-| TD165 | A write whose end is unknown may still have run: a refused connect, a stream cut mid-reply and a timeout all reach Agent Lab as one outcome (`CONNECTION_CLOSED` or a timeout), and the cancellation `mcp` 2.3 sends is advisory | A write may still finish after the caller heard it could not be confirmed; the tool is locked for the rest of that call, so a caller who wants it again must call again | An idempotency key where a server takes one, or a read tool the agent may use to check, named in the write's own description |
-| TD166 | MCP tool names, descriptions and schema text reach the model's tool schema unframed, and by ruling 4 a server's result or a mock reply can steer the model to a write, so invariant 4's protection stops short of Agent Lab's write tools | A hostile server can instruct the model through text the user did not read, or lead it to another server's write with that server's saved token | A write runs only after a reply that named that tool's change, or after a model check of the write against the caller's words, from the friend's pre-write check (`src/voice_agent/pipeline/call_check.py` in their repository): a switch per agent, off by default, a generic prompt, the transcript from the rail's observers, the judge never shown the arguments (as their approval judge), failing open on a bounded wait, measured on the write replay; a model check of descriptions and schemas before a tool is attached |
-| TD167 | The tuned voice profile and the menus are copied in two apps (the flight app's `voice_settings.py`, `turned_on.py`, `app_voice.py`, `caller_register.py` and `choices.py`; Agent Lab's `voice_profile.py` and `choices.py`) | A setting kept or dropped on one line drifts from the other | A library preset once the keep rules (W, E1, row 2.2) have results |
-| TD168 | After a tool's one `working` line (one `ProgressDue` a reply), nothing is said until its answer or its timeout: up to about 13.5 s for a slow MCP read and 18.5 s for a write | Dead air on a slow tool, which the owner counts as breaking a call | A second wording a few seconds after the first while the tool still runs (a library change), measured on `slow_lookup` |
-| TD169 | The flight call log stamps `meta.schema_version` on every open with `INSERT OR REPLACE` (`apps/flight-voice-agent/src/flight_voice/call_log/store.py`) | A file written by a newer flight app is stamped down by an older one, which then reads and writes a schema it does not know | Read the version before any write: refuse to start on a newer one, take additive steps from an older one, never stamp down (as Agent Lab's store does) |
+| TD-160 | Agent Lab calls any MCP address a page gives, by the owner's ruling of 2026-11-23 ("any address now") | A hostile page makes the server reach this machine (the test console's and the flight app's loopback-only routes, other local services), the private network, or a cloud's metadata at 169.254.169.254, by name or by a name that resolves there later | Before a public link: resolve each connection's address and pin the one dialled for its request (public addresses only, plus an owner allowlist of hosts and ranges in a setting for the company's private servers; loopback and private allowed under `env` dev on this laptop), checked again at each reconnect, no redirect off the origin |
+| TD-161 | The hosted lab is open, with no access code and no daily limit (ruling 2), and everyone edits all (ruling 5) | Anyone can spend the Groq, ElevenLabs, OpenAI and Telnyx keys, fill the 100 agents, vandalise or delete any agent with no way back (only the latest revision is kept), use any saved token's whole authority through its agent's tools, re-point an agent so later callers' words go elsewhere, and make the server call out | Before a public link: per-address limits on calls and saves, a daily spend cap, the library's access code as an option, an agent's earlier revisions kept, with a restore, and, for editors who meet a 409, the losing draft kept on the page (Load theirs, Save mine as a copy) |
+| TD-162 | Saved MCP tokens are plain text in `var/agent-lab/agents.sqlite3` (ruling 6) | Whoever reads the folder or its backups reads the tokens | Encrypt them with a key from a `SecretStr` setting with a `_FILE` form (`cryptography` declared; it is only a transitive dependency today), or the system's keyring |
+| TD-163 | The test console's setup panel names the runtime's own agent, not the agent a call chose (D-141; it is computed once from the runtime's agent) | A tester reads the wrong agent there; the turns, the report, the traces and the page's panel name the right one | The console's setup per call, from its `ChosenCall`, with TD-159 |
+| TD-164 | Phrase files of edited or removed agents are never trimmed (D-141: content-addressed under the runtime agent's `phrases` folder) | An open lab edited often grows its disk use | A trim of the files no registered agent declares, at start |
+| TD-165 | A write whose end is unknown may still have run: a refused connect, a stream cut mid-reply and a timeout all reach Agent Lab as one outcome (`CONNECTION_CLOSED` or a timeout), and the cancellation `mcp` 2.3 sends is advisory | A write may still finish after the caller heard it could not be confirmed; the tool is locked for the rest of that call, so a caller who wants it again must call again | An idempotency key where a server takes one, or a read tool the agent may use to check, named in the write's own description |
+| TD-166 | MCP tool names, descriptions and schema text reach the model's tool schema unframed, and by ruling 4 a server's result or a mock reply can steer the model to a write, so invariant 4's protection stops short of Agent Lab's write tools | A hostile server can instruct the model through text the user did not read, or lead it to another server's write with that server's saved token | A write runs only after a reply that named that tool's change, or after a model check of the write against the caller's words, from the friend's pre-write check (`src/voice_agent/pipeline/call_check.py` in their repository): a switch per agent, off by default, a generic prompt, the transcript from the rail's observers, the judge never shown the arguments (as their approval judge), failing open on a bounded wait, measured on the write replay; a model check of descriptions and schemas before a tool is attached |
+| TD-167 | The tuned voice profile and the menus are copied in two apps (the flight app's `voice_settings.py`, `turned_on.py`, `app_voice.py`, `caller_register.py` and `choices.py`; Agent Lab's `voice_profile.py` and `choices.py`) | A setting kept or dropped on one line drifts from the other | A library preset once the keep rules (W, E1, row 2.2) have results |
+| TD-168 | After a tool's one `working` line (one `ProgressDue` a reply), nothing is said until its answer or its timeout: up to about 13.5 s for a slow MCP read and 18.5 s for a write | Dead air on a slow tool, which the owner counts as breaking a call | A second wording a few seconds after the first while the tool still runs (a library change), measured on `slow_lookup` |
+| TD-169 | The flight call log stamps `meta.schema_version` on every open with `INSERT OR REPLACE` (`apps/flight-voice-agent/src/flight_voice/call_log/store.py`) | A file written by a newer flight app is stamped down by an older one, which then reads and writes a schema it does not know | Read the version before any write: refuse to start on a newer one, take additive steps from an older one, never stamp down (as Agent Lab's store does) |
 
 ## The roadmap row
 
@@ -2332,8 +2330,8 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
 
 ## Future improvements (cut from the first version, by expected value)
 
-1. The address guard and the abuse caps (TD160, TD161), needed before a public link.
-2. A second working line while a tool still runs (TD168).
+1. The address guard and the abuse caps (TD-160, TD-161), needed before a public link.
+2. A second working line while a tool still runs (TD-168).
 3. A call log for the lab (calls, turns, tool calls, export), if the owner wants calls kept.
 4. A voice profile per agent (settings beyond speech-to-text, model and voice chosen per call: a
    library change).
@@ -2350,8 +2348,8 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
 9. OAuth for MCP servers; legacy SSE servers; local stdio servers on this laptop alone.
 10. The MCP client as a library adapter for every team (an optional extra), on `mcp` 2.x, from
     Agent Lab's pool once the tries have used it.
-11. A check of writes and of MCP descriptions (TD166), the check of a write's details as a switch
-    per agent among them; tokens encrypted (TD162).
+11. A check of writes and of MCP descriptions (TD-166), the check of a write's details as a switch
+    per agent among them; tokens encrypted (TD-162).
 12. Streaming speech-to-text and voice once their live checks pass (D-121, D-122).
 13. Plain HTTP webhook tools and an OpenAPI import, taking the friend's line for arguments that do
     not fit and not their retry of writes.
@@ -2360,9 +2358,9 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
 15. The page's look, once the tries show what the owner uses most.
 16. "Try it in text": a text chat with a saved agent through `TextCall`, with the same tools and
     mock replies, to check instructions and tools with no microphone and no voice spend; it spends
-    model requests on an open lab (TD161).
+    model requests on an open lab (TD-161).
 17. "Hear this voice": an agent's prepared greeting played on a voice by its offer id, with no text
-    from the page, its first sound timed, and a bound on presses (TD161); it needs a public read of
+    from the page, its first sound timed, and a bound on presses (TD-161); it needs a public read of
     a prepared phrase.
 18. An agent that ends the call: a library tool result that hangs up once the reply has played,
     with the friend's note that "stop" alone is a barge-in, not a request to hang up.
@@ -2412,7 +2410,7 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   transaction; the scenario checks (Track E, off try 1's path); the voice offers, the Telnyx probe,
   the spoken-form count and the per-agent register put to the owner; the company server's lessons
   for HOSTING.md; the rest set aside with its reason ("What we take from the friend's
-  repository"). TD169 added; TD165 and TD166 reworded. Next: the owner's approval, then Block 0.
+  repository"). TD-169 added; TD-165 and TD-166 reworded. Next: the owner's approval, then Block 0.
 - 2026-11-23: the owner asked that what we take be made objectively better where we can ("We might
   improve in things and make them objectively better if we can too"). Four analysts proposed a
   measured gain for each part taken and each of ours that replaces one; each was checked against
@@ -2433,9 +2431,15 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   widths; the Telnyx probe measures each candidate voice too. Spends: about $3 in all, put to the
   owner with the plan. Next: the owner's approval, then Block 0.
 
+- 2026-11-23: the owner approved the plan ("Approve the plan"). The approval commit adds the
+  hyphens to the plan's own numbers and writes D-141 and D-142 in decisions.md, as Accepted
+  (the owner ruled each and approved the plan; the plan's draft said Proposed headings), each
+  completed by the lead at its merges, and the debt rows TD-160 to TD-169 in tech-debt.md; the
+  numbers were checked free on main and every branch. Next: G19's offline register count, then
+  open question 3, then Block 0.
 ## Decision log
 
-- 2026-11-23 (proposed, D141 once approved): the agent is a per-call choice of the library, among
+- 2026-11-23 (proposed, D-141 once approved): the agent is a per-call choice of the library, among
   agents an app puts into `runtime.call_agents` while it runs, checked when put, inert while empty
   (no setting); a choice keeps a snapshot of the agent; its phrases prepared per voice (on save in
   the background, and at the choice within 30 s), its talker built per combination, both bounded in
@@ -2445,35 +2449,35 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   restart per agent (ruling 1), a `Dated` prompt (the same for every call, the tools fixed), agents
   as frozen offers, a `server.call_agents` setting, the agents listed in `GET /choices` (it needs no
   token), and the tag asked for kept in the join's record (a change to `api/router.py`).
-- 2026-11-23 (proposed, D141): chosen agents share the runtime agent's phrase and clause folders
+- 2026-11-23 (proposed, D-141): chosen agents share the runtime agent's phrase and clause folders
   (their files are keyed by the text, the model and the voice) and keep a phrase set of their own in
   memory. Set aside: a folder and an outbox per agent, until actions are wanted; declaring every
   agent into the voice's one phrase cache (unbounded memory, and two agents' same text with another
   pronunciation would share one take).
-- 2026-11-23 (proposed, D141): `VoiceAgent.framing`, "support" byte for byte by default and
+- 2026-11-23 (proposed, D-141): `VoiceAgent.framing`, "support" byte for byte by default and
   "general" for any persona, the wording the library's own and measured by a text replay. Set
   aside: a new default (it moves every measured prompt), a free opening of the app's, and a server
   setting.
-- 2026-11-23 (proposed, D141): `VoiceAgent.instructions_as_evidence`, off by default, so the
+- 2026-11-23 (proposed, D-141): `VoiceAgent.instructions_as_evidence`, off by default, so the
   numbers a team wrote in its own instructions pass rule B; Agent Lab turns it on. Set aside: a
   lower ID check for every app (it moves the flight agent's measured guard), and raising
   `guard.min_id_digits` alone (a phone number is longer than any sensible threshold); whether Agent
   Lab also raises it waits on Track L's replay and the owner (open question 6).
-- 2026-11-23 (proposed, D141): a choice still preparing is refused with 400 `invalid_request` and
+- 2026-11-23 (proposed, D-141): a choice still preparing is refused with 400 `invalid_request` and
   its own message, as a voice that cannot open is. Set aside: a 503 with a new `agent_preparing`
   code and `Retry-After` (a new member of the closed `ErrorCode`, `POST /choices` added to the
   protocol's `BODIES` and its fixture, and `api/protocol.py`, already 366 lines, split; and a
   `Refusal` that carries headers), for a refusal the page only shows.
-- 2026-11-23 (proposed, D141): `AccessCodeGuard(tokens_per_day=None)` for the open line with no
+- 2026-11-23 (proposed, D-141): `AccessCodeGuard(tokens_per_day=None)` for the open line with no
   daily cap. Set aside: a number out of reach in the app (a limit in name, and a count kept for
   nothing).
-- 2026-11-23 (proposed, D141, only if open question 3 takes it): an agent's Arabic register is put
+- 2026-11-23 (proposed, D-141, only if open question 3 takes it): an agent's Arabic register is put
   with it (`CallAgents.put(agent, *, register=None)`) and applied in `take` to the chosen settings
   as `words.fixed_register` (D-125), the only reader being the turn's `settings.words`;
   `render_prompt` takes the same keyword for a preview. Rebuilt from the friend's dialect
   selector, which is prompt lines alone. Set aside, unless the owner picks it: one way for every
   agent (`saudi_first` alone), which leaves an MSA persona read Saudi first.
-- 2026-11-23 (proposed, D142): MCP lives in the app, on `mcp` 2.3.0 (`Client` over httpx2,
+- 2026-11-23 (proposed, D-142): MCP lives in the app, on `mcp` 2.3.0 (`Client` over httpx2,
   `<3`) over streamable HTTP, one link per (address, token) owned by its own task, ported from the
   friend's link and manager, with a lost session (a 404 to a POST that carried `mcp-session-id`,
   whatever its body) read by a response hook: the link reconnected at once and the call retried
@@ -2488,7 +2492,7 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   server's restart). The demo server on 2.3's low-level `Server`; set aside: `MCPServer` (its
   constructor calls `logging.basicConfig` on the root logger); 2.x's `mcp.server.fastmcp` raises
   on import.
-- 2026-11-23 (proposed, D142): a tool's kind is the user's mark, prefilled from the read-only hint,
+- 2026-11-23 (proposed, D-142): a tool's kind is the user's mark, prefilled from the read-only hint,
   no hint meaning "changes things"; a write runs on the model's judgement with D-113's kind of rail
   (a reply of the agent ended and the caller spoke after it, as the owner loosened it on 2026-11-18,
   with no punctuation test) and is never sent twice when its end is unknown; the profile answers a
@@ -2503,7 +2507,7 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   twice); the friend's app-held approval (a request and a spoken line on every write, and
   backchannels counted as a yes); their "or the caller spoke since" for `caller_agreed` (a no let
   a repeated call run).
-- 2026-11-23 (proposed, D142): from the friend's repository, the parts in "What we take from the
+- 2026-11-23 (proposed, D-142): from the friend's repository, the parts in "What we take from the
   friend's repository" are ported or rebuilt; building on their code is set aside (Python 3.14,
   its own WebSocket pipeline, and our library already holding the measured voice work theirs
   lacks), and so is their React and Vite page as a whole (a build step, Tailwind on its own reset,
@@ -2517,34 +2521,34 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   the judges, memory, backchannels: each against a ruling or outside the plan), and an example
   saved as a copy the moment it is picked (on an open lab each pick would mint an agent toward the
   100: a pick fills an unsaved draft instead).
-- 2026-11-23 (proposed, D142): one check route for a draft, merged from two readers' versions:
+- 2026-11-23 (proposed, D-142): one check route for a draft, merged from two readers' versions:
   `POST /api/agents/check` at 256 KB, answering `{ok, problems, hints, counts, told}`, the save's
   400 carrying the same problems; one `hints.py` for mock and MCP tools, its changing-verb warning
   kept, since a Reads mark skips the write rail and `readOnlyHint` is untrusted, as a warning that
   decides nothing, its verbs read on every word of a name (G8). Set aside: their messages
   (pydantic's, quoting the client's input) and a check route with no cap.
-- 2026-11-23 (proposed, D142): the store runs each operation on one connection behind a lock,
+- 2026-11-23 (proposed, D-142): the store runs each operation on one connection behind a lock,
   through `asyncio.to_thread`, since a save needs the `UPDATE`'s rowcount for its 409 or 404 and a
   create needs the count for `max_agents` (`BEGIN IMMEDIATE`); its `schema_version` is never
   stamped down; definitions carry a `format` number upgraded in memory and never written back; the
   body cap is 256 KB, since the definition's own limits reach about 230 KB escaped. Set aside: the
   flight call log's pattern (a queue to a write thread with no result) and its stamp on every open
-  (TD169).
-- 2026-11-23 (proposed, D142): the scenario checks (Track E) are built in the slot Track L frees,
+  (TD-169).
+- 2026-11-23 (proposed, D-142): the scenario checks (Track E) are built in the slot Track L frees,
   merged after Track A and never on try 1's path; their first user is the write replay. Set aside:
   gating try 1 on them (Track L's persona replay runs before L merges and the prompt-size replay
   right after A, so neither can wait for E), and the read-back's `closing_question` moment, which
   Agent Lab has no read-back for. An agent's file round trip is tested at the routes and its
   download and upload in the lead's smoke, since `tests/browser.mjs`, shared by every app's page
   tests, has no Blob download and no file input.
-- 2026-11-23 (proposed, D142): a token is checked at save (visible ASCII, no space or control
+- 2026-11-23 (proposed, D-142): a token is checked at save (visible ASCII, no space or control
   character), cleared from every server text before any cut, and never logged: failures by their
   kind, the SDK's loggers silent off dev. Addresses are not secret: they are shown to every visitor.
-- 2026-11-23 (proposed, D142): only an agent's latest revision is kept and a delete is real, as
+- 2026-11-23 (proposed, D-142): only an agent's latest revision is kept and a delete is real, as
   ruling 5 asked for no restore; the revision check stays, so no save is lost unseen. Set aside:
   every revision and a soft delete (a guard not asked for, which grows with no bound on an open
   server).
-- 2026-11-23 (proposed, D142): the page's call panel claims its call with a watch secret, since a
+- 2026-11-23 (proposed, D-142): the page's call panel claims its call with a watch secret, since a
   call's ID is never a credential; under `env` dev the test console serves the first two tries,
   Agent Lab turning `server.dev_page` on there alone. Set aside: fixing the console's Heard by
   (TD-159) in this plan; the criterion reads the console's usage table and the greeting instead.
@@ -2552,7 +2556,7 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   laptop, which ruling 2 does not ask for and which would open the unguarded server (ruling 7) to
   the laptop's network; set aside unless the owner asks (open question 9). No `.claude/launch.json`
   entries, as the flight app added none, so WORKING-RULES.md's count stays true.
-- 2026-11-23 (proposed, D142, the measured gains): a lost session is read from the HTTP status, a
+- 2026-11-23 (proposed, D-142, the measured gains): a lost session is read from the HTTP status, a
   404 to a POST that carried `mcp-session-id` whatever its body, by a response hook on Agent Lab's
   httpx2 client; only that mark reconnects, at once, and retries the call once; a -32600 with no
   mark is never retried; backoff applies to failed connects alone, capped at 5 s; calls run in the
@@ -2562,14 +2566,14 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   session (recalled, not checkable on this laptop, and -32000 is `CONNECTION_CLOSED` in 2.3, which
   already breaks the link); an httpx2 transport recorder to tell a refused connect from a cut
   stream, with its eight-case write matrix (it fixes only the first write after a server died,
-  TD165 holds the gap, and line (c) stays the safe answer).
-- 2026-11-23 (proposed, D142, the measured gains): a second call of a write tool while the same
+  TD-165 holds the gap, and line (c) stays the safe answer).
+- 2026-11-23 (proposed, D-142, the measured gains): a second call of a write tool while the same
   tool's earlier call still runs is refused at once with line (d), and each MCP tool's runner
   timeout is the pool's bound plus 1 s, so a write is never sent twice and a timed-out one is
   always told line (c). Set aside: an in-flight join handing the second call the first call's
   answer (a second call with other arguments would be told the first's outcome, and waiting would
   hold the turn).
-- 2026-11-23 (proposed, D142, the measured gains): drift is their check of names alone, logged.
+- 2026-11-23 (proposed, D-142, the measured gains): drift is their check of names alone, logged.
   Set aside: the schema hash and the "changed on its server" mark, from the pool, the registry's
   state, the page's list and the pool's half of the contract suite, since a changed schema already
   reaches the model as the server's error and "Find tools" again refreshes it.
@@ -2583,7 +2587,7 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   (G5's 20 cover them); the hints' 80-name labelled corpus and a prefill by verb (in-sample, and no
   hint already means Changes things); their timeout and closed-connection wording as an arm of the
   write replay; for the store, 50 raced pairs of saves and "Load theirs" or "Save mine as a copy"
-  after a 409 (for the hosted lab, in TD161's fix); Save and talk's five timed arms and a prepare
+  after a 409 (for the hosted lab, in TD-161's fix); Save and talk's five timed arms and a prepare
   making three phrases at once (a change to the library's phrase path, out of this plan); the
   check route's parse-only arm; a voice's first opening a few phrases at a time (paid once a voice
   a machine, now in the smoke); the prompt-size replay's bare arm (their 323 ms stands for it);

@@ -4738,3 +4738,78 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   console's Heard by and the flight call log's base setup still name a call's speech-to-text
   by the settings (TD-159). Verified offline only; Telnyx's "Jasem" as a Bayan voice is
   unchecked until the live calls, one per option, which read each call's usage.
+
+## D-141 · A call's agent chosen among the agents an app puts while it runs (`VoiceRuntime.call_agents`, `CallAgents`, `CallChoice.agent`), extending D-140; `VoiceAgent.framing` and `instructions_as_evidence`; `AccessCodeGuard(tokens_per_day=None)` · 2026-11-23 · Accepted (the owner: "Each call picks", 2026-11-23; approving plan 012, "Approve the plan"; inert until an app puts an agent, each new field off by default, GP-18; written at the approval from the plan's design, and completed by the lead from Track L's notes at its merge)
+
+- **Context:** one `VoiceRuntime` serves one agent: `voice/calls.py` builds every call's
+  `CallSetup` with the runtime's agent and its action jobs, and D-140's call choices build a
+  talker only per speech-to-text, model and voice. Agent Lab (D-142) lets anyone build agents on
+  a page and talk to them while the server runs. One runtime per agent does not fit a running
+  server (one runtime per `storage.var_dir`, routers and lifespans bound when the app is built,
+  each runtime warming its own models), and the owner ruled that each call picks its agent.
+- **Decision** (plan 012, "The library: an agent chosen per call"):
+  1. `runtime.call_agents` (`api/call_agents.py`, in the `server` facade, provisional until a
+     second team uses it) is empty and does no IO until the app puts an agent; while it is empty
+     every route, prompt and record reads as before, so no setting is needed. `put(agent)`
+     checks the agent when it is put and returns its revision (refused, by its field and FIX,
+     never a value: the call choices off, a runtime or an agent without the talker, a name that
+     is not an offer id or is the runtime agent's, an `Action`, a language the runtime's own
+     agent does not speak, a 201st agent); `remove`, `get`, `names`; `prepare(name, voice=)`
+     makes its fixed phrases on a voice, one shielded task per name, revision and voice.
+  2. `CallChoice.agent` names it, left out of the choice's JSON while None, so the menu, the
+     flight call log's `setup.choice` and the choice log read byte for byte as before. A name not
+     put is 400 `invalid_request` with `NOT_OFFERED`; `GET <prefix>/choices` never lists agents.
+  3. A choice keeps a snapshot of the agent as put, its revision and its phrases on the chosen
+     voice, waited for at most 30 s, then refused with 400 `invalid_request` and its own message
+     (`AGENT_PREPARING`), the preparing going on.
+  4. `ChosenCall.agent` carries it; voice builds the call's `CallSetup` from it, with no action
+     jobs, and the call's language from the join's tag against the agent the call runs.
+  5. A call's providers and talker are kept per agent, revision and the three ids (64 at most),
+     an agent's phrase sets per voice (24 at most), both dropped for a name on `put` and
+     `remove`; chosen agents share the runtime agent's phrase and clause folders, whose files are
+     keyed by the text, the model and the voice.
+  6. A chosen agent declares no actions in this version.
+  7. `VoiceAgent.framing`: "support" (the default) renders byte for byte as before; "general"
+     opens with "You speak with the caller on a voice call." and keeps every other rule.
+  8. `VoiceAgent.instructions_as_evidence` (off): on, an agent's text instructions join the
+     output guard's rule B evidence, so a number its team wrote is said.
+  9. `AccessCodeGuard(tokens_per_day=None)` mints with no daily cap and keeps no count.
+  10. The browser client sends `agent` with the other three ids.
+  11. Only if plan 012's open question 3 takes it: `put(agent, *, register=None)` keeps the
+      agent's Arabic register, applied to the call's settings as `words.fixed_register` (D-125),
+      and `render_prompt` takes the same keyword.
+- **Consequences:** an app serves several agents from one server, chosen per call, and the
+  agent-led mode's agents (D-050) can plug in behind the same choice. Left as debt: the test
+  console's setup panel names the runtime's own agent (TD-163); phrase files of edited or removed
+  agents are never trimmed (TD-164). Completed at Track L's merge.
+
+## D-142 · Agent Lab: an app to build and try any voice agent from a page (instructions, mock and MCP tools, the three menus), on the owner's rulings of 2026-11-23 · 2026-11-23 · Accepted (the owner's rulings and "Approve the plan", 2026-11-23, plan 012; a departure from SECURITY's invariants 1 and 6 for Agent Lab's tools alone, by ruling 4; written at the approval, completed by the lead at the merges of Tracks A and W)
+
+- **Context:** the owner asked for a page where a user writes an agent's instructions, attaches
+  tools and picks the speech-to-text, model and voice, with the voice settings the other agents
+  proved, to test the package with any agent. The owner's friend's repository (Voice Agent
+  Interface) does similar work, and the owner ruled that its code may be taken, made objectively
+  better where we can.
+- **Decision** (plan 012, "The app: Agent Lab" and "The owner's decisions"):
+  1. `apps/agent-lab`, package `agent_lab`, prefix `AGENT_LAB_`, on 127.0.0.1:7863 by `poe lab`,
+     on the library's public API alone, with the flight agent's voice profile copied.
+  2. Each call picks its saved agent (D-141). Saved agents are shared: everyone edits all, only
+     the latest revision kept, a stale save refused with 409.
+  3. Tools are mock tools whose answer the user writes and the tools of MCP servers named by
+     address, over streamable HTTP on `mcp` 2.3 (`<3`), in the app, not the library. Any address
+     is allowed for now (TD-160). A lost session is read from a 404 to a request that carried its
+     session id and reconnected at once, the call retried once; nothing a server may have run is
+     sent again.
+  4. A tool marked "changes things" runs on the model's judgement that the caller agreed, with
+     D-113's kind of rail, not the library's read-back `Action`; its outcome is one of fixed lines,
+     and a write whose end is unknown is never sent again in that call.
+  5. MCP tokens are saved on the server write-only: never shown, logged, traced or put in front
+     of the model; changing a server's address clears its token.
+  6. Laptop first, then ready to be hosted openly, with no access code and no daily limit
+     (TD-161); the hosting itself is its own plan.
+  7. From the friend's repository the parts plan 012 lists are ported or rebuilt in our style;
+     each one's gain over theirs is registered there as G1 to G21 before any result.
+- **Consequences:** an open lab whose visitors share every agent and every saved token's
+  authority, and whose server may call any address (TD-160, TD-161, TD-162, TD-166); writes that
+  may still run after the caller heard they could not be confirmed (TD-165). Completed at the
+  merges.
