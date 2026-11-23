@@ -60,6 +60,7 @@ from t2_agentic_voice.domain.ports.chat_model import ChatModel
 from t2_agentic_voice.domain.ports.language_classifier import LanguageClassifier
 from t2_agentic_voice.domain.ports.speech_to_text import SpeechToText
 from t2_agentic_voice.domain.ports.text_to_speech import TextToSpeech
+from t2_agentic_voice.voice.call_setup_of import call_setup_of
 from t2_agentic_voice.voice.calls_start import elapsed_ms, warm
 
 # The contract api meets is entry.py's; these names are given here too, where api imports them.
@@ -70,16 +71,9 @@ from t2_agentic_voice.voice.entry import Candidate as Candidate
 from t2_agentic_voice.voice.entry import ChosenCall as ChosenCall
 from t2_agentic_voice.voice.join_warmth import JoinWarmth
 from t2_agentic_voice.voice.session.call import CallSession
-from t2_agentic_voice.voice.session.io import (
-    SYSTEM_CLOCK,
-    CallSetup,
-    Clock,
-    EventSink,
-    PhraseAudio,
-    Session,
-)
+from t2_agentic_voice.voice.session.io import SYSTEM_CLOCK, Clock, EventSink, PhraseAudio, Session
 from t2_agentic_voice.voice.spare import Spare
-from t2_agentic_voice.voice.talkers import TalkerFactory, talker_for, talks
+from t2_agentic_voice.voice.talkers import TalkerFactory, talks
 
 if TYPE_CHECKING:  # named in annotations only: this module imports no Pipecat (above)
     from pipecat.audio.turn.base_turn_analyzer import BaseTurnAnalyzer
@@ -256,35 +250,13 @@ class VoiceCalls:
         record: bool = False,
     ) -> CallPipeline:
         """One call's pipeline, with this runtime's agent, settings, providers and phrases, or
-        each one the call's `ChosenCall` names in their place (the file-fed transport's too)."""
+        each one the call's `ChosenCall` names in their place (voice/call_setup_of.py; the
+        file-fed transport's too)."""
         from t2_agentic_voice.voice.pipeline import CallPipeline
 
         chosen = self._chosen(call_id)
-        settings = self._settings if chosen is None else chosen.settings
-        tts = chosen.tts if chosen and chosen.tts else self._tts
-        phrases = chosen.phrases if chosen and chosen.phrases else self._phrases
-        factory = self._talker
-        if factory is not None and chosen and chosen.talker:
-            factory = chosen.talker
-        chat = chosen.chat if chosen and chosen.chat else self._chat
-        setup = CallSetup(
-            call_id=call_id,
-            caller=caller,
-            consent=consent,
-            agent=self._agent,
-            language=language,
-            settings=settings,
-            phrases=phrases,
-            max_chars=tts.max_chars,
-            tracing=self._tracing,
-            emit=self._emit,
-            clock=self._clock,
-            talker=talker_for(
-                factory, call_id=call_id, caller=caller, language=language, clock=self._clock
-            ),
-            overlap_model=chat if self._talker is not None else None,
-            action_jobs=self._action_jobs,
-            stt_model=chosen.stt_model if chosen and chosen.stt_model else self._stt_model,
+        setup, tts = call_setup_of(
+            self, chosen, call_id=call_id, caller=caller, consent=consent, language=language
         )
         detector, analyzer = detectors
         return CallPipeline(
