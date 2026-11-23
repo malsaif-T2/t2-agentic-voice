@@ -29,8 +29,6 @@ closing its socket.
 from __future__ import annotations
 
 import asyncio
-import base64
-import binascii
 import json
 from collections.abc import AsyncIterator, Mapping
 from datetime import datetime
@@ -38,14 +36,13 @@ from typing import Final
 from urllib.parse import urlencode
 
 import httpx
-from pydantic import BaseModel, ConfigDict, JsonValue, SecretStr, ValidationError
+from pydantic import JsonValue, SecretStr
 from websockets.exceptions import ConnectionClosedOK
 
 from t2_agentic_voice.adapters.groq_client import server_time
 from t2_agentic_voice.adapters.pcm_takes import PcmTake, no_voice
 from t2_agentic_voice.adapters.provider_http import (
     TTS_INSTEAD,
-    AnswerError,
     given_key,
     http_client,
     http_failure,
@@ -53,13 +50,13 @@ from t2_agentic_voice.adapters.provider_http import (
     provider_key,
 )
 from t2_agentic_voice.adapters.provider_socket import (
-    Message,
     Opener,
     Socket,
     close_quietly,
     open_socket,
     socket_failure,
 )
+from t2_agentic_voice.adapters.telnyx_tts_wire import Frame, FrameError, Voices
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.errors import ConfigurationError, ProviderError
 from t2_agentic_voice.core.settings.base import setting_name
@@ -162,7 +159,7 @@ class TelnyxTTS:
                 chunk = take.feed(frame.pcm())
                 if chunk is not None:
                     yield chunk
-        except _FrameError:
+        except FrameError:
             details: dict[str, JsonValue] = {"provider": self.name, "error": "error_frame"}
             problem = ProviderError("server_error", True, details=details)
         except Exception as error:  # every failure, the socket's and the answer's; never a cancel
@@ -175,17 +172,17 @@ class TelnyxTTS:
         if last is not None:
             yield last
 
-    async def _frame(self, socket: Socket) -> _Frame | None:
+    async def _frame(self, socket: Socket) -> Frame | None:
         """The next frame, within `timeout_s`; None once Telnyx has closed in order. An error
-        frame raises `_FrameError`, one that is not Telnyx's `AnswerError`."""
+        frame raises `FrameError`, one that is not Telnyx's `AnswerError`."""
         try:
             async with asyncio.timeout(self._timeout_s):
                 raw = await socket.recv()
         except ConnectionClosedOK:
             return None
-        frame = _Frame.read(raw)
+        frame = Frame.read(raw)
         if frame.error is not None:
-            raise _FrameError
+            raise FrameError
         return frame
 
     async def check_language(self, language: str) -> datetime | None:
@@ -208,7 +205,7 @@ class TelnyxTTS:
                     VOICES_URL, params={"provider": listed_as}, headers=self._headers()
                 )
             )
-            ids = _Voices.model_validate_json(response.content).ids()
+            ids = Voices.model_validate_json(response.content).ids()
         except Exception as error:  # every failure, httpx's and the answer's; never a cancel
             problem = http_failure(self.name, error)
         else:
@@ -224,48 +221,3 @@ class TelnyxTTS:
 
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._api_key.get_secret_value()}"}
-
-
-class _FrameError(Exception):
-    """Telnyx answered the take with an error frame (its text is never read)."""
-
-
-class _Frame(BaseModel):
-    """One frame of Telnyx's, as far as the adapter reads it; other fields are ignored."""
-
-    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
-
-    audio: str | None = None
-    isFinal: bool = False  # noqa: N815 - Telnyx's own name
-    error: JsonValue = None
-
-    @classmethod
-    def read(cls, raw: Message) -> _Frame:
-        try:
-            return cls.model_validate_json(raw)
-        except ValidationError:
-            raise AnswerError("unreadable_frame") from None
-
-    def pcm(self) -> bytes:
-        """The frame's audio, decoded; none for a frame with no audio."""
-        try:
-            return base64.b64decode(self.audio or "", validate=True)
-        except (binascii.Error, ValueError):
-            raise AnswerError("unreadable_audio") from None
-
-
-class _Voice(BaseModel):
-    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
-
-    id: str
-
-
-class _Voices(BaseModel):
-    """Telnyx's voices list, as far as the adapter reads it: each voice's ID."""
-
-    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
-
-    voices: list[_Voice]
-
-    def ids(self) -> set[str]:
-        return {voice.id for voice in self.voices}
