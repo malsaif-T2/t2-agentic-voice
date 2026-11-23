@@ -12,7 +12,8 @@ in a rubric stays text).
 
 One request a verdict, at temperature 0; an empty answer is asked once more (a provider's empty
 response is no verdict), never a verdict of fail. The answer is read as theirs is: `pass`, or
-`fail` and a few words why; anything else is no verdict, a failed rubric.
+`fail` and a few words why; anything else is no verdict, a failed rubric. A request still
+failing after the paced model's sends is no verdict either, its kind the why.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import Final, Literal
 
+from t2_agentic_voice import ProviderError
 from t2_agentic_voice.ports import ChatMessage, ChatModel, ChatRequest, TextDelta
 
 from agent_lab.checks.record import PlayRecord, TurnRecord, Verdict
@@ -109,10 +111,13 @@ class Judge:
         """Whether the last agent line of `lines` does what `expected` says."""
         system, user = rubric_prompt(expected, today), heard_message(lines)
         answer = ""
-        for _ in range(ASKS):
-            answer = " ".join((await self._ask(system, user)).split())
-            if answer:
-                break
+        try:
+            for _ in range(ASKS):
+                answer = " ".join((await self._ask(system, user)).split())
+                if answer:
+                    break
+        except ProviderError as error:  # still failing after the paced model's sends
+            return Graded(None, f"the judge's request failed ({error.kind})")
         return verdict_of(answer)
 
     async def _ask(self, system: str, user: str) -> str:

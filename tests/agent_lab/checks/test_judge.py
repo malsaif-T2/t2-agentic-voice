@@ -2,8 +2,9 @@
 heard it, as data (the user message, one JSON object a line; the system message the rubric
 prompt alone), so a clause the guard blocked or one cut away before it played never reaches it
 and words an agent said cannot speak to it; an empty answer is asked once more, never a fail;
-its answer is read as `pass`, or `fail` and why, anything else no verdict; and its verdicts are
-kept on the play, marked verified or not."""
+a request still failing is no verdict, never a crash; its answer is read as `pass`, or `fail`
+and why, anything else no verdict; and its verdicts are kept on the play, marked verified or
+not."""
 
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ from agent_lab.checks.judge import (
 from agent_lab.checks.play import checked, play
 from agent_lab.checks.record import PlayRecord
 from agent_lab.checks.suite import Scenario
-from t2_agentic_voice import VoiceSettings
+from t2_agentic_voice import ProviderError, VoiceSettings
 from t2_agentic_voice.evals import FunctionLLM, ScriptedLLM
 
 from tests.agent_lab.checks.support import CLINIC, heard, judge, script, turn
@@ -105,6 +106,13 @@ def test_an_empty_answer_is_asked_once_more_and_a_fail_is_never_asked_again() ->
         fake = judge(*answers)
         found = asyncio.run(Judge(fake).grade(RUBRIC_LINE, lines, DAY))
         assert (len(fake.requests), found.passed) == (requests, passed), answers
+
+
+def test_a_request_still_failing_after_its_sends_is_no_verdict_never_a_crash() -> None:
+    lines = heard_lines([turn("Hi.", *heard("We open at nine."))])
+    failing = ScriptedLLM([(ProviderError("server_error", retryable=False),)])
+    found = asyncio.run(Judge(failing).grade(RUBRIC_LINE, lines, DAY))
+    assert found.passed is None and "server_error" in found.why
 
 
 @pytest.mark.parametrize(
