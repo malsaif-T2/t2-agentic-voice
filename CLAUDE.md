@@ -2,9 +2,9 @@
 
 T2 Agentic Voice is a Python library that T2's teams install for speech-first voice agents
 (turn-taking, interruptions, answers, actions only on a clear yes, in Saudi Arabic, MSA and
-English). Two apps are built here on its public API (D-013): the **Ole5 Voice Agent**, and the
-**flight-booking agent**, the main one shown, with Ole5 the check that a change is general
-(D-101). The owner's full description is in [DESCRIPTION.md](docs/project/DESCRIPTION.md).
+English). Three apps are built here on its public API (D-013): the **Ole5 Voice Agent**; the
+**flight-booking agent**, the main one shown, Ole5 the check that a change is general (D-101); and
+**Agent Lab** (D-142). The owner's description is in [DESCRIPTION.md](docs/project/DESCRIPTION.md).
 Stack: Python 3.12 · a uv workspace · pydantic; the product libraries (Pipecat, FastAPI, Groq,
 Phoenix) are in [decisions.md](docs/design/decisions.md) (D-002); Groq is the default (D-100).
 
@@ -36,7 +36,7 @@ refuses the main checkout: `eval`, `eot`, `overlap`, `eval-timing`, `eval-langua
 | `golden` · `record` | Validate the golden set and freeze its expected answers · record and review its takes (a page on 127.0.0.1). |
 | `eval` · `eval-compare` · `eval-history` | Run an answerer over the golden set · compare two runs (sign test by item) · render the run history. |
 | `eot` · `overlap` · `eval-timing` · `eval-languages` | Where the turns end on the golden set, offline · its overlap clips replayed over a reply (`pipeline` spends) · the time of each step of an echo call (spends) · each turn's language from a classifier, run H's H1, offline, or from a speech-to-text provider's own language, which spends (`--read` gives condition 4; `--scribe-arm` runs Scribe's language arms, D-115). |
-| `knowledge-depth` · `eval-talker` · `eval-talker-compare` · `eval-talker-keep` · `judge-check` · `eval-scenarios` · `eval-actions` · `uncertain` · `first-audio` · `first-audio-listen` · `eval-flights` · `smoke-flights` · `flight` | Run K0, the passages' depth: each answerable dev variant searched once, the k kept (no chat model) · run K, one arm over one split of the knowledge set (spends) · compare two dev runs (sign test by item, the noise) · its keep rule · the owner's check of the judge · run S's scripted calls (spends) · run A's scripted ticket calls over one split, against the mock ticket system (spends; held-out only when named, and once) · run U, a model's verdict on a stored overlap run's uncertain overlaps · run T, the time to first audio of the agent's replies to the recorded requests (each spends) · ten of T1's replies and a sheet for the owner's listen, or the sheet read back · run F, the flight agent's scripted calls over one split, each three times, on the mock airline, checked in code (spends; `--out` an absolute folder under the main checkout's `var/runs`) · the opt-in live smoke run of the flight agent's SerpApi source, one day and a span of three, counts and wall times only (spends; needs `FLIGHT_VOICE_SERPAPI_KEY`) · serve the flight assistant as the alpha runs, Saad on real flights with the call log ([HOSTING.md](apps/flight-voice-agent/HOSTING.md)). |
+| `knowledge-depth` · `eval-talker` · `eval-talker-compare` · `eval-talker-keep` · `judge-check` · `eval-scenarios` · `eval-actions` · `uncertain` · `first-audio` · `first-audio-listen` · `eval-flights` · `smoke-flights` · `flight` · `lab` | Run K0, the passages' depth: each answerable dev variant searched once, the k kept (no chat model) · run K, one arm over one split of the knowledge set (spends) · compare two dev runs (sign test by item, the noise) · its keep rule · the owner's check of the judge · run S's scripted calls (spends) · run A's scripted ticket calls over one split, against the mock ticket system (spends; held-out only when named, and once) · run U, a model's verdict on a stored overlap run's uncertain overlaps · run T, the time to first audio of the agent's replies to the recorded requests (each spends) · ten of T1's replies and a sheet for the owner's listen, or the sheet read back · run F, the flight agent's scripted calls over one split, each three times, on the mock airline, checked in code (spends; `--out` an absolute folder under the main checkout's `var/runs`) · the opt-in live smoke run of the flight agent's SerpApi source, one day and a span of three, counts and wall times only (spends; needs `FLIGHT_VOICE_SERPAPI_KEY`) · serve the flight assistant as the alpha runs, Saad on real flights with the call log ([HOSTING.md](apps/flight-voice-agent/HOSTING.md)) · serve Agent Lab, a page to build and try any voice agent, on 127.0.0.1:7863. |
 | `settings-ref` | Write `docs/generated/settings.md` and `.env.example` from the library's settings model. |
 
 Add a row for every task the project adds. Add dependencies with `uv add <pkg>` (`--dev` for
@@ -87,9 +87,9 @@ apps/ole5-voice-agent/   the Ole5 app, src/ole5_voice/ and its widget in web/: t
   evals/      the golden set's commands (data in apps/ole5-voice-agent/evals/, no audio)
 apps/flight-voice-agent/   the flight agent (D-101): src/flight_voice/ (its mock airline in
   airline/, its server on 7862, its scripted calls' model and runner in evals/), web/, evals/calls/
+apps/agent-lab/   Agent Lab (D-142), to build and try any agent: src/agent_lab/ (on 7863), web/
 examples/minimal/src/minimal_example/   the smallest app: the quickstart, a test of the library
-scripts/      the harness: the checks of arch, docs, gc and quality, and their helpers; all
-              read harness.toml through harness_config.py
+scripts/      the harness: the checks of arch, docs, gc and quality, reading harness.toml
 tests/        one folder per package (t2_agentic_voice/, ole5_voice/, flight_voice/, ...);
               harness/ tests the checks themselves; leaks.py (what an error, a log line or an
               output may show, GP-19) and isolation.py are shared by every package's tests
