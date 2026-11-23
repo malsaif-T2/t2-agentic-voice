@@ -16,7 +16,8 @@ always agree.
 - **`check`** answers the check route: whether the draft is ready, its problems, its hints
   (hints.py, beside each tool; they never block a save), its counts (the instructions'
   characters and about how many tokens they make, the tools and their schemas' characters), and
-  `told`, the system prompt the agent's talker is given in each of its languages, the library's
+  `told`, the system prompt the agent's talker is given in each of its languages, held in the
+  agent's Arabic register as its calls are (compose.py's `register_of`, D-141), the library's
   own text (`render_prompt`) but for the first line each request opens with
   (`llm.vary_first_line`), absent while a problem remains.
 """
@@ -33,7 +34,7 @@ from pydantic import BaseModel, ConfigDict, TypeAdapter, ValidationError
 from t2_agentic_voice import VoiceAgent, render_prompt
 
 from agent_lab.choices import VOICE_IDS
-from agent_lab.compose import ComposeError, compose
+from agent_lab.compose import ComposeError, compose, register_of
 from agent_lab.definition import (
     TAGS,
     TOOL_KINDS,
@@ -177,7 +178,11 @@ def check(raw: object) -> Checked:
     )
     told = None
     if draft.definition is not None and draft.agent is not None:
-        told = {tag: render_prompt(draft.agent, tag) for tag in draft.definition.languages}
+        register = register_of(draft.definition)
+        told = {
+            tag: render_prompt(draft.agent, tag, register=register)
+            for tag in draft.definition.languages
+        }
     return Checked(
         ok=not draft.problems, problems=draft.problems, hints=tuple(found), counts=counts, told=told
     )

@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 from agent_lab import check as checking
 from agent_lab.check import DRAFT_ID, check, problems, read_draft
-from agent_lab.compose import TIME_ZONE, ComposeError, compose, register_of
+from agent_lab.compose import TIME_ZONE, ComposeError, Register, compose, register_of
 from agent_lab.definition import Tag
 from agent_lab.definition_format import upgraded
 from agent_lab.examples import SLUGS
@@ -175,10 +175,14 @@ def _today() -> date:
     return datetime.now(timezone(TIME_ZONE)).date()
 
 
-async def _system(agent: VoiceAgent, tag: Tag) -> str:
-    """The system message of the first request a text call of `agent` in `tag` makes."""
+async def _system(agent: VoiceAgent, tag: Tag, register: Register | None) -> str:
+    """The system message of the first request a text call of `agent` in `tag` makes, held in
+    `register` as a call of the agent put with it is (`words.fixed_register`, D-141)."""
     llm = ScriptedLLM([ScriptedLLM.reply(REPLIES[tag])] * 3)
     settings = for_the_lab(VoiceSettings(env="test"))
+    if register is not None:
+        words = settings.words.model_copy(update={"fixed_register": register})
+        settings = settings.model_copy(update={"words": words})
     async with TextCall(agent, llm=llm, settings=settings, language=tag, today=_today()) as call:
         await call.user(LINES[tag])
     return llm.requests[0].messages[0].content
@@ -188,9 +192,10 @@ async def _system(agent: VoiceAgent, tag: Tag) -> str:
 def test_told_is_the_system_message_but_its_first_line(name: str, draft: Draft) -> None:
     checked = check(draft)
     assert checked.told is not None, name
-    agent = compose(upgraded(draft), agent_id=DRAFT_ID, revision=1)
+    definition = upgraded(draft)
+    agent = compose(definition, agent_id=DRAFT_ID, revision=1)
     for tag, told in checked.told.items():
-        sent = asyncio.run(_system(agent, tag))
+        sent = asyncio.run(_system(agent, tag, register_of(definition)))
         first = FIRST_LINE.match(sent)
         assert first is not None, "each request opens with a line of its own"
         assert sent[first.end() :] == told, (name, tag)
