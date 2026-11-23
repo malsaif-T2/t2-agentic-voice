@@ -5,11 +5,15 @@ and revision, and no file holds the server's fields or a token; a file holding `
 or `has_token` is refused naming that field, one of a newer format at its `format`; the examples
 are listed and read, never saved, listed as agents, edited or deleted, and 10 picks with no save
 store no agent; a draft of an example posted is a new agent; the defaults are the definition's;
-and an agent a newer Agent Lab saved is listed as such and never rewritten."""
+an agent a newer Agent Lab saved is listed as such and never rewritten; and saved agents a newer
+Agent Lab's store holds stop the start, the file byte for byte as it was."""
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
 import json
+import sqlite3
 from collections.abc import Callable
 from pathlib import Path
 
@@ -18,6 +22,8 @@ from agent_lab.check import SERVER_FIELDS
 from agent_lab.definition import DEFAULT_GREETINGS, LIMITS, Definition
 from agent_lab.definition_format import upgraded
 from agent_lab.examples import SLUGS
+from agent_lab.store import STORE_FILE
+from t2_agentic_voice import ConfigurationError
 
 from tests.agent_lab.drafts import PLANTED, TOLD, Draft, base, example_draft
 from tests.agent_lab.lab_support import refusal, rows, seeded, sent, serving
@@ -131,3 +137,16 @@ def test_an_agent_a_newer_agent_lab_saved_is_listed_so_and_never_rewritten(
         refusal(saved, 409, "newer")
         assert rows(tmp_path) == before and lab.agents.names() == ()
         assert lab.client.delete("/api/agents/lab-newer000").status_code == 204  # not rewritten
+
+
+def test_a_store_a_newer_agent_lab_wrote_stops_the_start_and_is_left_as_it_was(
+    tmp_path: Path,
+) -> None:
+    seeded(tmp_path, ("lab-valid000", json.dumps(base())))
+    with contextlib.closing(sqlite3.connect(tmp_path / STORE_FILE, isolation_level=None)) as db:
+        db.execute("UPDATE meta SET value = '2' WHERE key = 'schema_version'")
+    before = hashlib.sha256((tmp_path / STORE_FILE).read_bytes()).hexdigest()
+    with pytest.raises(ConfigurationError) as refused, serving(tmp_path):
+        pass
+    assert "newer Agent Lab" in refused.value.message and "FIX" in refused.value.message
+    assert hashlib.sha256((tmp_path / STORE_FILE).read_bytes()).hexdigest() == before
