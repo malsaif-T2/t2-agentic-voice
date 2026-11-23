@@ -4770,7 +4770,11 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
      keyed by the text, the model and the voice.
   6. A chosen agent declares no actions in this version.
   7. `VoiceAgent.framing`: "support" (the default) renders byte for byte as before; "general"
-     opens with "You speak with the caller on a voice call." and keeps every other rule.
+     opens with "You speak with the caller on a voice call." and, by G19's registered rule
+     (it refused 3 of 24 answerable turns), its "cannot" line reads "Answer what you can from
+     your own words, a harmless question off your topic too. Say plainly that you cannot only
+     when the caller asks for something that needs a tool you do not have." (0 of 24 refused
+     on the replay, 12 of 12 needs-a-tool turns still "cannot"); every other rule is kept.
   8. `VoiceAgent.instructions_as_evidence` (off): on, an agent's text instructions join the
      output guard's rule B evidence, so a number its team wrote is said.
   9. `AccessCodeGuard(tokens_per_day=None)` mints with no daily cap and keeps no count.
@@ -4783,7 +4787,27 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
 - **Consequences:** an app serves several agents from one server, chosen per call, and the
   agent-led mode's agents (D-050) can plug in behind the same choice. Left as debt: the test
   console's setup panel names the runtime's own agent (TD-163); phrase files of edited or removed
-  agents are never trimmed (TD-164). Completed at Track L's merge.
+  agents are never trimmed (TD-164).
+- **As built** (completed at Track L's merge, f23c8ba8, from the track's notes):
+  `api/call_agents.py`'s `CallAgents` keeps one `HeldAgent` (agent, revision, register) a put,
+  `CHOSEN_NAME` `[a-z][a-z0-9-]{0,39}`, and refuses by setting (`T2V_SERVER__CALL_CHOICES`,
+  `T2V_SESSION__MODE`) or field (name, instructions, tools for an `Action`, languages,
+  register, agents for the 201st), never a value; `prepare` refuses by name, runtime and
+  voice and fails by its kind alone. `api/agent_phrases.py` holds the phrase sets
+  (`MOST_PREPARED` 24, `PREPARE_WAIT_S` 30.0) on the voice's own text-to-speech;
+  `choices_route.AGENT_PREPARING` is the 30 s wait's message, a set that cannot be made
+  refuses as `VOICE_UNAVAILABLE`; a call's built parts are kept per put (`MOST_BUILT` 64),
+  keyed by the put itself, so a name put again after a remove never gets an earlier put's
+  call. `voice/call_setup_of.py` runs the chosen agent with no action jobs and its language
+  from the join's tag. The register: `language_section` and `reply_line` give a held reply
+  its register's section and lines in either Arabic tag (Saudi-held too, the mirror), read
+  from `words.fixed_register` by `agent/turn_request.py`; `render_prompt(agent, language, *,
+  register=None)`. `speech_guard.instruction_evidence` seeds rule B's evidence, and
+  TextCall's own rule B check reads it too. A pure move split `api/choice_parts.py` from
+  `api/choice_calls.py`. Track L's replay (G19) also found a 12-hour time with its evening
+  word or PM said in the morning ("4:30 مساءً" at dawn, 6 of 72 replies), a bug of D-107's
+  rule fixed before the merge (`domain/text/day_marks.py`: the written mark decides the hour,
+  the part of the day said once, a voweled «م» or «ص» a word's first letter).
 
 ## D-142 · Agent Lab: an app to build and try any voice agent from a page (instructions, mock and MCP tools, the three menus), on the owner's rulings of 2026-11-23 · 2026-11-23 · Accepted (the owner's rulings and "Approve the plan", 2026-11-23, plan 012; a departure from SECURITY's invariants 1 and 6 for Agent Lab's tools alone, by ruling 4; written at the approval, completed by the lead at the merges of Tracks A and W)
 
@@ -4828,4 +4852,14 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   family, `Telnyx.Ultra.<id>`); `TelnyxTTS` speaks an Ultra voice over REST, streamed as PCM at
   24 kHz, and every Bayan voice on its socket as today. Nothing changes for an agent or a call that
   names no Ultra voice.
-- **Consequences:** Agent Lab offers Huda (`telnyx-huda`). Completed at the merge.
+- **Consequences:** Agent Lab offers Huda (`telnyx-huda`), its English in Bayan's Michael on the
+  socket, since an offer holds every language of the server's.
+- **As built** (completed at the merge, 63a7950b): `TtsVoice(model="Telnyx.Ultra", voice=<ID>)`;
+  `TelnyxTTS` sends an Ultra voice to `POST /v2/text-to-speech/speech` with `voice_settings`
+  `{response_format: pcm, sampling_rate: 24000}` and reads it with `PcmTake(rate=24_000)`, as
+  ElevenLabs' HTTP path does (trim, whole samples, the cut-short mark), its failures through
+  `http_failure`; the frame and voices list moved to `adapters/telnyx_tts_wire.py` (a pure
+  move). Nothing in `voice/` or `api/` changed: the output resamples per take as before. Live
+  through the adapter, 2026-11-23: Huda's first audio p50 0.30 s, 5 of 5 MSA takes heard back
+  exactly. Not built: the REST answer's rate-limit header on the first chunk, and whether
+  Telnyx's cache serves REST takes (unknown); `T2V_TTS__PROVIDER`'s text still names Bayan.

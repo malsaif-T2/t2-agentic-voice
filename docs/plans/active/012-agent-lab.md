@@ -2614,6 +2614,19 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   heard back exactly, 24 kHz played at its speed. An offer of Huda gives English in Bayan's Michael
   (the menu holds every language of the server's), so its note gives each language its own time.
   Merged after Track L, before Track A.
+- 2026-11-23: Track L merged (f23c8ba8), then D-143 (63a7950b), both with no conflict; D-141 and
+  D-143 completed from the builders' notes. Before L's merge the 12-hour bug was fixed with
+  failing tests first (1e4be17a, `domain/text/day_marks.py`: the written mark decides the hour
+  and the part of the day is said once), two skeptics then reading it over model-like inputs
+  found 78 more wrong readings, fixed (f14af69c: bare-alef spellings, «بعد الظهر», «المغرب»,
+  "tonight", "12:00 noon", ranges such as "4:00 to 6:00 PM", "P.M." no longer cut by the
+  clause splitter); the lead's spot check found the fix itself taking a voweled «م» for the PM
+  mark («10:00 مُباشرةً» said «العاشرة مساءًُباشرةً»), fixed the same way (ec00b9ae). Kept as
+  they are: "7:45 A.M. tomorrow" still ends a clause after "A.M."; a range's first time
+  says its own part of the day. A guard retry was checked and never says a clause again on a
+  live call (the replay's repeat came from its offline stand-in model). Track L's last gate
+  (with the fixes): 11,170 passed, 98.83%. Next: the gate on L and D-143 together, then Track
+  A's merge with Salwa, Huda and the voices' notes.
 
 ## Decision log
 
