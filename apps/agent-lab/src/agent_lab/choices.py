@@ -9,10 +9,11 @@ fourth choice of the library's (D-141).
   the talker's function tools with no other effort). OpenAI's are listed although their credit
   was spent on 2026-11-22, by the owner's answer of 2026-11-23 ("Flight's, OpenAI listed").
 - **Voice**: the flight line's Orpheus, ElevenLabs v4 Turbo and v4 and Telnyx's Bayan, and beside
-  them the friend's documented speakers, so an agent can sound like its persona: Orpheus in a
-  woman's voice, Bayan's Reem, and Bayan's Modern Standard Arabic Amir, the natural voice of an
-  agent held to MSA. Each is measured for its first audio and its words heard back, and picked by
-  the owner's ear, before a try lists it (plan 012's G20).
+  them the friend's documented speakers, ported from their `src/voice_agent/providers/voices.py`,
+  so an agent can sound like its persona: Orpheus in a woman's voice, Bayan's Reem, and Bayan's
+  Modern Standard Arabic Amir, the natural voice of an agent held to MSA. Each is measured for its
+  first audio and its words heard back, and picked by the owner's ear, before a try lists it
+  (plan 012's G20).
 
 The library's menu lists only the offers whose provider's key the server holds, and each group's
 default is the offer the settings run on: on Agent Lab's profile `DEFAULT`, the flight line's
