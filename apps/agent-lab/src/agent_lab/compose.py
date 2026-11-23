@@ -4,16 +4,21 @@ saved agent is rebuilt at start whatever its tools' servers are doing.
 - **Named** by its id, an agent name and an offer id at once (`lab-` and 8 lowercase letters and
   digits), its `version` `r<revision>`, stamped on its traces.
 - **Opened as a general agent** (`framing` "general", D-141), not as a support call; its own
-  text instructions are evidence for the output guard's rule on numbers
-  (`instructions_as_evidence`), since the user wrote them; a short overlap is judged by a model
-  (`ask_on_uncertain_overlaps`, D-069); "Today is" in Riyadh (`TIME_ZONE`, +03:00).
+  instructions asked to be evidence for the output guard's rule on numbers
+  (`instructions_as_evidence`), since the user wrote them, which the library reads from a text
+  and never from instructions written for the day (agent/speech_guard.py), so with the calendar
+  a number the user wrote is not evidence; a short overlap is judged by a model
+  (`ask_on_uncertain_overlaps`, D-069); "Today is" in Riyadh (`TIME_ZONE`, +03:00), the day its
+  instructions' calendar is written for.
 - **Each language** from its preset, with its greeting and Agent Lab's own progress line
   (mock_tools.py's `WORKING`), three wordings said in turn (`WORKING_WORDINGS`, the owner's "Use
   the drafts" of 2026-11-23).
-- **Its instructions** as the user wrote them, then, for a Saudi Arabic reply, the flight app's
-  Najdi line (`NAJDI`, copied from its alpha's instructions, TD-167), then one line of Agent Lab's
-  (`tools_line`): the tools it has, by name, and that it has no others, since a model told of a
-  tool it lacks writes a call the provider refuses.
+- **Its instructions** written for the day (the library's `Dated` kind, D-135; dated.py): the
+  calendar of the prompt's day in the reply's language, written once a day and kept, so a request
+  pays a lookup; then the instructions as the user wrote them, then, for a Saudi Arabic reply,
+  the flight app's Najdi line (`NAJDI`, copied from its alpha's instructions, TD-167), then one
+  line of Agent Lab's (`tools_line`): the tools it has, by name, and that it has no others, since
+  a model told of a tool it lacks writes a call the provider refuses.
 - **Its tools**: each mock tool made a library `Tool` (mock_tools.py).
 
 `register_of` gives the Arabic its calls are held in, whatever the caller speaks (the owner's
@@ -32,6 +37,7 @@ from typing import Final, Literal
 from pydantic import ValidationError
 from t2_agentic_voice import ConfigurationError, Language, Tool, VoiceAgent
 
+from agent_lab.dated import dated
 from agent_lab.definition import Definition, Tag
 from agent_lab.mock_tools import WORKING, Sleep, mock_tool
 
@@ -112,7 +118,7 @@ def compose(
             name=agent_id,
             version=f"r{revision}",
             languages=[_language(definition, tag) for tag in definition.languages],
-            instructions={tag: _told(definition, tag, line) for tag in definition.languages},
+            instructions=dated({tag: _told(definition, tag, line) for tag in definition.languages}),
             tools=tools,
             ask_on_uncertain_overlaps=True,
             time_zone=TIME_ZONE,
