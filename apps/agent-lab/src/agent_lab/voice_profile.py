@@ -18,8 +18,10 @@ Arabic register alone is set per agent, when it is put (compose.py's `register_o
 - **The output guard** (`GUARD_ON`, `GUARD_SET`): junk clauses, leaked reasoning and calls after a
   question stop dropped (D-111, D-131); a number the model made up or a claim before its tool's
   result asked again, twice a turn, before the error notice (D-136, D-124); `guard.min_id_digits`
-  left at the library's 3, and `guard.day_month_apart` left off (an unknown agent's IDs may look
-  like "12-10", D-134).
+  raised from the library's 3 to 5, so a year, a price or a temperature the model knows is said
+  while a longer number it made up (a phone number, a booking code) still needs evidence (the
+  owner's answer to plan 012's open question 6, 2026-11-23); `guard.day_month_apart` left off
+  (an unknown agent's IDs may look like "12-10", D-134).
 - **The model** (`LLM_SET`): a malformed tool call the provider refused sent once more (D-132);
   4 requests a turn, so a read can be followed by another within the turn.
 - **A yes said over the end of a question** answered as the caller's turn (D-116), with the
@@ -78,7 +80,7 @@ GUARD_ON: Final = (
     "retry_claims",
     "retry_ids",
 )
-GUARD_SET: Final[Mapping[str, object]] = {"retries_per_turn": 2}
+GUARD_SET: Final[Mapping[str, object]] = {"retries_per_turn": 2, "min_id_digits": 5}
 LLM_SET: Final[Mapping[str, object]] = {
     "max_requests_per_turn": 4,
     "retry_rejected": True,

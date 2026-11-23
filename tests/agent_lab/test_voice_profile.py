@@ -39,7 +39,8 @@ def test_each_setting_of_the_profile_is_set() -> None:
     guard = lab.guard
     assert guard.plain_speech and guard.drop_stage_notes and guard.question_stop_drops_calls
     assert guard.retry_ids and guard.retry_claims and guard.retries_per_turn == 2
-    assert guard.min_id_digits == VoiceSettings(env="test").guard.min_id_digits == 3
+    # Raised from the library's 3 (the owner's answer to open question 6, 2026-11-23).
+    assert guard.min_id_digits == 5 > VoiceSettings(env="test").guard.min_id_digits
     assert lab.llm.retry_rejected and lab.llm.max_requests_per_turn == 4
     assert lab.interruptions.answer_yes_over_question
     assert lab.words.send == VoiceSettings(env="test").words.send  # the library's, no send words
@@ -76,7 +77,9 @@ def test_the_values_are_the_flight_apps_own() -> None:
     for group in ("warmup", "session"):
         assert getattr(lab, group) == getattr(flight, group)
     assert lab.turns == flight.turns
-    assert lab.guard == flight.guard.model_copy(update={"day_month_apart": False})
+    assert lab.guard == flight.guard.model_copy(
+        update={"day_month_apart": False, "min_id_digits": 5}
+    )
     assert lab.llm == flight.llm
     assert (lab.words.saudi_first, lab.words.dialect) == (
         flight.words.saudi_first,
