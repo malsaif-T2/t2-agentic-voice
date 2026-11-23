@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "title": "Order desk",
+  "languages": [
+    "ar-SA",
+    "en"
+  ],
+  "greetings": {
+    "ar-SA": "هلا، معك خدمة الطلبات. عندك رقم الطلب؟",
+    "en": "Hi, this is the order desk. Do you have your order number?"
+  },
+  "instructions": "You help callers check on an order. Ask for the order number, then use check_order and tell them the status in one sentence.",
+  "tools": [
+    {
+      "kind": "mock",
+      "name": "check_order",
+      "description": "Look up where an order is and when it arrives, by its order number.",
+      "parameters": [
+        {
+          "name": "order_id",
+          "type": "string",
+          "required": true,
+          "description": "The order number the caller gives."
+        }
+      ],
+      "reply": "Order {order_id} left our warehouse yesterday and arrives tomorrow before 6 pm.",
+      "delay_s": 0
+    }
+  ]
+}

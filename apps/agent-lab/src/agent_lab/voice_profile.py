@@ -1,0 +1,164 @@
+"""The library's settings as Agent Lab runs every agent (`for_the_lab`, D-142): the voice profile
+the flight line proved, copied with each value's reason (the app imports no other app; the
+copies are TD-167's), each set only where the environment does not set it, as the flight app's
+`for_the_app` does. Settings are one per server, so every saved agent shares this profile; its
+Arabic register alone is set per agent, when it is put (compose.py's `register_of`).
+
+- **Its folder** under `<storage.var_dir>/agent-lab` (`APP_FOLDER`), whatever else is set: the
+  runtime's lock allows one process a folder, and the flight line may run beside it on one
+  `.env`.
+- **How soon a call answers** (`TURNED_ON`): the warm-up at start, at each join and after a
+  cancel (D-119); Smart Turn on two threads, about 40 ms a pause against 60 ms on one (D-119);
+  the held transcript started at the detector's stop, a turn said over a reply too, about 225 ms
+  off every turn (D-120); 0.1 s after a progress line's speech before the answer (D-118).
+- **Each reply in the caller's language** (D-139): the language line at the end of every request
+  (`llm.reply_line_always`), a short turn kept in the language of the caller's last plain turn
+  (`words.hold_reply_language`), and an Arabic clause of an English reply said in the Arabic
+  voice (`tts.voice_by_script`).
+- **The output guard** (`GUARD_ON`, `GUARD_SET`): junk clauses, leaked reasoning and calls after a
+  question stop dropped (D-111, D-131); a number the model made up or a claim before its tool's
+  result asked again, twice a turn, before the error notice (D-136, D-124); `guard.min_id_digits`
+  left at the library's 3, and `guard.day_month_apart` left off (an unknown agent's IDs may look
+  like "12-10", D-134).
+- **The model** (`LLM_SET`): a malformed tool call the provider refused sent once more (D-132);
+  4 requests a turn, so a read can be followed by another within the turn.
+- **A yes said over the end of a question** answered as the caller's turn (D-116), with the
+  library's yes words and no send words (`interruptions.answer_yes_over_question`).
+- **A Saudi caller** read as Saudi first, the flight app's nine forms added (`words.saudi_first`,
+  `words.dialect`, D-123); `words.fixed_register` is left unset, since each agent's own register is
+  held per call.
+- **The voice** (`TTS_PROVIDER`): Groq's Orpheus, by the owner's ruling of 2026-11-18 for the
+  flight line, every other voice a menu pick; numbers, times and amounts said in the caller's
+  register (`tts.spoken_numbers` `by_register`, D-107).
+- **The menus** (`server.call_choices`, choices.py, D-140) on, and under `env` dev alone the test
+  console (`server.dev_page`), which the library refuses off dev.
+
+Left as the library has them: the two-step interruptions, the 600 ms hold and the 3 s fallback
+end of turn, `vary_first_line`, the phrase and clause caches, gpt-oss-120b at medium; and off:
+streaming speech-to-text and replies, the yes over a read-back, recording audio, the actions a
+day (Agent Lab's agents declare none).
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Final
+
+from pydantic import BaseModel
+from t2_agentic_voice import StorageSettings, TtsSettings, VoiceSettings
+
+__all__ = [
+    "APP_FOLDER",
+    "DIALECT",
+    "GUARD_ON",
+    "GUARD_SET",
+    "INTERRUPTIONS_SET",
+    "LLM_SET",
+    "SPOKEN_NUMBERS",
+    "TTS_PROVIDER",
+    "TURNED_ON",
+    "VOICE_BY_SCRIPT",
+    "WORDS_SET",
+    "for_the_lab",
+]
+
+# The app's own folder under the library's `storage.var_dir`.
+APP_FOLDER: Final = "agent-lab"
+# Each group's settings turned on for how soon a call answers, by name (the module's docstring).
+TURNED_ON: Final[Mapping[str, Mapping[str, object]]] = {
+    "warmup": {"at_start": True, "at_join": True, "after_cancel": True},
+    "turns": {"smart_turn_threads": 2, "early_at_stop": True},
+    "session": {"progress_beat_ms": 100, "early_over_reply": True},
+}
+# The guard's settings turned on, and its other values set.
+GUARD_ON: Final = (
+    "question_stop_drops_calls",
+    "drop_stage_notes",
+    "plain_speech",
+    "retry_claims",
+    "retry_ids",
+)
+GUARD_SET: Final[Mapping[str, object]] = {"retries_per_turn": 2}
+LLM_SET: Final[Mapping[str, object]] = {
+    "max_requests_per_turn": 4,
+    "retry_rejected": True,
+    "reply_line_always": True,
+}
+INTERRUPTIONS_SET: Final[Mapping[str, object]] = {"answer_yes_over_question": True}
+# The Saudi forms the flight app adds to the library's list, each a word or a phrase heard as its
+# words in a row.
+DIALECT: Final = (
+    "ودي",  # wuddi, I would like
+    "الجاي",  # al-jay, next («الأسبوع الجاي», next week)
+    "بكرة",  # bukra, tomorrow
+    "نبي",  # nabi, we want
+    "تبغى",  # tabgha, you want
+    "حقت",  # haggat, of (belonging to)
+    "خلها",  # khallha, leave it, make it
+    "طويل العمر",  # taweel al-omr, sir (long of life)
+    "شوف",  # shoof, look, see
+)
+WORDS_SET: Final[Mapping[str, object]] = {
+    "saudi_first": True,
+    "dialect": DIALECT,
+    "hold_reply_language": True,
+}
+TTS_PROVIDER: Final = "groq"
+SPOKEN_NUMBERS: Final = "by_register"
+VOICE_BY_SCRIPT: Final = True
+
+
+def for_the_lab(voice: VoiceSettings) -> VoiceSettings:
+    """`voice` as Agent Lab runs every agent (the module's docstring): its folder nested, and
+    each setting of the profile the environment does not set; every other setting as it was."""
+    storage = StorageSettings.model_validate(
+        voice.storage.model_dump() | {"var_dir": voice.storage.var_dir / APP_FOLDER}
+    )
+    update: dict[str, object] = {"storage": storage}
+    wanted: dict[str, Mapping[str, object]] = {
+        **TURNED_ON,
+        "guard": {**dict.fromkeys(GUARD_ON, True), **GUARD_SET},
+        "llm": LLM_SET,
+        "interruptions": INTERRUPTIONS_SET,
+        "words": WORDS_SET,
+        "server": _server(voice),
+    }
+    for name, values in wanted.items():
+        group = _unset(getattr(voice, name), values)
+        if group is not None:
+            update[name] = group
+    update["tts"] = _tts(voice.tts)
+    return voice.model_copy(update=update)
+
+
+def _server(voice: VoiceSettings) -> Mapping[str, object]:
+    """The server's settings of the profile: the menus, and the test console under dev alone."""
+    return {"call_choices": True} | ({"dev_page": True} if voice.env == "dev" else {})
+
+
+def _unset[G: BaseModel](group: G, values: Mapping[str, object]) -> G | None:
+    """`group` with each of `values` the environment did not set, None when it set them all."""
+    unset = {key: value for key, value in values.items() if key not in group.model_fields_set}
+    if not unset:
+        return None
+    return type(group).model_validate(group.model_dump() | unset)
+
+
+def _tts(tts: TtsSettings) -> TtsSettings:
+    """`tts` as the profile speaks: Orpheus, numbers by register and the voice by script, each
+    unless set; a provider set by the environment keeps its own voices, and a voice map set keeps
+    itself (as the flight app's `app_tts`)."""
+    wanted = {
+        "spoken_numbers": SPOKEN_NUMBERS,
+        "voice_by_script": VOICE_BY_SCRIPT,
+        "provider": TTS_PROVIDER,
+    }
+    update = {key: value for key, value in wanted.items() if key not in tts.model_fields_set}
+    if not update:
+        return tts
+    data = tts.model_dump() | update
+    # The settings fill an unset voice map with the provider's own, so a map that is the old
+    # provider's default gives way to the new one's, never its voices kept.
+    if "provider" in update and tts.languages == TtsSettings(provider=tts.provider).languages:
+        del data["languages"]
+    return TtsSettings.model_validate(data)

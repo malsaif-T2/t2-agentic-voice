@@ -1,0 +1,136 @@
+"""The library's `VoiceAgent` built from a saved agent's definition (D-142), with no IO, so every
+saved agent is rebuilt at start whatever its tools' servers are doing.
+
+- **Named** by its id, an agent name and an offer id at once (`lab-` and 8 lowercase letters and
+  digits), its `version` `r<revision>`, stamped on its traces.
+- **Opened as a general agent** (`framing` "general", D-141), not as a support call; its own
+  text instructions are evidence for the output guard's rule on numbers
+  (`instructions_as_evidence`), since the user wrote them; a short overlap is judged by a model
+  (`ask_on_uncertain_overlaps`, D-069); "Today is" in Riyadh (`TIME_ZONE`, +03:00).
+- **Each language** from its preset, with its greeting and Agent Lab's own progress line
+  (mock_tools.py's `WORKING`), three wordings said in turn (`WORKING_WORDINGS`, the owner's "Use
+  the drafts" of 2026-11-23).
+- **Its instructions** as the user wrote them, then, for a Saudi Arabic reply, the flight app's
+  Najdi line (`NAJDI`, copied from its alpha's instructions, TD-167), then one line of Agent Lab's
+  (`tools_line`): the tools it has, by name, and that it has no others, since a model told of a
+  tool it lacks writes a call the provider refuses.
+- **Its tools**: each mock tool made a library `Tool` (mock_tools.py).
+
+`register_of` gives the Arabic its calls are held in, whatever the caller speaks (the owner's
+answer of 2026-11-23: one Arabic an agent): Saudi Najdi for `ar-SA`, MSA for `ar`. A definition
+the library still refuses is a `ComposeError` naming the tool at fault (`tools[i]`) or the whole
+definition (""), never a value.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable, Mapping, Sequence
+from datetime import timedelta
+from typing import Final, Literal
+
+from pydantic import ValidationError
+from t2_agentic_voice import ConfigurationError, Language, Tool, VoiceAgent
+
+from agent_lab.definition import Definition, Tag
+from agent_lab.mock_tools import WORKING, Sleep, mock_tool
+
+__all__ = [
+    "NAJDI",
+    "TIME_ZONE",
+    "WORKING_WORDINGS",
+    "ComposeError",
+    "Register",
+    "compose",
+    "register_of",
+    "tools_line",
+]
+
+# The Arabic register a call is held in.
+Register = Literal["saudi", "msa"]
+REGISTERS: Final[Mapping[Tag, Register]] = {"ar-SA": "saudi", "ar": "msa"}
+TIME_ZONE: Final = timedelta(hours=3)
+# The progress line's wordings in each language, said in turn: lahza min fadlak, khallni ashoof,
+# thawani bas; lahza min fadlak, da'ni atahaqqaq, thawanin faqat.
+WORKING_WORDINGS: Final[Mapping[Tag, tuple[str, ...]]] = {
+    "ar-SA": ("لحظة من فضلك.", "خلني أشوف.", "ثواني بس."),
+    "ar": ("لحظة من فضلك.", "دعني أتحقق.", "ثوانٍ فقط."),
+    "en": ("One moment.", "Let me check.", "Just a second."),
+}
+NAJDI: Final = (
+    "In Saudi Arabic, talk as a friendly person from Riyadh does on the phone: Najdi, in the "
+    "everyday words and natural phrasing a Najdi speaker uses, never formal Arabic, and never "
+    "English carried word for word into Arabic or spelled in Arabic letters."
+)
+_PRESETS: Final[Mapping[Tag, Callable[..., Language]]] = {
+    "ar-SA": Language.saudi_arabic,
+    "ar": Language.arabic,
+    "en": Language.english,
+}
+_NOT_BUILT: Final = "The library cannot build an agent from this: change it and check again."
+
+
+class ComposeError(Exception):
+    """A definition the library refuses: the `field` at fault (`tools[i]`, or "" for the whole
+    definition), and our words for it (`message`), which never hold a value."""
+
+    def __init__(self, field: str) -> None:
+        super().__init__(_NOT_BUILT)
+        self.field, self.message = field, _NOT_BUILT
+
+
+def register_of(definition: Definition) -> Register | None:
+    """The Arabic register `definition`'s calls are held in; None for an agent with no Arabic."""
+    found = [REGISTERS[tag] for tag in definition.languages if tag in REGISTERS]
+    return found[0] if found else None
+
+
+def tools_line(names: Sequence[str]) -> str:
+    """The line that tells the model its tools by name, and that it has no others."""
+    if not names:
+        return "You have no tools."
+    if len(names) == 1:
+        return f"Your one tool is {names[0]}; you have no others."
+    return f"Your tools are {', '.join(names[:-1])} and {names[-1]}; you have no others."
+
+
+def compose(
+    definition: Definition, *, agent_id: str, revision: int, sleep: Sleep = asyncio.sleep
+) -> VoiceAgent:
+    """The agent `definition` declares, saved as `agent_id` at `revision` (the module's
+    docstring), its mock tools' delays waited by `sleep`; a ComposeError naming the field the
+    library refuses."""
+    tools: list[Tool] = []
+    for index, mock in enumerate(definition.tools):
+        try:
+            tools.append(mock_tool(mock, sleep=sleep))
+        except (ConfigurationError, ValidationError):
+            raise ComposeError(f"tools[{index}]") from None
+    line = tools_line([tool.name for tool in tools])
+    try:
+        return VoiceAgent(
+            name=agent_id,
+            version=f"r{revision}",
+            languages=[_language(definition, tag) for tag in definition.languages],
+            instructions={tag: _told(definition, tag, line) for tag in definition.languages},
+            tools=tools,
+            ask_on_uncertain_overlaps=True,
+            time_zone=TIME_ZONE,
+            framing="general",
+            instructions_as_evidence=True,
+        )
+    except (ConfigurationError, ValidationError):
+        raise ComposeError("") from None
+
+
+def _language(definition: Definition, tag: Tag) -> Language:
+    """`tag`'s preset, with the agent's greeting and the progress line's wordings."""
+    progress = {WORKING: WORKING_WORDINGS[tag]}
+    return _PRESETS[tag](greeting=definition.greetings[tag], progress=progress)
+
+
+def _told(definition: Definition, tag: Tag, line: str) -> str:
+    """The instructions of a reply in `tag`: the user's, the Najdi line for Saudi Arabic, then
+    the tools line."""
+    najdi = [NAJDI] if tag == "ar-SA" else []
+    return "\n\n".join([definition.instructions.rstrip(), *najdi, line])

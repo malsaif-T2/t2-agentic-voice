@@ -1,9 +1,140 @@
 <!doctype html>
-<html lang="en">
+<!-- Agent Lab's page (D-142), served by its server (agent_lab/server.py) with the library's page
+     headers: no inline script or style, every URL relative, so it serves under a sub-path too.
+     In English (the owner's answer of 2026-11-23). Three parts on one page: the saved agents
+     (agents.js), the builder of the agent in hand (builder.js, its mock tools tools.js), and the
+     call (call.js, its menus choices.js, its captions captions.js), wired by app.js; every text
+     the scripts set is texts.js' or the server's, set with textContent. From 1280 px the three
+     sit side by side, long instructions beside the call; from 980 px the list becomes a select
+     row above the builder and the call; under 980 px one column, the call before the builder
+     (app.css). The empty icon spares the browser a request for one. -->
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent Lab</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
 </head>
-<body></body>
+<body>
+<header class="bar">
+  <h1>Agent Lab</h1>
+  <p class="muted">Build a voice agent, then talk to it.</p>
+</header>
+
+<main class="lab">
+  <section id="agents" class="part agents" aria-labelledby="agents-title">
+    <h2 id="agents-title">Agents</h2>
+    <p class="actions">
+      <button type="button" id="new" aria-expanded="false" aria-controls="new-menu">New</button>
+      <button type="button" id="import">Import</button>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+    </p>
+    <div id="new-menu" class="menu" hidden>
+      <p><button type="button" id="new-blank">Blank agent</button></p>
+      <h3>From an example</h3>
+      <ul id="examples" class="picks"></ul>
+      <h3>A copy of a saved agent</h3>
+      <ul id="copies" class="picks"></ul>
+    </div>
+    <p class="field agent-picker"><label for="agent-pick">Agent</label> <select id="agent-pick"></select></p>
+    <ul id="agent-list" class="agent-list"></ul>
+    <p id="agents-note" class="note" role="status"></p>
+    <p id="agent-actions" class="actions" hidden>
+      <button type="button" id="export">Export</button>
+      <button type="button" id="duplicate">Duplicate</button>
+      <button type="button" id="delete" class="danger">Delete</button>
+    </p>
+    <div id="delete-ask" class="ask" role="alertdialog" aria-labelledby="delete-question" hidden>
+      <p id="delete-question" dir="auto"></p>
+      <p class="muted">Export it first to keep a copy.</p>
+      <p class="actions">
+        <button type="button" id="delete-yes" class="danger">Delete it</button>
+        <button type="button" id="delete-no">Keep it</button>
+      </p>
+    </div>
+    <p class="muted">Anyone who opens Agent Lab may change or delete any agent.</p>
+  </section>
+
+  <section id="builder" class="part builder" aria-labelledby="builder-title">
+    <h2 id="builder-title">Builder</h2>
+    <p id="builder-empty" class="note">Press New to make an agent, or pick one from the list.</p>
+    <div id="form" class="form" hidden>
+      <p class="field"><label for="title">Title</label>
+        <input type="text" id="title" dir="auto" autocomplete="off" aria-describedby="title-limit title-problem">
+        <small id="title-limit"></small> <small id="title-problem" class="fault" hidden></small></p>
+      <fieldset id="languages" class="field">
+        <legend>Languages</legend>
+        <p class="row"><label for="arabic">Arabic</label> <select id="arabic">
+          <option value="">None</option>
+          <option value="ar-SA">Saudi Arabic (Najdi)</option>
+          <option value="ar">Formal Arabic (MSA)</option>
+        </select>
+        <label class="box"><input type="checkbox" id="english"> English</label></p>
+        <small>Pick one language for an agent that always answers in it. Its Arabic is held for the whole call, whatever the caller speaks.</small>
+        <small id="languages-problem" class="fault" hidden></small>
+      </fieldset>
+      <fieldset class="field">
+        <legend>Greetings</legend>
+        <div id="greetings" class="greetings"></div>
+        <small id="greetings-problem" class="fault" hidden></small>
+      </fieldset>
+      <p class="field"><label for="instructions">Instructions</label>
+        <textarea id="instructions" dir="auto" rows="10" aria-describedby="instructions-count instructions-problem"></textarea>
+        <small id="instructions-count"></small>
+        <small>The agent only speaks: there is no screen to point at, so write what it should say. Every request pays for these words.</small>
+        <small id="instructions-problem" class="fault" hidden></small></p>
+      <details id="told" class="told">
+        <summary>What the model is told</summary>
+        <p class="field" id="told-language-field"><label for="told-language">In</label> <select id="told-language"></select></p>
+        <pre id="told-text" class="preview" dir="auto"></pre>
+        <small>The system prompt as the model is given it, but for the line each request opens with, which changes every time.</small>
+        <small id="told-tools"></small>
+      </details>
+      <p class="field"><label for="voice">Default voice</label> <select id="voice" aria-describedby="voice-note voice-problem"></select>
+        <small id="voice-note">The voice a call starts on: each call may pick another.</small>
+        <small id="voice-problem" class="fault" hidden></small></p>
+      <section class="tools" aria-labelledby="tools-title">
+        <h3 id="tools-title">Tools</h3>
+        <p id="tools-count" class="note"></p>
+        <ul id="tools-hints" class="hints"></ul>
+        <small id="tools-problem" class="fault" hidden></small>
+        <ol id="tools" class="tool-list"></ol>
+        <p><button type="button" id="add-tool">Add a mock tool</button></p>
+      </section>
+      <p id="draft-problems" class="fault" role="alert" hidden></p>
+      <p class="actions"><button type="button" id="save" class="primary" disabled>Save</button></p>
+      <p id="save-note" class="note" role="status"></p>
+    </div>
+  </section>
+
+  <section id="call" class="part call" aria-labelledby="call-title">
+    <h2 id="call-title">Call</h2>
+    <p id="call-agent" class="note" dir="auto"></p>
+    <div id="choices" class="choices" hidden>
+      <p id="choice-stt-field" class="field"><label for="choice-stt">Hear (speech-to-text)</label> <select id="choice-stt"></select></p>
+      <p id="choice-model-field" class="field"><label for="choice-model">Think (model)</label> <select id="choice-model"></select></p>
+      <p id="choice-voice-field" class="field"><label for="choice-voice">Speak (voice)</label> <select id="choice-voice"></select></p>
+    </div>
+    <p id="voice-gone" class="note" hidden></p>
+    <p id="call-language-field" class="field"><label for="call-language">Start in</label> <select id="call-language"></select></p>
+    <ul class="lights">
+      <li id="light-builder"></li>
+      <li id="light-voice"></li>
+    </ul>
+    <p id="call-why" class="note" role="status"></p>
+    <p class="actions">
+      <button type="button" id="call-button" class="primary" disabled>Call</button>
+      <button type="button" id="hangup" class="danger" hidden>Hang up</button>
+      <button type="button" id="mute" aria-pressed="false" hidden>Mute</button>
+    </p>
+    <p id="call-locked" class="note" hidden>Hang up to change the agent.</p>
+    <p id="call-state" class="state" role="status"></p>
+    <p id="call-message" class="fault" role="alert"></p>
+    <ol id="captions" class="log" aria-live="polite" aria-label="What was heard and said"></ol>
+    <p id="console-line" class="muted" hidden><a id="console" href="voice/dev/console" target="_blank" rel="noopener">Watch the call on the test console</a></p>
+  </section>
+</main>
+</body>
 </html>

@@ -1,0 +1,297 @@
+// The builder of the agent in hand (for app.js), its draft checked as it is typed, ported from
+// the friend's builder (web/src/features/builder/BuilderPage.tsx and SetupPanel.tsx): its title,
+// its languages (one Arabic, Saudi Najdi or formal, or none, and English if ticked), a greeting
+// for each language ticked, prefilled (`GET api/defaults`), its instructions with their count,
+// "What the model is told" (the check route's `told`), its default voice and its mock tools
+// (tools.js). Each field shows its limit. The draft is checked (`POST api/agents/check`, nothing
+// saved) on each change and 250 ms after typing stops, the latest answer winning (an
+// AbortController and a sequence number); each problem shows at its field, the rest of them
+// above Save; hints show beside their tool and never block. Save is off while the draft has
+// problems, while it is unchanged, while it saves (app.js's `save`) and during a call. Every
+// text is set as text.
+
+import { canonical, el, place, request, said, same } from "./form.js";
+import { LANGUAGES, WORDS, fill } from "./texts.js";
+import { blankTool, toolEditors } from "./tools.js";
+
+const CHECK_AFTER_MS = 250;
+// The controls the markup holds, turned off one by one during a call.
+const CONTROLS = ["title", "arabic", "english", "instructions", "told-language", "voice", "add-tool"];
+
+export class Builder {
+  draft = null; // the definition being edited, or null
+  saved = null; // the saved agent it edits ({id, revision, state, definition}), or null
+  checked = null; // the check route's answer for the draft
+  defaults = null; // GET api/defaults
+  #fields = new Map(); // every field the problems show at, by path
+  #own = new Map(); // the markup's fields
+  #hints = new Map();
+  #controls = [];
+  #seq = 0;
+  #controller = null;
+  #timer = null;
+  #spare = {};
+  #saving = false;
+  #locked = false;
+
+  // `$` finds an element by id; `choices` is the call's menus (choices.js), for the voices;
+  // `hooks.changed()` redraws what reads the builder, `hooks.save()` saves the draft (app.js).
+  constructor($, choices, hooks) {
+    Object.assign(this, { $, choices, hooks });
+    for (const [path, id] of [["title", "title"], ["languages", "arabic"], ["greetings", null],
+      ["instructions", "instructions"], ["voice", "voice"], ["tools", null]]) {
+      this.#own.set(path, { control: id && $(id), note: $(`${path}-problem`) });
+    }
+    this.#watch($("title"), () => (this.draft.title = $("title").value));
+    this.#watch($("instructions"), () => (this.draft.instructions = $("instructions").value));
+    this.#watch($("voice"), () => (this.draft.voice = $("voice").value || null));
+    for (const id of ["arabic", "english"]) $(id).addEventListener("change", () => this.#languages());
+    $("told-language").addEventListener("change", () => this.#told(this.checked?.told ?? null));
+    $("add-tool").addEventListener("click", () => {
+      this.draft.tools.push(blankTool());
+      this.#restructure();
+    });
+    $("save").addEventListener("click", () => hooks.save());
+  }
+
+  // `definition` in the builder: a saved agent's (`saved`: its id, revision and state) or an
+  // unsaved draft's (none), `note` said under Save.
+  load(definition, saved = null, note = "") {
+    this.draft = canonical(definition);
+    this.saved = saved && { ...saved, definition: structuredClone(this.draft) };
+    this.checked = null;
+    this.#spare = {};
+    this.$("builder-empty").hidden = true;
+    this.$("form").hidden = false;
+    this.$("save-note").textContent = note;
+    this.#render();
+    this.check();
+  }
+
+  // A saved agent this page cannot edit (`detail`: one saved by a newer Agent Lab, or whose row
+  // does not read), or none (`detail` null).
+  unavailable(detail) {
+    this.draft = null;
+    this.checked = null;
+    this.saved = detail && { id: detail.id, revision: detail.revision, state: detail.state, definition: null };
+    const fields = (detail?.problems ?? []).map((p) => p.path || WORDS.wholeAgent).join(", ");
+    this.$("builder-empty").textContent = detail === null ? WORDS.builderEmpty
+      : detail.state === "newer" ? WORDS.builderNewer : fill(WORDS.builderNeedsFix, { fields });
+    this.$("builder-empty").hidden = false;
+    this.$("form").hidden = true;
+    this.hooks.changed();
+  }
+
+  // Whether the draft differs from the agent it edits (always, for an unsaved one).
+  dirty() {
+    return this.draft !== null && (this.saved === null || !same(this.draft, this.saved.definition));
+  }
+
+  // none, unavailable (saved, but not callable as it stands), problems, unsaved or saved.
+  state() {
+    if (this.draft === null) return this.saved ? "unavailable" : "none";
+    if (this.checked && !this.checked.ok) return "problems";
+    if (this.dirty()) return "unsaved";
+    return this.saved?.state === "saved" ? "saved" : "unavailable";
+  }
+
+  // Every control usable (`on`) or turned off, as during a call.
+  able(on) {
+    this.#locked = !on;
+    for (const control of [...CONTROLS.map(this.$), ...this.#controls]) {
+      control.disabled = !on || control.dataset.off === "true"; // a button off at its most stays off
+    }
+    this.#buttons();
+  }
+
+  // The voice select, from the menu's voices (call after the menu loads).
+  voices() {
+    if (this.draft === null) return;
+    const offered = this.choices.voices();
+    const ids = this.draft.voice && !offered.includes(this.draft.voice) ? [...offered, this.draft.voice] : offered;
+    this.$("voice").replaceChildren(el("option", { value: "", text: WORDS.voiceNone }), ...ids.map((id) =>
+      el("option", { value: id, text: offered.includes(id) ? this.choices.name(id) : fill(WORDS.voiceNotHere, { voice: this.choices.name(id) }) })));
+    this.$("voice").value = this.draft.voice ?? "";
+  }
+
+  // The draft checked now, the latest answer winning.
+  async check() {
+    clearTimeout(this.#timer);
+    if (this.draft === null) return;
+    this.#controller?.abort();
+    const controller = new AbortController();
+    this.#controller = controller;
+    const seq = ++this.#seq;
+    this.hooks.changed();
+    try {
+      const answer = await request("api/agents/check", { method: "POST", body: this.draft, signal: controller.signal });
+      if (seq === this.#seq) this.#show(answer);
+    } catch (error) {
+      if (seq !== this.#seq || error?.name === "AbortError") return;
+      this.$("draft-problems").textContent = fill(WORDS.notChecked, { why: said(error) });
+      this.$("draft-problems").hidden = false;
+    }
+  }
+
+  // Whether a save of the draft runs (app.js's `save`): Save is off meanwhile.
+  get saving() {
+    return this.#saving;
+  }
+
+  set saving(on) {
+    this.#saving = on;
+    this.#buttons();
+    this.hooks.changed();
+  }
+
+  // `text` said under Save.
+  note(text) {
+    this.$("save-note").textContent = text;
+  }
+
+  // A save's refusal that names fields: its problems shown at them.
+  refused(problems) {
+    this.#show({ ...this.checked, ok: false, problems });
+  }
+
+  // The check's answer shown: problems at their fields, hints, counts and what the model is told.
+  #show(checked) {
+    this.checked = checked;
+    const rest = place(this.#fields, checked.problems ?? []);
+    this.$("draft-problems").textContent = rest.map((p) => (p.path ? `${p.path}: ${p.message}` : p.message)).join(" ");
+    this.$("draft-problems").hidden = rest.length === 0;
+    for (const list of this.#hints.values()) list.replaceChildren();
+    for (const hint of checked.hints ?? []) {
+      this.#hints.get(hint.path)?.append(el("li", { text: hint.message, dir: "auto" }));
+    }
+    const counts = checked.counts;
+    const limits = this.defaults?.limits ?? {};
+    if (counts) {
+      this.$("instructions-count").textContent = fill(WORDS.instructionsCount, {
+        characters: number(counts.instructions_characters),
+        most: number(limits.instructions_characters),
+        tokens: number(counts.instructions_tokens),
+      });
+      const tally = { tools: counts.tools, most: limits.tools, characters: number(counts.tool_characters), limit: number(limits.tool_characters) };
+      this.$("tools-count").textContent = fill(WORDS.toolsCount, tally);
+      this.$("told-tools").textContent = fill(WORDS.toldTools, tally);
+    }
+    this.#told(checked.told ?? null);
+    this.#buttons();
+    this.hooks.changed();
+  }
+
+  #told(told) {
+    const select = this.$("told-language");
+    const tags = told ? Object.keys(told) : [];
+    const kept = select.value;
+    select.replaceChildren(...tags.map((tag) => el("option", { value: tag, text: LANGUAGES[tag] ?? tag })));
+    select.value = tags.includes(kept) ? kept : tags[0] ?? "";
+    this.$("told-language-field").hidden = tags.length === 0;
+    this.$("told-text").textContent = told ? told[select.value] ?? "" : WORDS.toldNone;
+  }
+
+  // Every field drawn from the draft.
+  #render() {
+    const draft = this.draft;
+    this.$("title").value = draft.title;
+    this.$("arabic").value = draft.languages.find((tag) => tag !== "en") ?? "";
+    this.$("english").checked = draft.languages.includes("en");
+    this.$("instructions").value = draft.instructions;
+    const limits = this.defaults?.limits ?? {};
+    this.$("title-limit").textContent = fill(WORDS.titleLimit, { most: limits.title_characters });
+    this.voices();
+    this.#restructure(false);
+  }
+
+  // The greetings and the tools drawn again, the known problems kept at their fields; checked
+  // again unless `checking` is false.
+  #restructure(checking = true) {
+    this.#fields = new Map(this.#own);
+    this.#hints = new Map([["tools", this.$("tools-hints")]]);
+    this.#controls = [];
+    const limits = this.defaults?.limits ?? {};
+    this.$("greetings").replaceChildren(...this.draft.languages.filter((tag) => tag in LANGUAGES).map((tag) => {
+      const control = el("input", { type: "text", id: `greeting-${tag}`, dir: "auto", autocomplete: "off", value: this.draft.greetings[tag] ?? "" });
+      this.#watch(control, () => (this.draft.greetings[tag] = control.value));
+      return this.#field(`greetings.${tag}`, fill(WORDS.greetingIn, { language: LANGUAGES[tag] }), control,
+        el("small", { text: fill(WORDS.greetingLimit, { most: limits.greeting_characters }) }));
+    }));
+    this.$("tools").replaceChildren(...toolEditors(this.draft.tools, {
+      field: (path, label, control, ...notes) => this.#field(path, label, control, ...notes),
+      note: (path, id) => this.#note(path, id, null),
+      watch: (control, read) => this.#watch(control, read),
+      button: (id, text, action, off = false) => {
+        const most = off ? "true" : null;
+        const button = el("button", { type: "button", id, text, disabled: off || this.#locked, "data-off": most });
+        button.addEventListener("click", action);
+        this.#controls.push(button);
+        return button;
+      },
+      restructure: () => this.#restructure(),
+      hints: this.#hints,
+      limits,
+    }));
+    if (this.checked) this.#show(this.checked);
+    else this.#buttons();
+    if (checking) this.check();
+  }
+
+  #languages() {
+    const arabic = this.$("arabic").value;
+    const languages = [...(arabic ? [arabic] : []), ...(this.$("english").checked ? ["en"] : [])];
+    const greetings = this.draft.greetings;
+    for (const tag of Object.keys(greetings)) {
+      if (languages.includes(tag)) continue;
+      this.#spare[tag] = greetings[tag];
+      delete greetings[tag];
+    }
+    for (const tag of languages) {
+      if (!(tag in greetings)) greetings[tag] = this.#spare[tag] ?? this.defaults?.greetings?.[tag] ?? "";
+    }
+    this.draft.languages = languages;
+    this.#restructure();
+  }
+
+  // A labelled field at `path`, its problems under it.
+  #field(path, label, control, ...notes) {
+    return el("p", { className: "field" }, el("label", { for: control.id, text: label }), control, ...notes,
+      this.#note(path, `${control.id}-problem`, control));
+  }
+
+  #note(path, id, control) {
+    const note = el("small", { className: "fault", id, hidden: true });
+    if (control) control.setAttribute("aria-describedby", id);
+    this.#fields.set(path, { control, note });
+    return note;
+  }
+
+  // `control`'s edits read into the draft by `read`: checked at once on a change, 250 ms after
+  // typing stops on an input.
+  #watch(control, read) {
+    this.#controls.push(control);
+    control.disabled = this.#locked;
+    control.addEventListener("change", () => {
+      read();
+      this.check();
+    });
+    control.addEventListener("input", () => {
+      read();
+      clearTimeout(this.#timer);
+      this.#timer = setTimeout(() => this.check(), CHECK_AFTER_MS);
+      this.hooks.changed();
+    });
+  }
+
+  // Save on or off (the module's notes), and Add a mock tool off at the most tools.
+  #buttons() {
+    const most = this.defaults?.limits?.tools ?? 8;
+    this.$("save").disabled = this.#locked || this.#saving || this.draft === null
+      || this.state() === "problems" || !this.dirty();
+    this.$("add-tool").disabled = this.#locked || (this.draft?.tools.length ?? 0) >= most;
+  }
+}
+
+function number(value) {
+  return Number(value ?? 0).toLocaleString("en");
+}

@@ -14,7 +14,7 @@ from typing import ClassVar, Final
 import pytest
 import uvicorn
 from agent_lab import server
-from agent_lab.server import HOST, PORT, STARTER, VOICE_PREFIX, WEB, make_app, server_config
+from agent_lab.server import HOST, PORT, VOICE_PREFIX, WEB, make_app, server_config
 from agent_lab.settings import APP_FOLDER, MAX_AGENTS, AppSettings, Settings, load
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
@@ -28,9 +28,11 @@ MADE_UP: Final = "made-up-value-from-a-test"
 
 @pytest.fixture
 def dev(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
-    """`env` dev in the environment, the one setting `from_env` needs; the session's var dir is
-    tests/conftest.py's."""
+    """`env` dev in the environment, the one setting `from_env` needs, and a made-up join key
+    named as the one tokens are signed with; the session's var dir is tests/conftest.py's."""
     monkeypatch.setenv("T2V_ENV", "dev")
+    monkeypatch.setenv("T2V_JOIN__KEYS", f'{{"k1": "{KEY}"}}')
+    monkeypatch.setenv("T2V_JOIN__CURRENT_KID", "k1")
     return monkeypatch
 
 
@@ -66,14 +68,6 @@ def test_make_app_serves_the_page_and_the_librarys_router(tmp_path: Path) -> Non
     assert (ready.status_code, ready.json()["code"]) == (503, "not_started")
     assert client.get("/ready").status_code == 404
     assert list(tmp_path.iterdir()) == []  # built with no IO: the runtime starts in the lifespan
-
-
-def test_the_runtimes_own_agent_speaks_saudi_arabic_and_english() -> None:
-    assert STARTER.name == "agent-lab"
-    assert [language.tag for language in STARTER.languages] == ["ar-SA", "en"]
-    assert all(language.greeting for language in STARTER.languages)
-    assert STARTER.instructions is not None
-    assert STARTER.tools == ()
 
 
 def test_uvicorn_runs_as_the_server_needs(tmp_path: Path) -> None:
@@ -115,12 +109,23 @@ def test_the_command_refuses_settings_it_cannot_run_with(
     printed = capsys.readouterr().out
     assert "AGENT_LAB_MAX_AGENTS" in printed and MADE_UP not in printed
     dev.delenv("AGENT_LAB_MAX_AGENTS")
+    dev.delenv("T2V_JOIN__KEYS")
     assert server.main([]) == 2  # no join key: the runtime could verify no caller
     assert "T2V_JOIN__KEYS" in capsys.readouterr().out
+    dev.delenv("T2V_JOIN__CURRENT_KID")
+    assert server.main([]) == 2  # no key named: the token route could sign no token
+    assert "T2V_JOIN__CURRENT_KID" in capsys.readouterr().out
+
+
+def test_the_join_key_tokens_are_signed_with_is_required(dev: pytest.MonkeyPatch) -> None:
+    dev.delenv("T2V_JOIN__CURRENT_KID")
+    with pytest.raises(ConfigurationError) as refused:
+        load()
+    assert refused.value.details == {"settings": ["T2V_JOIN__CURRENT_KID"]}
+    assert "T2V_JOIN__KEYS" in refused.value.message and KEY not in refused.value.message
 
 
 def test_the_command_serves_the_app_it_makes(dev: pytest.MonkeyPatch) -> None:
-    dev.setenv("T2V_JOIN__KEYS", f'{{"k1": "{KEY}"}}')
     dev.setattr(uvicorn, "Server", _Served)
     assert server.main(["--port", "7999"]) == 0
     assert (_Served.ran[-1].host, _Served.ran[-1].port) == ("127.0.0.1", 7999)

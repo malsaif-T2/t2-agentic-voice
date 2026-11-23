@@ -1,0 +1,58 @@
+# Agent Lab
+
+The third app built on T2 Agentic Voice (D-142): a page where anyone makes a voice agent of their
+own and talks to it at once. An agent has a title, the languages it speaks (one Arabic, Saudi
+Najdi or formal MSA, held for the whole call, or none, and English if ticked), a greeting in each,
+its instructions, and its mock tools, whose answers the user writes; it is saved on the server.
+Each call picks its agent, and its speech-to-text, model and voice from three menus, so two
+people talk to two different agents at the same time, with no restart (D-141: a call's agent is
+chosen among the agents the app registers while it runs). Every agent runs on the library's
+public API with the voice settings the flight agent proved, so the page is a test bench of the
+package as much as a playground. It imports no other app. Why it is built so is D-142, in
+[decisions.md](../../docs/design/decisions.md); it is built by plan 012.
+
+## What is here
+
+| Path | What it holds |
+| --- | --- |
+| `src/agent_lab/definition.py`, `definition_format.py` | An agent's definition, parsed strictly, with every limit (`GET /api/defaults` serves them), and its file format's number: a definition of a newer format is refused, an older one upgraded in memory and never written back. |
+| `src/agent_lab/check.py`, `hints.py` | A draft checked as it is typed, with nothing saved: each problem at its field's path in our words, never a value; the hints beside each tool (a short description, a parameter with none, a name that says it changes things), which never block a save; the counts; and what the model is told in each language. |
+| `src/agent_lab/compose.py`, `mock_tools.py`, `bridge.py`, `starter.py` | The library's `VoiceAgent` built from a definition, with no IO: its tools line, its Arabic register, its mock tools (each waits its delay, then answers its reply, `{name}` filled from the arguments); and the runtime's own agent, which answers only a call that chose none. |
+| `src/agent_lab/store.py`, `registry.py` | The saved agents, in one SQLite file (`agent-lab/agents.sqlite3` under `T2V_STORAGE__VAR_DIR`), each save carrying the revision it edited (409 when someone saved since); the runtime's registry kept in step, each saved agent put at start and on a save, prepared in the background, removed on a delete. |
+| `src/agent_lab/examples.py`, `examples/` | The three shipped examples (a helper, a family clinic, an order desk), each in Saudi Arabic and English; never saved, listed or edited: a pick fills an unsaved draft. |
+| `src/agent_lab/choices.py`, `voice_profile.py`, `settings.py` | The menus' offers (the flight line's speech-to-text and models, OpenAI's listed, and the candidate voices), the voice profile every agent shares, and the settings (`AGENT_LAB_MAX_AGENTS`, 100, beside the library's `T2V_*`). |
+| `src/agent_lab/routes.py`, `answers.py`, `views.py`, `server.py` | The routes (`/api/agents`, its check, prepare, the examples and the defaults), JSON alone, each body under its cap, one error shape; the open token route (no access code, no daily count); the library's router under `/voice`; the page's files with the library's page headers. |
+| `web/` | The page, plain HTML, CSS and JavaScript on the library's client, in English, every URL relative: the saved agents (New from a blank agent, an example or a copy; Export, Import, Duplicate; Delete after its question), the builder (each problem at its field, Save off until none is left, "What the model is told", the mock tools), and the call (the three menus, the readiness lights, Save and talk, the setup locked during a call, the captions). Every text is our own (`texts.js`) and set as text. |
+
+Its tests are in `tests/agent_lab/`, the page's on the suite's fake browser (`test_page_*.py`,
+under Node):
+
+```bash
+uv run pytest tests/agent_lab
+```
+
+## Running it
+
+The settings it needs are the library's, in `.env` ([.env.example](../../.env.example) lists
+them all): `T2V_ENV`, the join keys (`T2V_JOIN__KEYS`, `T2V_JOIN__CURRENT_KID`) and the Groq key,
+and the key of each other provider whose offers the menus should list (ElevenLabs, OpenAI,
+Telnyx). Then:
+
+```bash
+uv run poe lab
+```
+
+It serves on `http://127.0.0.1:7863/` (`--host` and `--port` are passed on to the server). Under
+`T2V_ENV=dev` the library's test console is at `http://127.0.0.1:7863/voice/dev/console`, and the
+page links to it once a call starts; it follows every call with its turns, step timings, tool
+calls and model usage. Its runtime keeps its files in `agent-lab/` under `T2V_STORAGE__VAR_DIR`,
+apart from the flight app's, so both servers run at once on one `.env`. A voice's first opening
+in that folder takes 8 to 46 s, once a machine; after it, a call's phrases come from its files.
+
+## Not built yet
+
+Plan 012 builds the rest in its later steps: tools of an MCP server named by its address, with a
+saved token that is never shown; tools that change things, used once the model judges the caller
+agreed; the page's own call panel, so a call is watched with no test console; and the lab ready
+to host openly (`HOSTING.md`). Nothing here is deployed, and the server listens on this machine
+alone.

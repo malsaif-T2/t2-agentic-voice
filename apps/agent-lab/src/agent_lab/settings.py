@@ -5,12 +5,17 @@ file. This is the only module of the app that reads the environment.
 The app's own (`AppSettings`, each field's description says what it does): the most agents saved
 at once (`max_agents`, 100).
 
-`load` also nests the runtime's folder under `<storage.var_dir>/agent-lab` (`APP_FOLDER`): its
-used tokens, phrase cache and lock apart from the other apps', since the runtime's lock allows one
-process a folder and every app's server starts with `--env-file .env`, as the flight app's does.
+The library's settings as Agent Lab runs every agent: voice_profile.py's `for_the_lab`, which
+`load` applies: it nests the runtime's folder under `<storage.var_dir>/agent-lab` (`APP_FOLDER`),
+its used tokens, phrase cache, saved agents and lock apart from the other apps', since the
+runtime's lock allows one process a folder and every app's server starts with `--env-file .env`,
+as the flight app's does; and it sets the flight line's voice profile, each setting unless the
+environment sets it.
 
-A blank value counts as unset, as the library's do. Every failure is one ConfigurationError
-naming each setting that cannot load, never its value, with a FIX line.
+A blank value counts as unset, as the library's do. The token route signs every join token with
+the join key `T2V_JOIN__CURRENT_KID` names, so that one is required too, as the flight app's is.
+Every failure is one ConfigurationError naming each setting that cannot load, never its value,
+with a FIX line.
 """
 
 from __future__ import annotations
@@ -21,14 +26,14 @@ from typing import Final
 
 from pydantic import Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from t2_agentic_voice import ConfigurationError, StorageSettings, VoiceSettings
+from t2_agentic_voice import ConfigurationError, VoiceSettings
+
+from agent_lab.voice_profile import APP_FOLDER, for_the_lab
 
 __all__ = ["APP_FOLDER", "MAX_AGENTS", "PREFIX", "AppSettings", "Settings", "load"]
 
 # The app's prefix: one the library's settings never use.
 PREFIX: Final = "AGENT_LAB_"
-# The app's own folder under the library's `storage.var_dir`.
-APP_FOLDER: Final = "agent-lab"
 MAX_AGENTS: Final = 100
 _FIX: Final = "FIX: set each one in the environment or the .env file given."
 
@@ -57,8 +62,8 @@ class Settings:
 
 def load(env_file: Path | None = None) -> Settings:
     """The app's settings and the library's, from the environment and `env_file` when given, the
-    runtime's folder nested (the module's docstring); ConfigurationError naming each setting
-    that cannot load."""
+    library's as `for_the_lab` runs them (the module's docstring); ConfigurationError naming each
+    setting that cannot load."""
     voice = VoiceSettings.from_env(env_file=env_file)
     refused: ConfigurationError | None = None
     try:
@@ -67,10 +72,14 @@ def load(env_file: Path | None = None) -> Settings:
         refused = _cannot_load(error)
     if refused is not None:  # raised here, so no chain leads back to the values refused
         raise refused
-    storage = StorageSettings.model_validate(
-        voice.storage.model_dump() | {"var_dir": voice.storage.var_dir / APP_FOLDER}
-    )
-    return Settings(app=app, voice=voice.model_copy(update={"storage": storage}))
+    if voice.join.current_kid is None:
+        name = voice.env_name("join", "current_kid")
+        raise ConfigurationError(
+            f"{name} is not set, and the token route signs every join token with that key. "
+            f"FIX: set it to the ID of a key in {voice.env_name('join', 'keys')}.",
+            details={"settings": [name]},
+        )
+    return Settings(app=app, voice=for_the_lab(voice))
 
 
 def _cannot_load(error: ValidationError) -> ConfigurationError:
