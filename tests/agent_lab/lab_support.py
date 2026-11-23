@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import httpx2
+from agent_lab.answers import ErrorBody
 from agent_lab.server import FILES, build_app
 from agent_lab.settings import AppSettings, Settings
 from agent_lab.starter import STARTER
@@ -110,6 +111,7 @@ def refusal(answer: httpx2.Response, status: int, code: str, *given: str) -> lis
     assert answer.status_code == status, answer.text
     body: dict[str, Any] = answer.json()
     assert set(body) == SHAPE and body["code"] == code, body
+    assert ErrorBody.model_validate(body).model_dump(mode="json") == body
     assert REFERENCE.fullmatch(body["reference"]) and body["message"]
     assert answer.headers["cache-control"] == "no-store"
     for value in given:

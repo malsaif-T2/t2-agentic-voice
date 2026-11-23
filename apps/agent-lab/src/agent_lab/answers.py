@@ -5,12 +5,12 @@ app's write route and the library's choices route do:
   is read, so no plain form from another site posts one; it is read up to its route's cap, 413 as
   soon as it passes it, by its stated length or as it streams, so it is refused before it is
   parsed; and a body that is not JSON is 400 (`read_json`).
-- **One error shape** (GP-19): every refusal and failure answers `{code, message, reference,
-  problems}`: a `code` from `CODES`, our `message` for it, safe to show, which never holds a value
-  the request sent; a `reference` made for it, random, which its log line carries, so a report
-  leads to its line; and the `problems` by field (check.py's `FieldProblem`), empty unless the
-  refusal names fields. A route raises `RefusedError`; `answered` turns it into its answer, and any
-  other exception into a 500 logged by its kind alone.
+- **One error shape** (GP-19): every refusal and failure answers `ErrorBody`, `{code, message,
+  reference, problems}`: a `code` from `CODES`, our `message` for it, safe to show, which never
+  holds a value the request sent; a `reference` made for it, random, which its log line carries,
+  so a report leads to its line; and the `problems` by field (check.py's `FieldProblem`), empty
+  unless the refusal names fields. A route raises `RefusedError`; `answered` turns it into its
+  answer, and any other exception into a 500 logged by its kind alone.
 - Every answer is JSON, never cached (`NO_STORE`).
 """
 
@@ -23,6 +23,7 @@ from typing import Final, Literal
 
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
 from t2_agentic_voice import get_logger
 
 from agent_lab.check import FieldProblem
@@ -33,6 +34,7 @@ __all__ = [
     "NOT_JSON",
     "NO_STORE",
     "Code",
+    "ErrorBody",
     "RefusedError",
     "answered",
     "json_answer",
@@ -81,6 +83,17 @@ CODES: Final[dict[Code, tuple[int, str]]] = {
 }
 
 log = get_logger(__name__)
+
+
+class ErrorBody(BaseModel):
+    """Every refusal's and failure's answer (the module's docstring)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    code: Code
+    message: str = Field(min_length=1)
+    reference: str = Field(pattern=r"^[A-Za-z0-9_-]{8,64}$")
+    problems: tuple[FieldProblem, ...] = ()
 
 
 class RefusedError(Exception):
@@ -144,10 +157,10 @@ def _refusal(refused: RefusedError, reference: str | None = None) -> JSONRespons
     if reference is None:
         reference = secrets.token_urlsafe(12)
         log.info("lab_request_refused", code=refused.code, reference=reference)
-    body = {
-        "code": refused.code,
-        "message": refused.message,
-        "reference": reference,
-        "problems": [problem.model_dump() for problem in refused.problems],
-    }
-    return json_answer(body, status)
+    body = ErrorBody(
+        code=refused.code,
+        message=refused.message,
+        reference=reference,
+        problems=refused.problems,
+    )
+    return json_answer(body.model_dump(mode="json"), status)
