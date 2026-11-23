@@ -104,3 +104,21 @@ def test_a_suite_stops_before_its_next_play_and_drops_the_one_it_stopped_in() ->
     how = SuitePlay(llm=llm, settings=SETTINGS, clock="virtual", stopped=stopped)
     done = asyncio.run(play_suite(suite, CLINIC, how, done=lambda r: played.append(r.scenario)))
     assert [r.repeat for r in done] == [1] and played == ["finds_slots"]
+
+
+def test_on_the_system_clock_the_turn_before_one_said_at_a_tool_is_said_as_a_task() -> None:
+    """There `TextCall.user` returns only once its reply is written, so the search's turn is
+    said as a task and the correction lands while the search still runs, as a live run plays
+    it; the reply is short, since it plays in real time."""
+    scenario = _scenario("cut_in_over_a_search")
+    llm = ScriptedLLM(
+        [
+            ScriptedLLM.call_tool("find_slots", day="hang"),
+            ScriptedLLM.call_tool("find_slots", day="wednesday"),
+            ScriptedLLM.reply("Wednesday works."),
+        ]
+    )
+    record = asyncio.run(play(scenario, CLINIC, llm=llm, settings=SETTINGS, clock="system"))
+    first, second = checked(record, scenario).turns
+    assert [t.outcome for t in first.tools] == ["cancelled"]
+    assert second.heard_text() == "Wednesday works." and record.failure is None
