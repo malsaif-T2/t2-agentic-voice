@@ -127,10 +127,13 @@ async def prepared(choices: CallChoices, held: HeldAgent, voice: str | None) -> 
     if voice is not None and await _voice(choices, voice) is None:
         raise ProviderError("server_error", True)
     task, ready = choices._phrases.task(choices, held, voice)
+    failed = None
     try:
         made = await asyncio.shield(task)
-    except ProviderError as error:
-        raise ProviderError(error.kind, error.retryable, error.retry_after_s) from None
+    except ProviderError as error:  # raised below, outside, so nothing of it is chained
+        failed = ProviderError(error.kind, error.retryable, error.retry_after_s)
+    if failed is not None:
+        raise failed
     return 0 if ready else made.requests
 
 
