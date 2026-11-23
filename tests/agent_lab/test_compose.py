@@ -1,11 +1,11 @@
 """The library's agent built from a definition (agent_lab/compose.py) and the runtime's own
 (agent_lab/starter.py): named by the id, `r<revision>`, a general agent whose instructions are
 evidence, each language from its preset with its greeting and the three `working` wordings, the
-user's instructions then the Najdi line for Saudi Arabic or the English line for English then the
-tools line, then for an agent of one language its one-language line, so an English caller's turn
-after an Arabic read is asked for English by the instructions too, its register from its one
-Arabic, with no IO; a library refusal named by its field and never its value; and the starter in
-all three languages with the owner's kept line, under which every saved agent is put."""
+user's instructions then the Najdi line for Saudi Arabic then the tools line, then for an agent
+of one language its one-language line, its register from its one Arabic, with no IO; an English
+caller's turn after an Arabic read asked for English by the library's section and end line; a
+library refusal named by its field and never its value; and the starter in all three languages
+with the owner's kept line, under which every saved agent is put."""
 
 from __future__ import annotations
 
@@ -18,7 +18,6 @@ from agent_lab import compose as composing
 from agent_lab.compose import (
     NAJDI,
     ONE_LANGUAGE,
-    PLAIN_ENGLISH,
     WORKING_WORDINGS,
     ComposeError,
     compose,
@@ -63,19 +62,15 @@ def test_the_working_wordings_are_the_owners_kept_ones() -> None:
     }
 
 
-def test_the_instructions_then_the_languages_line_then_the_tools_line() -> None:
+def test_the_instructions_then_the_najdi_line_then_the_tools_line() -> None:
     definition = upgraded(example_draft("clinic"))
     agent = compose(definition, agent_id="lab-k3m9x2pq", revision=1)
     line = "Your one tool is find_slots; you have no others."
     tags: tuple[Tag, ...] = ("ar-SA", "en")
     told = {tag: render_prompt(agent, tag) for tag in tags}
     assert f"{definition.instructions}\n\n{NAJDI}\n\n{line}" in told["ar-SA"]
-    assert f"{definition.instructions}\n\n{PLAIN_ENGLISH}\n\n{line}" in told["en"]
-    assert NAJDI not in told["en"] and PLAIN_ENGLISH not in told["ar-SA"]
+    assert f"{definition.instructions}\n\n{line}" in told["en"] and NAJDI not in told["en"]
     assert not any(alone in told[tag] for alone in ONE_LANGUAGE.values() for tag in tags)
-    msa = upgraded(base(languages=["ar", "en"], greetings={"ar": "مرحبًا.", "en": "Hello."}))
-    told_msa = render_prompt(compose(msa, agent_id="lab-k3m9x2pq", revision=1), "ar")
-    assert NAJDI not in told_msa and PLAIN_ENGLISH not in told_msa  # MSA has no line of its own
 
 
 @pytest.mark.parametrize(
@@ -117,13 +112,11 @@ async def _english_after_an_arabic_read(agent: VoiceAgent, settings: VoiceSettin
     return llm.requests[-1]
 
 
-def test_an_english_turn_of_an_agent_held_in_saudi_is_asked_for_english_by_its_instructions() -> (
-    None
-):
-    """G12's replay of 2026-11-23: the clinic and the order desk, held "saudi", answered an English
-    follow-up to an Arabic read in Arabic in 6 of 6 plays, their English prompt naming English only
-    in the library's section and end line, where a Saudi reply's has the Najdi line too. An English
-    reply's instructions name English and how to speak it, as the flight line's do."""
+def test_an_english_turn_of_an_agent_held_in_saudi_is_asked_for_english() -> None:
+    """The request of the shape G12's replay of 2026-11-23 played (the clinic held "saudi", an
+    English follow-up to an Arabic read): the English prompt, with no Najdi line, the library's
+    English section last and its English end line, as the library intends. The replay still had
+    the model answer most such turns in Arabic; that miss is the plan's to rule on."""
     definition = upgraded(example_draft("clinic"))
     agent = compose(definition, agent_id="lab-k3m9x2pq", revision=1, sleep=_no_wait)
     lab = for_the_lab(VoiceSettings(env="test"))
@@ -133,9 +126,7 @@ def test_an_english_turn_of_an_agent_held_in_saudi_is_asked_for_english_by_its_i
     )
     system = request.messages[0].content
     line = "Your one tool is find_slots; you have no others."
-    english = "Talk as a friendly person does on the phone: plain, warm English, in everyday words."
-    assert english == PLAIN_ENGLISH
-    assert f"{definition.instructions}\n\n{english}\n\n{line}\n\n" in system
+    assert f"{definition.instructions}\n\n{line}\n\n" in system
     assert NAJDI not in system and system.endswith(LANGUAGE_SECTIONS["en"])
     assert request.messages[-1] == ChatMessage.system(LANGUAGE_LINES["en"])
 

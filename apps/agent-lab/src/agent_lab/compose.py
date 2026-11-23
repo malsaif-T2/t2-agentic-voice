@@ -16,12 +16,7 @@ saved agent is rebuilt at start whatever its tools' servers are doing.
 - **Its instructions** written for the day (the library's `Dated` kind, D-135; dated.py): the
   calendar of the prompt's day in the reply's language, written once a day and kept, so a request
   pays a lookup; then the instructions as the user wrote them, then, for a Saudi Arabic reply,
-  the flight app's Najdi line (`NAJDI`, copied from its alpha's instructions, TD-167), and for an
-  English one the other half of that pair, its "plain, warm English" (`PLAIN_ENGLISH`): G12's
-  replay of 2026-11-23 had the clinic and the order desk, held "saudi", answer an English
-  follow-up to an Arabic read in Arabic in 6 of 6 plays, their English prompt naming English only
-  in the library's section and end line, while the flight line's, which has the line, was 0 of 6
-  wrong on that shape in D-139's replay; then one
+  the flight app's Najdi line (`NAJDI`, copied from its alpha's instructions, TD-167), then one
   line of Agent Lab's (`tools_line`): the tools it has, by name, and that it has no others, since
   a model told of a tool it lacks writes a call the provider refuses; for an agent of one
   language, last, its one-language line (`ONE_LANGUAGE`): it answers in that language whatever
@@ -54,7 +49,6 @@ from agent_lab.mock_tools import WORKING, Sleep, mock_tool
 __all__ = [
     "NAJDI",
     "ONE_LANGUAGE",
-    "PLAIN_ENGLISH",
     "TIME_ZONE",
     "WORKING_WORDINGS",
     "ComposeError",
@@ -80,11 +74,6 @@ NAJDI: Final = (
     "everyday words and natural phrasing a Najdi speaker uses, never formal Arabic, and never "
     "English carried word for word into Arabic or spelled in Arabic letters."
 )
-PLAIN_ENGLISH: Final = (
-    "Talk as a friendly person does on the phone: plain, warm English, in everyday words."
-)
-# How a reply in each language is spoken, after the user's instructions (the module's docstring).
-_MANNER: Final[Mapping[Tag, str]] = {"ar-SA": NAJDI, "en": PLAIN_ENGLISH}
 # The last line of an agent of one language (the module's docstring), by that language; its
 # Arabic register is left to the Najdi line and the library's held section.
 _ONE: Final = (
@@ -165,8 +154,8 @@ def _language(definition: Definition, tag: Tag) -> Language:
 
 def _told(definition: Definition, tag: Tag, line: str) -> str:
     """The instructions of a reply in `tag`, after the day's calendar (dated.py): the user's, the
-    Najdi line for Saudi Arabic or the English line for English, the tools line, then for an agent
-    of one language its one-language line."""
-    manner = [_MANNER[tag]] if tag in _MANNER else []
+    Najdi line for Saudi Arabic, the tools line, then for an agent of one language its
+    one-language line."""
+    najdi = [NAJDI] if tag == "ar-SA" else []
     alone = [ONE_LANGUAGE[tag]] if len(definition.languages) == 1 else []
-    return "\n\n".join([definition.instructions.rstrip(), *manner, line, *alone])
+    return "\n\n".join([definition.instructions.rstrip(), *najdi, line, *alone])
