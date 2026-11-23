@@ -109,11 +109,11 @@ def test_after_a_tool_the_line_is_as_it_was_once_and_the_last_opens_with_no_more
 
 def test_a_last_request_with_no_result_before_it_opens_with_no_more_tools() -> None:
     messages = [ChatMessage.system("Made-up prompt."), ChatMessage.user("Thanks, bye.")]
-    llm = LlmSettings(reply_line_always=True, vary_first_line=False)
-    last = request_of(llm, messages, (), after_tools=False, language="en", register="saudi")
+    on = VoiceSettings(env="test", llm=LlmSettings(reply_line_always=True, vary_first_line=False))
+    last = request_of(on, messages, (), after_tools=False, language="en", register="saudi")
     assert last.messages[-1] == ChatMessage.system(f"{NO_MORE_TOOLS} {LANGUAGE_LINES['en']}")
     off = request_of(
-        LlmSettings(), messages, (), after_tools=False, language="en", register="saudi"
+        VoiceSettings(env="test"), messages, (), after_tools=False, language="en", register="saudi"
     )
     assert off.messages[1:] == (ChatMessage.user("Thanks, bye."),)
 

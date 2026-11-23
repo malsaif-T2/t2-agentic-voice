@@ -40,10 +40,10 @@ Saudi, MSA and English turns, each answered in its own.
   Saudi form is MSA only when it plainly speaks MSA, by a short list of forms only MSA says
   (`MSA_WORDS`: ureed, awadd, hal, matha and the like); one with neither (a greeting, «إي نعم», a
   city) is no evidence, so the call is Saudi until an MSA turn is heard, MSA from then on until a
-  Saudi form is. `words.fixed_register` set, every call is held in that one. An `ar-SA` reply's
-  language section and its line after a tool result then ask for that register (agent/prompt.py);
-  an agent's Arabic tag that is not Saudi (`ar`) keeps its section as it was. Run K's first dev
-  round: 8 of 10 MSA callers were answered in Saudi when the model alone told them apart.
+  Saudi form is. `words.fixed_register` set, every call is held in that one. An Arabic reply's
+  language section and its line after a tool result then ask for that register in either Arabic
+  tag (agent/prompt.py, D-141). Run K's first dev round: 8 of 10 MSA callers were answered in
+  Saudi when the model alone told them apart.
 - **The wording** of an action's lines (`wording`): an `ar-SA` reply to an MSA caller reads an
   action's texts in `ar`, its MSA ones (domain/action_declaration.py's `read_in`), and the
   library's own lines in MSA, the owner's ruling of 2026-11-10; it is still spoken in `ar-SA`,

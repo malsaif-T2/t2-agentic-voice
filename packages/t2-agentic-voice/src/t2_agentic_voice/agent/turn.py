@@ -216,7 +216,7 @@ class Turn:
             tools = () if last else tool_definitions(self.runner, self.actions)
             build = partial(
                 request_of,
-                llm,
+                self.settings,
                 messages,
                 tools,
                 after_tools=tools_run > 0,
