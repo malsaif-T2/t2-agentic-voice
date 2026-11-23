@@ -12,7 +12,8 @@ whole (`expect`: the tool calls of every turn, the reply of the last).
 **A turn** is the caller's words (`says`), said once the agent is silent, or over its reply as
 it plays (`during = "agent_speaking"`), or while a tool of a reply runs (`at =
 "tool_running"`): `TextCall`'s own names; `advance_s` first moves the call's clock on that long
-(`TextCall.advance`).
+(`TextCall.advance`). A turn at a tool never directly follows another, so at most one turn waits
+on its reply while the next is said.
 
 **What a turn is expected to do** (`Expect`), each read from what the caller heard, never from
 the written text (expect.py):
@@ -24,9 +25,9 @@ the written text (expect.py):
   cancelled;
 - `language`, the tag every clause of the talker's own was heard in; `contains` and
   `not_contains`, words heard or never heard, in any case; `max_sentences` and `max_words`;
-- `blocked` and `notice`: whether the output guard blocked a clause, and whether a failure
-  notice (the agent's error or cut-off line) was heard; false unless set, so every turn is held
-  to neither;
+- `blocked` and `notice` (a turn's alone): whether the output guard blocked a clause, and
+  whether a failure notice (the agent's error or cut-off line) was heard; false unless set, so
+  every turn is held to neither;
 - `rubric`, what the judge, reading the call as the caller heard it, is to find the reply does.
 
 Each unset check is not made, but `blocked` and `notice`.
@@ -139,6 +140,19 @@ class Scenario(_Strict):
     language: Tag
     turns: tuple[Turn, ...] = Field(min_length=1)
     expect: Expect = Expect()
+
+    @model_validator(mode="after")
+    def _held_per_turn(self) -> Self:
+        if self.expect.blocked or self.expect.notice:
+            raise ValueError("expect: blocked and notice are a turn's checks, set on the turn")
+        return self
+
+    @model_validator(mode="after")
+    def _one_turn_at_a_tool_at_a_time(self) -> Self:
+        for n in range(1, len(self.turns)):
+            if self.turns[n].at is not None and self.turns[n - 1].at is not None:
+                raise ValueError(f"turns.{n}: a turn said at a tool follows another said at one")
+        return self
 
     def rubrics(self) -> int:
         """The judge's verdicts one play asks for."""

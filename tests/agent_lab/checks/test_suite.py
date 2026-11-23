@@ -1,8 +1,9 @@
 """A suite of scenario checks as a TOML file (agent_lab/checks/suite.py): the fixture suite
 reads whole; a file that is not TOML, an unknown key, a turn said both during a reply and at a
-tool, an operator that is not well formed and two scenarios of one id are each refused naming
-the file and the place, never a value; and the language tags a suite takes are the library's
-three presets' (GP-20)."""
+tool, an operator that is not well formed, two scenarios of one id, a turn's own checks set on
+the call and a turn at a tool right after another are each refused naming the file and the
+place, never a value; and the language tags a suite takes are the library's three presets'
+(GP-20)."""
 
 from __future__ import annotations
 
@@ -10,7 +11,8 @@ from pathlib import Path
 from typing import get_args
 
 import pytest
-from agent_lab.checks.suite import Suite, SuiteError, Tag, load_suite
+from agent_lab.checks.suite import Scenario, Suite, SuiteError, Tag, load_suite
+from pydantic import ValidationError
 from t2_agentic_voice import Language
 
 from tests.agent_lab.checks.support import SUITE
@@ -83,6 +85,25 @@ def test_a_suite_that_breaks_a_rule_is_refused_naming_its_place(
     with pytest.raises(SuiteError, match=r"broken.toml") as refused:
         load_suite(_suite(tmp_path, text))
     assert said in str(refused.value)
+
+
+@pytest.mark.parametrize("check", ["blocked", "notice"])
+def test_a_turns_own_checks_set_on_the_call_are_refused(tmp_path: Path, check: str) -> None:
+    text = HEAD + f'expect = {{ {check} = true }}\n[[scenarios.turns]]\nsays = "Hi."\n'
+    with pytest.raises(SuiteError, match=r"broken.toml: scenarios\.0: ") as refused:
+        load_suite(_suite(tmp_path, text))
+    assert "a turn's checks" in str(refused.value)
+
+
+def test_a_turn_said_at_a_tool_never_follows_another() -> None:
+    turns = [
+        {"says": "Check next week."},
+        {"says": "Wait.", "at": "tool_running"},
+        {"says": "Make it Wednesday.", "at": "tool_running"},
+    ]
+    with pytest.raises(ValidationError, match=r"turns\.2: ") as refused:
+        Scenario.model_validate({"id": "one", "language": "en", "turns": turns})
+    assert "Wednesday" not in str(refused.value)
 
 
 def test_a_refusal_never_shows_the_value_it_refused(tmp_path: Path) -> None:
