@@ -184,11 +184,12 @@ def _calibration(tree: Tree, verdict: str) -> Path:
 
 
 def test_a_judge_check_keeps_its_calibration_and_a_met_one_verifies_the_judge(tree: Tree) -> None:
-    """A judge that says pass to every case is right on 18 of 36: below the target, so a suite
-    given its calibration is refused; one right on all 36 verifies the suite's verdicts."""
+    """A judge that says pass to every case is right on 21 of 36 (the 7 passing cases): below the
+    target, so a suite given its calibration is refused; one right on all 36 verifies the suite's
+    verdicts."""
     low = _calibration(tree, "pass")
     kept = json.loads(low.read_bytes())
-    assert (kept["right"], kept["of"]) == (18, 36)
+    assert (kept["right"], kept["of"]) == (21, 36)
     assert _run(tree, Chats(), "--suite", "judged", "--calibration", str(low)) == 2
     met = low.with_name("met.json")
     met.write_text(

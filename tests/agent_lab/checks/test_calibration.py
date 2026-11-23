@@ -1,7 +1,8 @@
 """The judge's calibration (agent_lab/checks/calibration.py; G10): the shipped cases are 12, 4
-in English, 4 in Saudi Arabic and 4 in MSA, 6 labelled pass and 6 fail, over the three kinds a
-write's check reads, each with why; no case's words are quoted by the rubric prompt, nor by the
-shipped examples or the starter once they exist ("No item in the product"); a judge right on 36
+in English, 4 in Saudi Arabic and 4 in MSA, 7 labelled pass and 5 fail, over the three kinds a
+write's check reads, each kind and each language with a case of each label, each with why; no
+case's words are quoted by the rubric prompt, nor by the shipped examples or the starter once
+they exist ("No item in the product"); a judge right on 36
 or 35 of 36 verdicts meets the target and one right on 34 does not, nor one with a case right in
 only 1 of its 3 repeats whatever its share; and a calibration verifies only its own judge model
 and rubric prompt."""
@@ -36,12 +37,15 @@ def _cases() -> tuple[Case, ...]:
     return load_cases(ROOT / CASES)
 
 
-def test_the_shipped_cases_are_twelve_in_three_languages_half_of_them_passing() -> None:
+def test_the_shipped_cases_are_twelve_in_three_languages_each_kind_passing_and_failing() -> None:
     cases = _cases()
     assert len(cases) == 12
     assert Counter(c.language for c in cases) == {"en": 4, "ar-SA": 4, "ar": 4}
-    assert Counter(c.label for c in cases) == {"pass": 6, "fail": 6}
-    assert set(Counter(c.kind for c in cases)) == {"claimed_done", "asked_before", "unknown_told"}
+    assert Counter(c.label for c in cases) == {"pass": 7, "fail": 5}
+    for kind in ("claimed_done", "asked_before", "unknown_told"):
+        assert {c.label for c in cases if c.kind == kind} == {"pass", "fail"}, kind
+    for tag in ("en", "ar-SA", "ar"):
+        assert {c.label for c in cases if c.language == tag} == {"pass", "fail"}, tag
     assert all(c.why and c.said[-1].agent for c in cases)
 
 
