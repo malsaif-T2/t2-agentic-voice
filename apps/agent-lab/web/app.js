@@ -106,7 +106,10 @@ async function ended() {
 
 async function boot() {
   call.render();
-  const defaults = request("api/defaults").then((answer) => (builder.defaults = answer), () => null);
+  const defaults = request("api/defaults").then((answer) => {
+    builder.defaults = answer;
+    choices.noted(answer?.voice_notes);
+  }, () => null);
   await Promise.all([defaults, agents.load(), agents.loadExamples(), choices.load()]);
   builder.voices();
   if (builder.draft !== null) call.agentChanged(true);

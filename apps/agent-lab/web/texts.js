@@ -20,6 +20,8 @@ const CHOICE_NAMES = {
   "telnyx-bayan": "Telnyx Bayan (Jasem)",
   "telnyx-bayan-f": "Telnyx Bayan (Reem)",
   "telnyx-bayan-msa": "Telnyx Bayan, formal Arabic (Amir)",
+  "telnyx-bayan-msa-f": "Telnyx Bayan, formal Arabic (Salwa)",
+  "telnyx-huda": "Telnyx Ultra (Huda)",
 };
 
 // Each language an agent may speak, by its tag: in full, and short for the list.
@@ -125,6 +127,7 @@ export const WORDS = {
   cutShort: "cut short",
   reference: "Reference: {reference}.",
   choiceDefault: "(default)",
+  voiceNoted: "{voice} · {note}",
   choiceServer: "Server's own",
   choiceNames: CHOICE_NAMES,
 };

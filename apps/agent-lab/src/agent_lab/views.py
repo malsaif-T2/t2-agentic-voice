@@ -1,7 +1,7 @@
 """What Agent Lab's routes answer, as JSON (D-142): a saved agent as the list shows it
 (`summary`), one saved agent with its definition (`detail`), the shipped examples (`example_list`,
-`example_view`) and what a new draft starts from (`defaults`). No view holds a token: a
-definition holds none.
+`example_view`) and what a new draft starts from (`defaults`, with each voice's note, which the
+page shows beside the voice when picking). No view holds a token: a definition holds none.
 
 A saved agent's `state` is the store's (`saved`, `needs_fix` when its row no longer reads, `newer`
 when a newer Agent Lab saved it) or, for one that reads but that the registry could not build or
@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import asdict
 
 from agent_lab.check import FieldProblem
+from agent_lab.choices import VOICE_NOTES
 from agent_lab.definition import DEFAULT_GREETINGS, LIMITS
 from agent_lab.definition_format import FORMAT
 from agent_lab.examples import Example, listed
@@ -72,5 +73,11 @@ def example_view(example: Example) -> dict[str, object]:
 
 def defaults() -> dict[str, object]:
     """What a new draft starts from: the format number, the default greeting in each language,
-    and every limit of a definition (definition.py's `LIMITS`)."""
-    return {"format": FORMAT, "greetings": dict(DEFAULT_GREETINGS), "limits": LIMITS.model_dump()}
+    every limit of a definition (definition.py's `LIMITS`), and each voice's note by its offer's
+    id (choices.py's `VOICE_NOTES`)."""
+    return {
+        "format": FORMAT,
+        "greetings": dict(DEFAULT_GREETINGS),
+        "limits": LIMITS.model_dump(),
+        "voice_notes": dict(VOICE_NOTES),
+    }

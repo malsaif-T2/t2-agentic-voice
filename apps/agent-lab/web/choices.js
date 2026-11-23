@@ -7,8 +7,12 @@
 // where no offer is), the voice on the agent's default voice when the menu offers it, so a group
 // is sent only when it is not the server's own; the agent, the saved one in the builder, is
 // always sent. A server that offers no choice (the route's 404, or anything but the menu) leaves
-// them hidden, and no group is ever sent. The choice lives in the selects alone, never in
-// storage, a cookie or the address; every label is set with textContent.
+// them hidden, and no group is ever sent. Each voice shows its note beside its name, about how
+// soon it starts speaking (Agent Lab's own, `voice_notes` in `GET api/defaults`; never sent with
+// a choice). The choice lives in the selects alone, never in storage, a cookie or the address;
+// every label is set with textContent.
+
+import { fill } from "./texts.js";
 
 // The groups: the menu's list, its default's key, the select's id.
 const GROUPS = [
@@ -26,6 +30,7 @@ function offers(list) {
 
 export class Choices {
   #menu = null;
+  #notes = {}; // each voice's note, by its offer's id
 
   // `$` finds an element by id; `words` gives the page's texts.
   constructor($, words) {
@@ -55,6 +60,13 @@ export class Choices {
     this.render();
   }
 
+  // The voices' notes from the defaults' `notes`, the menus drawn again once loaded.
+  noted(notes) {
+    const given = notes && typeof notes === "object" ? Object.entries(notes) : [];
+    this.#notes = Object.fromEntries(given.filter(([, note]) => typeof note === "string" && note !== ""));
+    if (this.#menu !== null) this.render();
+  }
+
   // Each menu, its value kept, else the default.
   render() {
     const menu = this.#menu;
@@ -71,8 +83,8 @@ export class Choices {
       const options = [];
       if (fallback === null) options.push(this.#option("", words.choiceServer));
       for (const offer of listed) {
-        const label = offer.id === fallback ? `${this.name(offer.id)} ${words.choiceDefault}` : this.name(offer.id);
-        options.push(this.#option(offer.id, label));
+        const name = offer.id === fallback ? `${this.name(offer.id)} ${words.choiceDefault}` : this.name(offer.id);
+        options.push(this.#option(offer.id, group.key === "voice" ? this.#noted(offer.id, name) : name));
       }
       select.replaceChildren(...options);
       const values = options.map((option) => option.value);
@@ -89,6 +101,15 @@ export class Choices {
   name(id) {
     const names = this.words().choiceNames ?? {};
     return Object.hasOwn(names, id) ? names[id] : id;
+  }
+
+  // A voice's name with its note beside it, as its menus show it.
+  label(id) {
+    return this.#noted(id, this.name(id));
+  }
+
+  #noted(id, name) {
+    return Object.hasOwn(this.#notes, id) ? fill(this.words().voiceNoted, { voice: name, note: this.#notes[id] }) : name;
   }
 
   // The voices the menu offers, by id (none when it offers no choice).

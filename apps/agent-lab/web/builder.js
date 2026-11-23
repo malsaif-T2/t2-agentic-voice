@@ -110,7 +110,7 @@ export class Builder {
     const offered = this.choices.voices();
     const ids = this.draft.voice && !offered.includes(this.draft.voice) ? [...offered, this.draft.voice] : offered;
     this.$("voice").replaceChildren(el("option", { value: "", text: WORDS.voiceNone }), ...ids.map((id) =>
-      el("option", { value: id, text: offered.includes(id) ? this.choices.name(id) : fill(WORDS.voiceNotHere, { voice: this.choices.name(id) }) })));
+      el("option", { value: id, text: offered.includes(id) ? this.choices.label(id) : fill(WORDS.voiceNotHere, { voice: this.choices.name(id) }) })));
     this.$("voice").value = this.draft.voice ?? "";
   }
 

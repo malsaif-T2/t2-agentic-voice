@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 from agent_lab.check import SERVER_FIELDS
+from agent_lab.choices import VOICE_NOTES
 from agent_lab.definition import DEFAULT_GREETINGS, LIMITS, Definition
 from agent_lab.definition_format import upgraded
 from agent_lab.examples import SLUGS
@@ -119,6 +120,7 @@ def test_the_defaults_are_the_definitions(tmp_path: Path) -> None:
             "format": 1,
             "greetings": dict(DEFAULT_GREETINGS),
             "limits": LIMITS.model_dump(),
+            "voice_notes": dict(VOICE_NOTES),
         }
 
 

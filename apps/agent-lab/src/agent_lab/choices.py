@@ -11,9 +11,15 @@ fourth choice of the library's (D-141).
 - **Voice**: the flight line's Orpheus, ElevenLabs v4 Turbo and v4 and Telnyx's Bayan, and beside
   them the friend's documented speakers, ported from their `src/voice_agent/providers/voices.py`,
   so an agent can sound like its persona: Orpheus in a woman's voice, Bayan's Reem, and Bayan's
-  Modern Standard Arabic Amir, the natural voice of an agent held to MSA. Each is measured for its
-  first audio and its words heard back, and picked by the owner's ear, before a try lists it
-  (plan 012's G20).
+  Modern Standard Arabic Amir and Salwa, the natural voices of an agent held to MSA; and Telnyx
+  Ultra's Huda, over REST (D-143), whose English is Bayan's Michael. Every candidate measured for
+  its first audio and its words heard back (plan 012's G20) is offered, by the owner's ruling
+  ("Keep every candidate, with a quick note about their estimated latency for users when
+  picking").
+- **`VOICE_NOTES`**: that note, one for each voice, from its first audio at the median on this
+  laptop, rounded to 0.1 s; the page shows it beside the voice when picking (served with the
+  defaults, views.py). It is Agent Lab's own, never in the library's offer (D-140) or its menu,
+  and nothing a call says.
 
 The library's menu lists only the offers whose provider's key the server holds, and each group's
 default is the offer the settings run on: on Agent Lab's profile `DEFAULT`, the flight line's
@@ -22,6 +28,8 @@ default is the offer the settings run on: on Agent Lab's profile `DEFAULT`, the 
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Final
 
 from t2_agentic_voice import TtsSettings, TtsVoice
@@ -29,10 +37,13 @@ from t2_agentic_voice.server import CallChoice, CallOptions, ModelOffer, SttOffe
 
 from agent_lab.definition import Tag
 
-__all__ = ["BAYAN", "CALL_OPTIONS", "DEFAULT", "VOICE_IDS"]
+__all__ = ["BAYAN", "CALL_OPTIONS", "DEFAULT", "ULTRA", "VOICE_IDS", "VOICE_NOTES"]
 
 # Telnyx's voice family the Bayan voices belong to.
 BAYAN: Final = "Telnyx.Bayan"
+# Telnyx's voice family spoken over REST (D-143), and its Huda, named by Telnyx's ID.
+ULTRA: Final = "Telnyx.Ultra"
+_HUDA: Final = TtsVoice(model=ULTRA, voice="002622d8-19d0-4567-a16a-f99c7397c062")
 # The owner's ElevenLabs voice in v4 Turbo, the library's ElevenLabs default (D-114).
 _ELEVENLABS: Final = TtsSettings(provider="elevenlabs").languages
 _ORPHEUS_ARABIC: Final = "canopylabs/orpheus-arabic-saudi"
@@ -79,9 +90,31 @@ CALL_OPTIONS: Final = CallOptions(
         VoiceOffer(id="telnyx-bayan", provider="telnyx", languages=_bayan("Jasem", "Michael")),
         VoiceOffer(id="telnyx-bayan-f", provider="telnyx", languages=_bayan("Reem", "Michael")),
         VoiceOffer(id="telnyx-bayan-msa", provider="telnyx", languages=_bayan("Amir", "Michael")),
+        VoiceOffer(
+            id="telnyx-bayan-msa-f", provider="telnyx", languages=_bayan("Salwa", "Michael")
+        ),
+        VoiceOffer(
+            id="telnyx-huda",
+            provider="telnyx",
+            languages={"ar-SA": _HUDA, "ar": _HUDA, "en": TtsVoice(model=BAYAN, voice="Michael")},
+        ),
     ),
 )
 # Each group's default on Agent Lab's profile: the offer its settings run on.
 DEFAULT: Final = CallChoice(stt="scribe", model="gpt-oss-120b", voice="orpheus")
 # The voices an agent may name as its default voice (definition.py's `voice`).
 VOICE_IDS: Final = frozenset(offer.id for offer in CALL_OPTIONS.voices)
+# Each voice's note when picking, by its offer's id (the module's docstring; plan 012's G20).
+VOICE_NOTES: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "orpheus": "Fast: starts speaking in about 0.3 s",
+        "orpheus-f": "Fast: about 0.3 s",
+        "eleven-v4-turbo": "Fast: about 0.2 s",
+        "eleven-v4": "Medium: about 0.8 s",
+        "telnyx-bayan": "Slow: about 1.6 s",
+        "telnyx-bayan-f": "Slow: about 1.7 s",
+        "telnyx-bayan-msa": "Slow: about 1.7 s",
+        "telnyx-bayan-msa-f": "Slow: about 1.7 s",
+        "telnyx-huda": "Arabic fast, about 0.3 s; English (Michael) slow, about 1.7 s",
+    }
+)

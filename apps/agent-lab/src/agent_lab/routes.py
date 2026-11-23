@@ -22,7 +22,8 @@ each answering JSON in the one error shape (answers.py), never cached:
   for a voice this server cannot use, 503 `voice_unavailable` when its phrases cannot be made.
 - `GET /api/examples`, `GET /api/examples/{slug}`: the shipped examples, and one's definition;
   nothing writes, lists as saved, edits or deletes one.
-- `GET /api/defaults`: the format number, the default greetings and every limit.
+- `GET /api/defaults`: the format number, the default greetings, every limit and each voice's
+  note.
 
 An agent's id and an example's slug are matched against their patterns before any lookup (404
 otherwise), and every body is read as answers.py's `read_json` reads it: 415 before a byte is
