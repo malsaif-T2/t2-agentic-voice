@@ -12,8 +12,9 @@ question mark, exclamation mark or ellipsis. So a mark inside a word ("3.5", "t2
 cuts nothing, but for a sentence's end glued to the next sentence with no space between: a
 sentence's mark (the Arabic question mark and full stop, the full stop, question mark,
 exclamation mark or ellipsis) after a letter, a digit or a letter's mark and before a letter
-that is no lowercase Latin one ends a word there (an abbreviation in capitals, "U.S.", is cut
-too, which only cuts its speech in two). gpt-oss writes them so when it joins two pieces of its
+that is no lowercase Latin one ends a word there, but for the point between two lone letters
+("P.M.", "U.S."): cut there, "7:45 P.M." was said "seven forty-five in the morning P. M.", its
+"PM" lost to the time. gpt-oss writes them so when it joins two pieces of its
 answer («…بالضبط؟وش …», "…as needed.Open …"; D-089), and the question limit then counts the
 first one's question (agent/question_limit.py). A clause's words are joined by one space, and a
 clause that holds no letter, digit or symbol (only marks, as ". ." leaves) says nothing and is
@@ -48,8 +49,9 @@ WORD_MARKS = "\u0300-\u036f\u064b-\u065f\u0670"
 # a digit or a letter's mark.
 AFTER_WORD = rf"(?<=[^\W_]|[{WORD_MARKS}])"
 # A sentence's end glued to the next sentence (the module's docstring): the mark is kept on the
-# word it ends.
-_GLUED = re.compile(rf"{AFTER_WORD}([{SENTENCE_ENDS}])(?=[^\W\d_a-z])")
+# word it ends; never the point between two lone letters ("P.M.", "U.S.").
+_LONE_LETTERS = r"(?!(?<=\b[^\W\d_])\.[^\W\d_](?![^\W_]))"
+_GLUED = re.compile(rf"{AFTER_WORD}{_LONE_LETTERS}([{SENTENCE_ENDS}])(?=[^\W\d_a-z])")
 
 
 def _words(text: str) -> list[str]:

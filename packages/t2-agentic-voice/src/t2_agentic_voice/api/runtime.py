@@ -43,7 +43,9 @@ plan's interfaces".
   the console's choice of each call's speech-to-text (api/stt_calls.py), handed to voice; and,
   with `server.call_choices` on, no dev page needed, an app's page's choice of each call's
   speech-to-text, chat model and voice among the offers the app gave (`call_options`;
-  api/choice_calls.py), handed to voice too, and named per call by `call_choice`. A runtime
+  api/choice_calls.py), handed to voice too, and named per call by `call_choice`; and the
+  agent a choice names among those the app puts in `call_agents` while it runs
+  (api/call_agents.py, D-141), each call's `CallSetup` built from it by voice. A runtime
   that built its own providers names the model its speech-to-text hears with in each call's
   usage (api/providers.py's `stt_model_of`, D-140). It carries the lifespan, which FastAPI
   merges when the router is included; in the mount, the app's own CORS middleware answers, and
@@ -227,12 +229,15 @@ class VoiceRuntime:
 
     def _call_choices_of(self) -> CallChoices | None:
         """The call choices the router mounts (api/choice_calls.py's `call_choices_of`)."""
-        self._choices = call_choices_of(self._settings, self._options, self._choice_builders)
+        self._choices = call_choices_of(
+            self._settings, self._options, self._choice_builders, agents=self._call_agents
+        )
         return self._choices
 
     def call_choice(self, call_id: str) -> CallChoice | None:
-        """The choice the call ran on, by its offers' ids, an id the settings' own never named;
-        None for a call with none, one not yet offered, or one past the last MOST_KEPT
+        """The choice the call ran on, by its offers' ids, an id the settings' own never named,
+        and the agent it ran on (its `agent`, None for the runtime's own); None for a call with
+        none, one not yet offered, or one past the last MOST_KEPT
         (api/choice_calls.py), and for every call with `server.call_choices` off."""
         return None if self._choices is None else self._choices.call_choice(call_id)
 

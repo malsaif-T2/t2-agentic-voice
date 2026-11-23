@@ -181,7 +181,8 @@ class VoiceCalls:
                 call = WebRTCCall(pipeline, peer, began=began)
                 await call.start(transport, self._session(pipeline))
                 tts, chat = pipeline.tts, pipeline.setup.overlap_model
-                self._warmth.joined(call_id, pipeline.stt, language.tag, tts=tts, chat=chat)
+                tag = pipeline.setup.language.tag  # the call's own: a chosen agent's (D-141)
+                self._warmth.joined(call_id, pipeline.stt, tag, tts=tts, chat=chat)
             except BaseException:
                 await peer.close()
                 raise

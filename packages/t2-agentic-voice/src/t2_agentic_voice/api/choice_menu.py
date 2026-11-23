@@ -83,7 +83,8 @@ class ChoiceMenu(_Strict):
     default: CallChoice
 
     def allows(self, choice: CallChoice) -> bool:
-        """Whether each id `choice` gives is listed in its own group."""
+        """Whether each id `choice` gives is listed in its own group; its agent is the
+        registry's to allow (api/call_agents.py), never the menu's."""
         listed = (
             (choice.stt, {offer.id for offer in self.stt}),
             (choice.model, {offer.id for offer in self.models}),
@@ -92,12 +93,14 @@ class ChoiceMenu(_Strict):
         return all(chosen is None or chosen in ids for chosen, ids in listed)
 
     def normalized(self, choice: CallChoice) -> CallChoice:
-        """`choice` with each id that is its group's default as None: the settings' own."""
+        """`choice` with each id that is its group's default as None: the settings' own; its
+        agent kept as it was sent, since no agent is a default."""
         default = self.default
         return CallChoice(
             stt=None if choice.stt == default.stt else choice.stt,
             model=None if choice.model == default.model else choice.model,
             voice=None if choice.voice == default.voice else choice.voice,
+            agent=choice.agent,
         )
 
 

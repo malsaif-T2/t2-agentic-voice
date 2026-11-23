@@ -5,7 +5,8 @@ what the yes rule let through, so `call.violations` says what a guard or a rule 
 - **Rule B** (domain/guard.py, plan 006): every ID-shaped token a clause holds has evidence,
   the caller's words, the tools' results (their data and evidence texts), what an action's call
   gave back (its read-back's note or its refusal), the cards and the record of completed
-  actions, as the output guard reads them.
+  actions, and, for an agent that asks (`instructions_as_evidence`, D-141), its own text
+  instructions, as the output guard reads them.
 - For an agent that declares an action (plan 007), and only then, so an agent with none is
   checked as before:
   - **Rule A** (domain/claims.py), through the guard's `check_clause` (domain/guard.py), as the
@@ -36,6 +37,7 @@ from __future__ import annotations
 from t2_agentic_voice.actions.action import Action
 from t2_agentic_voice.actions.agent_tools import actions_of
 from t2_agentic_voice.agent.events import ReadBackRequested, SpokenClause, ToolEnded
+from t2_agentic_voice.agent.speech_guard import instruction_evidence
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.domain.claims import (
     ActionEvidence,
@@ -92,8 +94,10 @@ def _action_results(reads: TextReads) -> list[str]:
 
 def _id_evidence(reads: TextReads) -> list[str]:
     """Rule B's evidence: the caller's words, the tools' results, what an action's call gave
-    back, the cards and the record, as the guard reads them."""
+    back, the cards, the record and the agent's instructions when it asks, as the guard reads
+    them."""
     evidence = [said.text for said in reads.said.values()]
+    evidence += instruction_evidence(reads.session.setup.agent)
     evidence += list(reads.runner.evidence if reads.runner is not None else ())
     evidence += _action_results(reads)
     for turn_id in reads.said:

@@ -116,11 +116,15 @@ class VoiceAgent(Declared):
     that the yes rule's lists leave unplaced, within the rule's rails (D-082; False, likewise);
     and `time_zone`, its fixed offset from UTC (a `timedelta`, or a `datetime.timezone` of one;
     UTC unless given), whose date the talker's prompt says as "Today is"; `framing`, how its
-    talker's prompt opens: "support" (the default) or "general", which, in this version, opens
-    it as "support" does; and `instructions_as_evidence`, whether its own text instructions
-    count as evidence for the output guard's rule on numbers (False; in this version it changes
-    nothing). It runs the talker when it declares instructions (`instructed`). Frozen, with no
-    IO; built once and handed to the runtime."""
+    talker's prompt opens (D-141): "support" (the default) as "You are the voice of a support
+    call.", or "general" as "You speak with the caller on a voice call.", for an agent that is
+    no support desk (a tutor, a game), its "I cannot" kept for what needs a tool it lacks, every
+    other rule kept (agent/prompt.py); and
+    `instructions_as_evidence`, whether its own text instructions count as evidence for the
+    output guard's rule on numbers (False; on, a phone number or a price its team wrote in them
+    is said, never a `Dated` function's: agent/speech_guard.py). It runs the talker when it
+    declares instructions (`instructed`). Frozen, with no IO; built once and handed to the
+    runtime."""
 
     name: str
     # Given as any sequence (a list, as the design writes it), kept as a tuple.

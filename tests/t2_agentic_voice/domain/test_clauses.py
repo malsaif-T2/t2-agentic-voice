@@ -69,6 +69,18 @@ def test_a_sentence_glued_to_the_next_ends_its_clause_there() -> None:
     )
 
 
+def test_an_abbreviation_of_lone_letters_is_not_cut() -> None:
+    """Cut at its point, "7:45 P.M." was said "seven forty-five in the morning P. M."."""
+    assert split_clauses("Your visit is at 7:45 P.M. See you then.", max_chars=None) == (
+        "Your visit is at 7:45 P.M.",
+        "See you then.",
+    )
+    assert split_clauses("Booked for 7:45 A.M.Thanks", max_chars=None) == (
+        "Booked for 7:45 A.M.",
+        "Thanks",
+    )
+
+
 def test_quotes_and_brackets_after_a_mark_stay_with_its_clause() -> None:
     text = 'He said "yes." Then (maybe, later) she left «تمام،» بعدين'
     assert split_clauses(text, max_chars=None) == (

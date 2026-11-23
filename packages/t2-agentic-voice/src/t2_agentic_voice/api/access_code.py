@@ -20,8 +20,9 @@ The guard on the shared code, held in this process (a restart begins each count 
   trusted proxy forwarded, which uvicorn sets from `server.forwarded_allow_ips` alone;
 - the hour's `wrong_per_hour`-th wrong code (20 by default), from any address, closes the route
   until the server restarts (503 `closed`);
-- at most `tokens_per_day` tokens a day (10 by default, and when it is None; 429 `daily_limit`,
-  with `Retry-After`).
+- at most `tokens_per_day` tokens a day (10 by default; 429 `daily_limit`, with `Retry-After`);
+  None mints with no daily cap and keeps no count, for an app served openly by its owner's
+  choice (Agent Lab, D-142), every other refusal kept (D-141).
 Every refusal is `{"code": ..., "message": ...}`, a message safe to show that holds no value the
 request sent, and is logged with its code alone.
 """
@@ -101,7 +102,7 @@ class AccessCodeGuard:
     all and by address, whether the route is closed, and the tokens minted in the last day; the
     route closes at `wrong_per_hour` wrong codes in an hour and mints at most `tokens_per_day`
     tokens a day, each at least 1 (a `ConfigurationError` naming the field otherwise);
-    `tokens_per_day` None mints at most the default count, `TOKENS_PER_DAY`, in this version."""
+    `tokens_per_day` None mints with no daily cap and keeps no count of the tokens minted."""
 
     clock: Callable[[], float] = time.monotonic
     tokens_per_day: int | None = TOKENS_PER_DAY
@@ -147,16 +148,18 @@ class AccessCodeGuard:
     def before_mint(self) -> tuple[TokenRefusal, float | None] | None:
         """Why a token is not minted now, with the seconds until one may be; None when one
         may."""
+        if self.tokens_per_day is None:  # no daily cap
+            return None
         now = self.clock()
         self._forget(now)
-        most = TOKENS_PER_DAY if self.tokens_per_day is None else self.tokens_per_day
-        if len(self._minted) >= most:
+        if len(self._minted) >= self.tokens_per_day:
             return "daily_limit", self._minted[0] + DAY_S - now
         return None
 
     def minted(self) -> None:
-        """Count a token minted."""
-        self._minted.append(self.clock())
+        """Count a token minted; none is counted with no daily cap."""
+        if self.tokens_per_day is not None:
+            self._minted.append(self.clock())
 
     def _forget(self, now: float) -> None:
         """Drop what is older than its window, so the guard holds at most an hour's wrong codes

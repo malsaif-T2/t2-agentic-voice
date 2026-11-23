@@ -1,7 +1,8 @@
 """An agent's opening and its numbers' evidence (domain/declaration.py's `VoiceAgent.framing` and
 `instructions_as_evidence`, D-141): "support" and off by default; "general" and on taken, any
-other value a ConfigurationError naming the field with its FIX and never the value; and, in this
-version, neither moves a word of the talker's prompt."""
+other value a ConfigurationError naming the field with its FIX and never the value; and the
+numbers' evidence moves no word of the talker's prompt (what "general" moves is
+agent/test_prompt_framing.py's)."""
 
 from __future__ import annotations
 
@@ -43,9 +44,7 @@ def test_a_value_it_does_not_take_names_the_field_with_its_fix(field: str, value
 
 
 @pytest.mark.parametrize("tag", ["ar-SA", "en"])
-def test_neither_field_moves_the_prompt(tag: LanguageTag) -> None:
+def test_the_numbers_evidence_moves_no_word_of_the_prompt(tag: LanguageTag) -> None:
     support = compose_prompt(_agent(), language=tag, today=DAY)
-    fields: dict[str, Any]
-    for fields in ({"framing": "general"}, {"instructions_as_evidence": True}):
-        assert compose_prompt(_agent(**fields), language=tag, today=DAY) == support
+    assert compose_prompt(_agent(instructions_as_evidence=True), language=tag, today=DAY) == support
     assert support.startswith("You are the voice of a support call.")

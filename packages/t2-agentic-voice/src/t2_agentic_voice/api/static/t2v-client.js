@@ -154,8 +154,9 @@ export class VoiceClient {
   // `escape: false` to leave Esc unbound; `pushToTalk: true` to start with push-to-talk on;
   // `sttChoice`, the dev console's `{ provider, model, live_language }` for the call's
   // speech-to-text, sent before the offer (refused unless the dev page serves it); `choice`, an
-  // app's `{ stt, model, voice }` (its offers' ids, each optional) for the call, sent before the
-  // offer (refused unless the server turned server.call_choices on).
+  // app's `{ stt, model, voice, agent }` (its offers' ids and the name of an agent it registered,
+  // each optional) for the call, sent before the offer (refused unless the server turned
+  // server.call_choices on).
   static async start(options) {
     const call = new VoiceClient(options);
     try {
@@ -262,10 +263,10 @@ export class VoiceClient {
       this.#alive();
     }
     if (this.#options.choice) {
-      // An app's choice of the call's speech-to-text, model and voice, before its offer: served
-      // where the server turned server.call_choices on (api/choices_route.py).
+      // An app's choice of the call's speech-to-text, model, voice and agent, before its offer:
+      // served where the server turned server.call_choices on (api/choices_route.py).
       const body = { call_id: this.callId, offer_secret: this.#secret };
-      for (const key of ["stt", "model", "voice"]) {
+      for (const key of ["stt", "model", "voice", "agent"]) {
         const id = this.#options.choice[key];
         if (typeof id === "string" && id !== "") body[key] = id;
       }

@@ -1,9 +1,9 @@
 """The browser side of an app's call choices (api/static/t2v-client.js's `choice`;
-api/choices_route.py): the client sends the ids an app's page gives to `POST choices` after the
-join and before the offer, with the call's ID and offer secret alone beside them; it sends
-nothing when no id is given; the dev console's `sttChoice` still goes to `dev/stt`; and a
-refused choice fails the start, before any offer, as a refused join does. Run in the fake
-browser (tests/browser.py) on the client alone."""
+api/choices_route.py): the client sends the ids an app's page gives (the agent's name among them,
+D-141) to `POST choices` after the join and before the offer, with the call's ID and offer secret
+alone beside them; it sends nothing when no id is given; the dev console's `sttChoice` still
+goes to `dev/stt`; and a refused choice fails the start, before any offer, as a refused join
+does. Run in the fake browser (tests/browser.py) on the client alone."""
 
 from __future__ import annotations
 
@@ -41,6 +41,23 @@ def test_a_choice_is_sent_between_the_join_and_the_offer_with_its_ids_alone(
     (sent,) = [r for r in shown["requests"] if r["path"] == "/voice/choices"]
     assert sent["type"] == "application/json"
     assert sent["body"] == {"call_id": "c-1", "offer_secret": "made-up-secret", "stt": "scribe"}
+
+
+def test_an_agent_is_sent_with_the_other_ids_and_only_when_it_names_one(tmp_path: Path) -> None:
+    """D-141: the agent an app registered, named in the choice beside its offers' ids."""
+    shown = _started(tmp_path / "named", {"choice": {"agent": "lab-k3m9x2pq", "voice": "orpheus"}})
+    (sent,) = [r for r in shown["requests"] if r["path"] == "/voice/choices"]
+    assert sent["body"] == {
+        "call_id": "c-1",
+        "offer_secret": "made-up-secret",
+        "voice": "orpheus",
+        "agent": "lab-k3m9x2pq",
+    }
+    alone = _started(tmp_path / "alone", {"choice": {"agent": "lab-k3m9x2pq"}})
+    (sent,) = [r for r in alone["requests"] if r["path"] == "/voice/choices"]
+    assert sent["body"]["agent"] == "lab-k3m9x2pq" and "voice" not in sent["body"]
+    empty = _started(tmp_path / "empty", {"choice": {"agent": ""}})
+    assert "/voice/choices" not in _paths(empty)
 
 
 def test_no_choice_or_one_of_empty_ids_sends_nothing(tmp_path: Path) -> None:
