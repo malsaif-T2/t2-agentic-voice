@@ -20,7 +20,8 @@ The guard on the shared code, held in this process (a restart begins each count 
   trusted proxy forwarded, which uvicorn sets from `server.forwarded_allow_ips` alone;
 - the hour's `wrong_per_hour`-th wrong code (20 by default), from any address, closes the route
   until the server restarts (503 `closed`);
-- at most `tokens_per_day` tokens a day (10 by default; 429 `daily_limit`, with `Retry-After`).
+- at most `tokens_per_day` tokens a day (10 by default, and when it is None; 429 `daily_limit`,
+  with `Retry-After`).
 Every refusal is `{"code": ..., "message": ...}`, a message safe to show that holds no value the
 request sent, and is logged with its code alone.
 """
@@ -99,10 +100,11 @@ class AccessCodeGuard:
     """The route's guard, on `clock` (seconds, monotonic): the wrong codes of the last hour, in
     all and by address, whether the route is closed, and the tokens minted in the last day; the
     route closes at `wrong_per_hour` wrong codes in an hour and mints at most `tokens_per_day`
-    tokens a day, each at least 1 (a `ConfigurationError` naming the field otherwise)."""
+    tokens a day, each at least 1 (a `ConfigurationError` naming the field otherwise);
+    `tokens_per_day` None mints at most the default count, `TOKENS_PER_DAY`, in this version."""
 
     clock: Callable[[], float] = time.monotonic
-    tokens_per_day: int = TOKENS_PER_DAY
+    tokens_per_day: int | None = TOKENS_PER_DAY
     wrong_per_hour: int = WRONG_PER_HOUR
     closed: bool = False
     _wrong: deque[float] = field(default_factory=deque)
@@ -112,6 +114,8 @@ class AccessCodeGuard:
     def __post_init__(self) -> None:
         for name in ("tokens_per_day", "wrong_per_hour"):
             value = getattr(self, name)
+            if value is None and name == "tokens_per_day":
+                continue
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
                 raise ConfigurationError(
                     f"The access-code guard's {name} must be a whole number of at least 1.",
@@ -145,7 +149,8 @@ class AccessCodeGuard:
         may."""
         now = self.clock()
         self._forget(now)
-        if len(self._minted) >= self.tokens_per_day:
+        most = TOKENS_PER_DAY if self.tokens_per_day is None else self.tokens_per_day
+        if len(self._minted) >= most:
             return "daily_limit", self._minted[0] + DAY_S - now
         return None
 

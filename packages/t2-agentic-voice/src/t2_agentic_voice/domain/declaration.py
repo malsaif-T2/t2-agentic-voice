@@ -7,9 +7,10 @@ reads (`phrases`, domain/words.py). With no instructions, the voice session answ
 «سمعتك تقول: …» or "I heard: …" (plan 003, Q3), so an echo agent stays a team's first audio
 check. The talker's parts, all optional (domain/talker_declaration.py), are its instructions,
 its tools, its vocabulary and its version; an agent that declares instructions runs the talker
-(plan 006). Each language is built from its preset, which gives it its tag, its frame and a text
-for each notice the caller may be told; the team gives its greeting, the phrase that opens a
-call, and may give its own notices and the progress lines its tools name (`ProgressLine`). The
+(plan 006). Each language (domain/declared_language.py) is built from its preset, which gives
+it its tag, its frame and a text for each notice the caller may be told; the team gives its
+greeting, the phrase that opens a call, and may give its own notices and the progress lines its
+tools name (`ProgressLine`). The
 phrases a call speaks as written (domain/fixed_phrases.py) are synthesized once, at the
 runtime's start, and played from the phrase cache.
 
@@ -28,10 +29,9 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from datetime import timedelta, timezone
-from typing import Annotated, Literal, Self, final, get_args
+from typing import Annotated, Literal, final
 
 from pydantic import (
-    AfterValidator,
     BeforeValidator,
     Field,
     PlainValidator,
@@ -41,34 +41,26 @@ from pydantic import (
     field_validator,
 )
 
-from t2_agentic_voice.core.settings.base import FROZEN, PLAIN
 from t2_agentic_voice.core.settings.tts import LanguageTag
-from t2_agentic_voice.core.settings.words import LanguageCode, primary_code
-from t2_agentic_voice.domain.declaration_errors import FROM_PRESET, Declared
-from t2_agentic_voice.domain.declared_phrases import DeclaredPronunciations, Phrase, ProgressLine
-from t2_agentic_voice.domain.presets import ECHO_FRAMES, NOTICES
+from t2_agentic_voice.domain.declaration_errors import Declared
+
+# A language is apart, each module within the size a module may have (ARCH-SIZE); its names are
+# given here too, where they were.
+from t2_agentic_voice.domain.declared_language import NOTICE_KINDS as NOTICE_KINDS
+from t2_agentic_voice.domain.declared_language import SPOKEN_NOTICES as SPOKEN_NOTICES
+from t2_agentic_voice.domain.declared_language import Language as Language
+from t2_agentic_voice.domain.declared_language import NoticeKind as NoticeKind
+from t2_agentic_voice.domain.declared_phrases import DeclaredPronunciations
 from t2_agentic_voice.domain.talker_declaration import (
     DeclaredTool,
     Instructions,
-    ProgressKey,
     Vocabulary,
     a_tool,
     a_vocabulary,
     instructions_for,
     tools_for,
 )
-from t2_agentic_voice.domain.words import PRESET_WORDS, Phrases, Words
-
-# A notice's kind (the design's 5.5), each told in the call's language: `busy`, a call that
-# cannot be taken, which admission control answers at join, before a call has audio (the
-# design's 10.5); `error`, a turn or an echo that failed; `ended`, a call the session ends
-# itself, at a limit (plan 003, Q4); `cut_off`, a reply that failed after the caller heard some
-# of it (D-077). The session sends all but `busy` as `t2v/1`'s `notice`, whose text the client
-# shows, and speaks each as a reply (voice/session/call.py).
-NoticeKind = Literal["busy", "error", "cut_off", "ended"]
-NOTICE_KINDS: tuple[NoticeKind, ...] = get_args(NoticeKind)
-# The notices a call speaks, so the phrase cache holds them: `busy` comes before any call.
-SPOKEN_NOTICES: tuple[NoticeKind, ...] = ("error", "cut_off", "ended")
+from t2_agentic_voice.domain.words import Phrases
 
 # An agent's name: it names the agent's folder under `storage.var_dir` and its traces, so it is
 # a lowercase word, with hyphens.
@@ -82,18 +74,6 @@ _MOST_OFFSET = (timedelta(hours=12), timedelta(hours=14))
 _DEVICES = frozenset(
     {"con", "prn", "aux", "nul", *(f"{port}{n}" for port in ("com", "lpt") for n in range(1, 10))}
 )
-
-
-def _every_kind[T](value: Mapping[NoticeKind, T]) -> Mapping[NoticeKind, T]:
-    """`value` when it has a text for every kind of notice."""
-    missing = [kind for kind in NOTICE_KINDS if kind not in value]
-    if missing:
-        *rest, last = missing
-        listed = f"{', '.join(rest)} or {last}" if rest else last
-        raise ValueError(
-            f"it has no text for {listed}; each of busy, error, cut_off and ended needs one"
-        )
-    return value
 
 
 def _offset_of(value: object) -> object:
@@ -117,84 +97,6 @@ def _a_language(value: object) -> object:
     return value
 
 
-class Language(Declared):
-    """One language a call can be held in: its `tag` (`ar-SA` Saudi Arabic, `ar` Modern Standard
-    Arabic, `en` English), the `greeting` the agent opens a call with in it, the `echo_frame`
-    the echo says before the words it heard, its `notices`, the text of each kind of notice
-    (`NoticeKind`) the caller is told in it, and its `progress` lines, the text of each line a
-    tool names by its key (`Tool(progress=...)`), or a list of its wordings, one said each time,
-    spoken when the tool runs long (none by default). Build one with its preset:
-    `Language.saudi_arabic(greeting=...)`, `Language.arabic(...)` or `Language.english(...)`,
-    which gives the tag, the frame and each notice's text in the language's register (plan 003,
-    Q5: Saudi for `ar-SA`, Modern Standard Arabic for `ar`); a team's own `notices` replace the
-    kinds they name. Each tag is spoken in the model and voice `tts.languages` gives it."""
-
-    tag: LanguageTag
-    greeting: Phrase
-    echo_frame: Phrase
-    notices: Annotated[Mapping[NoticeKind, Phrase], AfterValidator(_every_kind), FROZEN, PLAIN]
-    progress: Annotated[Mapping[ProgressKey, ProgressLine], FROZEN, PLAIN] = Field(
-        default_factory=dict, validate_default=True
-    )
-
-    @classmethod
-    def saudi_arabic(
-        cls,
-        *,
-        greeting: str,
-        notices: Mapping[NoticeKind, str] | None = None,
-        progress: Mapping[str, str | Sequence[str]] | None = None,
-    ) -> Self:
-        """Saudi Arabic (`ar-SA`), opening each call with `greeting`; `notices` replaces the
-        preset's text of each kind it names; `progress` gives the tools' progress lines."""
-        return cls._preset("ar-SA", greeting, notices, progress)
-
-    @classmethod
-    def arabic(
-        cls,
-        *,
-        greeting: str,
-        notices: Mapping[NoticeKind, str] | None = None,
-        progress: Mapping[str, str | Sequence[str]] | None = None,
-    ) -> Self:
-        """Modern Standard Arabic (`ar`), opening each call with `greeting`; `notices` replaces
-        the preset's text of each kind it names; `progress` gives the tools' progress lines."""
-        return cls._preset("ar", greeting, notices, progress)
-
-    @classmethod
-    def english(
-        cls,
-        *,
-        greeting: str,
-        notices: Mapping[NoticeKind, str] | None = None,
-        progress: Mapping[str, str | Sequence[str]] | None = None,
-    ) -> Self:
-        """English (`en`), opening each call with `greeting`; `notices` replaces the preset's
-        text of each kind it names; `progress` gives the tools' progress lines."""
-        return cls._preset("en", greeting, notices, progress)
-
-    @classmethod
-    def _preset(cls, tag: LanguageTag, greeting: str, notices: object, progress: object) -> Self:
-        texts: object = notices if notices is not None else NOTICES[tag]
-        if isinstance(notices, Mapping):
-            texts = {**NOTICES[tag], **notices}
-        fields: dict[str, object] = {"tag": tag, "greeting": greeting}
-        fields |= {"echo_frame": ECHO_FRAMES[tag], "notices": texts, "progress": progress or {}}
-        return cls.model_validate(fields, context=FROM_PRESET)
-
-    @property
-    def primary(self) -> LanguageCode:
-        """The tag's primary language, the code a speech-to-text provider is told (`ar` for
-        both Arabic presets)."""
-        return primary_code(self.tag)
-
-    @property
-    def words(self) -> Words:
-        """The preset's word lists for its primary language (domain/words.py): what the agent's
-        `phrases` start from, before a team's additions."""
-        return PRESET_WORDS[self.primary]
-
-
 @final
 class VoiceAgent(Declared):
     """A use case, as a team declares it: its `name`; the `languages` its calls are held in, the
@@ -213,9 +115,12 @@ class VoiceAgent(Declared):
     `ask_on_unlisted_answers`, whether a chat model judges an answer to an action's read-back
     that the yes rule's lists leave unplaced, within the rule's rails (D-082; False, likewise);
     and `time_zone`, its fixed offset from UTC (a `timedelta`, or a `datetime.timezone` of one;
-    UTC unless given), whose date the talker's prompt says as "Today is". It runs the talker
-    when it declares instructions (`instructed`). Frozen, with no IO; built once and handed to
-    the runtime."""
+    UTC unless given), whose date the talker's prompt says as "Today is"; `framing`, how its
+    talker's prompt opens: "support" (the default) or "general", which, in this version, opens
+    it as "support" does; and `instructions_as_evidence`, whether its own text instructions
+    count as evidence for the output guard's rule on numbers (False; in this version it changes
+    nothing). It runs the talker when it declares instructions (`instructed`). Frozen, with no
+    IO; built once and handed to the runtime."""
 
     name: str
     # Given as any sequence (a list, as the design writes it), kept as a tuple.
@@ -229,6 +134,8 @@ class VoiceAgent(Declared):
     ask_on_uncertain_overlaps: bool = False
     ask_on_unlisted_answers: bool = False
     time_zone: Annotated[timedelta, BeforeValidator(_offset_of), Field(strict=True)] = timedelta(0)
+    framing: Literal["support", "general"] = "support"
+    instructions_as_evidence: bool = False
 
     @field_validator("name")
     @classmethod

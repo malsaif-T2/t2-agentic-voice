@@ -57,8 +57,9 @@ class ChosenCall:
     api/stt_calls.py; an app's page's choice, api/choice_calls.py): the settings it runs with in
     place of the runtime's, the adapter its turns are heard by and the model that names it in
     its usage; and, each None for the runtime's own, its text-to-speech with its phrase audio,
-    its talker's factory (built on these settings) and the chat model of its talker and its own
-    requests."""
+    its talker's factory (built on these settings), the chat model of its talker and its own
+    requests, and the agent it runs (an agent the app registered, api/call_agents.py; no choice
+    names one in this version, so it is always None and the call runs the runtime's own)."""
 
     settings: VoiceSettings
     stt: SpeechToText
@@ -67,6 +68,7 @@ class ChosenCall:
     phrases: PhraseAudio | None = None
     talker: TalkerFactory | None = None
     chat: ChatModel | None = None
+    agent: VoiceAgent | None = None
 
 
 class Calls(Protocol):
