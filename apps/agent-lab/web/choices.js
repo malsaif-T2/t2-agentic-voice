@@ -1,0 +1,145 @@
+// The call's speech-to-text, model and voice on Agent Lab's page (for call.js and builder.js),
+// copied from the flight page's choices.js (apps/flight-voice-agent/web/choices.js) with the
+// agent added (D-141): three menus filled from the server's own (`GET voice/choices`, the
+// library's call choices, D-140, which list only what the server holds a key for), each set
+// before a call and sent with it (the client's `choice`, by the offers' ids, between its join and
+// its offer). Each menu starts on the server's own (marked "(default)"; "Server's own" first
+// where no offer is), the voice on the agent's default voice when the menu offers it, so a group
+// is sent only when it is not the server's own; the agent, the saved one in the builder, is
+// always sent. A server that offers no choice (the route's 404, or anything but the menu) leaves
+// them hidden, and no group is ever sent. The choice lives in the selects alone, never in
+// storage, a cookie or the address; every label is set with textContent.
+
+// The groups: the menu's list, its default's key, the select's id.
+const GROUPS = [
+  { list: "stt", key: "stt", id: "choice-stt" },
+  { list: "models", key: "model", id: "choice-model" },
+  { list: "voices", key: "voice", id: "choice-voice" },
+];
+
+// The offers of a menu's list that name an id, as text.
+function offers(list) {
+  return (Array.isArray(list) ? list : []).filter(
+    (offer) => offer && typeof offer === "object" && typeof offer.id === "string" && offer.id !== "",
+  );
+}
+
+export class Choices {
+  #menu = null;
+
+  // `$` finds an element by id; `words` gives the page's texts.
+  constructor($, words) {
+    this.$ = $;
+    this.words = words;
+  }
+
+  // The server's menu, or none when it offers no choice (the module's comment).
+  async load() {
+    let menu = null;
+    try {
+      const response = await fetch("voice/choices", { cache: "no-store" });
+      const body = response.ok ? await response.json() : null;
+      if (body && typeof body === "object") {
+        const given = body.default && typeof body.default === "object" ? body.default : {};
+        menu = { default: {} };
+        for (const group of GROUPS) {
+          menu[group.key] = offers(body[group.list]);
+          const id = given[group.key];
+          menu.default[group.key] = menu[group.key].some((o) => o.id === id) ? id : null;
+        }
+      }
+    } catch {
+      menu = null;
+    }
+    this.#menu = menu;
+    this.render();
+  }
+
+  // Each menu, its value kept, else the default.
+  render() {
+    const menu = this.#menu;
+    const shown = menu !== null && GROUPS.some((group) => menu[group.key].length > 0);
+    this.$("choices").hidden = !shown;
+    if (!shown) return;
+    const words = this.words();
+    for (const group of GROUPS) {
+      const select = this.$(group.id);
+      const listed = menu[group.key];
+      const fallback = menu.default[group.key];
+      this.$(`${group.id}-field`).hidden = listed.length === 0;
+      const kept = select.value;
+      const options = [];
+      if (fallback === null) options.push(this.#option("", words.choiceServer));
+      for (const offer of listed) {
+        const label = offer.id === fallback ? `${this.name(offer.id)} ${words.choiceDefault}` : this.name(offer.id);
+        options.push(this.#option(offer.id, label));
+      }
+      select.replaceChildren(...options);
+      const values = options.map((option) => option.value);
+      select.value = values.includes(kept) && kept !== "" ? kept : fallback ?? "";
+    }
+  }
+
+  // The menus usable (`on`) or not, as while a call runs.
+  able(on) {
+    for (const group of GROUPS) this.$(group.id).disabled = !on;
+  }
+
+  // An offer's name on the page: its own when texts.js knows it, else its id, as text.
+  name(id) {
+    const names = this.words().choiceNames ?? {};
+    return Object.hasOwn(names, id) ? names[id] : id;
+  }
+
+  // The voices the menu offers, by id (none when it offers no choice).
+  voices() {
+    return this.#menu === null ? [] : this.#menu.voice.map((offer) => offer.id);
+  }
+
+  // The voice menu on `voice`, an agent's default voice, when offered, else the server's own.
+  startOn(voice) {
+    const menu = this.#menu;
+    if (menu === null) return;
+    const offered = menu.voice.some((offer) => offer.id === voice);
+    this.$("choice-voice").value = offered ? voice : menu.default.voice ?? "";
+  }
+
+  // The voice a call would run on: its offer's id, or null for the server's own.
+  voice() {
+    return this.#changed("voice");
+  }
+
+  // The voice a call would run on by name, the server's own's when it runs on that.
+  voiceName() {
+    const id = this.voice() ?? this.#menu?.default.voice ?? null;
+    return id === null ? this.words().choiceServer : this.name(id);
+  }
+
+  // The call's choice: the `agent`, and each group whose value is neither the server's own nor
+  // the default.
+  picked(agent) {
+    const choice = { agent };
+    for (const group of GROUPS) {
+      const value = this.#changed(group.key);
+      if (value !== null) choice[group.key] = value;
+    }
+    return choice;
+  }
+
+  // A group's value when it is offered and not its default, else null.
+  #changed(key) {
+    const menu = this.#menu;
+    if (menu === null) return null;
+    const group = GROUPS.find((each) => each.key === key);
+    const value = this.$(group.id).value;
+    const offered = menu[key].some((offer) => offer.id === value);
+    return offered && value !== menu.default[key] ? value : null;
+  }
+
+  #option(value, label) {
+    const option = document.createElement("option");
+    option.value = value;
+    option.textContent = label;
+    return option;
+  }
+}

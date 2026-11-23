@@ -92,6 +92,7 @@ FILES: Final = {
     "/builder.js": ("builder.js", _JS),
     "/tools.js": ("tools.js", _JS),
     "/call.js": ("call.js", _JS),
+    "/captions.js": ("captions.js", _JS),
     "/choices.js": ("choices.js", _JS),
     "/texts.js": ("texts.js", _JS),
 }
