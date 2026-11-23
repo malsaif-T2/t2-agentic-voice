@@ -98,7 +98,9 @@ export class Builder {
   // Every control usable (`on`) or turned off, as during a call.
   able(on) {
     this.#locked = !on;
-    for (const control of [...CONTROLS.map(this.$), ...this.#controls]) control.disabled = !on;
+    for (const control of [...CONTROLS.map(this.$), ...this.#controls]) {
+      control.disabled = !on || control.dataset.off === "true"; // a button off at its most stays off
+    }
     this.#buttons();
   }
 
@@ -220,7 +222,8 @@ export class Builder {
       note: (path, id) => this.#note(path, id, null),
       watch: (control, read) => this.#watch(control, read),
       button: (id, text, action, off = false) => {
-        const button = el("button", { type: "button", id, text, disabled: off || this.#locked });
+        const most = off ? "true" : null;
+        const button = el("button", { type: "button", id, text, disabled: off || this.#locked, "data-off": most });
         button.addEventListener("click", action);
         this.#controls.push(button);
         return button;

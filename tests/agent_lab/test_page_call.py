@@ -287,3 +287,14 @@ def test_the_test_consoles_link_shows_where_the_server_serves_it(tmp_path: Path)
         line = at(seen, "console-line")
         assert ("hidden" not in line["attrs"]) == at_dev
         assert at(seen, "console")["attrs"]["href"] == "voice/dev/console"
+
+
+def test_a_button_off_at_its_most_stays_off_after_a_call(tmp_path: Path) -> None:
+    draft = copied("clinic")
+    (tool,) = draft["tools"]
+    eight = [tool["parameters"][0] | {"name": f"day_{n}"} for n in range(8)]
+    full = stored(FIRST, draft | {"tools": [tool | {"parameters": eight}]})
+    steps = [OPEN, whole(), *CALL, receive(wire(Ended(reason="hangup"))), whole()]
+    before, after = page(tmp_path, steps, answers(full))["snapshots"]
+    for seen in (before, after):
+        assert "disabled" in at(seen, "tool-0-add-parameter")["attrs"]
