@@ -32,7 +32,7 @@ from agent_lab.voice_profile import for_the_lab
 from pydantic import BaseModel
 from t2_agentic_voice import Tool, VoiceAgent, VoiceSettings, render_prompt
 from t2_agentic_voice.agent.prompt import LANGUAGE_LINES, LANGUAGE_SECTIONS
-from t2_agentic_voice.evals import ScriptedLLM, TextCall
+from t2_agentic_voice.evals import ScriptedLLM, TextCall, TextTurn
 from t2_agentic_voice.ports import ChatMessage, ChatRequest
 
 from tests.agent_lab.drafts import base, example_draft, mock
@@ -52,6 +52,27 @@ def test_the_agent_is_named_by_its_id_and_runs_as_a_general_agent(tmp_path: Path
     (tool,) = agent.tools
     assert isinstance(tool, Tool) and tool.name == "find_slots" and tool.progress == WORKING
     assert list(tmp_path.iterdir()) == []
+
+
+def test_a_number_the_user_wrote_in_the_instructions_is_said() -> None:
+    """The instructions are written for the day (the calendar), and the guard still reads them
+    as evidence, so the team's phone number is said, not blocked, sent again and told with the
+    error notice; `call.violations` reads them as the guard does."""
+    raw = base(languages=["en"], greetings={"en": "Hello."})
+    raw["instructions"] = "You answer for a bakery. Our phone number is 0112345678."
+    agent = compose(upgraded(raw), agent_id="lab-k3m9x2pq", revision=1, sleep=_no_wait)
+    llm = ScriptedLLM([ScriptedLLM.reply("Our number is 0112345678.")] * 3)
+
+    async def scene() -> tuple[TextTurn, tuple[str, ...]]:
+        lab = for_the_lab(VoiceSettings(env="test"))
+        async with TextCall(agent, llm=llm, settings=lab, language="en") as call:
+            turn = await call.user("What is your phone number?")
+            await call.advance(5.0)
+            return turn, call.violations
+
+    turn, violations = asyncio.run(scene())
+    assert turn.blocked == () and violations == ()
+    turn.expect.said(contains="0112345678")
 
 
 def test_the_working_wordings_are_the_owners_kept_ones() -> None:

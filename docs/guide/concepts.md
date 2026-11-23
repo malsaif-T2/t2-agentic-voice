@@ -298,7 +298,7 @@ fixed phrases are not read.
   next pass with no evidence, since the prompt holds today's date.
 - **Evidence** is what this call has seen: its tools' results (a passage's text included, and a
   `ToolResult`'s `evidence`) and the caller's own heard words. A number in a passage may be said
-  as a fact. An agent built with `instructions_as_evidence=True` counts its own text
+  as a fact. An agent built with `instructions_as_evidence=True` counts its own
   instructions too, so a phone number or a price your team wrote there is said (D-141;
   [safety.md](safety.md), "The ID rule").
 - **A blocked clause** is never spoken. By `guard.on_block`, it and the rest of the reply are

@@ -5,9 +5,9 @@ saved agent is rebuilt at start whatever its tools' servers are doing.
   digits), its `version` `r<revision>`, stamped on its traces.
 - **Opened as a general agent** (`framing` "general", D-141), not as a support call; its own
   instructions asked to be evidence for the output guard's rule on numbers
-  (`instructions_as_evidence`), since the user wrote them, which the library reads from a text
-  and never from instructions written for the day (agent/speech_guard.py), so with the calendar
-  a number the user wrote is not evidence; a short overlap is judged by a model
+  (`instructions_as_evidence`), since the user wrote them, which the library reads as they are
+  written for the call's day (agent/speech_guard.py), so a number the user wrote is said, and
+  the calendar's dates are evidence too, being true; a short overlap is judged by a model
   (`ask_on_uncertain_overlaps`, D-069); "Today is" in Riyadh (`TIME_ZONE`, +03:00), the day its
   instructions' calendar is written for.
 - **Each language** from its preset, with its greeting and Agent Lab's own progress line

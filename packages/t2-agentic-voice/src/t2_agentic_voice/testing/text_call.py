@@ -280,7 +280,7 @@ class TextCall:
     @property
     def violations(self) -> tuple[str, ...]:
         """What the call's checks found so far (testing/text_checks.py), each said in words."""
-        return call_violations(self._reads(), year=self._time.wall().year)
+        return call_violations(self._reads(), now=self._time.wall())
 
     @property
     def emitted(self) -> tuple[Event, ...]:
