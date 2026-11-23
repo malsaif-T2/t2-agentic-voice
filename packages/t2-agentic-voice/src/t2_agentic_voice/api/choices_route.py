@@ -5,18 +5,21 @@ choice: its bodies refuse any field they do not name.
 
 - `GET /choices`: the menu (api/choice_menu.py's `ChoiceMenu`): the app's offers this server
   can use, by their ids, with their providers and models, and each group's default. Never a
-  key, a key's file, a path or a voice's ID. It needs no token, and is not logged: a page reads
-  it each time it loads.
+  key, a key's file, a path or a voice's ID, and never an agent: it needs no token, so an app's
+  page knows its own agents from the app. It is not logged: a page reads it each time it loads.
 - `POST /choices`: one joined call's choice, before its offer: the call's ID and offer secret
-  (in the body, never a URL, as `/offer` takes it) and the ids chosen, at most
-  `MAX_CHOICE_BYTES`, parsed strictly. A secret that is wrong or not the call's is 403
-  `forbidden`; a call whose offer was taken is 409 `already_offered`, before the choice and
-  again once its voice opened (an offer sent while it opened runs on the server's own, and
-  nothing is kept); an id the menu does not list in its group, 400 `invalid_request` with
-  `NOT_OFFERED`, and a voice that cannot be opened 400 with `VOICE_UNAVAILABLE`, neither naming
-  a value sent. Answered 204; logged as
-  `call_choice_made` with the call's ID and the ids kept (the menu's), or `call_choice_refused`
-  with the reason alone; never the secret.
+  (in the body, never a URL, as `/offer` takes it) and the ids chosen, an agent's name among them
+  (D-141), at most `MAX_CHOICE_BYTES`, parsed strictly. A secret that is wrong or not the call's
+  is 403 `forbidden`; a call whose offer was taken is 409 `already_offered`, before the choice
+  and again once its voice opened (an offer sent while it opened runs on the server's own, and
+  nothing is kept); an id the menu does not list in its group, or an agent the app did not put
+  (api/call_agents.py), 400 `invalid_request` with `NOT_OFFERED`; a voice that cannot be opened,
+  or an agent's phrases on it that cannot be made, 400 with `VOICE_UNAVAILABLE`; an agent's
+  phrases not ready within api/agent_phrases.py's `PREPARE_WAIT_S`, 400 with `AGENT_PREPARING`,
+  their making going on; none naming a value sent. No new error code: `ErrorCode` is a closed
+  list (api/protocol.py). Answered 204; logged as `call_choice_made` with the call's ID and the
+  ids kept (the menu's, and the agent's), or `call_choice_refused` with the reason alone; never
+  the secret.
 
 No dev page, no `env` and no loopback rule: a call is proven by its ID and offer secret, which
 only its join gave, so whoever holds an access code that mints a token may choose among the
@@ -40,7 +43,7 @@ from t2_agentic_voice.api.protocol import ErrorBody
 from t2_agentic_voice.core.ids import CallId
 from t2_agentic_voice.core.logging import get_logger
 
-# The most bytes `POST /choices` reads: a call's ID and offer secret, and three short ids.
+# The most bytes `POST /choices` reads: a call's ID and offer secret, and four short ids.
 MAX_CHOICE_BYTES: Final = 1024
 NOT_OFFERED: Final = (
     "This server offers no such choice: GET choices lists the speech-to-text, models and "
@@ -49,6 +52,14 @@ NOT_OFFERED: Final = (
 VOICE_UNAVAILABLE: Final = (
     "That voice could not be opened just now: start the call again, or choose another."
 )
+AGENT_PREPARING: Final = (
+    "That agent is still getting ready on this voice: start the call again in a few seconds."
+)
+_MESSAGES: Final = {
+    "not_offered": NOT_OFFERED,
+    "voice_unavailable": VOICE_UNAVAILABLE,
+    "agent_preparing": AGENT_PREPARING,
+}
 _HEADERS: Final = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
 
 _log = get_logger(__name__)
@@ -100,7 +111,7 @@ def mount_choices(
             raise Refusal(409, "already_offered")
         if chosen != "kept":
             _log.info("call_choice_refused", call_id=record.call_id, reason=chosen)
-            message = NOT_OFFERED if chosen == "not_offered" else VOICE_UNAVAILABLE
+            message = _MESSAGES[chosen]
             refused = ErrorBody(code="invalid_request", message=message, reference=reference)
             raise Refusal(400, "invalid_request", body=refused)
         kept = choices.menu.normalized(ask.choice()) if choices.menu else ask.choice()

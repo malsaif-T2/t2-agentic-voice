@@ -12,8 +12,9 @@ models a product offers is the app's choice, not the environment's.
 - **The menu** a page reads lists only the offers whose provider's key this server holds, and
   never a key, a key's file, a path or a voice's ID (api/choice_menu.py).
 - **A choice** (`CallChoice`) is one call's, by its offers' ids, each None for the settings'
-  own; the page's body is parsed strictly into it (api/choices_route.py), so only ids reach the
-  server, never a provider's or a model's name.
+  own, and the agent it runs, by the name an app put it under (api/call_agents.py, D-141), None
+  for the runtime's own; the page's body is parsed strictly into it (api/choices_route.py), so
+  only ids reach the server, never a provider's or a model's name.
 
 Pure pydantic over core: the facade that gives these names stays cheap to import (GP-17).
 """
@@ -101,7 +102,8 @@ class CallChoice(BaseModel):
     strictly from a page's body (api/choices_route.py). `agent` names an agent the app
     registered (api/call_agents.py), None for the runtime's own, and is left out of the choice's
     JSON while it is None, so a choice of the three groups alone dumps as it always did; a choice
-    that names one is refused as an id not offered (api/choice_calls.py's `choose`)."""
+    that names one the app did not put is refused as an id not offered (api/choice_calls.py's
+    `choose`)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid", strict=True, hide_input_in_errors=True)
 
@@ -111,5 +113,5 @@ class CallChoice(BaseModel):
     agent: OfferId | None = Field(default=None, exclude_if=_no_agent)
 
     def none(self) -> bool:
-        """Whether it chooses nothing: every group the settings' own."""
-        return self.stt is None and self.model is None and self.voice is None
+        """Whether it chooses nothing: every group the settings' own, and no agent."""
+        return self.stt is None and self.model is None and self.voice is None and self.agent is None

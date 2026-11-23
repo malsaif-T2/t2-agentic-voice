@@ -1,8 +1,9 @@
 """A chosen voice's opening (api/choice_calls.py's "A voice", which says when one is opened, where
 its phrases and its clause cache are kept, and what a choice of one that cannot be opened gets):
 `_voice`, the voice a choice names, opened once per process, a second choice waiting for the same
-opening; `_opened`, the opening itself; and `_voices_of`, what a finished opening gave.
-api/choice_calls.py gives `_voices_of` too, where it was.
+opening; `_opened`, the opening itself, which keeps the voice's own text-to-speech, the one a
+chosen agent's phrases are declared on (api/agent_phrases.py); and `_voices_of`, what a finished
+opening gave. api/choice_calls.py gives `_voices_of` too, where it was.
 """
 
 from __future__ import annotations
@@ -49,6 +50,7 @@ async def _opened(choices: CallChoices, voice_id: str) -> Voices | None:
         _log.warning("call_voice_unavailable", voice=voice_id, failure=failure)
         return None
     _log.info("call_voice_opened", voice=voice_id, phrase_requests=voices.phrase_requests)
+    choices._speakers[voice_id] = tts  # its own, which a chosen agent's phrases are declared on
     return voices
 
 

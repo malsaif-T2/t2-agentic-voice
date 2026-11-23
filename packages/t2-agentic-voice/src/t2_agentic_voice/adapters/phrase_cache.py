@@ -1,7 +1,11 @@
-"""The phrase cache (the design's 10.4): the fixed phrases of the runtime's agent (the greetings,
-the echo's frames and the notices a call speaks: domain/fixed_phrases.py), each synthesized once
-and kept under a folder of `storage.var_dir`, so a phrase plays with no request and a cache hit
-sends nothing. Public through the `stores` facade, so a timing run builds the phrase audio its
+"""The phrase cache (the design's 10.4): the fixed phrases of one agent (the greetings, the
+echo's frames and the notices a call speaks: domain/fixed_phrases.py), each synthesized once and
+kept under a folder of `storage.var_dir`, so a phrase plays with no request and a cache hit sends
+nothing. One is declared per agent and voice: the runtime's own agent's at its start, on its own
+voice and on each voice a page's choice opens (api/voices.py), and an agent an app registered
+for its calls on each voice it is prepared or chosen on (api/agent_phrases.py, D-141), every one
+under the runtime agent's `phrases` folder, whose files are keyed by the text sent, the model and
+the voice. Public through the `stores` facade, so a timing run builds the phrase audio its
 file-fed calls play as the runtime does (testing's `echo_timings` takes it, since `testing`
 never imports adapters).
 
@@ -130,11 +134,11 @@ class PhraseCache:
     async def declare(self, agent: VoiceAgent) -> int:
         """Have each of `agent`'s fixed phrases (domain/fixed_phrases.py) at hand in its
         language, said through `agent.pronounce`: read from its file, or synthesized once and
-        written; then kept in memory. Called once, at the runtime's start or before a timing
-        run, the only time the cache asks the provider; returns how many requests it sent, one
-        for each request it packed and none for a phrase its file held: what the fixed phrases
-        cost the provider's budget (run T's, for a timing run). ConfigurationError for a
-        language `voices` gives no model or voice."""
+        written; then kept in memory. Called once per cache, before any call plays its phrases
+        (the module's docstring), the only time the cache asks the provider; returns how many
+        requests it sent, one for each request it packed and none for a phrase its file held:
+        what the fixed phrases cost the provider's budget (run T's, for a timing run).
+        ConfigurationError for a language `voices` gives no model or voice."""
         sent = 0
         made: dict[str, AudioChunk] = {}  # by key: a phrase two languages share is made once
         for phrase in fixed_phrases(agent):

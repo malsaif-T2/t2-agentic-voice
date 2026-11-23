@@ -58,8 +58,9 @@ class ChosenCall:
     place of the runtime's, the adapter its turns are heard by and the model that names it in
     its usage; and, each None for the runtime's own, its text-to-speech with its phrase audio,
     its talker's factory (built on these settings), the chat model of its talker and its own
-    requests, and the agent it runs (an agent the app registered, api/call_agents.py; no choice
-    names one in this version, so it is always None and the call runs the runtime's own)."""
+    requests, and the agent it runs (an agent the app registered, api/call_agents.py, D-141: its
+    phrases are that agent's, its talker that agent's, its settings held in the register it was
+    put with, and voice builds the call's setup from it, voice/call_setup_of.py)."""
 
     settings: VoiceSettings
     stt: SpeechToText
