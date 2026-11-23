@@ -2528,6 +2528,27 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   worktree, Agent Lab's compose and mock tools wired in after Track A merges; still merged after
   A, never gating try 1), and the lead's Telnyx probe (G20, under both locks, its sheet for the
   owner's ear) with the first-audio script (G18, committed after Track A's merge).
+- 2026-11-23: G20's probe, one session under both locks (15:55 to 16:03 UTC, 210 takes, 160
+  heard back by Scribe, 0 errors, about $0.76; the lead's notes, `p012/g20/records.json` and
+  `summary.json`), every number recomputed from the records by a second agent. Telnyx over REST
+  (PCM): first audio p50 0.70 s and p95 0.91 s against the socket's 1.67 s and 1.85 s (a 0.97 s
+  lead), the silence between a reply's takes p50 0.03 s and at most 0.20 s against 0.32 s and
+  1.87 s, 0 errors in both; but its Saudi round trip was worse (CER 10.9% against 6.5%, one take
+  of «كيف أقدر أخدمك؟» heard as other words), so by the rule the socket stays and no adapter work
+  follows (the first opening's 30 s condition is timed at try 2 as registered). Huda (Ultra, REST,
+  24 kHz) passes on the numbers: p50 0.34 s on the Saudi clauses against Bayan's 0.70 s over
+  REST, and MSA CER 3.4%, tied best; offered only if the owner keeps it by ear, and only after a
+  library model, its rate and a REST path for Ultra. Voices that pass the registered rule (7):
+  ElevenLabs v4 Turbo and v4 in the owner's voice, each in Saudi and English; Orpheus troy and
+  hannah in English; Huda in MSA. Near misses (4, not offered by the rule): Orpheus abdullah in
+  Saudi (CER 6.3% against the 5.2% limit; the server's default voice), Orpheus noura in Saudi
+  (7.1%), Bayan Michael in English and Bayan Amir in MSA (socket 1.66 s against 1.6 s). Failed:
+  Bayan Jasem (CER 9.8%), Reem and Salwa. Scribe writes numbers as digits, so the English word
+  error is about 18% for every voice alike; a check saying Scribe's digits by the library's rule
+  changed no verdict. The checker found the sheet's table one column off and its pick wording
+  wider than the rule; both fixed before the sheet went to the owner (open question 1's voices).
+  G18's first-audio script is written with its test (7 passed), in the lead's notes until Track
+  A's merge.
 
 ## Decision log
 
