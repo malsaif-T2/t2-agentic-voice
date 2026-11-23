@@ -22,6 +22,7 @@ FORBIDDEN = (
     "aiortc",
     "mcp.server.fastmcp",
     "mcp.server.mcpserver",
+    "mcp.server.MCPServer",
 )
 
 
@@ -69,11 +70,13 @@ def test_the_app_imports_only_the_librarys_public_modules_and_no_other_app() -> 
 
 
 def test_each_forbidden_form_of_import_is_seen(tmp_path: Path) -> None:
-    """`import mcp.server.fastmcp`, `from mcp.server import mcpserver` and a `from` import of
-    another app are each caught; `mcp` and `mcp.types`, which the app may import, are not."""
+    """`import mcp.server.fastmcp`, `from mcp.server import mcpserver`, `from mcp.server import
+    MCPServer` and a `from` import of another app are each caught; `mcp` and `mcp.types`, which
+    the app may import, are not."""
     module = tmp_path / "module.py"
     module.write_text(
         "import mcp.server.fastmcp\nfrom mcp.server import mcpserver\n"
+        "from mcp.server import MCPServer\n"
         "from flight_voice.x import y\nimport mcp\nfrom mcp import types\n",
         encoding="utf-8",
     )
@@ -82,6 +85,7 @@ def test_each_forbidden_form_of_import_is_seen(tmp_path: Path) -> None:
     assert caught == [
         "flight_voice.x",
         "flight_voice.x.y",
+        "mcp.server.MCPServer",
         "mcp.server.fastmcp",
         "mcp.server.mcpserver",
     ]
