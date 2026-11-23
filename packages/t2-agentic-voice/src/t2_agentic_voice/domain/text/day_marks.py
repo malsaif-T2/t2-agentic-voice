@@ -1,18 +1,27 @@
-"""The part-of-day marks a text writes right after a clock time, which decide a 12-hour time's
-hour before domain/text/spoken_text.py says it (D-107's rule): "4:30 مساءً" is 16:30, never
-«فجرًا» (G19's live text replay of 2026-11-23: 6 of 72 Arabic clinic replies said a 4:30 PM
-visit at dawn).
+"""The part-of-day marks a text writes after a clock time, which decide a 12-hour time's hour
+before domain/text/spoken_text.py says it (D-107's rule): "4:30 مساءً" is 16:30, never «فجرًا»
+(G19's live text replay of 2026-11-23: 6 of 72 Arabic clinic replies said a 4:30 PM visit at
+dawn).
 
-- Evening marks move hours 1 to 11 by 12: "PM", "p.m."; "in the afternoon", "in the evening",
-  "at night"; «م» standing alone, «مساءً» («مساءاً», «مساء», «المساء»), «العصر» («عصرًا»,
-  «عصراً»); for 12 and 1 to 3 «الظهر» («ظهرًا», «ظهراً»); for 7 to 11 «الليل» («ليلًا»,
-  «ليلاً», «بالليل»).
-- Morning marks keep it, 12 being 00: "AM", "a.m.", "in the morning"; «ص» standing alone,
-  «صباحًا» («صباحاً», «الصبح», «الصباح»), «الفجر» («فجرًا», «فجراً»).
+A word, right after the time or glued to it, is the writer's own part of the day, said in place
+of the library's whatever the hour; it decides the hour of a time of 1 to 12:
 
-A word is the writer's own part of the day, said in place of the library's; an abbreviation
-("PM", "AM", «م», «ص») is dropped and the library's part said. English is matched in any case.
-A 24-hour time (0, 13 to 23) keeps its hour, its part said once all the same.
+- the evening words move it by 12: "afternoon" and "evening", with "in the", "this",
+  "tomorrow", "on Thursday" or "Thursday" before them; «مساء» and «عصر» with any ending
+  («مساءً», «مساءاً», «مساءا», «عصرًا»), with «ال», «في ال» or «بال» before them or not;
+  «المغرب»; «بعد الظهر»;
+- the noon words, for 12 and 1 to 5: "noon"; «ظهر» in the same forms («الظهر», «ظهرًا»);
+- the night words, for 6 to 11 (12 and 1 to 5 being past midnight): "at night", "tonight",
+  "midnight", "night" after the words above; «ليل» in the same forms («بالليل», «ليلًا»),
+  «منتصف الليل», «العشاء»;
+- the morning words keep it, 12 being 00: "morning" after the words above; «صباح» and «فجر» in
+  the same forms («صباح الغد», «فجرا»), «الصبح».
+
+Two skeptics' readings of 2026-11-23 heard each of these forms said with the library's part as
+well, most at the wrong part of the day. An abbreviation standing alone after the time ("PM",
+"p.m.", "p. m.", "AM", «م», «ص») decides the hour the same way and is dropped, the library's
+part said. English is matched in any case. A 24-hour time (0, 13 to 23) keeps its hour, its
+part said once all the same.
 """
 
 from __future__ import annotations
@@ -20,46 +29,53 @@ from __future__ import annotations
 import re
 from typing import Final
 
+from t2_agentic_voice.domain.text.spoken_words import WEEKDAYS_EN
+
 # An abbreviation standing alone after a time, with the spaces before it (spoken_text.py's
-# time pattern ends with it, so that it is dropped): pm, p.m, am, a.m, mim, sad.
-ABBREVIATION: Final = r"\s*(?:(?i:pm|p\.m|am|a\.m)|م|ص)(?![^\W_])"
-_EVENING_ABBREVIATIONS: Final = ("pm", "p.m", "م")
-_ANY_HOUR: Final = range(1, 13)
-# Each word mark: whether it is the evening, the hours of a 12-hour clock it marks, its words.
-# masa'an (and its spellings), al-asr, asran; adh-dhuhr, dhuhran; al-lail, lailan, bil-lail;
-# sabahan, as-subh, as-sabah, al-fajr, fajran.
+# time pattern ends with it, so that it is dropped): pm, p.m, p. m, am, a.m, a. m, mim, sad.
+ABBREVIATION: Final = r"\s*(?:(?i:pm|p\.\s?m|am|a\.\s?m)|م|ص)(?![^\W_])"
+_EVENING_ABBREVIATIONS: Final = ("p", "م")
+# What English writes before a part of the day: in the, this, tomorrow, (on) a weekday.
+_WHEN: Final = rf"(?:(?:in\s+the|this|tomorrow|(?:on\s+)?(?:{'|'.join(WEEKDAYS_EN)}))\s+)?"
+# The Arabic article, with fi or bi before it; a word's endings: its tanween before the alef,
+# after it, the alef alone or the tanween alone.
+_THE: Final = r"(?:(?:في\s+|ب)?ال)"
+_ENDING: Final = "(?:\u064b\u0627|\u0627\u064b|\u0627|\u064b)?"
+# Each word mark: the hours of a 12-hour clock it marks as the evening (it marks the others as
+# the morning), and its words (the module's docstring): masa', asr, al-maghrib, ba'd adh-dhuhr;
+# dhuhr; lail, muntasaf al-lail, al-isha; sabah, fajr, as-subh.
 _WORDS: Final = (
     (
-        True,
-        _ANY_HOUR,
+        range(1, 13),
         (
-            "in the afternoon",
-            "in the evening",
-            "at night",
-            "مساءً",
-            "مساءاً",
-            "مساء",
-            "المساء",
-            "العصر",
-            "عصرًا",
-            "عصراً",
+            rf"{_WHEN}(?:afternoon|evening)",
+            rf"{_THE}?(?:مساء|عصر){_ENDING}",
+            rf"{_THE}مغرب",
+            r"بعد\s+الظهر",
         ),
     ),
-    (True, (12, 1, 2, 3), ("الظهر", "ظهرًا", "ظهراً")),
-    (True, range(7, 12), ("الليل", "ليلًا", "ليلاً", "بالليل")),
+    ((12, 1, 2, 3, 4, 5), ("noon", rf"{_THE}?ظهر{_ENDING}")),
     (
-        False,
-        _ANY_HOUR,
-        ("in the morning", "صباحًا", "صباحاً", "الصبح", "الصباح", "الفجر", "فجرًا", "فجراً"),
+        range(6, 12),
+        (
+            r"at\s+night",
+            "tonight",
+            "midnight",
+            rf"{_WHEN}night",
+            rf"{_THE}?ليل{_ENDING}",
+            r"منتصف\s+الليل",
+            rf"{_THE}عشاء",
+        ),
     ),
+    ((), (rf"{_WHEN}morning", rf"{_THE}?(?:صباح|فجر){_ENDING}", rf"{_THE}صبح")),
 )
 _WORD_MARKS: Final = tuple(
-    (evening, hours, re.compile(rf"\s*(?:{'|'.join(words)})(?![^\W_])", re.IGNORECASE))
-    for evening, hours, words in _WORDS
+    (evening, re.compile(rf"\s*(?:{'|'.join(words)})(?![^\W_])", re.IGNORECASE))
+    for evening, words in _WORDS
 )
 
 
-def _on_the_clock(hour: int, evening: bool) -> int:
+def on_the_clock(hour: int, *, evening: bool) -> int:
     """`hour` on a 24-hour clock: a 12-hour one (1 to 12) moved by its mark, else as it is."""
     if not 1 <= hour <= 12:
         return hour
@@ -70,10 +86,10 @@ def marked_hour(hour: int, abbreviation: str | None, text: str, end: int) -> tup
     """The hour a time written `hour` means, and whether the text writes its part of the day as
     a word right after it (at `end` in `text`; the module's docstring); `abbreviation` is the one
     the time pattern dropped, if any."""
-    for evening, hours, pattern in _WORD_MARKS:
-        if (hour % 12 or 12) in hours and pattern.match(text, end):
-            return _on_the_clock(hour, evening), True
+    for evening, pattern in _WORD_MARKS:
+        if pattern.match(text, end):
+            return on_the_clock(hour, evening=(hour % 12 or 12) in evening), True
     if abbreviation:
-        evening = abbreviation.strip().lower() in _EVENING_ABBREVIATIONS
-        return _on_the_clock(hour, evening), False
+        evening_mark = abbreviation.strip()[:1].lower() in _EVENING_ABBREVIATIONS
+        return on_the_clock(hour, evening=evening_mark), False
     return hour, False
