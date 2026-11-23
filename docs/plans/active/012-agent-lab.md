@@ -2652,6 +2652,23 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   ("The owner's decisions"); Agent Lab's `guard.min_id_digits` 5. The last gate on the
   merged head, `.mypy_cache` removed: 11,668 passed, 2 skipped, coverage 98.74% (4d80ec71). Next: the integration branch fast-forwarded,
   then G11 and G12 in one sitting under both locks, the lead's smoke (G17), and try 1.
+- 2026-11-24: G11 and G12 in one sitting under both locks at 3f9b5114 ($0.06; every count
+  recomputed from the records by a second agent; `p012/g11g12/`). G11: the first clause at
+  Agent Lab's limits 610 ms at the median and 836 ms at p95 against the flight arm's 587 and 777
+  (+22 and +60 ms; targets 150 and 300), 0 of 10 tool turns rejected after D-132's retry or on
+  the wrong tool: the target holds, the limits and the 4,000 cut stand. The limits arm carried
+  about 12.5k more characters, not the 22,000 the design expected (the flight lean prompt is
+  already about 11.5k); 4 of the 10 tool turns asked the caller a question before calling
+  (not in the target). G12: 0 error notices, 0 screen or markup replies, 0 blocks, 0 of 54
+  replies over 40 words, 18 of 18 calls used the tool and said its facts: met; but 6 of 18
+  switched turns wrong (the clinic and order desk answered the English follow-up in Arabic in
+  every play; target at most 1) and 3 of 30 one-language turns wrong (an English-only agent
+  wrote Arabic, cut by the stray-script filter, so the caller heard "09:30 11:00."; target at
+  most 1), so the rule's one-language line is due. Found beside them and breaking calls: the
+  prompt's "Today is" has no weekday and the model put "this Friday" on a Thursday (the flight
+  line's D-135 fault). No example is due a rewording by the rule. All three are being fixed on
+  `plan-012-g12fix`, the switch's cause found first in the requests themselves, then replayed
+  once, before the lead's smoke and try 1.
 
 ## Decision log
 
