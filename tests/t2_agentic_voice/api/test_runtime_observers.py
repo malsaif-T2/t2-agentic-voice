@@ -1,7 +1,8 @@
-"""The runtime's observers (api/runtime.py, "Observers"; the design's 6.6): each event voice emits
-goes, queued off the call's path, to each observer of its kind; one that raises or runs over is
-logged by its type, never the event, and the next one runs; a full queue drops and logs; and the
-events still queued at the stop are handed on, within a bound."""
+"""The runtime's observers (api/runtime.py, "Observers"; api/observers.py, where the bounds are
+patched; the design's 6.6): each event voice emits goes, queued off the call's path, to each
+observer of its kind; one that raises or runs over is logged by its type, never the event, and
+the next one runs; a full queue drops and logs; and the events still queued at the stop are
+handed on, within a bound."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from t2_agentic_voice.api import runtime
+from t2_agentic_voice.api import observers
 from t2_agentic_voice.core.events import CallEnded, CallReport, CallStarted, Event, UserTurnEnded
 
 from tests.t2_agentic_voice.api.runtime_support import Harness, dev_settings, serving
@@ -68,7 +69,7 @@ def test_each_event_goes_to_each_observer_of_its_kind(
 def test_an_observer_that_runs_over_is_cut_and_logged(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr(runtime, "OBSERVER_TIMEOUT_S", 0.05)
+    monkeypatch.setattr(observers, "OBSERVER_TIMEOUT_S", 0.05)
     harness = Harness(dev_settings(tmp_path))
     after: list[str] = []
 
@@ -93,7 +94,7 @@ def test_an_observer_that_runs_over_is_cut_and_logged(
 def test_an_event_no_observer_takes_is_not_queued_and_a_full_queue_drops(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr(runtime, "OBSERVER_QUEUE", 1)
+    monkeypatch.setattr(observers, "OBSERVER_QUEUE", 1)
     harness = Harness(dev_settings(tmp_path))
     ended: list[str] = []
 
@@ -114,7 +115,7 @@ def test_an_event_no_observer_takes_is_not_queued_and_a_full_queue_drops(
 def test_the_events_still_queued_at_the_stop_are_bounded(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    monkeypatch.setattr(runtime, "OBSERVER_TIMEOUT_S", 0.05)
+    monkeypatch.setattr(observers, "OBSERVER_TIMEOUT_S", 0.05)
     harness = Harness(dev_settings(tmp_path))
     gate = asyncio.Event()
 
