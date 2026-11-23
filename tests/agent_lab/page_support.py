@@ -49,7 +49,6 @@ and the fake microphone:
 from __future__ import annotations
 
 import copy
-import re
 from pathlib import Path
 from typing import Any, Final
 
@@ -82,15 +81,6 @@ FIRST: Final = "lab-k3m9x2pq"
 SECOND: Final = "lab-7tq2w8zd"
 REFERENCE: Final = "made-up-reference-0001"
 MARKUP: Final = "<b>bold</b><script>alert(1)</script>"
-# Whether the library's client sends the chosen agent with its choice (D-141's client change;
-# the client of the interfaces' stubs sends only the speech-to-text, model and voice): the ids
-# its choice's loop sends.
-_SENT = re.search(
-    r"for \(const key of \[([^\]]*)\]\)\s*\{\s*const id = this\.#options\.choice\[key\]",
-    CLIENT.read_text(encoding="utf-8"),
-)
-assert _SENT is not None, "the client's choice loop moved: read it again"
-CLIENT_SENDS_AGENT: Final = '"agent"' in _SENT.group(1)
 
 
 def _menu() -> dict[str, Any]:

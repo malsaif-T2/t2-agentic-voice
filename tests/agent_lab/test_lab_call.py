@@ -7,10 +7,8 @@ used-token store, tests/t2_agentic_voice/), and the registry the app keeps in st
 library's `runtime.call_agents`.
 
 The agent a call that chooses it runs is the one the registry holds (D-141: a choice keeps the
-agent as registered at that moment), so its greeting in the call's language is read there. While
-the library's registry is still the stub that checks nothing (contracts.py's `INERT`), its choice
-route refuses a choice that names an agent, as an id not offered; once it is real, the choice is
-kept and the call's chosen parts carry that agent."""
+agent as registered at that moment), so its greeting in the call's language is read there; the
+choice is kept (204) and the call's chosen parts carry that agent."""
 
 from __future__ import annotations
 
@@ -24,7 +22,6 @@ from fastapi.testclient import TestClient
 from t2_agentic_voice import Providers, VoiceAgent, VoiceRuntime
 from t2_agentic_voice.server import CallChoice
 
-from tests.agent_lab.contracts import INERT
 from tests.agent_lab.drafts import base
 from tests.agent_lab.lab_support import CONSENT, KEY, LOCAL, LOOPBACK
 from tests.t2_agentic_voice.api.runtime_support import OFFER_SDP, patch_stores
@@ -92,13 +89,10 @@ def test_an_agent_saved_on_the_page_is_joined_chosen_and_greets_with_its_greetin
         held = runtime.call_agents.get(agent_id)  # what a choice of it runs (D-141's snapshot)
         assert held is not None and held.name == agent_id and held.version == "r1"
         assert held.call_language("en", locale=None).greeting == GREETING
-        if INERT:  # the stub's choice route offers no agent
-            assert (chosen.status_code, chosen.json()["code"]) == (400, "invalid_request")
-        else:
-            assert chosen.status_code == 204, chosen.text
-            taken = runtimes.calls[-1]["chosen"](call["call_id"])
-            assert taken is not None and taken.agent is not None
-            assert taken.agent.call_language("en", locale=None).greeting == GREETING
+        assert chosen.status_code == 204, chosen.text
+        taken = runtimes.calls[-1]["chosen"](call["call_id"])
+        assert taken is not None and taken.agent is not None
+        assert taken.agent.call_language("en", locale=None).greeting == GREETING
         offer = {**secret, "sdp": OFFER_SDP, "type": "offer"}
         assert test.post("/voice/offer", json=offer).status_code == 200
     ((_, caller, consent, _),) = runtimes.fake.offers.values()

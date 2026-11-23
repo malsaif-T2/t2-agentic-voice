@@ -11,24 +11,13 @@ import asyncio
 import json
 from pathlib import Path
 
-import pytest
 from agent_lab.server import CALLER_PREFIX
 from agent_lab.starter import STARTER
 from t2_agentic_voice import Language, VoiceAgent
-from t2_agentic_voice.server import AccessCodeGuard
 
 from tests.agent_lab.drafts import PLANTED, base, example_draft
 from tests.agent_lab.fakes import FakeCallAgents
 from tests.agent_lab.lab_support import CONSENT, refusal, seeded, sent, serving
-
-
-def _guard_counts_none() -> bool:
-    """Whether the library's guard mints past its default count with `tokens_per_day=None`
-    (D-141's open line; its stub counts the default 10)."""
-    guard = AccessCodeGuard(tokens_per_day=None)
-    for _ in range(11):
-        guard.minted()
-    return guard.before_mint() is None
 
 
 def test_prepare_answers_ready_on_the_voice_asked(tmp_path: Path) -> None:
@@ -153,7 +142,6 @@ def test_every_token_names_a_new_caller_of_its_own_with_no_code(tmp_path: Path) 
         assert len(lab.minter.minted) == 3
 
 
-@pytest.mark.skipif(not _guard_counts_none(), reason="the library's guard still counts 10 a day")
 def test_tokens_are_minted_with_no_daily_count(tmp_path: Path) -> None:
     with serving(tmp_path) as lab:
         for _ in range(25):

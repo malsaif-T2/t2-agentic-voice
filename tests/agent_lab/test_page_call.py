@@ -17,7 +17,6 @@ import pytest
 from t2_agentic_voice.voice.protocol import Caption, Ended, State, wire
 
 from tests.agent_lab.page_support import (
-    CLIENT_SENDS_AGENT,
     FIRST,
     MARKUP,
     MENU,
@@ -151,7 +150,7 @@ def test_three_presses_from_the_list_to_the_greeting_with_nothing_typed(tmp_path
     (join,) = requests(shown, "POST", "/voice/join")
     assert join["body"]["language"] == "ar-SA"
     chosen = [r["body"] for r in requests(shown, "POST", "/voice/choices")]
-    assert chosen == ([CHOSEN | {"agent": FIRST}] if CLIENT_SENDS_AGENT else [])
+    assert chosen == [CHOSEN | {"agent": FIRST}]  # the client sends the agent (D-141)
 
 
 def test_a_refused_save_and_talk_starts_nothing_and_says_why(tmp_path: Path) -> None:
@@ -174,7 +173,7 @@ def test_the_agents_id_and_a_changed_voice_go_in_the_choice(tmp_path: Path) -> N
     shown = page(tmp_path, steps, SAVED)
     (chosen,) = requests(shown, "POST", "/voice/choices")
     sent = CHOSEN | {"stt": "whisper", "voice": "orpheus-f"}
-    assert chosen["body"] == sent | ({"agent": FIRST} if CLIENT_SENDS_AGENT else {})
+    assert chosen["body"] == sent | {"agent": FIRST}
     order = _calls(shown)
     join, choose, offer = (("POST", f"/voice/{name}") for name in ("join", "choices", "offer"))
     assert order.index(join) < order.index(choose) < order.index(offer)

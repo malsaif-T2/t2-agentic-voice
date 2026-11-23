@@ -9,9 +9,7 @@ agent is given (`make`, with the call choices on or off), and how that runtime r
 the fake's is a flag; the library's is a `VoiceRuntime` on the library's own test fakes (its
 providers, its calls, its phrase cache and used-token store, tests/t2_agentic_voice/), its
 lifespan run. Every public method is covered: `put` (and each of its refusals), `remove`, `get`,
-`names` and `prepare` (and its refusals). A case marked `checks` needs a registry that checks
-what it is put; `INERT` says whether the library's is still the stub that checks nothing, so
-the runner skips those there, with that reason, until the library checks them.
+`names` and `prepare` (and its refusals).
 """
 
 from __future__ import annotations
@@ -62,11 +60,9 @@ class Subject:
 
 @dataclass(frozen=True)
 class Case:
-    """A shared case: its name, whether it needs a registry that checks what it is put, and
-    what it runs on a subject."""
+    """A shared case: its name and what it runs on a subject."""
 
     name: str
-    checks: bool
     run: Callable[[Subject], Coroutine[None, None, None]]
 
 
@@ -76,20 +72,6 @@ def agent(name: str = "lab-agent000", *languages: Language, instructed: bool = T
     if not instructed:
         return VoiceAgent(name=name, languages=spoken)
     return VoiceAgent(name=name, languages=spoken, instructions="Answer in one short sentence.")
-
-
-def _inert() -> bool:
-    """Whether the library's registry still holds whatever it is put: it takes an agent that
-    runs no talker on a runtime with the call choices off."""
-    runtime = VoiceRuntime(STARTER, settings=VoiceSettings(env="dev"))
-    try:
-        runtime.call_agents.put(agent("probe", instructed=False))
-    except ConfigurationError:
-        return False
-    return True
-
-
-INERT: Final = _inert()
 
 
 def fake() -> Subject:
@@ -252,12 +234,12 @@ async def _the_most_agents(subject: Subject) -> None:
 
 
 CASES: Final = (
-    Case("put, then replace", False, _put_and_replace),
-    Case("names in the order first put", False, _names_in_the_order_first_put),
-    Case("remove", False, _remove),
-    Case("prepare a name not held", False, _prepare_a_name_not_held),
-    Case("prepare on the server's own voice", False, _prepare_on_the_servers_voice),
-    Case("prepare refusals", True, _prepare_refusals),
-    Case("put refusals", True, _put_refusals),
-    Case("the most agents", True, _the_most_agents),
+    Case("put, then replace", _put_and_replace),
+    Case("names in the order first put", _names_in_the_order_first_put),
+    Case("remove", _remove),
+    Case("prepare a name not held", _prepare_a_name_not_held),
+    Case("prepare on the server's own voice", _prepare_on_the_servers_voice),
+    Case("prepare refusals", _prepare_refusals),
+    Case("put refusals", _put_refusals),
+    Case("the most agents", _the_most_agents),
 )
