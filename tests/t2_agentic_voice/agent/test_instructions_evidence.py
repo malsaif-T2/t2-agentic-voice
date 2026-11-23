@@ -3,11 +3,13 @@
 off by default, so a phone number or a price its team wrote in its instructions is blocked as
 before; on, its one text or each language's joins the evidence of every reply of the call, from
 the first, so both are said; a number from the model's own knowledge stays blocked either way;
-and an agent whose instructions a `Dated` function writes keeps its guard as it was. Every
-number and sentence is written for the test."""
+an agent whose instructions a `Dated` function writes keeps its guard as it was; and a
+`TextCall`'s own rule B check (testing/text_checks.py) reads the same evidence. Every number and
+sentence is written for the test."""
 
 from __future__ import annotations
 
+import asyncio
 from datetime import date
 from typing import Any
 
@@ -17,6 +19,7 @@ from t2_agentic_voice.agent.speech_guard import instruction_evidence
 from t2_agentic_voice.core.conversation import TalkerTurn
 from t2_agentic_voice.core.settings.tts import LanguageTag
 from t2_agentic_voice.domain.declaration import Language, VoiceAgent
+from t2_agentic_voice.evals import ScriptedLLM, TextCall, TextTurn
 
 from tests.t2_agentic_voice.agent.chat_support import FakeChat, reply, said, talker
 
@@ -73,6 +76,23 @@ def test_each_languages_instructions_join_the_evidence_and_a_dated_ones_never() 
     assert instruction_evidence(written) == ()
     spoken, blocked = _said(written, "Call us on 920012345.")
     assert spoken == [] and blocked == ["Call us on 920012345."]  # its guard as it was
+
+
+def test_a_text_call_checks_rule_b_with_the_instructions_as_the_guard_does() -> None:
+    """`call.violations` reads the evidence the live guard reads: a number the team wrote,
+    said with the field on, is no violation."""
+    llm = ScriptedLLM([ScriptedLLM.reply("Call us on 920012345.")])
+    on = _bakery(instructions_as_evidence=True)
+
+    async def scene() -> tuple[TextTurn, tuple[str, ...]]:
+        async with TextCall(on, llm=llm, language="en") as call:
+            turn = await call.user(TURN.words)
+            await call.advance(5.0)
+            return turn, call.violations
+
+    turn, violations = asyncio.run(scene())
+    turn.expect.said(contains="920012345")
+    assert violations == ()
 
 
 @pytest.mark.parametrize("on", [False, True])
