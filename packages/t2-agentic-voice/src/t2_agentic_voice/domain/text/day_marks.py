@@ -20,8 +20,9 @@ of the library's whatever the hour; it decides the hour of a time of 1 to 12:
 Two skeptics' readings of 2026-11-23 heard each of these forms said with the library's part as
 well, most at the wrong part of the day. An abbreviation standing alone after the time ("PM",
 "p.m.", "p. m.", "AM", «م», «ص») decides the hour the same way and is dropped, the library's
-part said. English is matched in any case. A 24-hour time (0, 13 to 23) keeps its hour, its
-part said once all the same.
+part said; a «م» or «ص» carrying a short vowel begins a word and is no mark ("10:00 مُباشرةً").
+A word mark is read through its short vowels («مَساءً» as «مساءً»). English is matched in any
+case. A 24-hour time (0, 13 to 23) keeps its hour, its part said once all the same.
 """
 
 from __future__ import annotations
@@ -31,9 +32,13 @@ from typing import Final
 
 from t2_agentic_voice.domain.text.spoken_words import WEEKDAYS_EN
 
+# Arabic's short vowels and its other marks over or under a letter (not word characters to
+# `re`): a letter carrying one goes on into a word, and a word mark is read without them.
+_VOWELS: Final = "[\u0610-\u061a\u064b-\u065f\u0670\u06d6-\u06ed]"
+_HARAKAT: Final = re.compile(_VOWELS)
 # An abbreviation standing alone after a time, with the spaces before it (spoken_text.py's
 # time pattern ends with it, so that it is dropped): pm, p.m, p. m, am, a.m, a. m, mim, sad.
-ABBREVIATION: Final = r"\s*(?:(?i:pm|p\.\s?m|am|a\.\s?m)|م|ص)(?![^\W_])"
+ABBREVIATION: Final = rf"\s*(?:(?i:pm|p\.\s?m|am|a\.\s?m)|م|ص)(?![^\W_]|{_VOWELS})"
 _EVENING_ABBREVIATIONS: Final = ("p", "م")
 # What English writes before a part of the day: in the, this, tomorrow, (on) a weekday.
 _WHEN: Final = rf"(?:(?:in\s+the|this|tomorrow|(?:on\s+)?(?:{'|'.join(WEEKDAYS_EN)}))\s+)?"
@@ -69,6 +74,8 @@ _WORDS: Final = (
     ),
     ((), (rf"{_WHEN}morning", rf"{_THE}?(?:صباح|فجر){_ENDING}", rf"{_THE}صبح")),
 )
+# How far after a time a word mark is looked for: more than its longest form's characters.
+_LOOK: Final = 60
 _WORD_MARKS: Final = tuple(
     (evening, re.compile(rf"\s*(?:{'|'.join(words)})(?![^\W_])", re.IGNORECASE))
     for evening, words in _WORDS
@@ -86,8 +93,9 @@ def marked_hour(hour: int, abbreviation: str | None, text: str, end: int) -> tup
     """The hour a time written `hour` means, and whether the text writes its part of the day as
     a word right after it (at `end` in `text`; the module's docstring); `abbreviation` is the one
     the time pattern dropped, if any."""
+    after = _HARAKAT.sub("", text[end : end + _LOOK])
     for evening, pattern in _WORD_MARKS:
-        if pattern.match(text, end):
+        if pattern.match(after):
             return on_the_clock(hour, evening=(hour % 12 or 12) in evening), True
     if abbreviation:
         evening_mark = abbreviation.strip()[:1].lower() in _EVENING_ABBREVIATIONS
