@@ -110,6 +110,10 @@ def test_each_agent_put_cannot_run_is_refused_by_its_field_with_its_fix(tmp_path
         put_on = narrow if field == "languages" else agents
         assert _refused(put_on, agent).details == {"field": field}, field
     assert _refused(agents, lab(RUNTIME.name)).details == {"field": "name"}  # the runtime's own
+    with pytest.raises(ConfigurationError) as najdi:
+        agents.put(lab(SEEN), register="najdi")  # type: ignore[arg-type]
+    assert najdi.value.details == {"field": "register"} and "najdi" not in najdi.value.message
+    assert SEEN not in agents.names()
 
 
 def test_a_runtime_that_cannot_serve_a_chosen_agent_refuses_every_put(tmp_path: Path) -> None:

@@ -20,7 +20,7 @@ api/choice_calls.py), so two calls of one server may run two agents at once.
     voice, and a call's language is the join's tag, which the runtime agent resolves, held to
     the chosen agent's (voice/call_setup_of.py). So an app whose agents speak several languages
     gives its runtime's own agent all of them;
-  - a 201st agent (`MOST_AGENTS`).
+  - a register that is neither, or a 201st agent (`MOST_AGENTS`).
   A put or a removal drops what the call choices built and prepared for that name, so the next
   call of it runs on what was put last, while a call that chose it already keeps what it chose.
 - **Prepare** (`prepare`): the agent's fixed phrases (domain/fixed_phrases.py) at hand on a voice
@@ -81,6 +81,9 @@ class CallAgents:
         speaks; None keeps the runtime's settings. Checked first (the module's docstring): a
         ConfigurationError naming the field or setting with its FIX, nothing put."""
         self._check(agent)
+        if register not in (None, "saudi", "msa"):  # copied onto settings unvalidated: held_in
+            fix = 'give "saudi", "msa", or None for the runtime\'s settings'
+            raise _refused("register", "its register is neither Saudi nor MSA", fix)
         held = self._held.get(agent.name)
         if held is None and len(self._held) >= MOST_AGENTS:
             raise _refused(
