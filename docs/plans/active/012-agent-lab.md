@@ -2462,6 +2462,22 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   the agent's Arabic (`ar-SA` Saudi Najdi, `ar` MSA), its notices are its language's preset's with no
   change to the notices' path, and Track L makes a held MSA reply's section and lines ask for MSA in
   either tag. Next: Block 0.
+- 2026-11-23: Block 0 merged (eb740259, fast-forward of plan-012-block-0, from its two halves
+  7638e965 and 13c777f1 and one review fix). The library half: the four pure-move splits
+  (`api/runtime_start.py` and `api/observers.py`, `api/choice_voices.py`, `voice/call_setup_of.py`,
+  `domain/declared_language.py`), test_facades' names to `facade_names.py`, the byte-for-byte
+  baselines of the three apps, and D-141's interfaces as inert stubs (`CallAgents`,
+  `CallChoice.agent` left out of the JSON while None, `ChosenCall.agent`, `VoiceAgent.framing`
+  and `instructions_as_evidence`, `AccessCodeGuard(tokens_per_day=None)`), with FIX entries for
+  the two new fields. The app half: `apps/agent-lab`'s skeleton (`mcp` 2.3 and `httpx2` added
+  offline, the lock's diff only adding packages), registered in the workspace, the harness and
+  settings-ref, CLAUDE.md at 120 lines, its runtime folder under `storage.var_dir/agent-lab`
+  (Track A moves it into `for_the_lab`). Reviewed by concern (faithfulness, contract, harness),
+  each finding put to a skeptic: of three, one held (the import test missed `from mcp.server
+  import MCPServer`, fixed with a failing probe first); a private validator left unexported and
+  a size in TD-154's row were refuted as breaking nothing (the row's size corrected here). The
+  last gate, `.mypy_cache` removed: 11026 passed, 1 skipped (the symlink test), coverage 98.83%;
+  10989 tests collected before, 11027 after, none lost. Next: Block 1 (Tracks L and A, then E).
 
 ## Decision log
 
