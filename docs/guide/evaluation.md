@@ -41,8 +41,8 @@ speech-to-text on your own voices.
 ## The evaluation helpers
 
 An app imports each name from the module in its row, never from the layers inside the library
-(ARCH-PUBLIC); [test_facades.py](../../tests/t2_agentic_voice/test_facades.py) holds each
-module's names.
+(ARCH-PUBLIC); [facade_names.py](../../tests/t2_agentic_voice/facade_names.py) holds each
+module's names, which [test_facades.py](../../tests/t2_agentic_voice/test_facades.py) checks.
 
 | Name | Module | What it gives |
 | --- | --- | --- |
