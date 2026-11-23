@@ -1,13 +1,15 @@
 """The library's agent built from a definition (agent_lab/compose.py) and the runtime's own
 (agent_lab/starter.py): named by the id, `r<revision>`, a general agent whose instructions are
 evidence, each language from its preset with its greeting and the three `working` wordings, the
-user's instructions then the Najdi line for Saudi Arabic then the tools line, then for an agent
-of one language its one-language line, its register from its one Arabic, with no IO; a library
-refusal named by its field and never its value; and the starter in all three languages with the
-owner's kept line, under which every saved agent is put."""
+user's instructions then the Najdi line for Saudi Arabic or the English line for English then the
+tools line, then for an agent of one language its one-language line, so an English caller's turn
+after an Arabic read is asked for English by the instructions too, its register from its one
+Arabic, with no IO; a library refusal named by its field and never its value; and the starter in
+all three languages with the owner's kept line, under which every saved agent is put."""
 
 from __future__ import annotations
 
+import asyncio
 from datetime import timedelta
 from pathlib import Path
 
@@ -16,6 +18,7 @@ from agent_lab import compose as composing
 from agent_lab.compose import (
     NAJDI,
     ONE_LANGUAGE,
+    PLAIN_ENGLISH,
     WORKING_WORDINGS,
     ComposeError,
     compose,
@@ -26,8 +29,12 @@ from agent_lab.definition import Tag
 from agent_lab.definition_format import upgraded
 from agent_lab.mock_tools import WORKING
 from agent_lab.starter import NOT_CHOSEN, STARTER, STARTER_NAME
+from agent_lab.voice_profile import for_the_lab
 from pydantic import BaseModel
-from t2_agentic_voice import Tool, render_prompt
+from t2_agentic_voice import Tool, VoiceAgent, VoiceSettings, render_prompt
+from t2_agentic_voice.agent.prompt import LANGUAGE_LINES, LANGUAGE_SECTIONS
+from t2_agentic_voice.evals import ScriptedLLM, TextCall
+from t2_agentic_voice.ports import ChatMessage, ChatRequest
 
 from tests.agent_lab.drafts import base, example_draft, mock
 from tests.agent_lab.fakes import FakeCallAgents
@@ -56,15 +63,19 @@ def test_the_working_wordings_are_the_owners_kept_ones() -> None:
     }
 
 
-def test_the_instructions_then_the_najdi_line_then_the_tools_line() -> None:
+def test_the_instructions_then_the_languages_line_then_the_tools_line() -> None:
     definition = upgraded(example_draft("clinic"))
     agent = compose(definition, agent_id="lab-k3m9x2pq", revision=1)
     line = "Your one tool is find_slots; you have no others."
     tags: tuple[Tag, ...] = ("ar-SA", "en")
     told = {tag: render_prompt(agent, tag) for tag in tags}
     assert f"{definition.instructions}\n\n{NAJDI}\n\n{line}" in told["ar-SA"]
-    assert f"{definition.instructions}\n\n{line}" in told["en"] and NAJDI not in told["en"]
+    assert f"{definition.instructions}\n\n{PLAIN_ENGLISH}\n\n{line}" in told["en"]
+    assert NAJDI not in told["en"] and PLAIN_ENGLISH not in told["ar-SA"]
     assert not any(alone in told[tag] for alone in ONE_LANGUAGE.values() for tag in tags)
+    msa = upgraded(base(languages=["ar", "en"], greetings={"ar": "مرحبًا.", "en": "Hello."}))
+    told_msa = render_prompt(compose(msa, agent_id="lab-k3m9x2pq", revision=1), "ar")
+    assert NAJDI not in told_msa and PLAIN_ENGLISH not in told_msa  # MSA has no line of its own
 
 
 @pytest.mark.parametrize(
@@ -83,6 +94,50 @@ def test_an_agent_of_one_language_answers_in_it_whatever_the_caller_speaks(
     line = "Your one tool is find_slots; you have no others."
     assert f"{line}\n\n{ONE_LANGUAGE[tag]}\n\n" in told
     assert sum(told.count(alone) for alone in set(ONE_LANGUAGE.values())) == 1
+
+
+async def _no_wait(seconds: float) -> None:
+    """A mock tool's delay, not waited."""
+
+
+async def _english_after_an_arabic_read(agent: VoiceAgent, settings: VoiceSettings) -> ChatRequest:
+    """The request of an English caller's turn after an Arabic turn that used find_slots, as
+    G12's replay of 2026-11-23 played the clinic."""
+    llm = ScriptedLLM(
+        [
+            ScriptedLLM.call_tool("find_slots", day="الأحد"),
+            ScriptedLLM.reply("عندنا 09:30 أو 11:00."),  # endana: we have
+            ScriptedLLM.reply("The earliest is 09:30."),
+        ]
+    )
+    async with TextCall(agent, llm=llm, settings=settings, language="ar-SA") as call:
+        await call.user("هلا، عندكم مواعيد فاضية يوم الأحد؟")  # any free times on Sunday?
+        turn = await call.user("Okay, which one is the earliest?")
+        turn.expect.language("en")
+    return llm.requests[-1]
+
+
+def test_an_english_turn_of_an_agent_held_in_saudi_is_asked_for_english_by_its_instructions() -> (
+    None
+):
+    """G12's replay of 2026-11-23: the clinic and the order desk, held "saudi", answered an English
+    follow-up to an Arabic read in Arabic in 6 of 6 plays, their English prompt naming English only
+    in the library's section and end line, where a Saudi reply's has the Najdi line too. An English
+    reply's instructions name English and how to speak it, as the flight line's do."""
+    definition = upgraded(example_draft("clinic"))
+    agent = compose(definition, agent_id="lab-k3m9x2pq", revision=1, sleep=_no_wait)
+    lab = for_the_lab(VoiceSettings(env="test"))
+    words = lab.words.model_copy(update={"fixed_register": register_of(definition)})
+    request = asyncio.run(
+        _english_after_an_arabic_read(agent, lab.model_copy(update={"words": words}))
+    )
+    system = request.messages[0].content
+    line = "Your one tool is find_slots; you have no others."
+    english = "Talk as a friendly person does on the phone: plain, warm English, in everyday words."
+    assert english == PLAIN_ENGLISH
+    assert f"{definition.instructions}\n\n{english}\n\n{line}\n\n" in system
+    assert NAJDI not in system and system.endswith(LANGUAGE_SECTIONS["en"])
+    assert request.messages[-1] == ChatMessage.system(LANGUAGE_LINES["en"])
 
 
 def test_the_tools_line() -> None:
