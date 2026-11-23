@@ -190,8 +190,9 @@ caller is the one your `caller` function builds, never one the request names; it
 the one the page's box sent. The body is JSON alone, at most 1 KiB, parsed strictly. Its
 `AccessCodeGuard` compares the code in constant time, slows an address after each wrong code (1
 s, doubling, at most 60 s), closes the route until a restart at the hour's `wrong_per_hour`-th
-wrong code (20 by default), and mints at most `tokens_per_day` tokens a day (10 by default);
-each count lives in the process. `page_headers(website_origin)` gives the headers for the
+wrong code (20 by default), and mints at most `tokens_per_day` tokens a day (10 by default;
+`tokens_per_day=None` mints with no daily cap and keeps no count, for a line its owner serves
+openly, D-141); each count lives in the process. `page_headers(website_origin)` gives the headers for the
 page's own files: a Content-Security-Policy with no inline script or style and `frame-ancestors`
 only `website_origin` (`'none'` when it is `None`), `nosniff`, no referrer, and the microphone
 for the page's origin alone. The Ole5 app's
@@ -211,7 +212,7 @@ Under the prefix (`/voice` above), the runtime serves:
 | `GET /health` | The environment and the calls held live. |
 | `GET /ready` | 200 once the runtime has started. |
 | `GET /client/1/t2v-client.js` | The reference browser client ([browser-client.md](browser-client.md)). |
-| `GET /choices` · `POST /choices` | Only with `server.call_choices` on (off by default; not mounted otherwise): the menu of the app's call options (`VoiceRuntime(call_options=...)`) whose providers' keys this server holds, by id, with their providers and models and each group's default, never a key, a key's file or a voice's ID; then one joined call's `{"call_id", "offer_secret", "stt", "model", "voice"}` (each id optional) before its offer, 204, 400 for an id not on the menu or a voice that cannot be opened, 403 for a wrong secret, 409 after the offer. No dev page, `env` or loopback rule: the call's ID and offer secret prove it (D-140; [browser-client.md](browser-client.md), "Letting the page choose a call's providers"). |
+| `GET /choices` · `POST /choices` | Only with `server.call_choices` on (off by default; not mounted otherwise): the menu of the app's call options (`VoiceRuntime(call_options=...)`) whose providers' keys this server holds, by id, with their providers and models and each group's default, never a key, a key's file or a voice's ID; then one joined call's `{"call_id", "offer_secret", "stt", "model", "voice", "agent"}` (each id optional; `agent` the name of an agent the app put, "One server, several agents" below) before its offer, 204, 400 for an id not on the menu, an agent not put, a voice that cannot be opened or an agent still getting ready on it past 30 s, 403 for a wrong secret, 409 after the offer. No dev page, `env` or loopback rule: the call's ID and offer secret prove it (D-140; [browser-client.md](browser-client.md), "Letting the page choose a call's providers"). |
 | `GET /dev` | The dev page: `env` dev, with the dev page on (`t2v dev`, or `server.dev_page`), to loopback clients only; any other client gets a plain 404. |
 | `GET /dev/console` | The test console, with `dev/feed`, `dev/setup` and its script and style: mounted with the dev page, answering only a loopback client that names a loopback host ([browser-client.md](browser-client.md), "The test console"). |
 | `GET /dev/stt` · `POST /dev/stt` | The test console's choice of a call's speech-to-text: the menu of the providers this server has a key for, with their models and the language modes, never a key; then one joined call's `{"call_id", "offer_secret", "provider", "model", "live_language"}` before its offer, 204, or 400 for a choice not on the menu. Under the console's guard alone ([browser-client.md](browser-client.md), "Trying speech-to-text providers in the dev console"). |
@@ -290,6 +291,58 @@ with none of them set, the echo; with only some, it refuses to start, naming the
   added to `guard.claims` (`with_ticket_claims`, `tickets/tools.py`), so a number said as the
   caller's ticket number is a claim ([safety.md](safety.md)); the echo, with no action, runs
   on the settings as loaded.
+
+## One server, several agents
+
+One runtime runs its own agent, and may run others beside it, one per call, chosen by the
+page (D-141). The app puts each agent into the runtime's registry while it runs, and the page
+names it in the call's choice ([browser-client.md](browser-client.md), "Choosing the call's
+agent"), so two callers may talk to two agents at the same time, with no restart:
+
+```python
+runtime = VoiceRuntime(agent, settings=voice, identity=tokens, call_options=CALL_OPTIONS)
+agents = runtime.call_agents  # empty until the app puts one; no IO
+revision = agents.put(tutor)  # checked now; the same name again is a new revision
+agents.put(clinic, register="msa")  # its Arabic held in MSA for the whole call
+agents.remove("lab-k3m9x2pq")
+await agents.prepare("lab-k3m9x2pq", voice="orpheus")  # its fixed phrases at hand on that voice
+```
+
+- **What it needs.** `server.call_choices` on, with call options, and a runtime agent that runs
+  the talker: a chosen agent's talker runs in its place, on the runtime's chat model or the one
+  the call chose. While nothing is put, nothing a call does changes, so no setting turns it on.
+- **What `put` checks**, each refusal a ConfigurationError naming the field or the setting with
+  its FIX, never a value: a name that is also an offer's id (a lowercase word of up to 40
+  characters) and not the runtime agent's; instructions (a chosen agent runs the talker); no
+  `Action` (an agent with actions is served as a runtime's own agent, with its runner and its
+  outbox in its own folder); only languages the runtime's own agent speaks; at most 200 agents.
+  The join resolves the caller's language against the runtime's agent, and the call then runs
+  the chosen agent's language of that tag (else the caller's locale's, else its first), so an
+  app whose agents speak several languages gives its runtime's own agent all of them.
+- **`register`**, `"saudi"` or `"msa"`, holds the agent's Arabic for the whole call, whatever
+  the caller speaks (`words.fixed_register` on that call's settings alone, D-125): its prompt's
+  language section, its reply lines and its numbers' words. `render_prompt(agent, tag,
+  register="msa")` shows that prompt. None keeps the runtime's settings.
+- **A snapshot per call.** A call keeps the agent as it was put when its page chose it, with
+  its phrases on the chosen voice: a put or a removal a second later never changes it, and
+  the next call runs on what was put last.
+- **The first call on a voice** waits for the agent's fixed phrases on it (its greetings, and
+  on a voice new to the machine the presets' notices too), at most 30 s, then is refused with
+  "still getting ready", the making going on. Call `prepare` once an agent is put, in the
+  background, so no caller waits; a voice's id that is the menu's default prepares the
+  server's own voice, the one a call with no voice chosen uses.
+- **What it keeps.** Each agent's providers and talker per combination of choices (64 at most)
+  and its phrase sets per voice (24 at most) in memory, the least recently used dropped, and
+  both dropped for a name on `put` and `remove`. Its phrase files are kept in the runtime
+  agent's `phrases` folder, keyed by the text, the model and the voice, so agents that share a
+  notice share its file; they are never trimmed (TD-164). A chosen agent keeps no folder of its
+  own.
+- **Not yet:** a chosen agent's actions, and an agent named in the signed join token. The test
+  console's setup panel names the runtime's own agent (TD-163); each call's report and traces
+  name the agent it ran on, and `runtime.call_choice(call_id)` its name.
+
+Agent Lab (D-142) is the first app to put agents: each agent saved on its page is put when
+saved, and called by its id.
 
 ## Pages on another origin
 

@@ -28,7 +28,7 @@ page play the agent's audio. It resolves with the call, or rejects with a `Voice
 | `audio` | Optional: an `<audio>` element to play the agent in; a new one otherwise |
 | `escape` | `false` leaves Esc unbound |
 | `pushToTalk` | `true` starts the call with push-to-talk on (below); off otherwise |
-| `choice` | Optional: `{ stt, model, voice }`, the ids of your app's offers this call runs on, each optional, sent before the offer; served only where the server turned `server.call_choices` on ("Letting the page choose a call's providers", below) |
+| `choice` | Optional: `{ stt, model, voice, agent }`, the ids of your app's offers this call runs on and the name of an agent your app registered, each optional, sent before the offer; served only where the server turned `server.call_choices` on ("Letting the page choose a call's providers", below) |
 
 It opens the microphone first, with the browser's echo cancellation, noise suppression and gain
 control, and only then asks `getToken` for a token, so a missing, busy or refused microphone
@@ -398,6 +398,31 @@ choice), for your records, for the last 200 calls; each call's usage in its repo
 models it really used, its speech-to-text's among them. The flight agent is the example: its
 offers in `flight_voice/choices.py`, its menus under Options in `web/choices.js`, and its call
 log's setup per call.
+
+### Choosing the call's agent
+
+When your app registers agents beside its runtime's own while it runs
+([serving.md](serving.md), "One server, several agents"), the page names the one a call runs on
+by the name the app put it under, beside the other ids:
+
+```js
+const call = await VoiceClient.start({
+  base: "voice",
+  getToken: token,
+  choice: { agent: "lab-k3m9x2pq", voice: "orpheus" },
+});
+```
+
+The client sends `agent` only when it names one, in the same `POST choices`. The call greets
+with that agent's greeting and keeps its instructions, tools and languages to its end; a choice
+of the agent alone runs it on the server's own speech-to-text, model and voice. A name the app
+has not put, or has removed, is refused as an id not offered, naming nothing sent; `GET
+choices` never lists agents, so the page knows its agents from your app. An agent new on a voice
+has its fixed phrases made first: the choice waits for them up to 30 s, then is refused (400,
+"That agent is still getting ready on this voice: start the call again in a few seconds."),
+the making going on, so the next press finds them; an app avoids the wait with
+`runtime.call_agents.prepare(name, voice=...)` once the agent is put. `call_choice(call_id)`
+names the agent a call ran on (`agent`), beside the ids.
 
 ## Trying speech-to-text providers in the dev console
 
