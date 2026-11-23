@@ -25,6 +25,7 @@ decisions (`D-NNN`), which are permanent. Living docs cite only milestones in th
 | M7 | The rehearsal: the owner's script passes | planned |
 | M9 | The voice experience at the level of top-tier voice agents | in progress ([010](active/010-top-tier-voice-experience.md)) |
 | M10 | Real flights of the Saudi airlines, and a link to book them | in progress ([011](active/011-real-flights.md)) |
+| M11 | Agent Lab: build and try any voice agent | in progress ([012](active/012-agent-lab.md)) |
 
 Status is `planned`, `in progress` (with links to its active plans) or `done` (with links to
 its completed plans). Between milestones, [garbage-collection rounds](../harness/garbage-collection.md)
@@ -409,6 +410,20 @@ approved the same day.
 - A booking link in place of `book_trip`; the persona the company's travel assistant.
 
 *Done when* plan 011's acceptance criteria hold and the owner's live call passes.
+
+**M11 · Agent Lab: build and try any voice agent.** On 2026-11-23 the owner asked for a page
+where anyone makes a custom agent (its instructions, its tools by MCP and mock tools, and a menu
+for the speech-to-text, the model and the voice) to test the package and try any agent, and ruled
+that each call picks its agent, on this laptop first and then hosted openly with no access code and
+no daily limit (the hosting its own plan, for when the server is available). Plan 012, proposed
+the same day.
+- Agent Lab (`apps/agent-lab`): saved agents, mock tools and MCP servers by address, the three
+  menus, the flight agent's tuned voice settings, writes on the model's judgement and tokens saved
+  and never shown (the owner's rulings).
+- *Library:* an agent chosen per call among the agents an app registers while it runs, a general
+  opening of the rules, and an agent's own instructions as evidence for the ID rule.
+
+*Done when* plan 012's acceptance criteria hold and the owner's three tries pass.
 
 ## The next phase, after M7
 
