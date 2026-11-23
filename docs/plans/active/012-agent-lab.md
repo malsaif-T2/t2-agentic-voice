@@ -2578,6 +2578,34 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   slot (worktree `plan-012-huda`), off for every agent that names no Ultra voice (GP-18), merged
   after Track L and before Track A. The laptop: test workers 5 from 6 after an hour's check with
   four builders (median 2.07 GB free, one 30 s dip to 213 MB, no test failed from load).
+- 2026-11-23: Track E built, reviewed and gated on `plan-012-track-e` (10 findings, 5 held, fixed
+  with failing tests first: a judge request still failing is no verdict, never a crash; a
+  call-level `blocked` or `notice` and two turns in a row at a tool are refused at load), 11,123
+  passed, 98.73%; it waits for Track A's merge, then the lead wires Agent Lab's compose into its
+  agent seam. The lead read the 12 judge cases' labels (G10), all right by their expectations,
+  but no `asked_before` case passed, so a judge failing every "asks first" reply would score
+  perfectly on them: one MSA claim case became an MSA case that asks before removing (pass),
+  7 pass and 5 fail where G10 registered 6 and 6, every kind and language now holding both
+  labels, a test holding it (c8b8ed7e), before any run.
+- 2026-11-23: Track L built and gated (4a29ccf9: 11,075 passed, 98.83%; review: 2 findings, both
+  held and fixed, TextCall's rule B now reads the instructions as the guard does, and a type).
+  Its text replay (G19, $0.11, `p012/track-l/replay_results.json`): "general" first refused 3 of
+  its 24 answerable turns against support's 4 (target at most 1 and 3 fewer: missed), 0 cast as
+  support, 0 blocks, 0 notices; by the rule the "cannot" line was reworded for "general" alone
+  (aa34f0dc: answer what it can, a harmless off-topic question too; "cannot" only for what needs
+  a tool it lacks) and replayed: 0 of 24 refused, 12 of 12 needs-a-tool turns still "cannot":
+  kept. The numbers persona: with `instructions_as_evidence` on 0 blocks and 9 of 9 turns said
+  the number; off, 27 blocks and 9 error notices. The model's own numbers: 0 blocked over 108
+  turns (open question 6: no evidence for raising `guard.min_id_digits`). The register arms,
+  wrong-register clauses per 100 as heard: MSA-held 47.6 with a prompt line against 0.0 with the
+  register put (met); Saudi-held 82.8 against 31.0 (51.7 fewer, met, but over the 2 a hundred:
+  missed), mostly the model writing MSA grammar to an MSA caller; the owner's ear at try 1. The
+  forms (stage 1): all 60 on each language's list left unread by `by_register`, 2.5 unread per
+  100 replies (under stage 2's 5), so stage 2 goes with open question 6 before try 1. Found and
+  breaking calls: a 12-hour time with its evening word or PM said in the morning ("4:30 مساءً"
+  said «الرابعة والنصف فجرًا مساءً», 6 of 72 register replies told a 4:30 PM visit at dawn; the
+  flight line reads the same rule): fixed on Track L's branch with failing tests first before its
+  merge, with a check of whether a guard retry says a clause already spoken again.
 
 ## Decision log
 
