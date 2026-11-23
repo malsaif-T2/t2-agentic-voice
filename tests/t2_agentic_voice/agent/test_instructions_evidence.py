@@ -58,7 +58,10 @@ def test_a_number_of_the_models_own_knowledge_stays_blocked_with_the_field_on() 
 
 
 def test_each_languages_instructions_join_the_evidence_and_a_dated_ones_never() -> None:
-    per_language = {"en": INSTRUCTIONS, "ar-SA": "رقم الطلبات 920012345 والكيكة بـ 250 ريال."}
+    per_language: dict[LanguageTag, str] = {
+        "en": INSTRUCTIONS,
+        "ar-SA": "رقم الطلبات 920012345 والكيكة بـ 250 ريال.",
+    }
     languages = [*LANGUAGES, Language.saudi_arabic(greeting="هلا بك في المخبز.")]
     both = VoiceAgent(
         name="bakery",
