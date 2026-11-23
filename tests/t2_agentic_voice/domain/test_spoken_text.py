@@ -86,6 +86,27 @@ def test_the_part_of_the_day_said_right_after_a_time_is_not_said_twice() -> None
     assert speak_text("at 21:30 in the evening", language="en") == ("at nine thirty in the evening")
 
 
+@pytest.mark.parametrize(
+    ("text", "register", "said"),
+    [
+        # The tanween after the alef, as G19's offline count found it (D-107's rule): MSA and
+        # Saudi each said «صباحاً» once, never their own part before it too.
+        ("09:10 صباحاً", "msa", "التاسعة وعشر دقائق صباحاً"),
+        ("09:10 صباحاً", "saudi", "تسع وعشر دقايق صباحاً"),
+        # The tanween before the alef, the register's own spelling, and the other register's.
+        ("09:10 صباحًا", "msa", "التاسعة وعشر دقائق صباحًا"),
+        ("09:10 صباحًا", "saudi", "تسع وعشر دقايق صباحًا"),
+        ("09:10 الصبح", "msa", "التاسعة وعشر دقائق الصبح"),
+        ("21:30 مساءً", "saudi", "تسع ونص مساءً"),
+        ("16:00 العصر", "msa", "الرابعة العصر"),
+    ],
+)
+def test_the_part_of_the_day_is_said_once_in_either_spelling_or_register(
+    text: str, register: Register, said: str
+) -> None:
+    assert speak_text(text, language="ar-SA", register=register) == said
+
+
 @pytest.mark.parametrize("text", ["25:10", "10:75", "2026-02-30", "10:30:15", "1:2:3"])
 def test_what_is_no_time_or_date_is_read_as_the_speaking_rules_read_it(text: str) -> None:
     assert speak_text(text, language="en") == speak_digits(text, language="en")

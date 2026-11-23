@@ -8,8 +8,10 @@ has one form. In that register:
 
 - a time written as a clock writes it, "09:10" or "21:30" (hours 0 to 23, two digits of
   minutes, standing free), is said with its part of the day: «تسع وعشر دقايق الصبح», "nine ten
-  in the morning"; the part is left out when the text already says it right after the time
-  ("09:10 الصبح" says the part once);
+  in the morning"; the part is left out when the text already says it right after the time, in
+  either register's word and either spelling of an MSA word's tanween ("09:10 الصبح",
+  "09:10 صباحًا" and "09:10 صباحاً" each say the part once, in either register: G19's offline
+  count of 2026-11-23 heard «صباحاً» said twice);
 - a date written as ISO writes it, "2026-12-17", is said with its weekday and month, never its
   year: «الخميس سبعطعش ديسمبر»; a date that does not exist is read as digits;
 - every other number is said in the register's words (`speak_digits` with the register:
@@ -64,6 +66,10 @@ _RIYALS_AFTER = re.compile(r"\s*(?:(?:riyals?|sar|sr)(?![^\W_])|ريال|ر\.س)
 _TOTAL_BEFORE = re.compile(
     r"(?:(?<![^\W_])total|مجموع|إجمالي)(?:\W+[^\W\d_]+){0,3}\W*$", re.IGNORECASE
 )
+# A tanween's two spellings at a word's end: the fathatan before the alef, as the library writes
+# it («صباحًا»), or after it, as a model often does («صباحاً»).
+_TANWEEN_FIRST = "ًا"
+_ALEF_FIRST = "اً"
 
 
 def _joined(match: re.Match[str]) -> str:
@@ -77,6 +83,19 @@ def _joined(match: re.Match[str]) -> str:
 
 def _number(match: re.Match[str], group: str) -> int:
     return int(match.group(group).translate(DIGIT_CHARACTERS))
+
+
+def _written_parts(at: time, language: LanguageTag) -> tuple[str, ...]:
+    """How a text may write `at`'s part of the day right after it (the module's docstring): in
+    English its one form; in Arabic either register's word, an MSA one with its tanween before
+    the alef («صباحًا») or after it («صباحاً»)."""
+    if language == "en":
+        return (part_of_day(at, "en"),)
+    parts = [part_of_day(at, "saudi"), part_of_day(at, "msa")]
+    other = [
+        p.removesuffix(_TANWEEN_FIRST) + _ALEF_FIRST for p in parts if p.endswith(_TANWEEN_FIRST)
+    ]
+    return (*parts, *other)
 
 
 def speak_text(text: str, *, language: LanguageTag, register: Register | None = None) -> str:
@@ -100,7 +119,7 @@ def speak_text(text: str, *, language: LanguageTag, register: Register | None = 
         at = time(hour, minute)
         words = speak_time(at, language=language, register=arabic)
         part = part_of_day(at, said_in(language, arabic))
-        if match.string[match.end() :].lstrip().startswith(part):
+        if match.string[match.end() :].lstrip().startswith(_written_parts(at, language)):
             words = words.removesuffix(part).rstrip()
         return words
 
