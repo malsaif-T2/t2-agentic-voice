@@ -2,7 +2,8 @@
 fake browser (tests/browser.py) on the page's markup: with every provider's key held the menu
 offers all nine voices, each shown with its note beside its name (choices.py's `VOICE_NOTES`,
 served with the defaults), in the call's voice menu and in the agent's default voice alike, as
-text; and a note never goes out with a call, whose choice carries the voice's id alone."""
+text; a note never goes out with a call, whose choice carries the voice's id alone; and a voice
+picked for a new agent is the one Save and talk gets ready and calls on (D-142)."""
 
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from tests.agent_lab.page_support import (
     answers,
     at,
     click,
+    example_pick,
     first_saved,
     page,
     picked,
@@ -25,6 +27,7 @@ from tests.agent_lab.page_support import (
     requests,
     whole,
 )
+from tests.agent_lab.test_page_call import CALL, _saving
 from tests.browser import text
 
 OPEN: Final = press("button.agent-open", 0)
@@ -68,3 +71,17 @@ def test_a_note_never_goes_out_with_a_call(tmp_path: Path) -> None:
     sent = json.dumps([request.get("body") for request in shown["requests"]], ensure_ascii=False)
     for note in VOICE_NOTES.values():
         assert note not in sent, note
+
+
+def test_a_voice_picked_for_a_new_agent_is_kept_through_save_and_talk(tmp_path: Path) -> None:
+    steps = [*example_pick("clinic"), *picked("choice-voice", "orpheus-f"), *CALL]
+    shown = page(tmp_path, steps, _saving())
+    asked = [r["body"] for r in requests(shown, "POST", f"/api/agents/{FIRST}/prepare")]
+    assert asked == [{"voice": "orpheus-f"}]
+    (chosen,) = requests(shown, "POST", "/voice/choices")
+    assert chosen["body"] == {
+        "call_id": "c-1",
+        "offer_secret": "made-up-secret",
+        "agent": FIRST,
+        "voice": "orpheus-f",
+    }

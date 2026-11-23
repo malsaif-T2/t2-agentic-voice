@@ -36,6 +36,7 @@ export class CallPanel {
   #locked = false;
   #muted = false;
   #agent = null; // the id the menus were last set for
+  #voicePicked = false; // the voice menu picked since the agent in hand was loaded
   #said = ""; // the state line's text, unmuted
   #probed = false; // whether the test console was asked for
 
@@ -47,17 +48,25 @@ export class CallPanel {
     $("call-button").addEventListener("click", () => this.press());
     $("hangup").addEventListener("click", () => this.#call?.hangup());
     $("mute").addEventListener("click", () => this.#mute(!this.#muted));
-    $("choice-voice").addEventListener("change", () => this.prepare());
+    $("choice-voice").addEventListener("change", () => {
+      this.#voicePicked = true;
+      this.prepare();
+    });
     this.captions = new Captions($("captions"));
   }
 
   // The agent in the builder changed: the voice menu set from its default voice when another
-  // agent is in hand (`reset`), and the agent prepared.
+  // agent is in hand (`reset`), a pick kept through the draft's first save, and the agent prepared.
   agentChanged(reset) {
     const saved = this.builder.saved;
-    if (reset || (saved?.id ?? null) !== this.#agent) {
-      this.#agent = saved?.id ?? null;
-      this.choices.startOn(saved?.definition?.voice ?? null);
+    const id = saved?.id ?? null;
+    if (reset || id !== this.#agent) {
+      const kept = !reset && this.#agent === null && this.#voicePicked; // the draft's first save
+      this.#agent = id;
+      if (!kept) {
+        this.choices.startOn(saved?.definition?.voice ?? null);
+        this.#voicePicked = false;
+      }
     }
     const voice = saved?.definition?.voice ?? null;
     const offered = this.choices.voices();
