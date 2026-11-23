@@ -1398,7 +1398,8 @@ app's).
 - **Sizes:** every module this plan grows stays at or under 300 lines; the splits are in Block 0.
 - **Ripples to check:** the flight call log's `choice`, the flight agent's prompt renders, run F's
   baselines and the Ole5 suite must not move.
-- **Load:** at most two builders; the test lock for `poe test`/`check`, the run lock for a replay
+- **Load:** at most four builders (the owner, 2026-11-23: "Increase the number of allowed
+  builders. I have about of 2gb of ram to be utilized"; at most two before); the test lock for `poe test`/`check`, the run lock for a replay
   that spends, both locks for a try, a smoke call or a timing replay.
 
 ## The owner's decisions
@@ -1452,6 +1453,8 @@ app's).
   agent may add English to its one Arabic, "One Arabic, English optional". An agent's Arabic is Saudi
   Najdi (`ar-SA`) or MSA (`ar`), held for the whole call whatever the caller speaks, or none; English
   is ticked or not.
+- 2026-11-23, the laptop's load: "Increase the number of allowed builders. I have about of 2gb of
+  ram to be utilized". Four builders at once from then on (the progress log).
 - 2026-11-23, open questions 1, 2, 4 and 5, at Track A's start: "Flight's, OpenAI listed" (the
   flight line's defaults, Scribe, gpt-oss-120b at medium and Orpheus, with OpenAI's three models
   listed although their credit is spent); "Use the drafts" (the wordings under open question 2);
@@ -2515,6 +2518,16 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   2, 4 and 5 asked at Track A's start and answered the same day ("The owner's decisions"):
   OpenAI's models listed, the lead's wordings kept, the page in English, a mock delay of up to
   10 s. Next: Track A, in the second builder's slot.
+- 2026-11-23: the builder limit raised from two to four, by the owner's word ("The owner's
+  decisions"), on a measurement the same day: with Tracks L and A building, 1.7 to 2.0 GB free; a
+  builder runs inside the lead's own process, so it costs little; one full gate at 8 test workers
+  peaked at 2.3 to 2.7 GB and left 113 MB free, and 5 timing tests failed under it (all 29 cases
+  passed alone, on the same code as Block 0's green gate). So the test lock now runs a gate's
+  pytest on 6 workers, to stay near the 2 GB, and one test job still runs at a time. The two new
+  slots take, now rather than after L's merge: Track E's checks over the library alone (in its own
+  worktree, Agent Lab's compose and mock tools wired in after Track A merges; still merged after
+  A, never gating try 1), and the lead's Telnyx probe (G20, under both locks, its sheet for the
+  owner's ear) with the first-audio script (G18, committed after Track A's merge).
 
 ## Decision log
 
