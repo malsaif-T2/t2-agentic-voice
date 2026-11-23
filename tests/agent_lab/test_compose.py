@@ -1,10 +1,10 @@
 """The library's agent built from a definition (agent_lab/compose.py) and the runtime's own
 (agent_lab/starter.py): named by the id, `r<revision>`, a general agent whose instructions are
 evidence, each language from its preset with its greeting and the three `working` wordings, the
-user's instructions then the Najdi line for Saudi Arabic then the tools line, its register from
-its one Arabic, with no IO; a library refusal named by its field and never its value; and the
-starter in all three languages with the owner's kept line, under which every saved agent is
-put."""
+user's instructions then the Najdi line for Saudi Arabic then the tools line, then for an agent
+of one language its one-language line, its register from its one Arabic, with no IO; a library
+refusal named by its field and never its value; and the starter in all three languages with the
+owner's kept line, under which every saved agent is put."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ import pytest
 from agent_lab import compose as composing
 from agent_lab.compose import (
     NAJDI,
+    ONE_LANGUAGE,
     WORKING_WORDINGS,
     ComposeError,
     compose,
@@ -63,6 +64,25 @@ def test_the_instructions_then_the_najdi_line_then_the_tools_line() -> None:
     told = {tag: render_prompt(agent, tag) for tag in tags}
     assert f"{definition.instructions}\n\n{NAJDI}\n\n{line}" in told["ar-SA"]
     assert f"{definition.instructions}\n\n{line}" in told["en"] and NAJDI not in told["en"]
+    assert not any(alone in told[tag] for alone in ONE_LANGUAGE.values() for tag in tags)
+
+
+@pytest.mark.parametrize(
+    ("tag", "name"), [("en", "English"), ("ar-SA", "Arabic"), ("ar", "Arabic")]
+)
+def test_an_agent_of_one_language_answers_in_it_whatever_the_caller_speaks(
+    tag: Tag, name: str
+) -> None:
+    assert ONE_LANGUAGE[tag] == (
+        f"You speak only {name}: answer in {name} in every reply of the call, whatever language "
+        "the caller speaks."
+    )
+    definition = upgraded(base(languages=[tag], greetings={tag: "Hello."}))
+    agent = compose(definition, agent_id="lab-k3m9x2pq", revision=1)
+    told = render_prompt(agent, tag, register=register_of(definition))
+    line = "Your one tool is find_slots; you have no others."
+    assert f"{line}\n\n{ONE_LANGUAGE[tag]}\n\n" in told
+    assert sum(told.count(alone) for alone in set(ONE_LANGUAGE.values())) == 1
 
 
 def test_the_tools_line() -> None:
