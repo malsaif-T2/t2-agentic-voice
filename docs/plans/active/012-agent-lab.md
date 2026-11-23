@@ -2275,7 +2275,7 @@ start; 9 at Block 3's start; 10 belongs to the hosting plan.
    | `telnyx-bayan-f` | Reem / Michael | Slow: about 1.7 s |
    | `telnyx-bayan-msa` | Amir / Michael | Slow: about 1.7 s |
    | `telnyx-bayan-msa-f` | Salwa / Michael | Slow: about 1.7 s |
-   | `telnyx-huda` | Huda (Telnyx Ultra, REST, 24 kHz) / Michael | Fast: about 0.3 s |
+   | `telnyx-huda` | Huda (Telnyx Ultra, REST, 24 kHz) / Michael | Arabic fast, about 0.3 s; English (Michael) slow, about 1.7 s |
    *The question as asked:* *At Track A's start:* the server's own speech-to-text, model and voice, used when a call picks
    none (proposed: the flight line's, Scribe, gpt-oss-120b at medium, Orpheus); it decides which
    keys the lab needs to start, every other one a menu pick. With it: are OpenAI's three models
@@ -2606,6 +2606,14 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   said «الرابعة والنصف فجرًا مساءً», 6 of 72 register replies told a 4:30 PM visit at dawn; the
   flight line reads the same rule): fixed on Track L's branch with failing tests first before its
   merge, with a check of whether a guard retry says a clause already spoken again.
+- 2026-11-23: D-143 built and gated on `plan-012-huda` (52b2956b: 11,044 passed, 98.83%; two
+  reviews, 0 findings): `TelnyxModel` gains `Telnyx.Ultra`, an Ultra voice spoken over REST as PCM at
+  24 kHz through the same reader as ElevenLabs' HTTP path, Bayan on its socket unchanged, nothing in
+  `voice/` or `api/` moved (the output resamples per take to 24 kHz as before). Live through the
+  library's own adapter: Huda's first audio 0.28 to 0.34 s (p50 0.30 s; G20 0.34 s), 5 of 5 MSA takes
+  heard back exactly, 24 kHz played at its speed. An offer of Huda gives English in Bayan's Michael
+  (the menu holds every language of the server's), so its note gives each language its own time.
+  Merged after Track L, before Track A.
 
 ## Decision log
 
