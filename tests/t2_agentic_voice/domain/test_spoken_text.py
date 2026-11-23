@@ -119,3 +119,79 @@ def test_arabic_indic_digits_are_read_as_a_time() -> None:
 def test_an_id_is_still_read_digit_by_digit() -> None:
     said = speak_text("حجزك 50912", language="ar-SA", register="saudi")
     assert said == speak_digits("حجزك 50912", language="ar-SA")
+
+
+@pytest.mark.parametrize(
+    ("text", "language", "register", "said"),
+    [
+        # G19's live text replay (2026-11-23): 6 of 72 Arabic clinic replies said a 4:30 PM
+        # visit «فجرًا». The writer's word decides the hour and is the one part said.
+        ("4:30 مساءً", "ar", "msa", "الرابعة والنصف مساءً"),
+        ("4:30 مساءً", "ar-SA", "saudi", "أربع ونص مساءً"),
+        ("4:30 م مساءً", "ar", "msa", "الرابعة والنصف مساءً"),
+        ("4:30 م مساءً", "ar-SA", "saudi", "أربع ونص مساءً"),
+        ("4:30 in the afternoon", "en", None, "four thirty in the afternoon"),
+        # An abbreviation decides the hour and is dropped; the library's own part is said.
+        ("7:45 PM", "en", None, "seven forty-five in the evening"),
+        ("4:30 م", "ar", "msa", "الرابعة والنصف عصرًا"),
+        ("4:30 م", "ar-SA", "saudi", "أربع ونص العصر"),
+        ("4:30 PM", "ar", "msa", "الرابعة والنصف عصرًا"),
+        ("7:45 pm.", "en", None, "seven forty-five in the evening."),
+        ("7:45 p.m.", "en", None, "seven forty-five in the evening."),
+        ("8:15 a.m.", "en", None, "eight fifteen in the morning."),
+        ("9:15 ص", "ar", "msa", "التاسعة والربع صباحًا"),
+        # Noon and just past midnight.
+        ("12:15 PM", "en", None, "twelve fifteen in the afternoon"),
+        ("12:30 AM", "en", None, "twelve thirty at night"),
+        ("12:15 م", "ar-SA", "saudi", "اثنعش وربع الظهر"),
+        ("12:30 ص", "ar", "msa", "الثانية عشرة والنصف فجرًا"),
+        # A morning word keeps the hour, as before.
+        ("9:00 صباحًا", "ar", "msa", "التاسعة صباحًا"),
+        ("9:00 صباحًا", "ar-SA", "saudi", "تسع صباحًا"),
+        ("9:00 AM", "en", None, "nine in the morning"),
+        # The night word for 7 to 11 is the evening.
+        ("7:30 الليل", "ar-SA", "saudi", "سبع ونص الليل"),
+        ("7:30 الليل", "ar", "msa", "السابعة والنصف الليل"),
+        ("1:00 الظهر", "ar-SA", "saudi", "واحدة الظهر"),
+        # A 24-hour time keeps its hour and says its part once.
+        ("16:30 مساءً", "ar", "msa", "الرابعة والنصف مساءً"),
+        ("16:30 مساءً", "ar-SA", "saudi", "أربع ونص مساءً"),
+        ("16:30 م", "ar", "msa", "الرابعة والنصف عصرًا"),
+        # A time with no mark after it is said as before.
+        ("4:30", "ar", "msa", "الرابعة والنصف فجرًا"),
+        ("4:30 العيادة", "ar-SA", "saudi", "أربع ونص الفجر العيادة"),
+        ("7:45 please", "en", None, "seven forty-five in the morning please"),
+    ],
+)
+def test_a_part_of_the_day_written_after_a_twelve_hour_time_decides_its_hour(
+    text: str, language: LanguageTag, register: Register | None, said: str
+) -> None:
+    assert speak_text(text, language=language, register=register) == said
+
+
+@pytest.mark.parametrize(
+    ("hour", "words"),
+    [
+        # The evening words for any hour, the noon words for 12 and 1 to 3, the night words
+        # for 7 to 11, the morning words for any hour; each in the spellings a model writes.
+        ("4", ("مساءً", "مساءاً", "مساء", "المساء", "العصر", "عصرًا", "عصراً")),
+        ("1", ("الظهر", "ظهرًا", "ظهراً")),
+        ("8", ("الليل", "ليلًا", "ليلاً", "بالليل")),
+        ("9", ("صباحًا", "صباحاً", "الصبح", "الصباح", "الفجر", "فجرًا", "فجراً")),
+    ],
+)
+def test_each_arabic_part_of_the_day_word_is_said_once_in_place_of_the_librarys(
+    hour: str, words: tuple[str, ...]
+) -> None:
+    msa = {"4": "الرابعة", "1": "الواحدة", "8": "الثامنة", "9": "التاسعة"}[hour]
+    saudi = {"4": "أربع", "1": "واحدة", "8": "ثمان", "9": "تسع"}[hour]
+    for word in words:
+        assert speak_text(f"{hour}:30 {word}", language="ar") == f"{msa} والنصف {word}", word
+        assert speak_text(f"{hour}:30 {word}", language="ar-SA") == f"{saudi} ونص {word}", word
+
+
+@pytest.mark.parametrize(
+    "word", ["in the afternoon", "in the evening", "at night", "in the morning", "In the Evening"]
+)
+def test_each_english_part_of_the_day_is_said_once_in_place_of_the_librarys(word: str) -> None:
+    assert speak_text(f"at 7:45 {word}", language="en") == f"at seven forty-five {word}"

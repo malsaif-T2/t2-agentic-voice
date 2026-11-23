@@ -12,6 +12,11 @@ has one form. In that register:
   either register's word and either spelling of an MSA word's tanween ("09:10 الصبح",
   "09:10 صباحًا" and "09:10 صباحاً" each say the part once, in either register: G19's offline
   count of 2026-11-23 heard «صباحاً» said twice);
+- a 12-hour time with its part of the day written after it, "4:30 مساءً", "4:30 م", "7:45 PM"
+  or "4:30 in the afternoon", is the hour that part says, 16:30 or 19:45, never «فجرًا» (G19's
+  live text replay of 2026-11-23: 6 of 72 Arabic clinic replies said a 4:30 PM visit at dawn),
+  and its part is said once: the writer's word in place of the library's, an abbreviation
+  dropped for the library's part; each mark is in domain/text/day_marks.py;
 - a date written as ISO writes it, "2026-12-17", is said with its weekday and month, never its
   year: «الخميس سبعطعش ديسمبر»; a date that does not exist is read as digits;
 - every other number is said in the register's words (`speak_digits` with the register:
@@ -36,16 +41,21 @@ from datetime import date, time
 
 from t2_agentic_voice.core.settings.tts import LanguageTag
 from t2_agentic_voice.domain.text.arabic_numbers import Register
+from t2_agentic_voice.domain.text.day_marks import ABBREVIATION, marked_hour
 from t2_agentic_voice.domain.text.digits import DIGIT_CHARACTERS
 from t2_agentic_voice.domain.text.speaking import DIGIT, speak_digits
 from t2_agentic_voice.domain.text.spoken_forms import speak_date, speak_time
 from t2_agentic_voice.domain.text.spoken_words import part_of_day, said_in
 
 # A time or a date standing free: no digit, and no colon or point before a digit, on either
-# side, so never a part of "1:2:3", "10:30:15" or "192.168.1.1".
+# side, so never a part of "1:2:3", "10:30:15" or "192.168.1.1"; a time with the abbreviation
+# of its part of the day after it, if any ("PM", «م»: domain/text/day_marks.py).
 _FREE_BEFORE = rf"(?<!{DIGIT})(?<!{DIGIT}[:.\-])"
 _FREE_AFTER = rf"(?![:.\-]?{DIGIT})"
-_TIME = re.compile(rf"{_FREE_BEFORE}(?P<hour>{DIGIT}{{1,2}}):(?P<minute>{DIGIT}{{2}}){_FREE_AFTER}")
+_TIME = re.compile(
+    rf"{_FREE_BEFORE}(?P<hour>{DIGIT}{{1,2}}):(?P<minute>{DIGIT}{{2}}){_FREE_AFTER}"
+    rf"(?P<mark>{ABBREVIATION})?"
+)
 _DATE = re.compile(
     rf"{_FREE_BEFORE}(?P<year>{DIGIT}{{4}})-(?P<month>{DIGIT}{{2}})-(?P<day>{DIGIT}{{2}})"
     rf"{_FREE_AFTER}"
@@ -116,10 +126,12 @@ def speak_text(text: str, *, language: LanguageTag, register: Register | None = 
         hour, minute = _number(match, "hour"), _number(match, "minute")
         if hour > 23 or minute > 59:
             return match.group()
+        hour, worded = marked_hour(hour, match.group("mark"), match.string, match.end())
         at = time(hour, minute)
         words = speak_time(at, language=language, register=arabic)
         part = part_of_day(at, said_in(language, arabic))
-        if match.string[match.end() :].lstrip().startswith(_written_parts(at, language)):
+        written = match.string[match.end() :].lstrip().startswith(_written_parts(at, language))
+        if worded or written:
             words = words.removesuffix(part).rstrip()
         return words
 
