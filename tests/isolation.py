@@ -27,8 +27,10 @@ APP_PREFIX = "OLE5_VOICE_"
 # The flight-booking agent's own prefix (D-101): its access code, its pinned today, its booking
 # and search modes.
 FLIGHT_PREFIX = "FLIGHT_VOICE_"
+# Agent Lab's own prefix (D-142): its most agents saved.
+LAB_PREFIX = "AGENT_LAB_"
 # Every app's prefix, each dropped from the shell.
-APP_PREFIXES = (APP_PREFIX, FLIGHT_PREFIX)
+APP_PREFIXES = (APP_PREFIX, FLIGHT_PREFIX, LAB_PREFIX)
 # The general names T2's knowledge-base service is reached under, which the Ole5 app reads with
 # no prefix (the owner's, plan 006): its Qdrant's address and account, its sign-in and embedding
 # addresses. ole5_voice/settings.py's `UNPREFIXED` lists them; its settings test ties the two.
@@ -88,6 +90,7 @@ READERS = (
     "t2_agentic_voice",
     "ole5_voice",
     "minimal_example",
+    "agent_lab",
     "groq",
     "opentelemetry",
     "fastapi",
