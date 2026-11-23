@@ -36,30 +36,30 @@ import asyncio
 from collections import OrderedDict
 from collections.abc import Callable
 from contextlib import AsyncExitStack
-from dataclasses import dataclass, field
-from typing import Any, Final, Literal
+from typing import Final, Literal
 
-from t2_agentic_voice.actions.action_runner import ActionRunner
 from t2_agentic_voice.agent.talker import chat_talkers
 from t2_agentic_voice.api.call_options import CallChoice, CallOptions
 from t2_agentic_voice.api.choice_menu import ChoiceMenu, check_options, menu_of, settings_of
 
+# What a choice builds on is apart, each module within the size a module may have (ARCH-SIZE);
+# its names are given here too, where they were.
+from t2_agentic_voice.api.choice_parts import ChoiceBuilders as ChoiceBuilders
+from t2_agentic_voice.api.choice_parts import ChoiceParts as ChoiceParts
+from t2_agentic_voice.api.choice_parts import chosen_calls as chosen_calls
+
 # A voice's opening is apart, each module within the size a module may have (ARCH-SIZE).
 from t2_agentic_voice.api.choice_voices import _voice
 from t2_agentic_voice.api.choice_voices import _voices_of as _voices_of
-from t2_agentic_voice.api.providers import Providers, stt_model_of
-from t2_agentic_voice.api.stt_calls import CallStts
+from t2_agentic_voice.api.providers import stt_model_of
 from t2_agentic_voice.api.voices import Voices
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.errors import ConfigurationError
 from t2_agentic_voice.core.events import CallId
 from t2_agentic_voice.core.logging import get_logger
-from t2_agentic_voice.domain.declaration import VoiceAgent
 from t2_agentic_voice.domain.ports.chat_model import ChatModel
 from t2_agentic_voice.domain.ports.speech_to_text import SpeechToText
-from t2_agentic_voice.domain.ports.text_to_speech import TextToSpeech
 from t2_agentic_voice.voice.entry import ChosenCall
-from t2_agentic_voice.voice.talkers import TalkerFactory
 
 # The most choices kept for calls not yet offered, and the most calls whose choice is kept.
 MOST_PENDING: Final = 100
@@ -70,27 +70,6 @@ MOST_KEPT: Final = 200
 Chosen = Literal["kept", "not_offered", "voice_unavailable", "already_offered"]
 
 _log = get_logger(__name__)
-
-
-@dataclass(frozen=True, kw_only=True)
-class ChoiceBuilders:
-    """How a choice's adapters are built from its settings, with no IO: `Providers`' own unless
-    a test gives fakes."""
-
-    stt: Callable[[VoiceSettings], SpeechToText] = field(default=Providers.speech_to_text)
-    tts: Callable[[VoiceSettings], TextToSpeech] = field(default=Providers.text_to_speech)
-    chat: Callable[[VoiceSettings], ChatModel] = field(default=Providers.chat_model)
-
-
-@dataclass(frozen=True, kw_only=True)
-class ChoiceParts:
-    """What the runtime's start opened that a choice builds on: the agent, the runtime's
-    providers, its talker factory (None for an echo agent) and its action runner."""
-
-    agent: VoiceAgent
-    providers: Providers
-    talker: TalkerFactory | None = None
-    actions: ActionRunner | None = None
 
 
 class CallChoices:
@@ -241,33 +220,3 @@ def call_choices_of(
             details={"setting": name},
         )
     return CallChoices(settings, options, builders=builders)
-
-
-async def chosen_calls(
-    stts: CallStts | None,
-    choices: CallChoices | None,
-    parts: ChoiceParts,
-    *,
-    classifier: bool,
-    stack: AsyncExitStack,
-) -> dict[str, Any]:
-    """What voice's calls are given for the choices: `chosen`, the lookup of each call's
-    `ChosenCall`, the dev console's (`stts`, with its menu built: `classifier`, whether the
-    runtime loaded one) and an app's page's (`choices`), each opened and its close pushed on
-    `stack`; nothing when neither is made (today's calls, as before: GP-18). A call both chose
-    for runs on the app's choice, both taken, so none is left over."""
-    if stts is None and choices is None:
-        return {}
-    if stts is not None:
-        await stts.open(classifier=classifier)
-        stack.push_async_callback(stts.aclose)
-    if choices is not None:
-        await choices.open(parts)
-        stack.push_async_callback(choices.aclose)
-
-    def chosen(call_id: CallId) -> ChosenCall | None:
-        dev = stts.take(call_id) if stts is not None else None
-        app = choices.take(call_id) if choices is not None else None
-        return app or dev
-
-    return {"chosen": chosen}
