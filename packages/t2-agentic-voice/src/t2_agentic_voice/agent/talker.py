@@ -7,7 +7,9 @@ over and the reply it cut, and the call so far as the caller heard it, clause by
 unplayed clause never reaches the model as said; a cut one is marked cut, with its share). The
 talker of one call is built for it (`TalkerCall`: the call's id, its verified caller, its
 language) and keeps what the history does not hold between turns: its tool calls and results,
-its developer notes, and the evidence its tools gave the output guard.
+its developer notes, and the evidence its tools gave the output guard, which holds the agent's own
+text instructions from the call's first reply when it asks (`instructions_as_evidence`,
+agent/speech_guard.py's `instruction_evidence`, D-141).
 
 **Out:** events the session plays in order, as they come (agent/events.py, each re-exported
 here): a clause to speak (`SpokenClause`, in the reply's language, each whole once the model has
@@ -79,6 +81,7 @@ from t2_agentic_voice.agent.events import (
     ToolEnded,
     _Event,
 )
+from t2_agentic_voice.agent.speech_guard import instruction_evidence
 from t2_agentic_voice.agent.tool_calls import Memory
 from t2_agentic_voice.agent.turn import Turn
 from t2_agentic_voice.core.clock import Clock
@@ -152,7 +155,7 @@ class ChatTalker:
         self.settings, self.call, self.clock = settings, call, clock
         self.actions = actions
         self.record = None if actions is None else actions.record(call.call_id)
-        self._memory = Memory()
+        self._memory = Memory(evidence=list(instruction_evidence(agent)))
 
     def reply(self, turn: TalkerTurn, *, scope: ReplyScope) -> AsyncIterator[TalkerEvent]:
         """The reply to `turn` (the module's docstring; agent/turn.py)."""

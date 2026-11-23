@@ -26,7 +26,12 @@ turn's (agent/turn.py): it is dropped before any clause of it reaches here.
   clause it blocks is `unsupported_claim`.
 - **Rule B, IDs** (domain/guard.py's `check_ids`): its evidence is every tool result of this
   call (passages included), the record's results and the caller's heard words, so a claim
-  rule A passed, whose numbers are its action's, passes it too.
+  rule A passed, whose numbers are its action's, passes it too; and, for an agent that asks
+  (`VoiceAgent.instructions_as_evidence`, off by default, D-141), its own text instructions
+  (`instruction_evidence`: its one text, or each language's; never a `Dated` function's, whose
+  text is not fixed), which its talker keeps as evidence from the call's first reply
+  (agent/talker.py), since a phone number or a price its team wrote there is the team's own
+  word. A number from the model's own knowledge (a year, an oven's heat) stays blocked.
 
 Both run on what the record and the tools hold as each clause comes, so a write that completes
 during a reply is evidence from then on.
@@ -46,6 +51,7 @@ from t2_agentic_voice.core.settings.guard import GuardSettings
 from t2_agentic_voice.domain import claims as rule_a
 from t2_agentic_voice.domain.action_declaration import Claims
 from t2_agentic_voice.domain.completed_action import CompletedAction, is_recorded
+from t2_agentic_voice.domain.declaration import VoiceAgent
 from t2_agentic_voice.domain.guard import GuardVerdict, check_clause, check_ids
 
 
@@ -70,6 +76,16 @@ def claimants(actions: Sequence[Action], tools: Sequence[Tool]) -> tuple[Claiman
     """What rule A holds to evidence: the agent's `actions`, then each of its `tools` that
     declares claims."""
     return (*actions, *(_ToolClaims(t.name, t.claims) for t in tools if t.claims is not None))
+
+
+def instruction_evidence(agent: VoiceAgent) -> tuple[str, ...]:
+    """What `agent`'s own instructions add to rule B's evidence (the module's docstring): with
+    `instructions_as_evidence` on, its one text or each language's; none with it off, with no
+    instructions, or for instructions a `Dated` function writes."""
+    instructions = agent.instructions
+    if not agent.instructions_as_evidence or instructions is None or callable(instructions):
+        return ()
+    return (instructions,) if isinstance(instructions, str) else tuple(instructions.values())
 
 
 class SpeechGuard:
