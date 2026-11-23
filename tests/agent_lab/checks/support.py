@@ -20,13 +20,12 @@ HERE = Path(__file__).resolve().parent
 SUITE = HERE / "clinic_suite.toml"
 COMMIT = "a" * 40
 SLOTS = {"slots": ["09:00", "11:30"]}
-_NEVER = asyncio.Event()  # never set: a search on the day "hang" runs until it is cancelled
 
 
 async def find_slots(day: str) -> dict[str, list[str]]:
     """The clinic's free slots on `day`; on "hang", none until cancelled."""
     if day == "hang":
-        await _NEVER.wait()
+        await asyncio.Event().wait()  # never set: it runs until it is cancelled
     return SLOTS
 
 
