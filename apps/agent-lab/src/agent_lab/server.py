@@ -3,9 +3,10 @@ library's router mounted under `VOICE_PREFIX`, run by uvicorn with one worker.
 
 `uv run --offline python -m agent_lab.server --env-file .env` serves it on 127.0.0.1:7863, its
 settings from the environment and the file given (settings.py). The page is empty for now; the
-runtime's own agent (`STARTER`) speaks Saudi Arabic and English, its callers verified by the
-signed join tokens of the library's `join` settings. The app is built as the library's mount
-asks, as the flight app's is:
+runtime's own agent (starter.py's `STARTER`) speaks the library's three languages, its callers
+verified by the signed join tokens of the library's `join` settings, and each call may choose
+its speech-to-text, model and voice among choices.py's `CALL_OPTIONS`. The app is built as the
+library's mount asks, as the flight app's is:
 - FastAPI's own telemetry off (`TELEMETRY_OFF`), since the library instruments no other library
   (D-023);
 - CORS for `server.allowed_origins` alone, with POST and PATCH, and as headers `content-type`
@@ -32,8 +33,6 @@ from fastapi.responses import FileResponse
 from fastapi.telemetry import TelemetryConfig
 from t2_agentic_voice import (
     ConfigurationError,
-    Language,
-    VoiceAgent,
     VoiceRuntime,
     VoiceSettings,
     configure_logging,
@@ -43,7 +42,9 @@ from t2_agentic_voice.identity import SignedJoinTokens
 from t2_agentic_voice.server import page_headers
 
 from agent_lab import LOGGERS
+from agent_lab.choices import CALL_OPTIONS
 from agent_lab.settings import Settings, load
+from agent_lab.starter import STARTER
 
 HOST: Final = "127.0.0.1"
 PORT: Final = 7863
@@ -64,24 +65,6 @@ SELECTOR_LOOP: Final = "asyncio:SelectorEventLoop"
 FILES: Final = {"/": ("index.html", "text/html; charset=utf-8")}
 # The page's files are asked again each load (an ETag answers 304 when unchanged).
 REVALIDATE: Final = {"Cache-Control": "no-cache"}
-
-# The runtime's own agent: a plain helper in Saudi Arabic and English.
-STARTER_NAME: Final = "agent-lab"
-# hala, ma'ak mukhtabar al-wukalaa. kaif agdar asaa'dak?: hi, this is Agent Lab. How can I help?
-STARTER_GREETING_AR: Final = "هلا، معك مختبر الوكلاء. كيف أقدر أساعدك؟"
-STARTER_GREETING_EN: Final = "Hi, this is Agent Lab. How can I help?"
-STARTER_INSTRUCTIONS: Final = (
-    "You are Agent Lab's own agent on a voice line. Answer the caller plainly and briefly, in "
-    "one or two short sentences."
-)
-STARTER: Final = VoiceAgent(
-    name=STARTER_NAME,
-    languages=[
-        Language.saudi_arabic(greeting=STARTER_GREETING_AR),
-        Language.english(greeting=STARTER_GREETING_EN),
-    ],
-    instructions=STARTER_INSTRUCTIONS,
-)
 
 log = get_logger(__name__)
 
@@ -105,10 +88,10 @@ def build_app(settings: Settings, *, router: APIRouter, web: Path = WEB) -> Fast
 
 def make_app(settings: Settings) -> FastAPI:
     """The app as it serves the runtime's own agent's calls, its callers verified by the signed
-    join tokens of the `join` settings."""
+    join tokens of the `join` settings, each call's choices among `CALL_OPTIONS`."""
     voice = settings.voice
     tokens = SignedJoinTokens.from_settings(voice.join, prefix=voice.prefix)
-    runtime = VoiceRuntime(STARTER, settings=voice, identity=tokens)
+    runtime = VoiceRuntime(STARTER, settings=voice, identity=tokens, call_options=CALL_OPTIONS)
     return build_app(settings, router=runtime.router())
 
 

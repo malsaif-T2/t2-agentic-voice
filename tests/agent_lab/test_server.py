@@ -14,7 +14,7 @@ from typing import ClassVar, Final
 import pytest
 import uvicorn
 from agent_lab import server
-from agent_lab.server import HOST, PORT, STARTER, VOICE_PREFIX, WEB, make_app, server_config
+from agent_lab.server import HOST, PORT, VOICE_PREFIX, WEB, make_app, server_config
 from agent_lab.settings import APP_FOLDER, MAX_AGENTS, AppSettings, Settings, load
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
@@ -66,14 +66,6 @@ def test_make_app_serves_the_page_and_the_librarys_router(tmp_path: Path) -> Non
     assert (ready.status_code, ready.json()["code"]) == (503, "not_started")
     assert client.get("/ready").status_code == 404
     assert list(tmp_path.iterdir()) == []  # built with no IO: the runtime starts in the lifespan
-
-
-def test_the_runtimes_own_agent_speaks_saudi_arabic_and_english() -> None:
-    assert STARTER.name == "agent-lab"
-    assert [language.tag for language in STARTER.languages] == ["ar-SA", "en"]
-    assert all(language.greeting for language in STARTER.languages)
-    assert STARTER.instructions is not None
-    assert STARTER.tools == ()
 
 
 def test_uvicorn_runs_as_the_server_needs(tmp_path: Path) -> None:
