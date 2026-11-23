@@ -1,11 +1,11 @@
 """A call's speech-to-text, chat model and voice chosen by an app's page (api/choice_calls.py,
-api/choices_route.py; `server.call_choices`, the owner, 2026-11-22): a choice is held to the
-menu's closed set and refused with a message that names no value sent; it needs the call's ID
-and offer secret, before its offer, in a strict body within its cap (an offer sent while its
-voice opens leaves it refused and unkept); it is taken once by that call's offer and by no
-other; the settings' own is kept as none; with the setting off nothing is mounted and every
-call is built as before (GP-18); `t2v/1` carries no choice; and no answer or log line shows a
-key, a key's file or a voice's ID. How the chosen providers are built is
+api/choice_voices.py, api/choices_route.py; `server.call_choices`, the owner, 2026-11-22): a
+choice is held to the menu's closed set and refused with a message that names no value sent; it
+needs the call's ID and offer secret, before its offer, in a strict body within its cap (an offer
+sent while its voice opens leaves it refused and unkept); it is taken once by that call's offer
+and by no other; the settings' own is kept as none; with the setting off nothing is mounted and
+every call is built as before (GP-18); `t2v/1` carries no choice; and no answer or log line shows
+a key, a key's file or a voice's ID. How the chosen providers are built is
 test_call_choice_providers.py's."""
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from typing import Any
 
 import httpx
 import pytest
-from t2_agentic_voice.api import choice_calls
+from t2_agentic_voice.api import choice_voices
 from t2_agentic_voice.api.call_options import CallChoice
 from t2_agentic_voice.api.choices_route import NOT_OFFERED
 from t2_agentic_voice.api.voices import open_voices
@@ -100,7 +100,7 @@ def test_an_offer_sent_while_the_voice_opens_leaves_the_choice_refused_and_unkep
         await opened.wait()
         return await open_voices(*args, **kwargs)
 
-    monkeypatch.setattr(choice_calls, "open_voices", held)
+    monkeypatch.setattr(choice_voices, "open_voices", held)
 
     async def scene() -> None:
         async with serving(harness.app()) as http:

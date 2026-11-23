@@ -10,13 +10,13 @@ voice the lookup of each call's `ChosenCall` (voice/entry.py), the dev console's
   `MOST_PENDING` choices wait for their offer; the oldest goes first past it. One whose offer
   came while its voice was opening is not kept (`already_offered`): that offer found none and
   runs on the server's own, so a choice kept then would name what the call never ran on.
-- **A voice** is opened on its first choice, once per process, while that choice's request
-  waits (its phrases declared on its own text-to-speech, under the agent's `phrases` folder,
-  whose files are keyed by model and voice; its clause cache in `<agent>/choices/<id>/clauses`,
-  since a clause cache indexes and trims its whole folder). A second choice of it waits for the
-  same opening, which a client that goes away does not cancel. One that cannot be opened refuses
-  the choice (`voice_unavailable`), logged by the error's kind or type, never its message; the
-  next choice of it tries again.
+- **A voice** is opened on its first choice (api/choice_voices.py), once per process, while that
+  choice's request waits (its phrases declared on its own text-to-speech, under the agent's
+  `phrases` folder, whose files are keyed by model and voice; its clause cache in
+  `<agent>/choices/<id>/clauses`, since a clause cache indexes and trims its whole folder). A second
+  choice of it waits for the same opening, which a client that goes away does not cancel. One that
+  cannot be opened refuses the choice (`voice_unavailable`), logged by the error's kind or type,
+  never its message; the next choice of it tries again.
 - **The adapters** are built at the offer, with no IO, and kept for the later calls that choose
   them: one speech-to-text per offer; the runtime's chat model for a model of its provider (an
   adapter serves every model of its provider: the request names the model), else one per
@@ -43,12 +43,15 @@ from t2_agentic_voice.actions.action_runner import ActionRunner
 from t2_agentic_voice.agent.talker import chat_talkers
 from t2_agentic_voice.api.call_options import CallChoice, CallOptions
 from t2_agentic_voice.api.choice_menu import ChoiceMenu, check_options, menu_of, settings_of
-from t2_agentic_voice.api.lockfile import agent_folder
+
+# A voice's opening is apart, each module within the size a module may have (ARCH-SIZE).
+from t2_agentic_voice.api.choice_voices import _voice
+from t2_agentic_voice.api.choice_voices import _voices_of as _voices_of
 from t2_agentic_voice.api.providers import Providers, stt_model_of
 from t2_agentic_voice.api.stt_calls import CallStts
-from t2_agentic_voice.api.voices import Voices, open_voices
+from t2_agentic_voice.api.voices import Voices
 from t2_agentic_voice.core.config import VoiceSettings
-from t2_agentic_voice.core.errors import ConfigurationError, ProviderError
+from t2_agentic_voice.core.errors import ConfigurationError
 from t2_agentic_voice.core.events import CallId
 from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.domain.declaration import VoiceAgent
@@ -136,7 +139,7 @@ class CallChoices:
         if menu is None or not menu.allows(choice):
             return "not_offered"
         choice = menu.normalized(choice)
-        if choice.voice is not None and await self._voice(choice.voice) is None:
+        if choice.voice is not None and await _voice(self, choice.voice) is None:
             return "voice_unavailable"
         if not unoffered():
             return "already_offered"
@@ -185,34 +188,6 @@ class CallChoices:
         self._stts, self._chats, self._built = {}, {}, {}
         for adapter in adapters:
             await adapter.aclose()
-
-    async def _voice(self, voice_id: str) -> Voices | None:
-        """The voice `voice_id`, opened once (the module's docstring); None when it cannot be."""
-        task = self._opening.get(voice_id)
-        if task is None or (task.done() and _voices_of(task) is None):
-            task = asyncio.create_task(self._opened(voice_id), name=f"t2v-voice-{voice_id}")
-            self._opening[voice_id] = task
-        return await asyncio.shield(task)
-
-    async def _opened(self, voice_id: str) -> Voices | None:
-        """Open the voice `voice_id`: its adapter, its phrases, its clause cache."""
-        parts = self._parts
-        if parts is None:
-            return None
-        settings = settings_of(self._settings, self._options, CallChoice(voice=voice_id))
-        folder = agent_folder(self._settings, parts.agent) / "choices" / voice_id / "clauses"
-        try:
-            tts = self._builders.tts(settings)
-            self._stack.push_async_callback(tts.aclose)
-            voices = await open_voices(
-                parts.agent, settings, tts, stack=self._stack, clauses=folder
-            )
-        except (ProviderError, ConfigurationError, OSError) as error:
-            failure = error.kind if isinstance(error, ProviderError) else type(error).__name__
-            _log.warning("call_voice_unavailable", voice=voice_id, failure=failure)
-            return None
-        _log.info("call_voice_opened", voice=voice_id, phrase_requests=voices.phrase_requests)
-        return voices
 
     def _build(self, choice: CallChoice, parts: ChoiceParts) -> ChosenCall:
         """The call's providers for `choice` (the module's docstring), with no IO."""
@@ -265,13 +240,6 @@ def call_choices_of(
             details={"setting": name},
         )
     return CallChoices(settings, options, builders=builders)
-
-
-def _voices_of(task: asyncio.Task[Voices | None]) -> Voices | None:
-    """The voice a finished opening gave; None while it runs, or when it failed or stopped."""
-    if not task.done() or task.cancelled() or task.exception() is not None:
-        return None
-    return task.result()
 
 
 async def chosen_calls(
