@@ -25,7 +25,11 @@ too. Groq's Orpheus is the fallback, `tts.provider = "groq"`, on the Groq key al
 Bayan, measured beside them, is `"telnyx"` (`Fahd` for Saudi, `Michael` for English). With
 `tts.languages` unset each preset is spoken in the chosen provider's default voice. A map given names the provider's own models and voices
 (`{"en": {"model": "eleven_v4", "voice": "<voice ID>"}}`, or `{"model": "Telnyx.Bayan", "voice":
-"Jasem"}`), and the settings refuse one of another provider.
+"Jasem"}`), and the settings refuse one of another provider. A Telnyx Ultra voice is named by
+Telnyx's ID, such as Arabic Huda's `{"model": "Telnyx.Ultra", "voice":
+"002622d8-19d0-4567-a16a-f99c7397c062"}`, and spoken over REST at 24 kHz, where it starts in about
+0.3 s against Bayan's 1.7 s on its socket (D-143); one map may give Huda to the Arabic presets and
+Bayan's `Michael` to English.
 
 With `tts.stream_replies` on (off by default, D-121), the talker's replies in a language whose
 ElevenLabs model is v3 or v4 are spoken on one socket a call, each reply one turn of the voice
