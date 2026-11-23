@@ -1453,6 +1453,9 @@ app's).
   agent may add English to its one Arabic, "One Arabic, English optional". An agent's Arabic is Saudi
   Najdi (`ar-SA`) or MSA (`ar`), held for the whole call whatever the caller speaks, or none; English
   is ticked or not.
+- 2026-11-23, the voices, on G20's sheet: "Keep every candidate, with a quick note about their
+  estimated latency for users when picking". All nine are offered, Huda once the library speaks
+  Telnyx Ultra over REST (D-143), each with its note (open question 1).
 - 2026-11-23, the laptop's load: "Increase the number of allowed builders. I have about of 2gb of
   ram to be utilized". Four builders at once from then on (the progress log).
 - 2026-11-23, open questions 1, 2, 4 and 5, at Track A's start: "Flight's, OpenAI listed" (the
@@ -2255,9 +2258,25 @@ They are asked in this order: 3 at Block 0's start; 1, 2, 4 and 5 at Track A's s
 voices again by ear before try 1; 6 with Track L's replay; 7 at Block 2's start; 8 at Track W's
 start; 9 at Block 3's start; 10 belongs to the hosting plan.
 
-1. *Answered 2026-11-23 in part (the owner): the flight line's defaults, with OpenAI's three models
-   listed ("Flight's, OpenAI listed"); the voices still by ear from G20's sheet before try 1. The
-   question as asked:* *At Track A's start:* the server's own speech-to-text, model and voice, used when a call picks
+1. *Answered 2026-11-23 (the owner): the flight line's defaults, with OpenAI's three models listed
+   ("Flight's, OpenAI listed"); and on G20's sheet, "Keep every candidate, with a quick note about
+   their estimated latency for users when picking", which sets aside G20's rule that only the
+   voices passing it are offered, and its cap of 8, by the owner's ruling.*
+   The voices kept (all nine candidates) and the note the menu shows beside each, from G20's
+   first audio at the median on this laptop (the voice's own start, before which the reply's
+   first sound cannot come; rounded to 0.1 s):
+   | Offer | Arabic / English speakers | The note |
+   | --- | --- | --- |
+   | `orpheus` (the server's own) | abdullah / troy | Fast: starts speaking in about 0.3 s |
+   | `orpheus-f` | noura / hannah | Fast: about 0.3 s |
+   | `eleven-v4-turbo` | the owner's voice | Fast: about 0.2 s |
+   | `eleven-v4` | the owner's voice | Medium: about 0.8 s |
+   | `telnyx-bayan` | Jasem / Michael | Slow: about 1.6 s |
+   | `telnyx-bayan-f` | Reem / Michael | Slow: about 1.7 s |
+   | `telnyx-bayan-msa` | Amir / Michael | Slow: about 1.7 s |
+   | `telnyx-bayan-msa-f` | Salwa / Michael | Slow: about 1.7 s |
+   | `telnyx-huda` | Huda (Telnyx Ultra, REST, 24 kHz) / Michael | Fast: about 0.3 s |
+   *The question as asked:* *At Track A's start:* the server's own speech-to-text, model and voice, used when a call picks
    none (proposed: the flight line's, Scribe, gpt-oss-120b at medium, Orpheus); it decides which
    keys the lab needs to start, every other one a menu pick. With it: are OpenAI's three models
    listed while their credit is spent (proposed: left out until the owner says credit was added,
@@ -2549,6 +2568,16 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   wider than the rule; both fixed before the sheet went to the owner (open question 1's voices).
   G18's first-audio script is written with its test (7 passed), in the lead's notes until Track
   A's merge.
+- 2026-11-23: the owner kept every candidate voice, each shown with its latency ("The owner's
+  decisions"; the notes under open question 1). So Agent Lab's menu gains Salwa
+  (`telnyx-bayan-msa-f`) and Huda (`telnyx-huda`) beside the seven Track A lists, and the page
+  shows each voice's note when picking; Track A's follow-up adds both after its workflow ends.
+  Huda needs the library to speak Telnyx Ultra (its voices by ID, over REST with
+  `voice_settings` PCM at 24 kHz, since Ultra does not stream on the socket; Bayan stays on its
+  socket, G20's rule): a library change of its own, D-143, built now in the fourth builder's
+  slot (worktree `plan-012-huda`), off for every agent that names no Ultra voice (GP-18), merged
+  after Track L and before Track A. The laptop: test workers 5 from 6 after an hour's check with
+  four builders (median 2.07 GB free, one 30 s dip to 213 MB, no test failed from load).
 
 ## Decision log
 

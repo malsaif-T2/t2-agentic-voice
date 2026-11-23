@@ -4815,3 +4815,17 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   authority, and whose server may call any address (TD-160, TD-161, TD-162, TD-166); writes that
   may still run after the caller heard they could not be confirmed (TD-165). Completed at the
   merges.
+
+## D-143 · Telnyx Ultra's voices over REST at 24 kHz, beside Bayan on its socket (`TelnyxModel` gains `Telnyx.Ultra`) · 2026-11-23 · Accepted (the owner, on plan 012's G20 sheet: "Keep every candidate, with a quick note about their estimated latency for users when picking"; off for every agent that names no Ultra voice, GP-18; written when the work started, completed by the lead from the builder's notes at its merge)
+
+- **Context:** plan 012's G20 probe (2026-11-23) measured Telnyx Ultra's Huda over REST with
+  `voice_settings` PCM at 24 kHz: first audio p50 0.34 s on Saudi clauses (Bayan over REST 0.70 s,
+  on its socket 1.67 s) and an MSA round trip of 3.4% CER, tied best. The library's `TelnyxModel`
+  allows only `Telnyx.Bayan` and `Humain`, and the adapter speaks only on Telnyx's socket, where
+  Ultra does not stream. G20's rule kept Bayan on its socket (REST's Saudi round trip was worse).
+  The owner kept every candidate voice, Huda among them.
+- **Decision:** `TelnyxModel` gains `Telnyx.Ultra` (its voices named by Telnyx's ID after the
+  family, `Telnyx.Ultra.<id>`); `TelnyxTTS` speaks an Ultra voice over REST, streamed as PCM at
+  24 kHz, and every Bayan voice on its socket as today. Nothing changes for an agent or a call that
+  names no Ultra voice.
+- **Consequences:** Agent Lab offers Huda (`telnyx-huda`). Completed at the merge.
