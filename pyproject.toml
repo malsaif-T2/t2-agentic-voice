@@ -192,6 +192,10 @@ env = { FLIGHT_VOICE_AGENT = "lean", FLIGHT_VOICE_FLIGHT_DATA = "serpapi" }
 help = "Serve Agent Lab, the page to build and try any voice agent (D-142), on 127.0.0.1:7863, its keys from .env (extra arguments go to the server, e.g. --host 0.0.0.0 or --port 7864)"
 cmd = "python -m agent_lab.server --env-file .env"
 
+[tool.poe.tasks.lab-check]
+help = "Play a suite of Agent Lab's scenario checks (`--suite NAME`, under apps/agent-lab/evals/checks/), each scenario three times, checked in code on what the caller heard and by a calibrated judge, or calibrate that judge (`--judge-check`) (spends: model, judge, cap and `--env-file` on its command line; --out under the main checkout's var/runs)"
+cmd = "python -m agent_lab.checks.run"
+
 [tool.poe.tasks.smoke-flights]
 help = "The opt-in live smoke run of the flight agent's SerpApi source: one RUH-JED day and a span of three days, counts and wall times only (spends; needs FLIGHT_VOICE_SERPAPI_KEY, `--env-file .env`)"
 cmd = "python -m flight_voice.flight_data.smoke"
