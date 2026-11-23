@@ -47,8 +47,8 @@ The owner checks each one by voice on `uv run poe lab` (`http://127.0.0.1:7863`)
 named; the tests named prove the rest offline.
 
 - [ ] **An agent built on the page, and talked to** (try 1, then try 2). The owner makes an
-  agent, blank or from one of the shipped examples: a title, its languages (Saudi Arabic, Arabic,
-  English, one to three, as open question 3 leaves them), a greeting in each, instructions, one
+  agent, blank or from one of the shipped examples: a title, its languages (one Arabic, Saudi Najdi or formal MSA, held for the whole call, or none, and
+  English if ticked: open question 3's answer), a greeting in each, instructions, one
   mock tool (try 1) and one MCP tool by its server's address (try 2); saves it; calls it. It
   greets with its own greeting, keeps to its instructions, uses the mock tool's answer and the MCP
   tool's result in its own words, and never mentions a screen. An agent whose instructions hold a
@@ -124,8 +124,7 @@ named; the tests named prove the rest offline.
   friend's repository, and each of ours that replaces one, meets the target registered for it
   (G1 to G21, "The measurement, registered before any result"), or takes the fallback its rule
   names; each result is in the progress log with its commit. The owner hears the ones a try
-  names: the voices picked by ear and, if open question 3 takes it, an agent's Arabic register
-  (try 1); the restart's next turn, the notes read back and a cut-in over `slow_lookup` (try 2).
+  names: the voices picked by ear and an agent held in formal Arabic, its fixed lines and numbers in MSA (try 1); the restart's next turn, the notes read back and a cut-in over `slow_lookup` (try 2).
 - [ ] `uv run poe check` passes, and the docs this plan touched are updated.
 
 ## Plan
@@ -206,10 +205,9 @@ and its page: `VoiceClient.start({ ..., choice: { agent: "lab-k3m9x2pq", voice: 
      an `Action` (item 8); a language the runtime's own agent does not speak (the language
      classifier is loaded for the runtime agent's languages at start, and `tts.languages` gives
      each of them a voice); and a 201st agent (`MOST_AGENTS` 200). `VoiceAgent`'s own checks
-     (progress lines in every language, tool names) ran when the agent was built. If open question
-     3 takes the per-agent register, `put(agent, *, register=None)` takes the agent's Arabic
-     register (`"saudi"`, `"msa"`, or None to read each caller, Saudi first), kept with the agent
-     and its revision (item 5).
+     (progress lines in every language, tool names) ran when the agent was built. By open question 3's answer, `put(agent, *, register=None)` takes the agent's Arabic register,
+     `"saudi"` or `"msa"`, held for the whole call whatever the caller speaks (None, the default, keeps
+     the runtime's settings), kept with the agent and its revision (item 5).
    - `remove(name) -> bool`, `get(name) -> VoiceAgent | None`, `names() -> tuple[str, ...]`.
    - `async prepare(name, *, voice=None) -> int`: that agent's fixed phrases (each language's
      greeting, echo frame and notices, its tools' progress lines: `domain/fixed_phrases.py`) at
@@ -248,7 +246,7 @@ and its page: `VoiceClient.start({ ..., choice: { agent: "lab-k3m9x2pq", voice: 
    agent's register, when it was put with one, applied to them as `words.fixed_register` (the only
    reader is `agent/turn.py`'s `settings.words`, and the talker is built on `ChosenCall.settings`,
    so nothing else moves), the phrases the agent's prepared set on the call's voice, the rest as
-   D-140. With the per-agent register, `render_prompt` gains the same keyword (`register=None`,
+   D-140. By open question 3's answer, `render_prompt` gains the same keyword (`register=None`,
    rendering as today), so the page's preview of an agent held to MSA shows its MSA section.
    `runtime.call_choice(call_id)`
    names the agent a call ran on; the call's report and its traces' resource name it already
@@ -317,6 +315,11 @@ and its page: `VoiceClient.start({ ..., choice: { agent: "lab-k3m9x2pq", voice: 
    default is unchanged. Agent Lab uses it, by ruling 2 ("without daily limits").
 12. **The client.** `api/static/t2v-client.js` sends `agent` with the other three ids (one word in
    its key list, sent only when it names an id); the guide's browser-client page says so.
+13. **A time's part of day said once** (`domain/text/spoken_text.py`, a bug fix of D-107's rule, found by
+   G19's offline count of 2026-11-23): "09:10 صباحاً" is said «التاسعة وعشر دقائق صباحًا صباحاً» in
+   MSA and «تسع وعشر دقايق الصبح صباحاً» in Saudi, since the check that the text already says the
+   part reads only its own register's word in one spelling («صباحًا»); it reads both spellings of the
+   tanween and either register's words, with a failing test first.
 
 **Set aside.** One runtime per saved agent (the lock, a warm-up each, routers fixed when the app
 is built); a restart per agent (one agent for everyone, calls dropped: ruled out by "Each call
@@ -342,9 +345,11 @@ runtime whose own agent has actions has no action jobs; a caller's pick of Engli
 runtime agent stays English with a chosen agent that speaks it, and is the chosen agent's first
 language otherwise; a choice of an agent alone, every other group the server's own, is kept, not
 read as no choice; the caches drop a name's entries on `put` and `remove` and stay within their
-bounds; the flight call log's `setup.choice` and the menu's JSON unchanged with no agent; with the
-per-agent register, two agents on one runtime put with `"msa"` and None get their own language
-sections and notices, an MSA-held agent's notices in MSA wording through `wording()`);
+bounds; the flight call log's `setup.choice` and the menu's JSON unchanged with no agent; with the register, two agents on one runtime, an `ar` one put with `"msa"` and an `ar-SA` one with
+`"saudi"`, get their own held sections, reply lines, notices and number words, the runtime's settings
+untouched; a held MSA reply's section and lines ask for MSA in either Arabic tag, where today an
+`ar` reply's ask for Saudi unless the caller speaks MSA (G19's offline count of 2026-11-23); a time's
+part of day said once when the text writes it in either spelling or register (item 13));
 `voice/test_call_setup_of.py` (the chosen agent and its language in `CallSetup`);
 `agent/test_prompt_framing.py` ("general" replaces the first sentence alone; "support" renders as
 before); `agent/test_instructions_evidence.py` (a number in an agent's text instructions passes
@@ -362,8 +367,8 @@ harmless off-topic one, one that needs a tool it lacks, where "cannot" is right)
 "support", and a fifth whose instructions hold a phone number and a price, with
 `instructions_as_evidence` on and off, 3 plays each on gpt-oss-120b through `TextCall`, counting
 the turns it should answer that it refuses, the replies that cast it as support, every clause the
-ID rule blocks and every error notice. If open question 3 takes the per-agent register, an
-MSA-held and a Saudi-held agent's six-turn Arabic dialogues join it (G19's register arms).
+ID rule blocks and every error notice. By open question 3's answer, an MSA-held and a Saudi-held agent's six-turn Arabic dialogues join
+it (G19's register arms).
 Offline and free, it also counts, in the same replies and on a fixed list of 60 written forms in
 each of Saudi, MSA and English, the forms `tts.spoken_numbers` `by_register` leaves unread (units,
 a percent sign, other currencies, AM and PM, slashed dates, ranges, ordinals, emails), for the
@@ -374,8 +379,7 @@ question 6.
 **Its docs:** D-141 (decisions.md, written by the lead at the merge from the track's notes);
 `docs/design/package-design.md`'s 5.1 rows (`server`: `CallAgents`, provisional;
 `VoiceRuntime.call_agents`; `VoiceAgent.framing` and `instructions_as_evidence`;
-`AccessCodeGuard`'s `None`; with the per-agent register, `put`'s and `render_prompt`'s
-`register`); `docs/guide/serving.md` ("One server, several agents"),
+`AccessCodeGuard`'s `None`; `put`'s and `render_prompt`'s `register`); `docs/guide/serving.md` ("One server, several agents"),
 `browser-client.md` (the `agent` choice) and `safety.md` (rule B's evidence, the team's
 instructions with the field on); the call choices row of `docs/SECURITY.md`: agents are added only
 through `runtime.call_agents.put` from the app's code, which may build them from a request (Agent
@@ -434,8 +438,7 @@ two `scripts/` lines into one.
 the environment does not, as the flight app's `for_the_app` does, and nests its folder at
 `storage.var_dir/agent-lab` (`APP_FOLDER`), since the runtime's lock allows one process per
 folder and the flight line may run beside it on one `.env`. Settings are one per server, so every
-agent shares this profile (one per agent is a later improvement; the Arabic register alone, if
-open question 3 takes it, is set per agent through `put`); GP-18 is met at app level, the
+agent shares this profile (one per agent is a later improvement; the Arabic register alone is set per agent through `put`, open question 3); GP-18 is met at app level, the
 library's defaults unchanged.
 
 | Setting | Agent Lab | Why (from the flight line) |
@@ -453,7 +456,7 @@ library's defaults unchanged.
 | `llm.max_requests_per_turn` | 4 | An MCP flow often reads before it writes (find, then change): one request more a turn, paid only on turns that chain |
 | `interruptions.answer_yes_over_question` | on, with the library's yes words and no send words | A bare yes said over the end of "Shall I add it?" is answered as the caller's turn; off, it is not answered and the call goes quiet, for any agent's yes or no question (D-116; the flight agent turns it on where it books) |
 | `tts.spoken_numbers` | `by_register` | The rules make every model write digits; times and amounts are said in the caller's words (D-107); the forms it leaves unread are counted in Track L's replay (open question 6) |
-| `words.saudi_first`, `words.dialect` (the flight app's nine forms) | on | A Saudi caller with no listed form is read as Saudi (D-123); `fixed_register` stays unset in the profile, since holding Najdi for the whole call was the flight line's own choice; an agent held to Saudi or MSA throughout is the per-agent register, if open question 3 takes it (D-125's setting, applied per call) |
+| `words.saudi_first`, `words.dialect` (the flight app's nine forms) | on | A Saudi caller with no listed form is read as Saudi (D-123); `fixed_register` stays unset in the profile, the runtime's own agent alone reading its callers; every saved agent with Arabic is held to its one Arabic for the whole call, Saudi Najdi for `ar-SA` and MSA for `ar`, by the per-agent register (open question 3: no caller matching; D-125's setting, applied per call) |
 | `tts.provider` | `groq` (Orpheus) | The owner's 2026-11-18 ruling for the flight line, to use the Groq credits; every other voice is a menu pick or an agent's default voice (open question 1) |
 | `server.call_choices` | on, with Agent Lab's offers | The menus (D-140) and, through them, the agent per call |
 | `server.dev_page` | on under `env` dev alone | The test console for tries 1 and 2, as the flight app sets its dev caller under dev alone; any other `env` refuses it at load |
@@ -480,8 +483,8 @@ fields refused). Every limit is shown on the page beside its field.
 | `format` | a whole number of 1 or more, 1 in this version; a newer one refused | The file format's number: a stored, imported or shipped agent is upgraded in memory to this one, never written back (below) |
 | `id` | the server's own: `lab-` and 8 random lowercase letters and digits | An agent name and an offer id at once, so it always fits both rules |
 | `title` | 1 to 60 characters, one line | Shown in the list |
-| `languages` | 1 to 3 of `ar-SA`, `ar`, `en`, each once | The library's presets; the call's language is picked among them |
-| `arabic` (only if open question 3 takes the per-agent register) | `match` (read each caller, Saudi first), `saudi` or `msa` throughout; shown when an Arabic language is ticked | Put with the agent as its register (Track L item 2); `saudi` adds the flight app's Najdi wording line (TD-167) |
+| `languages` | 1 or 2: at most one Arabic (`ar-SA`, Saudi Najdi, or `ar`, MSA) and `en`; both Arabic tags refused at the field | The library's presets; the call's language is picked among them; one Arabic, since its register is held (open question 3) |
+| the Arabic register | no field of its own: an `ar-SA` agent is put with `"saudi"` and an `ar` one with `"msa"`, held for the whole call | Open question 3: no caller matching (Track L item 2); `ar-SA` adds the flight app's Najdi wording line (TD-167) |
 | `voice` | optional: one of the voice menu's ids | The agent's default voice, which the call panel starts on and the save prepares; still changed per call; an id no longer offered falls back to the server's own, and the page says so |
 | `greetings` | one per language, 1 to 200 characters, one line, no unseen characters | A fixed phrase, made per voice; prefilled per language on the page |
 | `instructions` | 1 to 6,000 characters (about 1,500 tokens) | Every token is paid on every request; the flight line's real instructions are under 5 KB; the page shows the count; the prompt-size replay before try 1 sets the final limit |
@@ -514,7 +517,7 @@ whole draft (`""`). `POST /api/agents/check` takes the same 256 KB, JSON alone, 
 a save does, does no IO, and answers 200 `{ok, problems, hints, counts, told}`: `counts` are the
 instructions' characters, about how many tokens they make, the tools and their schemas'
 characters; `told` is `render_prompt(compose(definition), language)` for each of the agent's
-languages (with its register, if open question 3 takes one), the library's own text, byte for
+languages (with its register), the library's own text, byte for
 byte the system message of the call's first request but for its per-request first line
 (`vary_first_line`), which the page names as not shown (G14), absent while problems remain. A
 save's 400 carries the same `problems` list. `hints(tool) -> tuple[str, ...]`, in our words, used
@@ -562,7 +565,7 @@ the user wrote them followed by one line Agent Lab writes: the tools it has by n
 has no others (a model told of a tool it lacks writes a call Groq refuses, as Ole5 found), and,
 with any write tool, the write line (below); no capabilities block as the friend's prompt has,
 and no line about the reply language unless G12's one-language check calls for one.
-With the per-agent register, the agent's `arabic` is passed to `put`. Built with no IO, so every
+The agent's Arabic gives its register for `put` (`ar-SA` `"saudi"`, `ar` `"msa"`). Built with no IO, so every
 saved agent is rebuilt at start even with its MCP servers down. A definition the library still
 refuses (a
 ConfigurationError, or pydantic's ValidationError from a `Tool` built directly) is a 400 naming
@@ -957,9 +960,9 @@ reset: box-sizing, margins, form fonts; a system font stack; no `@import`): thre
   "Keep it", and the hint
   "Export it first to keep a copy". Ruling 5's line: anyone who opens Agent Lab may change or
   delete any agent.
-- **Builder:** title; languages, with the note "Pick one language for an agent that always
-  answers in it."; the Arabic register when an Arabic language is ticked (if open question 3 takes
-  it); a greeting for each language ticked, prefilled; instructions, with a count of their
+- **Builder:** title; languages: Arabic (none, Saudi Najdi, or formal, MSA) and English, at least one, with
+  the note "Pick one language for an agent that always answers in it." and that its Arabic is held
+  for the whole call; a greeting for each language ticked, prefilled; instructions, with a count of their
   characters and about how many tokens they make, and the note that every request pays it and that
   the agent only speaks (there is no screen to point at); "What the model is told": the check
   route's `told` in a `details` element, with a language select and a bounded `pre` (`dir=auto`)
@@ -1217,8 +1220,7 @@ only by G20's rule and the owner's ear (open question 7). The result goes in the
 with the three tests whose patch targets move with the code (item 1);
 `tests/t2_agentic_voice/test_facades.py` split, its `NAMES` to `facade_names.py`. The interfaces
 as stubs with their final signatures, so Track A builds on Block 0 alone: `CallAgents` and
-`VoiceRuntime.call_agents` (`put`'s `register` keyword included if open question 3, asked at this
-block's start, takes it); `CallChoice.agent`, refused with 400 until Track L; `ChosenCall.agent`;
+`VoiceRuntime.call_agents` (`put`'s `register` keyword included: open question 3, answered at this block's start); `CallChoice.agent`, refused with 400 until Track L; `ChosenCall.agent`;
 `VoiceAgent.framing: Literal["support", "general"]`, "general" rendered as "support" until Track
 L; `VoiceAgent.instructions_as_evidence`, with no effect until Track L;
 `AccessCodeGuard.tokens_per_day: int | None`, None meaning today's 10 until Track L; `CallAgents`
@@ -1322,7 +1324,7 @@ done).
 | Track | Block | Goal | Owns | Reads | Tests |
 | --- | --- | --- | --- | --- | --- |
 | 0 | 0 | The splits, the stubs, the baselines, the registration | `api/runtime.py`, `api/runtime_start.py`, `api/observers.py`, `api/choice_calls.py`, `api/choice_voices.py`, `voice/calls.py`, `voice/call_setup_of.py`, `domain/declaration.py`, `domain/declared_language.py`, `api/call_agents.py` (stub), `api/access_code.py` (its signature), `server.py`, `tests/t2_agentic_voice/api/test_runtime_observers.py`, `tests/t2_agentic_voice/api/test_call_choices.py`, `tests/t2_agentic_voice/test_facades.py`, `tests/t2_agentic_voice/facade_names.py`, root `pyproject.toml`, `uv.lock`, `harness.toml`, `tests/isolation.py`, `tests/harness/test_isolation.py`, `scripts/settings_ref.py`, CLAUDE.md, the roadmap, the `apps/agent-lab/` skeleton (its `pyproject.toml` with `mcp>=2.3,<3` and `httpx2>=2.16,<3`) | Everything | The baselines; `tests/agent_lab/test_package.py`; the gate's own |
-| L | 1 | The agent chosen per call (D-141) | `api/call_agents.py`, `api/agent_phrases.py`, `api/choice_calls.py`, `api/choice_voices.py`, `api/choices_route.py`, `api/call_options.py`, `api/choice_menu.py`, `api/runtime.py`, `api/runtime_start.py`, `api/access_code.py`, `voice/entry.py`, `voice/call_setup_of.py`, `voice/calls.py`, `adapters/phrase_cache.py` (its docstring: declared per agent, not once per start), `agent/prompt.py`, `agent/talker.py` and `agent/speech_guard.py` (the instructions as evidence), `domain/declaration.py`, `domain/talker_declaration.py`, `api/static/t2v-client.js`, the `server` facade, their tests under `tests/t2_agentic_voice/`, `docs/design/package-design.md`, `docs/guide/serving.md`, `docs/guide/browser-client.md`, `docs/guide/safety.md` (rule B's evidence), the call choices row of `docs/SECURITY.md`; with the per-agent register, `put`'s and `render_prompt`'s `register` | Agent Lab never | Listed under the library; the text replay as G19 registers it (refusals and support-casting replies per arm, the ID rule's blocks, the written forms `by_register` leaves unread over the replies and the 60-form list, the register arms if taken) |
+| L | 1 | The agent chosen per call (D-141) | `api/call_agents.py`, `api/agent_phrases.py`, `api/choice_calls.py`, `api/choice_voices.py`, `api/choices_route.py`, `api/call_options.py`, `api/choice_menu.py`, `api/runtime.py`, `api/runtime_start.py`, `api/access_code.py`, `voice/entry.py`, `voice/call_setup_of.py`, `voice/calls.py`, `adapters/phrase_cache.py` (its docstring: declared per agent, not once per start), `agent/prompt.py`, `agent/talker.py` and `agent/speech_guard.py` (the instructions as evidence), `domain/declaration.py`, `domain/talker_declaration.py`, `api/static/t2v-client.js`, the `server` facade, their tests under `tests/t2_agentic_voice/`, `docs/design/package-design.md`, `docs/guide/serving.md`, `docs/guide/browser-client.md`, `docs/guide/safety.md` (rule B's evidence), the call choices row of `docs/SECURITY.md`; `put`'s and `render_prompt`'s `register` | Agent Lab never | Listed under the library; the text replay as G19 registers it (refusals and support-casting replies per arm, the ID rule's blocks, the written forms `by_register` leaves unread over the replies and the 60-form list, the register arms if taken) |
 | A | 1 | Agent Lab's first version | `apps/agent-lab/src/agent_lab/` (settings, voice profile, choices, definition, definition format, check, hints, examples and `examples/`, store, compose, starter, registry, mock tools, bridge, routes, server), `apps/agent-lab/web/` (`form.js` among them), `apps/agent-lab/README.md`, `tests/agent_lab/` (`test_library_copies.py`, `test_check.py`, `page_support.py`, `test_page_*.py` and the registry's half of `contracts.py` among them) | The library's public API and Block 0's signatures; the flight app for values to copy (`choices.js`, `caption()`, the page's rules) | Profile (each setting set unless the environment sets it, its values against the flight app's four modules), definition limits, the format number (missing, a bool, zero, newer: each refused in our words; a list where the model holds a tuple parses), the check route (G13's 40 seeded faults each at its path and its 12 boundary-valid drafts, each through check, save and compose with `put`; an extra key named by its parent, no value in any message, check and save agreeing; 50 checks of the maximal draft, p50 and p95 printed), `told` equal to the system message of a `ScriptedLLM` call's first request but its first line, for the 3 examples and 10 seeded drafts in each of their languages (G14), hints over a fixture of about 30 names, every write warned and at most 1 read, never blocking (G8), the examples (each builds with no IO within every limit, none listed or registered, no route writes one, a copy carries no token; 10 picks with no Save leave 0 agents stored), store (a tmp folder; a stale revision 409 with the row unchanged, no row 404; two creates at 99 leave 100; a delete takes its row; a newer `schema_version` stops the start, the file's sha256 unchanged; six seeded rows listed with their states; a pretend `UPGRADES` step; a restart rebuilds; G15), compose (the prompt holds the general opening and the tools line; a brace in a reply stays text; a library refusal is a 400 naming the field), mock tools (a text call over `TextCall` with a fake model: the reply framed and used), routes (413 at 256 KB and one byte on `POST`, `PUT`, check and import, before parsing; 415, 400, 409; a maximal Arabic agent saves; the file round trip of the 3 examples and 10 seeded agents, equal but for id and revision, no token byte in any file; refusals through `tests/leaks.py`), registry (every saved agent is put at start, a deleted one removed, an edit replaces it and is prepared in the background), the page on `tests/browser.py` (new from an example, saved and called, locked during the call, the agent id in the choice; an example never in the list; delete only after "Delete it"; a refusal at its field with Save off; Save and talk; `prepare` 202 then 200, then a refusal; Call off with its reason in each of five states, problems, unsaved, preparing, the voice refused and ready, and 3 presses from the list to a greeting with nothing typed and no page change (G17); `form.js` over the routes' pydantic error models dumped as the fake's answers, one save per refusal, 6 of 6 in our words (G16); a 409 said; captions from `caption` events; no markup written; their scenarios mapped in `page_support.py`'s docstring), one end-to-end routes test with `TestClient` (`POST /api/agents`, `/token`, the join, and a choice naming the agent greets with its saved greeting), the library copies |
 | E | 1, in L's slot after L merges; merged after A | The scenario checks, ported from the friend's scenario tests | `agent_lab/checks/` (each module at or under 300 lines), `apps/agent-lab/evals/checks/` (suites as TOML, read with `tomllib`, and `judge_cases.toml`), the `lab-check` task's line in the root `pyproject.toml` and CLAUDE.md's words for it, `tests/agent_lab/checks/` | The library's `t2_agentic_voice.evals` (`TextCall`, `ScriptedLLM`, `PacedChat`, `Spend`, `run_checkout`, `HeardClause`, `TurnExpectations`) alone; Track A's compose and mock tools once merged | Each expect kind and operator; the turn timing on `TextCall`'s own names (`during="agent_speaking"`, `at="tool_running"`, `advance`); the k-of-n report; a suite past $10 stopped; the main checkout refused; keys from `--env-file` alone; the judge reading heard clauses as data and asked once more on an empty answer; `--judge-check` below 35 of 36 verdicts, or with a case right in fewer than 2 of its 3 repeats, refusing to grade unless `--judge-anyway`, and no case's text in the rubric prompt (G10); one suite run 3 times on `ScriptedLLM` with the virtual clock, 0 differences between the records (G9) |
 | M | 2 | MCP tools | `agent_lab/mcp/` (pool, discover, names, results, tools), `agent_lab/demo_mcp.py` (from the shared shapes' stub), `tests/agent_lab/mcp/` (`servers.py`, `test_pool_lifetime.py` among them; `loopback.py` from the shared shapes), the pool's half of `tests/agent_lab/contracts.py` | Block 2's shared shapes; `agent_lab/hints.py` | On `Client(server)` in process and the loopback server: discovery, its refusals and hints; the bridge (odd names, required, extra refused); names (dots, a digit first, 70 characters, a clash, the library's own names, the pattern tied to the library's); results (structured content first and its text twin dropped, error, text, image named, cut at 4,000 with its count, the token cleared before the cut, codes mapped, never messages; an output-validation failure by kind); the pool (their crash-and-restart and shared-link shapes; G1's restart cycles, 5 for each of `SessionGone`'s three forms and for a real stop and start, each a `list_notes` and an `add_note`: 0 lost calls, 1 execution per call id, 0 sleeps before the reconnect on a recorded clock, a second lost session the tool failed; a 202 and a cross-origin 307 never retried; a server stopped mid-call fails within its bound and reconnects after 1, 2, 4 and 5 s on a fake clock, used within 5 s of its return and one connect; `CONNECTION_CLOSED` marks the link broken; no request hangs past its bound; a cut-in over an 8 s read sends its next request before the tool ends and leaves 0 handlers running 200 ms after, 10 of 10, the call in the caller's task (G3); two agents share one `mcp-session-id`; at most 20 links; a tool gone from the live list logged by its ids; 20 cycles through `DropAfter`, `SessionGone` and a stopped server, the idle close, `aclose` and the last agent removed, after each every client closed and no `agent-lab mcp <agent id>/<server key>` task left (G5); a failure logged by its kind alone); the loopback's starts timed, p50 and p95 printed (G4); the demo server (3 of 3 notes read back after a restart; `_BearerOnly`'s five headers; DNS-rebinding protection; G7) |
@@ -1445,6 +1447,11 @@ app's).
   natural rather than strict, lists plus a model's judgement, at most two builders, and the test
   and run locks.
 - 2026-11-23, the plan: "Approve the plan". It starts at once (the progress log).
+- 2026-11-23, open question 3, on G19's offline count: "A choice per agent with not caller matching,
+  just the setting itself. (MSA or Saudi Najdi or English)"; "Keep both languages"; asked whether an
+  agent may add English to its one Arabic, "One Arabic, English optional". An agent's Arabic is Saudi
+  Najdi (`ar-SA`) or MSA (`ar`), held for the whole call whatever the caller speaks, or none; English
+  is ticked or not.
 
 ## What we take from the friend's repository
 
@@ -1957,7 +1964,7 @@ The entries, MCP and writes first, then the checks, the page and the voice:
   and, when set, the reply-language and support lines (`config.py:303-321`); all 18 of their
   examples declare a tool, so 0 of 18 previews equal what is sent. *Target:* 100% of the 3
   examples in each of their languages and of 10 seeded drafts (with tools, with one language, with
-  three languages, and an MSA-held agent if open question 3 takes the per-agent register).
+  three languages, and an MSA-held agent).
   *Design:* one parametrized test in `test_check.py`: for each draft and language, `told` against
   the system message a `TextCall` over `ScriptedLLM` records in `requests[0]`, its first line
   removed by rule. Deterministic. *Rule:* a mismatch fails the gate. *When:* Track A (Block 1).
@@ -2257,7 +2264,11 @@ start; 9 at Block 3's start; 10 belongs to the hosting plan.
    starter's line, the default greetings and the `working` wordings in each language (the lead's
    drafts above), and the three shipped examples' greetings and instructions (a plain helper, a
    clinic, an order desk); the Arabic ones for the owner's ear, again at try 1.
-3. *At Block 0's start, before `put`'s stub is written (Tracks L and A build on it):* how an
+3. *Answered 2026-11-23 (the owner): a choice per agent, with no caller matching: "A choice per agent
+   with not caller matching, just the setting itself. (MSA or Saudi Najdi or English)"; both Arabic
+   languages kept ("Keep both languages"); and "One Arabic, English optional". So an agent speaks one
+   Arabic, Saudi Najdi (`ar-SA`) or MSA (`ar`), or none, and English if ticked, its Arabic held for the
+   whole call. The question as asked:* *At Block 0's start, before `put`'s stub is written (Tracks L and A build on it):* how an
    agent's Saudi Arabic is read (proposed: a choice per agent, rebuilt from the friend's dialect
    selector: Match the caller, Saudi first with the flight app's forms, the default; Saudi
    throughout, held in Najdi as the flight agent is; or MSA throughout, with Bayan's MSA voices.
@@ -2437,6 +2448,21 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   completed by the lead at its merges, and the debt rows TD-160 to TD-169 in tech-debt.md; the
   numbers were checked free on main and every branch. Next: G19's offline register count, then
   open question 3, then Block 0.
+- 2026-11-23: G19's offline register count on today's code (no requests; the lead's notes,
+  `p012/g19/register_count.json`): an agent speaking `ar-SA`, a Najdi caller («ودي», «الحين»,
+  «وش») and six clauses with a time, a price, a date and counts. With the flight profile copied
+  (Saudi held) or matching the caller (Saudi first), its section asks for Saudi, 5 of 6 clauses'
+  number words are Saudi (the sixth reads the same in both) and 3 of 3 notices are Saudi; held to
+  MSA (`fixed_register`), its section and number words are MSA but its 3 notices stay Saudi (they
+  follow the language tag). An agent speaking `ar` has MSA notices in every arm, but 5 of 6 clauses'
+  numbers in Saudi unless held to MSA, and a section asking for Saudi unless the caller speaks MSA
+  in all three arms, held to MSA included. Found on the way: a time's part of day said twice when the
+  text writes «صباحاً» (Track L's item 13). Put to the owner with open question 3, answered the same
+  day ("The owner's decisions"): one Arabic an agent, held, English optional. So the register follows
+  the agent's Arabic (`ar-SA` Saudi Najdi, `ar` MSA), its notices are its language's preset's with no
+  change to the notices' path, and Track L makes a held MSA reply's section and lines ask for MSA in
+  either tag. Next: Block 0.
+
 ## Decision log
 
 - 2026-11-23 (proposed, D-141 once approved): the agent is a per-call choice of the library, among
@@ -2602,3 +2628,9 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   each model's latency); the greeting rotated in the agent's own words (future improvement 5); a
   loopback route as a Telnyx REST double (`MockTransport` cases in odd chunks cover it); a
   lower-case `bearer` in the header tests (schemes are case-insensitive, RFC 7235).
+- 2026-11-23 (D-141, open question 3 answered): an agent's Arabic register is put with it
+  (`CallAgents.put(agent, *, register=None)`), and Agent Lab gives it from the agent's one Arabic,
+  `ar-SA` `"saudi"` and `ar` `"msa"`, held for the whole call. Set aside, by the owner's answer: "Match the
+  caller" (each caller read, Saudi first) as a choice; both Arabic tags in one agent (with a held
+  register, a second Arabic would never be used); notices worded through `wording()` (an MSA-held
+  agent speaks `ar`, whose preset's notices are MSA already).

@@ -4775,9 +4775,11 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
      output guard's rule B evidence, so a number its team wrote is said.
   9. `AccessCodeGuard(tokens_per_day=None)` mints with no daily cap and keeps no count.
   10. The browser client sends `agent` with the other three ids.
-  11. Only if plan 012's open question 3 takes it: `put(agent, *, register=None)` keeps the
-      agent's Arabic register, applied to the call's settings as `words.fixed_register` (D-125),
-      and `render_prompt` takes the same keyword.
+  11. `put(agent, *, register=None)` keeps the agent's Arabic register, `"saudi"` or `"msa"`, held
+      for the whole call (applied to the call's settings as `words.fixed_register`, D-125), and
+      `render_prompt` takes the same keyword; a held MSA reply is told to write MSA in either Arabic
+      tag (the owner's answer to plan 012's open question 3, 2026-11-23: "A choice per agent with
+      not caller matching, just the setting itself. (MSA or Saudi Najdi or English)").
 - **Consequences:** an app serves several agents from one server, chosen per call, and the
   agent-led mode's agents (D-050) can plug in behind the same choice. Left as debt: the test
   console's setup panel names the runtime's own agent (TD-163); phrase files of edited or removed
