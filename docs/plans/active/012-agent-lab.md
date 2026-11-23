@@ -1456,6 +1456,9 @@ app's).
 - 2026-11-23, the voices, on G20's sheet: "Keep every candidate, with a quick note about their
   estimated latency for users when picking". All nine are offered, Huda once the library speaks
   Telnyx Ultra over REST (D-143), each with its note (open question 1).
+- 2026-11-23, open question 6, on Track L's replay and the 10 replies sent for the owner's read:
+  "Keep both" (the general opening and its reworded "cannot" line); "Raise it for Agent Lab"
+  (`guard.min_id_digits`, set to 5 by the lead); "Leave for later" (the wider spoken forms).
 - 2026-11-23, the laptop's load: "Increase the number of allowed builders. I have about of 2gb of
   ram to be utilized". Four builders at once from then on (the progress log).
 - 2026-11-23, open questions 1, 2, 4 and 5, at Track A's start: "Flight's, OpenAI listed" (the
@@ -2341,7 +2344,12 @@ start; 9 at Block 3's start; 10 belongs to the hosting plan.
    caller stopped, said once a reply, so a tool still running after it leaves silence until its
    answer (TD-168), or other numbers; and the ceiling of a mock tool's delay (proposed: 5 s, about
    3.5 s of silence after the line at most).
-6. *With Track L's replay, and again at try 1:* the general opening's wording ("You speak with the
+6. *Answered 2026-11-23 (the owner), on Track L's replay: the general opening and its reworded
+   "cannot" line kept ("Keep both"); `guard.min_id_digits` raised for Agent Lab ("Raise it for
+   Agent Lab": the lead set 5, so a year, a price or a temperature passes and a phone number or a
+   code the model made up still needs evidence); the wider spoken forms left a future improvement
+   ("Leave for later"; Track S not built). Heard again at try 1. The question as asked:* *With
+   Track L's replay, and again at try 1:* the general opening's wording ("You speak with the
    caller on a voice call.") and the "cannot" line, which changes only by G19's rule; and, with the
    replay's count of numbers the ID rule blocked, whether Agent Lab raises `guard.min_id_digits` so
    a year or a price the model knows can be said (a weaker check on numbers the model makes up);
@@ -2627,6 +2635,23 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   live call (the replay's repeat came from its offline stand-in model). Track L's last gate
   (with the fixes): 11,170 passed, 98.83%. Next: the gate on L and D-143 together, then Track
   A's merge with Salwa, Huda and the voices' notes.
+- 2026-11-24: Track A merged onto Tracks L and D-143 (fd5000b2), then Track E (e711a4e0), on
+  `plan-012-block-1`, no conflict. What Track L's arrival changed, fixed: the check route's
+  `told` rendered in the agent's held register (12 of 13 G14 drafts differed before; 13 of 13
+  equal after); the stub probes removed, so the tests hold the real registry, client and guard.
+  G6 at A's merge: 8 shared cases, 8 of 8 on the fake and 8 of 8 on the library's
+  `runtime.call_agents`, 0 divergences. G16: the page files 10 times in a row, 490 of 490
+  passed, slowest test 6.59 s (the flight page suite's 10.93 s). Every candidate voice offered
+  (nine), each note in `choices.py`'s `VOICE_NOTES`, served as `voice_notes` in
+  `GET /api/defaults` (the library's offer carries none) and shown beside each voice in the
+  call's menu and the agent's default voice. G18's first-audio script committed under
+  `tests/agent_lab/` with its test. Review: 1 finding, held and fixed with a failing test first
+  (57eb2944: a voice picked for a new agent was lost on Save and talk, its call run on the
+  default). Track E wired: `poe lab-check` plays Agent Lab's agents (an example by its slug, or
+  an exported file), each held in its Arabic register as a call is. Open question 6 answered
+  ("The owner's decisions"); Agent Lab's `guard.min_id_digits` 5. The last gate on the
+  merged head, `.mypy_cache` removed: 11,668 passed, 2 skipped, coverage 98.74% (4d80ec71). Next: the integration branch fast-forwarded,
+  then G11 and G12 in one sitting under both locks, the lead's smoke (G17), and try 1.
 
 ## Decision log
 

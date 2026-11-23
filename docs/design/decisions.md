@@ -4837,8 +4837,22 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
      each one's gain over theirs is registered there as G1 to G21 before any result.
 - **Consequences:** an open lab whose visitors share every agent and every saved token's
   authority, and whose server may call any address (TD-160, TD-161, TD-162, TD-166); writes that
-  may still run after the caller heard they could not be confirmed (TD-165). Completed at the
-  merges.
+  may still run after the caller heard they could not be confirmed (TD-165).
+- **As built at Block 1's merges** (fd5000b2 and e711a4e0, 2026-11-24, from Tracks A and E's
+  notes; completed again at Track W's merge): an agent's definition (format 1: a title, one
+  Arabic at most, `ar-SA` Saudi Najdi or `ar` MSA, and `en`, a greeting for each, instructions
+  up to 6,000 characters, a default voice, up to 8 mock tools with a delay of 0 to 10 s), read
+  through `upgraded()`; `compose` builds a `VoiceAgent` named by its id, framing "general",
+  `instructions_as_evidence` on, with the ruled greetings and `working` wordings, put with its
+  register (`ar-SA` "saudi", `ar` "msa"); the starter `agent-lab` says no agent was chosen;
+  saved agents in one SQLite file, a save carrying its revision (409 when edited meanwhile); the
+  registry puts every saved agent at start and on each save, one the library refuses listed as
+  `needs_fix`; every refusal `{code, message, reference, problems}`, never a value; the open
+  token route with no daily count; the menus the flight line's, OpenAI's models listed, and the
+  nine candidate voices, each with its latency note on the page (the owner's rulings of
+  2026-11-23); `guard.min_id_digits` 5 (open question 6); the page in English, Save and talk;
+  `poe lab-check`, the scenario checks over Agent Lab's agents, its judge calibrated on 12 cases
+  before any verdict counts.
 
 ## D-143 · Telnyx Ultra's voices over REST at 24 kHz, beside Bayan on its socket (`TelnyxModel` gains `Telnyx.Ultra`) · 2026-11-23 · Accepted (the owner, on plan 012's G20 sheet: "Keep every candidate, with a quick note about their estimated latency for users when picking"; off for every agent that names no Ultra voice, GP-18; written when the work started, completed by the lead from the builder's notes at its merge)
 
