@@ -8,9 +8,11 @@ chosen provider's own names, and each provider's default map.
   and digits as ElevenLabs writes them; by default Eleven v4 Turbo, its real-time model of the
   v4 generation, in the voice the owner picked by ear for Saad on 2026-11-17, for every language.
 - **Telnyx**: the voice family (`TelnyxModel`, the voice's ID before its last dot: `Telnyx.Bayan`,
-  Telnyx's Arabic model of 13 dialects and English, or `Humain`, HUMAIN's voices that Telnyx
-  serves) and the voice within it; the adapter sends the two joined by a dot
-  (`Telnyx.Bayan.Fahd`). By default Bayan's Saudi Fahd for Arabic and its English Michael.
+  Telnyx's Arabic model of 13 dialects and English, `Telnyx.Ultra`, whose voices are named by
+  Telnyx's ID, such as Huda's `002622d8-19d0-4567-a16a-f99c7397c062` (D-143), or `Humain`,
+  HUMAIN's voices that Telnyx serves) and the voice within it; the adapter sends the two joined
+  by a dot (`Telnyx.Bayan.Fahd`, `Telnyx.Ultra.<id>`). By default Bayan's Saudi Fahd for Arabic
+  and its English Michael.
 
 `misfit` says why a voice does not fit a provider, for the settings' own check; `default_voices`
 gives a provider's map. Whether the provider has a voice is checked against the provider at the
@@ -45,9 +47,9 @@ ElevenLabsModel = Literal[
     "eleven_flash_v2_5",
     "eleven_turbo_v2_5",
 ]
-# Telnyx's voice families with Saudi or MSA voices that its WebSocket speaks (its voices list,
-# read 2026-11-17).
-TelnyxModel = Literal["Telnyx.Bayan", "Humain"]
+# Telnyx's voice families with Saudi or MSA voices (its voices list, read 2026-11-17): Bayan and
+# HUMAIN's on its WebSocket, Ultra's over REST, where they stream (D-143).
+TelnyxModel = Literal["Telnyx.Bayan", "Telnyx.Ultra", "Humain"]
 TtsModel = Literal[GroqModel, ElevenLabsModel, TelnyxModel]
 
 _MODELS: Final[dict[str, frozenset[str]]] = {

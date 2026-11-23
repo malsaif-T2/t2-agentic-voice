@@ -49,6 +49,22 @@ def test_a_map_given_replaces_the_providers_default() -> None:
     }
 
 
+HUDA = "002622d8-19d0-4567-a16a-f99c7397c062"  # Telnyx Ultra's Huda, by its ID (D-143)
+
+
+def test_a_telnyx_ultra_voice_by_its_id_fits_telnyx_beside_bayan() -> None:
+    ultra = {"model": "Telnyx.Ultra", "voice": HUDA}
+    given = {"ar-SA": ultra, "ar": ultra, "en": {"model": "Telnyx.Bayan", "voice": "Michael"}}
+    assert _voices(provider="telnyx", languages=given) == {
+        "ar-SA": ("Telnyx.Ultra", HUDA),
+        "ar": ("Telnyx.Ultra", HUDA),
+        "en": ("Telnyx.Bayan", "Michael"),
+    }
+    for provider in ("groq", "elevenlabs"):
+        with pytest.raises(ConfigurationError):
+            _voices(provider=provider, languages={"ar": ultra})
+
+
 SECRET = "MadeUpVoiceSecret4471"
 MISFITS = [
     ("elevenlabs", {"model": "canopylabs/orpheus-v1-english", "voice": "troy"}),
@@ -57,6 +73,7 @@ MISFITS = [
     ("telnyx", {"model": "eleven_v4", "voice": SECRET}),
     ("elevenlabs", {"model": "eleven_v4", "voice": f"{SECRET}.x"}),
     ("telnyx", {"model": "Telnyx.Bayan", "voice": f"{SECRET}.x"}),
+    ("telnyx", {"model": "Telnyx.Ultra", "voice": f"{SECRET}.x"}),
 ]
 
 

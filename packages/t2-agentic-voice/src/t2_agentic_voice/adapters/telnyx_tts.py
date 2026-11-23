@@ -11,9 +11,16 @@ joined by a dot as Telnyx names its voices: `Telnyx.Bayan.Fahd`), one clause per
   nothing); it sends `{"text": " "}`, the clause, then `{"text": ""}`, which ends the take, and
   reads each frame's base64 audio, raw mono 16-bit little-endian PCM at Bayan's own 16 kHz, as a
   chunk as soon as it holds whole samples (adapters/pcm_takes.py), until the frame that says
-  `isFinal`, or Telnyx's orderly close. Its REST answer comes whole, so the first sound would
-  wait for the take's end (probed 2026-11-17). `tts.timeout_s` bounds the handshake and each
-  wait for a frame, not the whole take.
+  `isFinal`, or Telnyx's orderly close. Bayan stays on it: over REST it starts sooner, but its
+  Saudi takes were heard worse (D-143). `tts.timeout_s` bounds the handshake and each wait for a
+  frame, not the whole take.
+- **Ultra's voices** (D-143), the family `Telnyx.Ultra`, each named by Telnyx's ID (Huda's
+  `Telnyx.Ultra.002622d8-19d0-4567-a16a-f99c7397c062`), do not stream on the socket, so they go
+  over REST: `POST https://api.telnyx.com/v2/text-to-speech/speech` with the text, the voice and
+  `voice_settings` `{"response_format": "pcm", "sampling_rate": 24000}`, whose answer streams raw
+  mono 16-bit PCM at 24 kHz with no header (probed 2026-11-23: first audio p50 0.34 s), read in
+  whole samples as the socket's frames are. `tts.timeout_s` bounds the connection and each read
+  of the answer, not the whole take.
 - **Its cache**: Telnyx keeps the takes it made and answers the same voice and text from them
   (`cached` on each frame); the adapter leaves it on, so a fixed line is cheaper and faster.
 - **check_language**: `GET /v2/text-to-speech/voices`, of the voice's own provider at Telnyx,
@@ -22,30 +29,28 @@ joined by a dot as Telnyx names its voices: `Telnyx.Bayan.Fahd`), one clause per
 The key goes as a bearer token in the handshake's and the request's header. An error frame is a
 `server_error` worth asking again for (Telnyx sent one now and then for a clause it spoke on the
 next try, 2026-11-17); a frame that is not Telnyx's, and every other failure, a ProviderError as
-the socket helper maps it; none names the key or the text. A cancel stops the take at once,
-closing its socket.
+the socket helper maps it (over REST, as `http_failure` maps it: the same kinds); none names
+the key or the text. A cancel stops the take at once, closing its socket or its answer.
 """
 
 from __future__ import annotations
 
 import asyncio
-import base64
-import binascii
+import contextlib
 import json
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 from datetime import datetime
 from typing import Final
 from urllib.parse import urlencode
 
 import httpx
-from pydantic import BaseModel, ConfigDict, JsonValue, SecretStr, ValidationError
+from pydantic import JsonValue, SecretStr
 from websockets.exceptions import ConnectionClosedOK
 
 from t2_agentic_voice.adapters.groq_client import server_time
 from t2_agentic_voice.adapters.pcm_takes import PcmTake, no_voice
 from t2_agentic_voice.adapters.provider_http import (
     TTS_INSTEAD,
-    AnswerError,
     given_key,
     http_client,
     http_failure,
@@ -53,13 +58,13 @@ from t2_agentic_voice.adapters.provider_http import (
     provider_key,
 )
 from t2_agentic_voice.adapters.provider_socket import (
-    Message,
     Opener,
     Socket,
     close_quietly,
     open_socket,
     socket_failure,
 )
+from t2_agentic_voice.adapters.telnyx_tts_wire import Frame, FrameError, Voices
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.errors import ConfigurationError, ProviderError
 from t2_agentic_voice.core.settings.base import setting_name
@@ -71,9 +76,16 @@ from t2_agentic_voice.domain.ports.text_to_speech import AudioChunk
 VENDOR: Final = "Telnyx"
 STREAM_URL: Final = "wss://api.telnyx.com/v2/text-to-speech/speech"
 VOICES_URL: Final = "https://api.telnyx.com/v2/text-to-speech/voices"
+REST_URL: Final = "https://api.telnyx.com/v2/text-to-speech/speech"
 RATE: Final = 16_000  # Bayan's own rate; a higher one is only resampled (Telnyx's Bayan page)
+ULTRA: Final = "Telnyx.Ultra"  # the family whose voices go over REST (D-143)
+ULTRA_RATE: Final = 24_000  # the rate each Ultra request asks for; its PCM carries no header
 # The provider Telnyx files each voice family under, as its voices list names it.
-LISTED_AS: Final[Mapping[str, str]] = {"Telnyx.Bayan": "telnyx", "Humain": "humain"}
+LISTED_AS: Final[Mapping[str, str]] = {
+    "Telnyx.Bayan": "telnyx",
+    "Telnyx.Ultra": "telnyx",
+    "Humain": "humain",
+}
 # Where Telnyx processes and keeps text-to-speech requests, as far as its pages say (D-114).
 DATA_FLOW: Final = DataFlow(
     provider="Telnyx",
@@ -146,6 +158,11 @@ class TelnyxTTS:
         voice = self._languages.get(language)
         if voice is None:
             raise no_voice()
+        if voice.model == ULTRA:
+            async with contextlib.aclosing(self._over_rest(text, voice, language)) as rest:
+                async for played in rest:
+                    yield played
+            return
         query = {"voice": f"{voice.model}.{voice.voice}", "audio_format": "linear16"}
         url = f"{STREAM_URL}?{urlencode({**query, 'sample_rate': RATE})}"
         take = PcmTake(rate=RATE, trim=self._trim)
@@ -162,7 +179,7 @@ class TelnyxTTS:
                 chunk = take.feed(frame.pcm())
                 if chunk is not None:
                     yield chunk
-        except _FrameError:
+        except FrameError:
             details: dict[str, JsonValue] = {"provider": self.name, "error": "error_frame"}
             problem = ProviderError("server_error", True, details=details)
         except Exception as error:  # every failure, the socket's and the answer's; never a cancel
@@ -175,17 +192,45 @@ class TelnyxTTS:
         if last is not None:
             yield last
 
-    async def _frame(self, socket: Socket) -> _Frame | None:
+    async def _over_rest(
+        self, text: str, voice: TtsVoice, language: str
+    ) -> AsyncGenerator[AudioChunk, None]:
+        """An Ultra voice's take over REST, streamed (the module's docstring)."""
+        body: dict[str, JsonValue] = {
+            "text": text,
+            "voice": f"{voice.model}.{voice.voice}",
+            "voice_settings": {"response_format": "pcm", "sampling_rate": ULTRA_RATE},
+        }
+        take = PcmTake(rate=ULTRA_RATE, trim=self._trim)
+        problem: ProviderError | None = None
+        try:
+            async with self._http.stream(
+                "POST", REST_URL, json=body, headers=self._headers()
+            ) as response:
+                ok_status(response)
+                async for data in response.aiter_bytes():
+                    chunk = take.feed(data)
+                    if chunk is not None:
+                        yield chunk
+        except Exception as error:  # every failure, httpx's and the answer's; never a cancel
+            problem = http_failure(self.name, error)
+        if problem is not None:
+            raise problem from None
+        last = take.last(text, language)
+        if last is not None:
+            yield last
+
+    async def _frame(self, socket: Socket) -> Frame | None:
         """The next frame, within `timeout_s`; None once Telnyx has closed in order. An error
-        frame raises `_FrameError`, one that is not Telnyx's `AnswerError`."""
+        frame raises `FrameError`, one that is not Telnyx's `AnswerError`."""
         try:
             async with asyncio.timeout(self._timeout_s):
                 raw = await socket.recv()
         except ConnectionClosedOK:
             return None
-        frame = _Frame.read(raw)
+        frame = Frame.read(raw)
         if frame.error is not None:
-            raise _FrameError
+            raise FrameError
         return frame
 
     async def check_language(self, language: str) -> datetime | None:
@@ -208,7 +253,7 @@ class TelnyxTTS:
                     VOICES_URL, params={"provider": listed_as}, headers=self._headers()
                 )
             )
-            ids = _Voices.model_validate_json(response.content).ids()
+            ids = Voices.model_validate_json(response.content).ids()
         except Exception as error:  # every failure, httpx's and the answer's; never a cancel
             problem = http_failure(self.name, error)
         else:
@@ -224,48 +269,3 @@ class TelnyxTTS:
 
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self._api_key.get_secret_value()}"}
-
-
-class _FrameError(Exception):
-    """Telnyx answered the take with an error frame (its text is never read)."""
-
-
-class _Frame(BaseModel):
-    """One frame of Telnyx's, as far as the adapter reads it; other fields are ignored."""
-
-    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
-
-    audio: str | None = None
-    isFinal: bool = False  # noqa: N815 - Telnyx's own name
-    error: JsonValue = None
-
-    @classmethod
-    def read(cls, raw: Message) -> _Frame:
-        try:
-            return cls.model_validate_json(raw)
-        except ValidationError:
-            raise AnswerError("unreadable_frame") from None
-
-    def pcm(self) -> bytes:
-        """The frame's audio, decoded; none for a frame with no audio."""
-        try:
-            return base64.b64decode(self.audio or "", validate=True)
-        except (binascii.Error, ValueError):
-            raise AnswerError("unreadable_audio") from None
-
-
-class _Voice(BaseModel):
-    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
-
-    id: str
-
-
-class _Voices(BaseModel):
-    """Telnyx's voices list, as far as the adapter reads it: each voice's ID."""
-
-    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
-
-    voices: list[_Voice]
-
-    def ids(self) -> set[str]:
-        return {voice.id for voice in self.voices}
