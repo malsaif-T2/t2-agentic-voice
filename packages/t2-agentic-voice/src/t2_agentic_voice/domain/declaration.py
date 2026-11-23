@@ -118,7 +118,8 @@ class VoiceAgent(Declared):
     UTC unless given), whose date the talker's prompt says as "Today is"; `framing`, how its
     talker's prompt opens (D-141): "support" (the default) as "You are the voice of a support
     call.", or "general" as "You speak with the caller on a voice call.", for an agent that is
-    no support desk (a tutor, a game), every other rule kept (agent/prompt.py); and
+    no support desk (a tutor, a game), its "I cannot" kept for what needs a tool it lacks, every
+    other rule kept (agent/prompt.py); and
     `instructions_as_evidence`, whether its own text instructions count as evidence for the
     output guard's rule on numbers (False; on, a phone number or a price its team wrote in them
     is said, never a `Dated` function's: agent/speech_guard.py). It runs the talker when it
