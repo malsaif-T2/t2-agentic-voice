@@ -25,6 +25,8 @@ from pathlib import Path
 from types import NoneType, UnionType
 from typing import Annotated, Literal, Union, get_args, get_origin
 
+from agent_lab.settings import PREFIX as LAB_PREFIX
+from agent_lab.settings import AppSettings as LabSettings
 from flight_voice.settings import PREFIX as FLIGHT_PREFIX
 from flight_voice.settings import AppSettings as FlightSettings
 from ole5_voice.settings import PREFIX as OLE5_PREFIX
@@ -184,6 +186,13 @@ APPS: tuple[tuple[str, type[BaseModel], str], ...] = (
         "library's alone.",
         FlightSettings,
         FLIGHT_PREFIX,
+    ),
+    (
+        "Agent Lab's own settings (apps/agent-lab, agent_lab/settings.py), read by its server, "
+        "under AGENT_LAB_: the most agents saved at once. Not the library's: the prefix T2V_ is "
+        "the library's alone.",
+        LabSettings,
+        LAB_PREFIX,
     ),
 )
 
