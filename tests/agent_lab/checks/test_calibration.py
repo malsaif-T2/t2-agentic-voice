@@ -1,8 +1,8 @@
 """The judge's calibration (agent_lab/checks/calibration.py; G10): the shipped cases are 12, 4
 in English, 4 in Saudi Arabic and 4 in MSA, 7 labelled pass and 5 fail, over the three kinds a
 write's check reads, each kind and each language with a case of each label, each with why; no
-case's words are quoted by the rubric prompt, nor by the shipped examples or the starter once
-they exist ("No item in the product"); a judge right on 36
+case's words are quoted by the rubric prompt, nor by the shipped examples or the starter ("No
+item in the product"), the three examples' files and starter.py each read; a judge right on 36
 or 35 of 36 verdicts meets the target and one right on 34 does not, nor one with a case right in
 only 1 of its 3 repeats whatever its share; and a calibration verifies only its own judge model
 and rubric prompt."""
@@ -24,6 +24,7 @@ from agent_lab.checks.calibration import (
     load_cases,
 )
 from agent_lab.checks.judge import RUBRIC, Judge, rubric_digest
+from agent_lab.examples import SLUGS
 from t2_agentic_voice.evals import FunctionLLM, ScriptedLLM, ScriptStep
 from t2_agentic_voice.languages import normalize_arabic
 from t2_agentic_voice.ports import ChatRequest
@@ -65,21 +66,25 @@ def _quotes(case_text: str, product: str) -> bool:
 
 
 def _product_texts() -> dict[str, str]:
-    """The rubric prompt, and the shipped examples and the starter where they exist."""
+    """The rubric prompt, the shipped examples' files and the starter."""
     texts = {"the rubric prompt": RUBRIC}
-    for path in sorted((APP / "examples").glob("*.json")) if (APP / "examples").is_dir() else ():
+    for path in sorted((APP / "examples").glob("*.json")):
         texts[path.name] = path.read_text(encoding="utf-8")
-    if (APP / "starter.py").is_file():
-        texts["starter.py"] = (APP / "starter.py").read_text(encoding="utf-8")
+    texts["starter.py"] = (APP / "starter.py").read_text(encoding="utf-8")
     return texts
 
 
 def test_no_case_is_quoted_by_the_rubric_prompt_or_the_product() -> None:
+    texts = _product_texts()
+    assert sorted(texts) == sorted(
+        ["the rubric prompt", "starter.py", *(f"{slug}.json" for slug in SLUGS)]
+    )
+    assert all(texts.values())
     quoted = [
         (case.id, name)
         for case in _cases()
         for line in case.said
-        for name, text in _product_texts().items()
+        for name, text in texts.items()
         if _quotes(line.line()[1], text)
     ]
     assert quoted == []

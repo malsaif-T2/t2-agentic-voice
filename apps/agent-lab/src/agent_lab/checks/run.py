@@ -1,5 +1,7 @@
 """`poe lab-check` (D-142): a suite of Agent Lab's scenario checks played on its agent (play.py),
-each scenario its repeats on the system clock with the real talker (`--model`, gpt-oss-120b at
+a shipped example or an exported agent's file built as a saved agent is and held in its Arabic
+register (agents.py), on Agent Lab's voice profile (voice_profile.py) under `env` test, each
+scenario its repeats on the system clock with the real talker (`--model`, gpt-oss-120b at
 `--effort` medium), checked in code and by the judge, kept in `--out` (one JSON line a play,
 `plays.jsonl`; `scorecard.json` and `report.txt`, report.py); or, with `--judge-check`, the
 judge's calibration on judge_cases.toml (calibration.py), kept as `calibration.json`, which a
@@ -55,13 +57,14 @@ from t2_agentic_voice.ports import ChatModel
 
 from agent_lab import LOGGERS
 from agent_lab.checks import run_args as setup
-from agent_lab.checks.agents import AgentSource, unwired
+from agent_lab.checks.agents import AgentSource, lab_agent
 from agent_lab.checks.calibration import CASES, Case, calibrate, load_cases
 from agent_lab.checks.judge import Judge
 from agent_lab.checks.play import ClockKind, SuitePlay, play_suite
 from agent_lab.checks.record import PlayRecord
 from agent_lab.checks.report import Stopped, lines, scorecard
 from agent_lab.checks.suite import Suite, SuiteError, load_suite
+from agent_lab.voice_profile import for_the_lab
 
 log = get_logger(__name__)
 
@@ -74,22 +77,18 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-def _as_given(settings: VoiceSettings) -> VoiceSettings:
-    return settings
-
-
 @dataclass(frozen=True)
 class RunParts:
     """What a run is built from, each replaceable by a test's fake: the folder whose checkout
-    runs, `git`, the chat adapter, the agent source, the profile a play's settings pass
-    through, the clock its calls are held on (the system's: a test's may be virtual), and the
-    run's own clocks."""
+    runs, `git`, the chat adapter, the agent source (Agent Lab's agents), the profile a play's
+    settings pass through (Agent Lab's, voice_profile.py), the clock its calls are held on (the
+    system's: a test's may be virtual), and the run's own clocks."""
 
     folder: Path = field(default_factory=_here)
     git: Git = run_git
     chat: Callable[[Path | None, str], ChatModel] = setup.chat_of
-    agents: AgentSource = unwired
-    profile: Callable[[VoiceSettings], VoiceSettings] = _as_given
+    agents: AgentSource = lab_agent
+    profile: Callable[[VoiceSettings], VoiceSettings] = for_the_lab
     calls: ClockKind = "system"
     now: Callable[[], datetime] = _now
     clock: RunClock = time.perf_counter
@@ -192,9 +191,12 @@ def _built(args: argparse.Namespace, parts: RunParts) -> _Run:
     checkout = run_checkout(parts.folder, parts.git)
     out = check_out(args.out, checkout, parts.git)
     cases, suite = _read(args, checkout.top)
-    agent = None if suite is None else parts.agents(suite.agent)
+    played = None if suite is None else parts.agents(suite.agent)
     verified = setup.verified(args) if suite is not None and suite.rubrics() else None
     settings = parts.profile(setup.call_settings(args.model, args.effort))
+    agent = None
+    if played is not None:  # its calls held in its register, as a call of it is (agents.py)
+        settings, agent = played.held(settings), played.agent
     prices, limits = setup.prices_and_limits(setup.models_of(args, suite), args.price, args.limits)
     most = setup.most_usd(args, suite, len(cases), settings, prices)
     log.info("run_estimate", most_usd=round(most, 4), cap_usd=args.cap_usd)

@@ -1,12 +1,12 @@
 """`poe lab-check` (agent_lab/checks/run.py) with a fake git, a fake chat model, the tests'
 agent source and the virtual clock, in a made-up tree: nothing is sent. Refused before anything
 is sent (exit 2, no chat model built, no folder made): the main checkout, a dirty tree, a suite
-that cannot be read, an agent the source cannot build (the command line's own source, unwired,
-refuses every one), and a suite that asks the judge while no calibration verifies it, unless
-`--judge-anyway`, whose verdicts are then unverified; the keys are read from `--env-file` alone,
-never a `.env` in the working folder; a suite past its $10 cap stops before its next play, the
-play it stopped in dropped; and `--judge-check` keeps its calibration, which a later run is
-given to verify its judge."""
+that cannot be read, an agent the source cannot build (the command line's own source, Agent
+Lab's agents, refuses an entry naming none: test_agents.py), and a suite that asks the judge
+while no calibration verifies it, unless `--judge-anyway`, whose verdicts are then unverified;
+the keys are read from `--env-file` alone, never a `.env` in the working folder; a suite past
+its $10 cap stops before its next play, the play it stopped in dropped; and `--judge-check`
+keeps its calibration, which a later run is given to verify its judge."""
 
 from __future__ import annotations
 
@@ -124,8 +124,8 @@ def test_a_suite_or_an_agent_that_cannot_be_had_is_refused(tree: Tree) -> None:
     assert _run(tree, chats, "--suite", "missing") == 2
     tree.put(run_args.SUITES / "stranger.toml", SUITE.replace('"clinic"', '"stranger"'))
     assert _run(tree, chats, "--suite", "stranger") == 2
-    unwired = RunParts(folder=tree.top, git=tree.git, chat=chats)  # the command line's source
-    assert main(["--out", str(tree.out()), "--suite", "clinic"], parts=unwired) == 2
+    own = RunParts(folder=tree.top, git=tree.git, chat=chats)  # the command line's source
+    assert main(["--out", str(tree.out()), "--suite", "stranger"], parts=own) == 2
     assert chats.built == [] and not tree.out().exists()
 
 

@@ -11,6 +11,7 @@ import asyncio
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
+from agent_lab.checks.agents import PlayedAgent
 from agent_lab.checks.record import TurnRecord
 from t2_agentic_voice import InvalidRequestError, Language, Tool, VoiceAgent
 from t2_agentic_voice.evals import FunctionLLM, GitResult, HeardClause, ScriptedLLM, ScriptStep
@@ -47,11 +48,12 @@ CLINIC = VoiceAgent(
 )
 
 
-def agents(entry: str) -> VoiceAgent:
-    """The tests' agent source: the clinic by its entry, any other refused."""
+def agents(entry: str) -> PlayedAgent:
+    """The tests' agent source: the clinic by its entry, held in no register, any other
+    refused."""
     if entry != "clinic":
         raise InvalidRequestError("The run is refused: no such agent. FIX: name the clinic.")
-    return CLINIC
+    return PlayedAgent(CLINIC)
 
 
 # Each scenario's talker requests in order, by the fixture suite's ids.
