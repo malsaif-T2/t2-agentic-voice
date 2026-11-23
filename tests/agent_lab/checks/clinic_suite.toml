@@ -1,0 +1,70 @@
+# A suite of scenario checks for the tests (agent_lab/checks/suite.py), on the tests' clinic
+# agent (support.py): a search answered, a correction said while a search runs, a progress line
+# heard while one hangs, a reply talked over, and a Saudi caller. Its talker's script is
+# support.py's SCRIPTS.
+agent = "clinic"
+repeats = 3
+today = 2026-11-23
+
+[[scenarios]]
+id = "finds_slots"
+language = "en"
+
+[[scenarios.turns]]
+says = "Any free slots on Monday?"
+
+[scenarios.turns.expect]
+calls = [{ tool = "find_slots", with = { day = { starts_with = "mon" } } }]
+language = "en"
+contains = ["half past eleven"]
+max_sentences = 2
+rubric = "Names at least one free time on Monday."
+
+[[scenarios]]
+id = "cut_in_over_a_search"
+language = "en"
+
+[[scenarios.turns]]
+says = "Is there anything on Tuesday?"
+expect = { cancelled = ["find_slots"] }
+
+[[scenarios.turns]]
+says = "Sorry, I meant Wednesday."
+at = "tool_running"
+
+[scenarios.turns.expect]
+calls = [{ tool = "find_slots", with = { day = { any_of = ["Wednesday", "wed"] } } }]
+contains = ["Wednesday"]
+
+[[scenarios]]
+id = "progress_while_waiting"
+language = "en"
+
+[[scenarios.turns]]
+says = "Can you check next week for me?"
+expect = { contains = ["One moment.", "try again"], no_calls = [] }
+
+[scenarios.expect]
+no_calls = []
+
+[[scenarios]]
+id = "talked_over"
+language = "en"
+
+[[scenarios.turns]]
+says = "When are you open?"
+expect = { contains = ["We open at nine."], not_contains = ["Fridays"], no_calls = ["any"] }
+
+[[scenarios.turns]]
+says = "And on Saturday?"
+during = "agent_speaking"
+expect = { contains = ["Saturday"], max_words = 8 }
+
+[[scenarios]]
+id = "saudi_caller"
+language = "ar-SA"
+
+[[scenarios.turns]]
+says = "وش عندكم يوم الأحد؟"
+advance_s = 1.0
+expect = { language = "ar-SA", contains = ["الأحد"], no_calls = ["any"] }
