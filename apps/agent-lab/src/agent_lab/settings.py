@@ -12,8 +12,10 @@ runtime's lock allows one process a folder and every app's server starts with `-
 as the flight app's does; and it sets the flight line's voice profile, each setting unless the
 environment sets it.
 
-A blank value counts as unset, as the library's do. Every failure is one ConfigurationError
-naming each setting that cannot load, never its value, with a FIX line.
+A blank value counts as unset, as the library's do. The token route signs every join token with
+the join key `T2V_JOIN__CURRENT_KID` names, so that one is required too, as the flight app's is.
+Every failure is one ConfigurationError naming each setting that cannot load, never its value,
+with a FIX line.
 """
 
 from __future__ import annotations
@@ -70,6 +72,13 @@ def load(env_file: Path | None = None) -> Settings:
         refused = _cannot_load(error)
     if refused is not None:  # raised here, so no chain leads back to the values refused
         raise refused
+    if voice.join.current_kid is None:
+        name = voice.env_name("join", "current_kid")
+        raise ConfigurationError(
+            f"{name} is not set, and the token route signs every join token with that key. "
+            f"FIX: set it to the ID of a key in {voice.env_name('join', 'keys')}.",
+            details={"settings": [name]},
+        )
     return Settings(app=app, voice=for_the_lab(voice))
 
 

@@ -2,21 +2,25 @@
 `put(agent, *, register=None) -> int`, `remove`, `get`, `names` and `async prepare(name, *,
 voice=None) -> int`. It holds what it is put, with each agent's revision and register, and keeps
 every `prepare` asked; and it refuses what the library's registry refuses (D-141), each with a
-ConfigurationError naming the field and its FIX, never a value: the call choices off; an agent
-named outside the agent name rule within an offer id, or by the runtime agent's name; one that
-runs no talker; one that declares an action; one that speaks a language the runtime's own agent
-does not; and one more than `MOST_AGENTS`. A prepare of a name not held is refused; `holding`
-makes a prepare wait until the test releases it, and `failing` makes it fail as a provider would.
+ConfigurationError naming the field and its FIX, never a value: the call choices off, or a
+runtime agent that runs no talker; an agent named outside the agent name rule within an offer
+id, or by the runtime agent's name; one that runs no talker; one that declares an action; one
+that speaks a language the runtime's own agent does not; and one more than `MOST_AGENTS`. A
+prepare is refused for a name not held, a voice not among `voices` (the offers the server's menu
+lists), and while the runtime is not `running`; `holding` makes a prepare wait until the test
+releases it, and `failing` makes it fail as a provider would.
 
-Agent Lab's code builds against these signatures alone; the contract suite holds this fake to
-the real registry once both exist (plan 012's G6)."""
+Agent Lab's code builds against these signatures alone; the contract suite
+(tests/agent_lab/contracts.py) holds this fake to the library's registry (plan 012's G6)."""
 
 from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Collection
 from typing import Final, Literal
 
+from agent_lab.choices import VOICE_IDS
 from t2_agentic_voice import Action, ConfigurationError, ProviderError, VoiceAgent
 
 # The most agents one runtime holds (the library's `MOST_AGENTS`, tied by
@@ -38,19 +42,29 @@ class FakeCallAgents:
     docstring)."""
 
     def __init__(
-        self, runtime_agent: VoiceAgent, *, call_choices: bool = True, most: int = MOST_AGENTS
+        self,
+        runtime_agent: VoiceAgent,
+        *,
+        call_choices: bool = True,
+        most: int = MOST_AGENTS,
+        voices: Collection[str] = VOICE_IDS,
+        running: bool = True,
     ) -> None:
         self._runtime, self._choices, self._most = runtime_agent, call_choices, most
+        self._voices = frozenset(voices)
         self._held: dict[str, tuple[VoiceAgent, int, Register | None]] = {}
         self._revisions: dict[str, int] = {}
         self.prepared: list[tuple[str, str | None]] = []
         self.holding: asyncio.Event | None = None
         self.failing = False
+        self.running = running
 
     def put(self, agent: VoiceAgent, *, register: Register | None = None) -> int:
         """Hold `agent` under its name, or replace it; its revision."""
         if not self._choices:
             raise _refused("server.call_choices", "turn on server.call_choices")
+        if not self._runtime.instructed:
+            raise _refused("agent", "give the runtime's own agent instructions")
         if not NAME.fullmatch(agent.name) or agent.name == self._runtime.name:
             raise _refused("name", "name it as an offer id, apart from the runtime's agent")
         if not agent.instructed:
@@ -94,6 +108,16 @@ class FakeCallAgents:
             raise ConfigurationError(
                 "No agent of that name is registered. FIX: put it first.",
                 details={"field": "name"},
+            )
+        if voice is not None and voice not in self._voices:
+            raise ConfigurationError(
+                "That voice is not offered. FIX: name a voice the menu lists.",
+                details={"field": "voice"},
+            )
+        if not self.running:
+            raise ConfigurationError(
+                "The runtime is not running. FIX: prepare once its lifespan started.",
+                details={"field": "runtime"},
             )
         self.prepared.append((name, voice))
         if self.holding is not None:

@@ -19,8 +19,10 @@ from t2_agentic_voice import TtsSettings, VoiceSettings
 
 @pytest.fixture
 def dev(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
-    """`env` dev in the environment; the session's var dir is tests/conftest.py's."""
+    """`env` dev in the environment, and the join key tokens are signed with named; the
+    session's var dir is tests/conftest.py's."""
     monkeypatch.setenv("T2V_ENV", "dev")
+    monkeypatch.setenv("T2V_JOIN__CURRENT_KID", "k1")
     return monkeypatch
 
 
