@@ -489,7 +489,7 @@ fields refused). Every limit is shown on the page beside its field.
 | `greetings` | one per language, 1 to 200 characters, one line, no unseen characters | A fixed phrase, made per voice; prefilled per language on the page |
 | `instructions` | 1 to 6,000 characters (about 1,500 tokens) | Every token is paid on every request; the flight line's real instructions are under 5 KB; the page shows the count; the prompt-size replay before try 1 sets the final limit |
 | `tools` | at most 8 in all, names unique, the page warning past 5; all their descriptions and schemas together at most 16,000 characters, counted on the page | Every tool's schema rides on each request but a turn's last; Groq advises 3 to 5; the same replay times it |
-| a mock tool | name (the library's rule), description 1 to 400 characters, up to 8 parameters (name, type string, number, integer or boolean, required, description), a reply of up to 2,000 characters (JSON or text), a delay of 0 to 5 s (open question 5), and (Block 2) "changes things" | Enough to try tool use and a progress line with no server |
+| a mock tool | name (the library's rule), description 1 to 400 characters, up to 8 parameters (name, type string, number, integer or boolean, required, description), a reply of up to 2,000 characters (JSON or text), a delay of 0 to 10 s (open question 5's answer), and (Block 2) "changes things" | Enough to try tool use and a progress line with no server |
 | an MCP server (Block 2) | at most 3 an agent: a key, a label, an `http` or `https` address of up to 2,000 characters with no user name or password in it, `has_token` (read only) | Ruling 3 (by address, no local commands), ruling 6 |
 | an MCP tool (Block 2) | the remote name, the name the model sees (mapped, editable), its description as the model reads it (prefilled from the server, cut to 400, editable), reads or changes things (a tool left Off is not saved), its schema as discovered (at most 8 KB, `type: object`, at most 20 properties, references only to `#/$defs/` or `#/definitions/`) | The bridge below |
 
@@ -917,8 +917,8 @@ token field, never in the address."
 gpt-6-luna and gpt-5.4-mini at effort none; and the voices. Each offer is listed only when the
 server holds its provider's key, each group's default is the server's own. OpenAI's credit was
 spent on 22 November (plan 011), and its key still resolves, so its models would be listed and
-answer every turn with the error notice: whether they are listed until credit is added is asked
-at Track A's start (open question 1; proposed: left out, one tuple in `choices.py`). The voices are
+answer every turn with the error notice until credit is added; they are listed all the same, by
+the owner's answer to open question 1 (2026-11-23). The voices are
 D-140 `VoiceOffer`s taken from the friend's documented speakers, so an agent can sound like its
 persona, at most about 8, for example: `orpheus` (abdullah, troy); `orpheus-f` (noura or aisha,
 with hannah or diana); `bayan` (Jasem, Michael); `bayan-f` (Reem or Hiba); `bayan-msa` (Amir or
@@ -1452,6 +1452,11 @@ app's).
   agent may add English to its one Arabic, "One Arabic, English optional". An agent's Arabic is Saudi
   Najdi (`ar-SA`) or MSA (`ar`), held for the whole call whatever the caller speaks, or none; English
   is ticked or not.
+- 2026-11-23, open questions 1, 2, 4 and 5, at Track A's start: "Flight's, OpenAI listed" (the
+  flight line's defaults, Scribe, gpt-oss-120b at medium and Orpheus, with OpenAI's three models
+  listed although their credit is spent); "Use the drafts" (the wordings under open question 2);
+  "English only" (the page's labels); "1.5 s line, 10 s cap" (the working line as proposed, a
+  mock tool's delay up to 10 s).
 
 ## What we take from the friend's repository
 
@@ -1941,11 +1946,10 @@ The entries, MCP and writes first, then the checks, the page and the voice:
   characters; 9 tools, two tools of one name, schemas of 16,001 characters; a mock tool named
   with a space, with a digit first, with 65 characters, `switch_language` or `search_knowledge`; a
   description empty or of 401 characters; 9 parameters, two parameters of one name, a parameter
-  of type date; a reply of 2,001 characters; a delay of 5.1 s or of -1; an extra key at the top,
+  of type date; a reply of 2,001 characters; a delay of 10.1 s or of -1; an extra key at the top,
   and one inside a tool. The 12 boundary-valid drafts: the 3 examples; a maximal Arabic agent, raw
   and escaped as `\uXXXX`; a one-language agent; 8 tools; instructions of exactly 6,000
-  characters; schemas of exactly 16,000; a greeting of 200 characters; 8 parameters; a 5 s
-  delay. The 14 MCP drafts (Track W): an address that is `file:`, `stdio:`, a bare command, one
+  characters; schemas of exactly 16,000; a greeting of 200 characters; 8 parameters; a 10 s delay. The 14 MCP drafts (Track W): an address that is `file:`, `stdio:`, a bare command, one
   with a user name and password, one with spaces, or one of 2,001 characters; a fourth server; two
   servers with one key; a schema that is not an object, of more than 8 KB, of 21 properties, or
   with a reference outside `#/$defs/` and `#/definitions/`; a token holding a newline, and one
@@ -2248,7 +2252,9 @@ They are asked in this order: 3 at Block 0's start; 1, 2, 4 and 5 at Track A's s
 voices again by ear before try 1; 6 with Track L's replay; 7 at Block 2's start; 8 at Track W's
 start; 9 at Block 3's start; 10 belongs to the hosting plan.
 
-1. *At Track A's start:* the server's own speech-to-text, model and voice, used when a call picks
+1. *Answered 2026-11-23 in part (the owner): the flight line's defaults, with OpenAI's three models
+   listed ("Flight's, OpenAI listed"); the voices still by ear from G20's sheet before try 1. The
+   question as asked:* *At Track A's start:* the server's own speech-to-text, model and voice, used when a call picks
    none (proposed: the flight line's, Scribe, gpt-oss-120b at medium, Orpheus); it decides which
    keys the lab needs to start, every other one a menu pick. With it: are OpenAI's three models
    listed while their credit is spent (proposed: left out until the owner says credit was added,
@@ -2260,7 +2266,29 @@ start; 9 at Block 3's start; 10 belongs to the hosting plan.
    among those that pass, each new voice
    paying its first opening of 8 to 46 s once, in the lead's smoke (G17). The menus criterion then
    names the offers try 1 checks.
-2. *At Track A's start, before `compose.py`, `starter.py` and the examples are written:* the
+2. *Answered 2026-11-23 (the owner): "Use the drafts".*
+   The wordings ruled (the lead's drafts, "Use the drafts"; the Arabic heard again at try 1):
+   - The runtime's own agent, its greeting and its one line (`starter.py`): "No agent was chosen for
+     this call. Pick an agent and start the call again."; «ما اخترت وكيل لهالمكالمة. اختر وكيل وابدأ
+     المكالمة من جديد.» (`ar-SA`); «لم يُختر وكيل لهذه المكالمة. اختر وكيلًا وابدأ المكالمة من جديد.» (`ar`).
+   - The default greetings (`GET /api/defaults`): "Hi, how can I help you today?"; «هلا، كيف أقدر
+     أخدمك؟» (`ar-SA`); «مرحبًا، كيف يمكنني مساعدتك؟» (`ar`).
+   - The `working` wordings, rotated: as drafted under "What Agent Lab builds from it".
+   - The examples, each speaking `ar-SA` and `en`, their instructions in English:
+     1. A helper with no tools: "Hi, I'm here to help. What would you like to know?"; «هلا، أنا هنا
+        عشان أساعدك. وش تبي تعرف؟»; "You are a friendly helper on a phone call. Answer in one or two
+        short sentences. If you are not sure, say so."
+     2. A clinic with the mock read `find_slots` (its reply the times 09:30, 11:00 and 16:15, after
+        1 s): "Hello, you've reached the clinic. How can I help?"; «هلا، معك العيادة. كيف أقدر
+        أخدمك؟»; "You help callers find an appointment at a family clinic. Ask which day suits them,
+        look up open times with find_slots, and offer at most two."
+     3. An order desk with the mock read `check_order`, its text reply "Order {order_id} left our
+        warehouse yesterday and arrives tomorrow before 6 pm.": "Hi, this is the order desk. Do you
+        have your order number?"; «هلا، معك خدمة الطلبات. عندك رقم الطلب؟»; "You help callers check
+        on an order. Ask for the order number, then use check_order and tell them the status in one
+        sentence."
+   *The question as asked:* *At Track A's start, before `compose.py`, `starter.py` and the examples
+   are written:* the
    starter's line, the default greetings and the `working` wordings in each language (the lead's
    drafts above), and the three shipped examples' greetings and instructions (a plain helper, a
    clinic, an order desk); the Arabic ones for the owner's ear, again at try 1.
@@ -2281,9 +2309,13 @@ start; 9 at Block 3's start; 10 belongs to the hosting plan.
    (`ar`) language kept beside Saudi Arabic? Its prompt section is the same Saudi-first one
    (`agent/prompt.py`), so MSA throughout would cover an MSA agent; dropping it changes the first
    criterion's list of languages, so the lead makes no proposal.
-4. *At Track A's start:* the page in English alone, or with Arabic labels too (proposed: English;
+4. *Answered 2026-11-23 (the owner): "English only".* *The question as asked:* *At Track A's
+   start:* the page in English alone, or with Arabic labels too (proposed: English;
    each agent speaks its own languages either way).
-5. *At Track A's start, before the mock tools are written:* the working line at 1.5 s after the
+5. *Answered 2026-11-23 (the owner): "1.5 s line, 10 s cap": the working line at 1.5 s, once a
+   reply, and a mock tool's delay of 0 to 10 s, so up to about 8.5 s of silence after the line
+   (TD-168), its timeout the delay plus 5 s.* *The question as asked:* *At Track A's start, before
+   the mock tools are written:* the working line at 1.5 s after the
    caller stopped, said once a reply, so a tool still running after it leaves silence until its
    answer (TD-168), or other numbers; and the ceiling of a mock tool's delay (proposed: 5 s, about
    3.5 s of silence after the line at most).
@@ -2328,7 +2360,7 @@ start; 9 at Block 3's start; 10 belongs to the hosting plan.
 | TD-165 | A write whose end is unknown may still have run: a refused connect, a stream cut mid-reply and a timeout all reach Agent Lab as one outcome (`CONNECTION_CLOSED` or a timeout), and the cancellation `mcp` 2.3 sends is advisory | A write may still finish after the caller heard it could not be confirmed; the tool is locked for the rest of that call, so a caller who wants it again must call again | An idempotency key where a server takes one, or a read tool the agent may use to check, named in the write's own description |
 | TD-166 | MCP tool names, descriptions and schema text reach the model's tool schema unframed, and by ruling 4 a server's result or a mock reply can steer the model to a write, so invariant 4's protection stops short of Agent Lab's write tools | A hostile server can instruct the model through text the user did not read, or lead it to another server's write with that server's saved token | A write runs only after a reply that named that tool's change, or after a model check of the write against the caller's words, from the friend's pre-write check (`src/voice_agent/pipeline/call_check.py` in their repository): a switch per agent, off by default, a generic prompt, the transcript from the rail's observers, the judge never shown the arguments (as their approval judge), failing open on a bounded wait, measured on the write replay; a model check of descriptions and schemas before a tool is attached |
 | TD-167 | The tuned voice profile and the menus are copied in two apps (the flight app's `voice_settings.py`, `turned_on.py`, `app_voice.py`, `caller_register.py` and `choices.py`; Agent Lab's `voice_profile.py` and `choices.py`) | A setting kept or dropped on one line drifts from the other | A library preset once the keep rules (W, E1, row 2.2) have results |
-| TD-168 | After a tool's one `working` line (one `ProgressDue` a reply), nothing is said until its answer or its timeout: up to about 13.5 s for a slow MCP read and 18.5 s for a write | Dead air on a slow tool, which the owner counts as breaking a call | A second wording a few seconds after the first while the tool still runs (a library change), measured on `slow_lookup` |
+| TD-168 | After a tool's one `working` line (one `ProgressDue` a reply), nothing is said until its answer or its timeout: up to about 13.5 s for a slow MCP read and 18.5 s for a write, and about 8.5 s for a mock tool at its 10 s ceiling (open question 5) | Dead air on a slow tool, which the owner counts as breaking a call | A second wording a few seconds after the first while the tool still runs (a library change), measured on `slow_lookup` |
 | TD-169 | The flight call log stamps `meta.schema_version` on every open with `INSERT OR REPLACE` (`apps/flight-voice-agent/src/flight_voice/call_log/store.py`) | A file written by a newer flight app is stamped down by an older one, which then reads and writes a schema it does not know | Read the version before any write: refuse to start on a newer one, take additive steps from an older one, never stamp down (as Agent Lab's store does) |
 
 ## The roadmap row
@@ -2478,6 +2510,11 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   a size in TD-154's row were refuted as breaking nothing (the row's size corrected here). The
   last gate, `.mypy_cache` removed: 11026 passed, 1 skipped (the symlink test), coverage 98.83%;
   10989 tests collected before, 11027 after, none lost. Next: Block 1 (Tracks L and A, then E).
+- 2026-11-23: Block 1 started. Track L (the library, D-141) is building in its own worktree
+  (`plan-012-track-l`, from f0b2f6d6), its text replay (G19) and review to follow. Open questions 1,
+  2, 4 and 5 asked at Track A's start and answered the same day ("The owner's decisions"):
+  OpenAI's models listed, the lead's wordings kept, the page in English, a mock delay of up to
+  10 s. Next: Track A, in the second builder's slot.
 
 ## Decision log
 
