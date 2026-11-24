@@ -150,7 +150,7 @@ Speech-to-text: the adapter, the Whisper model, how long a request may take, the
 
 ## `llm`
 
-The chat model the talker writes its replies with: the adapter, the model, how much it reasons, the most it may write, how long a request may take, whether each request opens with a line of its own, the most requests a turn, whether a rejected request is sent once more, and whether every request ends with a line naming the reply's language.
+The chat model the talker writes its replies with: the adapter, the model, how much it reasons, the most it may write, how long a request may take, whether each request opens with a line of its own, the most requests a turn, whether a rejected request is sent once more, whether every request ends with a line naming the reply's language, and whether a turn in another language than the last reply heard says the reply's in its own message.
 
 | Variable | Type | Default | Unit | Description |
 | --- | --- | --- | --- | --- |
@@ -163,6 +163,7 @@ The chat model the talker writes its replies with: the adapter, the model, how m
 | `T2V_LLM__MAX_REQUESTS_PER_TURN` | integer | `3` | — | The most model requests one turn makes: each but the last offers the agent's tools, the last none, so the turn ends in words. |
 | `T2V_LLM__RETRY_REJECTED` | true or false | `false` | — | Whether a request of a turn the provider rejects (a rejected error, such as Groq's tool_use_failed when the model wrote a malformed tool call) is sent once more, with a new first line and nothing of the first kept, when nothing of it was said yet and neither a leak nor the question limit stopped the reply (D-132): never twice for one request, and not counted in max_requests_per_turn. Off: the reply ends with the error notice, as before. |
 | `T2V_LLM__REPLY_LINE_ALWAYS` | true or false | `false` | — | Whether every request of a turn ends with the short system line naming the reply's language, as a request after a tool result does: with no tool result before it, the line names the language alone, saying nothing of results. The owner's calls of 2026-11-22 had English small talk in an Arabic call, which calls no tool, answered in Arabic and read by the English voice; 15 plays of 5 switch dialogues had 8 of 30 switched turns in the wrong language without the line and 0 of 30 with it, with no measurable change in time. Off: only a request after a tool result ends with it, as before. |
+| `T2V_LLM__SWITCH_NOTE` | true or false | `false` | — | Whether a turn whose reply is in another language than the agent's last reply the caller heard carries a short note at the end of the caller's own message, naming the reply's language in the bracket style of the history's other notes: [The caller speaks English: reply in English.] None on a turn in the last reply's language, and none repeated in a later turn's history. Plan 012's G12 replay had the English follow-ups of two Arabic calls answered in Arabic 3 of 3 with the line at the request's end; sent 5 times each, the clinic's request was answered in Arabic 5 of 5 as built, and the two with the note 0 of 10. Off: the caller's message holds their words and the history's notes alone, as before. |
 
 ## `tts`
 

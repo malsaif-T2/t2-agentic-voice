@@ -88,7 +88,8 @@ class LlmSettings(Group):
     """The chat model the talker writes its replies with: the adapter, the model, how much it
     reasons, the most it may write, how long a request may take, whether each request opens
     with a line of its own, the most requests a turn, whether a rejected request is sent once
-    more, and whether every request ends with a line naming the reply's language."""
+    more, whether every request ends with a line naming the reply's language, and whether a
+    turn in another language than the last reply heard says the reply's in its own message."""
 
     provider: LlmProvider = Field(
         default="groq",
@@ -179,6 +180,20 @@ class LlmSettings(Group):
             "dialogues had 8 of 30 switched turns in the wrong language without the line and 0 "
             "of 30 with it, with no measurable change in time. Off: only a request after a tool "
             "result ends with it, as before."
+        ),
+    )
+    switch_note: bool = Field(
+        default=False,
+        description=(
+            "Whether a turn whose reply is in another language than the agent's last reply the "
+            "caller heard carries a short note at the end of the caller's own message, naming "
+            "the reply's language in the bracket style of the history's other notes: [The "
+            "caller speaks English: reply in English.] None on a turn in the last reply's "
+            "language, and none repeated in a later turn's history. Plan 012's G12 replay had "
+            "the English follow-ups of two Arabic calls answered in Arabic 3 of 3 with the line "
+            "at the request's end; sent 5 times each, the clinic's request was answered in "
+            "Arabic 5 of 5 as built, and the two with the note 0 of 10. Off: the caller's "
+            "message holds their words and the history's notes alone, as before."
         ),
     )
 

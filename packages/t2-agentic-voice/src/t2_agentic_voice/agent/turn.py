@@ -4,13 +4,14 @@ turn and the call as it was heard to the events the session plays, within the re
 - **The request.** The system prompt in the turn's reply language and the register of the caller's
   Arabic over the call (agent/prompt.py, agent/language.py), opened by a line new on every request
   (`llm.vary_first_line`: prompt.py's `FIRST_LINE`), the call as the caller heard it with what the
-  talker kept beside it (agent/context.py), then the turn, whole; a request after a tool result of
-  the turn ends with a line naming the reply's language (prompt.py's `reply_line`), and every
-  request does under `llm.reply_line_always` (agent/turn_request.py). At most
-  `llm.max_requests_per_turn` (3) a turn: each but the last offers the agent's tools, the last
-  none, so the turn ends in words, told so and holding the results with the calls that asked for
-  them dropped (agent/context.py's `without_calls`); a tool call the last one makes anyway is not
-  run.
+  talker kept beside it (agent/context.py), then the turn, whole, under `llm.switch_note` with a
+  note naming the reply's language when the last reply heard was in another (agent/switch_note.py);
+  a request after a tool result of the turn ends with a line naming the reply's language
+  (prompt.py's `reply_line`), and every request does under `llm.reply_line_always`
+  (agent/turn_request.py). At most `llm.max_requests_per_turn` (3) a turn: each but the last
+  offers the agent's tools, the last none, so the turn ends in words, told so and holding the
+  results with the calls that asked for them dropped (agent/context.py's `without_calls`); a tool
+  call the last one makes anyway is not run.
 - **Speech as it is written** (each request's answer streamed by agent/turn_answer.py). Each piece
   the model writes, and each tool call's arguments, are filtered first (agent/stray_script.py: no
   script the agent's languages do not write), so all that follows reads one text; a clause the
@@ -38,13 +39,13 @@ turn and the call as it was heard to the events the session plays, within the re
   data, a result's card is shown once the guard passed its text, and the calls and results are kept
   for the call's next `KEPT_TURNS` turns, which the heard history does not hold. Once the library's
   `switch_language` tool (actions/language_tool.py) moved the reply into another of the agent's
-  languages, the rest of the turn is in it: the system prompt, the line after the results, the
-  clauses' tag, the leak check and the tools' context. Each switch the tool made tells the session
-  (`LanguageMoved`), the reply already in that language or not: a turn in the other language is
-  answered in it before any switch (agent/language.py), so told only of a reply that moved, the
-  session kept a call the caller asked to move in its old language, and a short turn after it
-  answered in that one (f10, f-dev-lean-4). The session moves nothing when the call is held in that
-  language already (call_language.py).
+  languages, the rest of the turn is in it: the system prompt, the turn's switch note, the line
+  after the results, the clauses' tag, the leak check and the tools' context. Each switch the tool
+  made tells the session (`LanguageMoved`), the reply already in that language or not: a turn in
+  the other language is answered in it before any switch (agent/language.py), so told only of a
+  reply that moved, the session kept a call the caller asked to move in its old language, and a
+  short turn after it answered in that one (f10, f-dev-lean-4). The session moves nothing when the
+  call is held in that language already (call_language.py).
 - **Actions** (the design's 6.4 and 8.2). A request offers the agent's actions beside its tools
   (agent/prompt.py's `tool_definitions`). Rule C: once the model calls an action in a request, its
   text after the call is dropped, unspoken and unblocked, with what the splitter held. The call is
@@ -92,13 +93,7 @@ from t2_agentic_voice.actions.runner import ToolRunner
 from t2_agentic_voice.actions.tools import ToolResult
 from t2_agentic_voice.agent.clause_gate import ClauseGate
 from t2_agentic_voice.agent.clause_voice import arabic_tag
-from t2_agentic_voice.agent.context import (
-    call_context,
-    continued,
-    declined_note,
-    history,
-    turn_message,
-)
+from t2_agentic_voice.agent.context import call_context, continued, declined_note, history
 from t2_agentic_voice.agent.events import (
     LanguageMoved,
     ReadBackRequested,
@@ -112,6 +107,7 @@ from t2_agentic_voice.agent.prompt import compose_prompt, tool_definitions
 from t2_agentic_voice.agent.question_limit import REASON
 from t2_agentic_voice.agent.speech_guard import claimants
 from t2_agentic_voice.agent.stray_script import StrayScript
+from t2_agentic_voice.agent.switch_note import said_now
 from t2_agentic_voice.agent.tool_calls import Memory, ToolCalls, exchange
 from t2_agentic_voice.agent.turn_answer import Answer, requested
 from t2_agentic_voice.agent.turn_request import request_of
@@ -202,7 +198,8 @@ class Turn:
             named=named,
             continued=continued(self.turn),  # the turns it goes on with, said in its message
         )
-        messages = [ChatMessage.system(prompt), *past, turn_message(self.turn)]
+        now = partial(said_now, self.turn, register=self.register, settings=self.settings)
+        messages = [ChatMessage.system(prompt), *past, now(self.language)]
         if self.turn.declined is not None:  # kept beside the turn, once, for the turns after it
             note = ChatMessage.system(declined_note(self.turn.declined))
             if note not in self.memory.exchanges.get(self.turn.turn_id, ()):
@@ -273,6 +270,7 @@ class Turn:
                 self._moved(moved)  # the rest of the reply, in the language the caller asked for
                 prompt = self.prompted(language=moved, today=today)
                 messages[0] = ChatMessage.system(prompt)
+                messages[len(past) + 1] = now(moved)  # its switch note, for the language moved to
             if moved is not None:  # the call too, unless it is held in it (the module's docstring)
                 yield LanguageMoved(language=moved)
             if self.tools.plan is not None:  # read back: nothing more of the model this turn
