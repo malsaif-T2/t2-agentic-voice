@@ -4892,6 +4892,36 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   address change, a removed server or a deleted agent in the save's own transaction, and held
   in memory as a plain string in the pool's link key, out of its repr. The fake pool is held to
   the real one by 8 shared contract cases (G6).
+- **As built at Block 2b's merge** (5cb44478, 2026-11-24, from the tracks' notes): the list
+  route newest first (reversed over the store's order, so a save again keeps an agent's place;
+  the store unchanged). The voice is the agent's alone, picked in the builder, sent in the
+  choice when the menu offers it and it is not the server's own (`choices.js`' `voiceFor`), a
+  pick preparing the saved revision on it at once (a draft never saved prepares nothing until its
+  save); Hear and Think per call in a closed `<details>`, Options, whose summary names both. The
+  watch (`watch.py`): `ToolStarted` and `CallEnded` observed alone, a finish told apart by
+  `isinstance` and so kept once (tested through a real `VoiceRuntime`); in memory alone on an
+  injectable clock, 400 lines a call, texts cut at 2,000 with a flag, the last 20 calls, each
+  dropped 10 minutes after its end; each finish's outcome worked out on the server from the
+  writes' fixed lines (worked; not run for lines (a), (b) and (d); unknown for (c); failed). Its
+  routes (`watch_routes.py`): `POST /api/watch` mints a secret (a nonce and its HMAC under a key
+  made at the start, nothing kept), `POST /api/calls/{call_id}/watch` claims (204, again too, or
+  409 `watched`; the first claim wins and keeps the secret's hash; a claim on a call not seen yet
+  binds it), `GET /api/calls/{call_id}/events?after=N` held up to 20 s; the secret read from
+  `X-Watch-Secret` alone, one 404 for a call not known, someone else's, a bad secret or a bad ID,
+  the ID's pattern tied to the library's (GP-20); call IDs and counts alone logged, nothing
+  written. The page (`watch.js`, `captions.js`): imported at the first call, so the first load is
+  unchanged, minting as the call starts without waiting, claiming once the start resolves,
+  polling until the server says the call ended (at most 5 s after the client's end, then a row
+  still running reads "no result reported"); each tool call one folded row after its caller's
+  line, its arguments and its result or error as text. The layout: 3 : 4 : 5 from 1280 px, 1 : 1
+  from 980 px, the side columns sticky below the bar at the window's height, the list alone
+  scrolling. The talk page (`talk?agent=<id>`, served from FILES, every address relative): the
+  agent and the menu read at load, made ready through `ready.js` (a refusal leaves Call on, its
+  press preparing again), called on the saved voice and the server's own speech-to-text and
+  model, a button for each of two languages, the flight page's look copied (an app imports no
+  app), the orb's level as `data-level` so no script sets a style, nothing of the builder shown
+  (a server not connected one line naming none), an address with no callable agent one sentence
+  and a link back, asking no token.
 
 ## D-143 · Telnyx Ultra's voices over REST at 24 kHz, beside Bayan on its socket (`TelnyxModel` gains `Telnyx.Ultra`) · 2026-11-23 · Accepted (the owner, on plan 012's G20 sheet: "Keep every candidate, with a quick note about their estimated latency for users when picking"; off for every agent that names no Ultra voice, GP-18; written when the work started, completed by the lead from the builder's notes at its merge)
 

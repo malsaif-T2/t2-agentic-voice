@@ -2930,6 +2930,48 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
     - a write repeated with other wording passes on the earlier yes (line (d)'s accepted
       residue, so one yes still covers two writes in a turn).
   Next: Block 2b's shared commit, then Tracks U and T.
+- 2026-11-24: **Block 2b merged** into the integration branch (5cb44478, no conflict: the
+  shared commit's branch `plan-012-block-2b` fast-forwarded to Track U's 7bf929e7, then Track T
+  merged into it, the two touching one file, the README, in different paragraphs), built from
+  the brief with its corrections (`p012/pages/`), each track reviewed for what breaks a call
+  (the security and contract lenses on U, the contract lens on T): no finding. The gate at the
+  merge: 12,201 passed, 2 skipped, coverage 98.74%. No test repeated: nothing added or touched
+  hangs on real time, ports or threads (the watch on a fake clock, its long poll in process on
+  one loop), and the page files ran once in each gate (the owner's ruling).
+  - **The shared commit** (e478b6ba, 098c7f0b): `ready.js` (the prepare loop and the join
+    token, moved out of `call.js` unchanged; `prepared` also hands each answer's servers to the
+    lights through an optional `heard`), `choices.js`'s `menuOf` and `voiceFor`, the talk
+    page's files as stubs in FILES, and the talk link among the agents' actions; 6 page tests,
+    each seen failing first; its gate 12,140 passed, 98.73%.
+  - **Track U**, the lab page (7 commits to 7bf929e7): the list newest first; the voice in the
+    builder alone (a pick prepares the saved revision on it, a voice saved again is the next
+    call's, the slip the proposal found, with its test seen failing on the old code); Hear and
+    Think in a closed Options line naming both; columns 3 : 4 : 5 from 1280 px and 1 : 1 from
+    980 px, the agents' list and the call held to the window's end below the bar, the log
+    filling the call column; the watch (`watch.py`, `watch_routes.py`, `watch.js`) and a
+    folded row per tool call after its caller's line (`captions.js`); one SECURITY.md row; its
+    gate 12,179 passed, 98.74%.
+  - **Track T**, the talk page (d57e8706, 945eb374): `talk.html`, `talk.css`, `talk.js`,
+    `talk_texts.js` and `orb.js`, the flight page's look copied with its source named, the
+    orb's level as `data-level` 0 to 10; 19 fake-browser cases, seen failing on the stubs
+    first; its gate 12,162 passed, 98.73%. Two choices of its own, kept: a refused prepare
+    leaves Call on and its press prepares again (the page has nothing else that would ask
+    again), and an address that cannot be called says which of five things it is.
+  - **Seen, not fixed** (none blocks try 2):
+    - a claim on a call the watch has not seen makes an entry among its last 20, so 20 claims on
+      made-up ids drop a running call's lines (the page's rows then stop; a later fix: drop an
+      ended call first);
+    - a tool line of the last call can land in the next call's log when the next starts within
+      5 s of the last one ending (`call.js` follows with no call counter);
+    - a talk tab keeps the voice and languages it read at load until reloaded, and one opened
+      while the lab is still starting says so and needs a reload;
+    - a talk page's calls are never claimed, so their lines wait in memory unclaimed, readable
+      by whoever holds the call's ID (the joining page and the operator's logs alone);
+    - a voice the server refuses, picked on a saved agent, leaves Save and talk on, its press
+      saving the shared agent on that voice (the RISKS line: trying a voice is a shared save);
+    - `outcome()` raises on an error that is not a string, which no tool returns today;
+    - stopping the lab mid-call waits up to 20 s for a held poll.
+  Next: the lead's smoke under both locks, then try 2.
 
 ## Decision log
 
@@ -3135,3 +3177,9 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   caller spoke after that write ended, since the request for a cut-in over a running write
   shows no call of it and a real model may call it again once it ended; a write with other
   arguments still passes on the same yes, so one yes covers two writes in a turn.
+- 2026-11-24 (Block 2b's merge; D-142): the talk page's two choices kept. A refused prepare
+  leaves Call on and its press prepares again, against the brief's "Call off until ready", since
+  the talk page never redraws on its own and would otherwise be left unable to call; and an
+  address that cannot be called names which of five things it is (no ID, unknown, needs a fix,
+  saved by a newer Agent Lab, not readable now). The watch's mint asked beside the call's start
+  and never waited for, so the call waits on nothing new.
