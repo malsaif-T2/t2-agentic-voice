@@ -379,13 +379,14 @@ without actions; [concepts.md](concepts.md) has it in full ("The output guard's 
   `ToolResult`'s `evidence` included), the results of the actions completed in it, and the
   caller's own heard words.
 - **Your own instructions**, when the agent asks (`VoiceAgent(instructions_as_evidence=True)`,
-  off by default, D-141): its text instructions, one text or each language's, are evidence for
-  every reply of every call, from the first, since they are your team's words. A phone number or
-  a price you wrote there ("Call us on 920012345.", "It costs 250 riyals.") is then said, where
+  off by default, D-141): its instructions, one text or each language's, are evidence for every
+  reply of every call, from the first, since they are your team's words. A phone number or a
+  price you wrote there ("Call us on 920012345.", "It costs 250 riyals.") is then said, where
   with it off it is blocked as any number with no evidence. A `Dated` function's instructions
-  never count: their text is not fixed. A number from the model's own knowledge (a year, an
-  oven's heat) stays blocked either way; `guard.min_id_digits` is the setting that moves that
-  line, at the cost of a weaker check on numbers the model makes up.
+  count as it writes them for the call's day (its date in the agent's time zone, the day the
+  call's first prompt says), in each of the agent's languages. A number from the model's own
+  knowledge (a year, an oven's heat) stays blocked either way; `guard.min_id_digits` is the
+  setting that moves that line, at the cost of a weaker check on numbers the model makes up.
 
 ### The claim rule
 

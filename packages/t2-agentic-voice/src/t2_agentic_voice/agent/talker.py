@@ -8,8 +8,9 @@ unplayed clause never reaches the model as said; a cut one is marked cut, with i
 talker of one call is built for it (`TalkerCall`: the call's id, its verified caller, its
 language) and keeps what the history does not hold between turns: its tool calls and results,
 its developer notes, and the evidence its tools gave the output guard, which holds the agent's own
-text instructions from the call's first reply when it asks (`instructions_as_evidence`,
-agent/speech_guard.py's `instruction_evidence`, D-141).
+instructions from the call's first reply when it asks (`instructions_as_evidence`,
+agent/speech_guard.py's `instruction_evidence`, D-141), a `Dated` function's as it writes them for
+the day of the call's clock in the agent's time zone, the day its first prompt says.
 
 **Out:** events the session plays in order, as they come (agent/events.py, each re-exported
 here): a clause to speak (`SpokenClause`, in the reply's language, each whole once the model has
@@ -155,7 +156,8 @@ class ChatTalker:
         self.settings, self.call, self.clock = settings, call, clock
         self.actions = actions
         self.record = None if actions is None else actions.record(call.call_id)
-        self._memory = Memory(evidence=list(instruction_evidence(agent)))
+        today = clock.wall().astimezone(agent.zone).date()  # the first prompt's day
+        self._memory = Memory(evidence=list(instruction_evidence(agent, today)))
 
     def reply(self, turn: TalkerTurn, *, scope: ReplyScope) -> AsyncIterator[TalkerEvent]:
         """The reply to `turn` (the module's docstring; agent/turn.py)."""

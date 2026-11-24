@@ -308,6 +308,19 @@ written in Arabic. A replay of those switches had 8 of 30 switched turns in the 
 without the line and 0 of 30 with it, with no measurable change in time (D-139). The output
 guard, the speaking rules and the pronunciation map read the clause in its own language.
 
+**A switched turn's note.** With `T2V_LLM__SWITCH_NOTE=true`, a turn whose reply is in another
+language than the agent's last reply the caller heard (its language read from the script of
+that reply's heard words) ends its own message with a note in the style of the history's other
+notes: "[The caller speaks English: reply in English.]"; for an `ar-SA` reply "[The caller
+speaks Arabic: reply in Arabic, in the Saudi dialect.]", or the MSA one ("[The caller speaks
+Arabic: reply in Modern Standard Arabic.]") to an MSA caller; in a call held in one register
+(`T2V_WORDS__FIXED_REGISTER`) that register's note in either Arabic tag; and for an `ar` reply
+not held "[The caller speaks Arabic: reply in Arabic.]". A turn in the last reply's language
+gets none, an agent that speaks one language (Saudi and MSA count as one) never does, and a
+later turn's history never repeats it. In plan 012's replay of Agent Lab's examples, two Arabic
+calls' English follow-ups were answered in Arabic 3 of 3 with the line at the request's end;
+sent 5 times each, those requests were answered in Arabic 0 of 10 with the note.
+
 **A clause by its script.** With `T2V_TTS__VOICE_BY_SCRIPT=true`, a clause of an English reply
 written mostly in Arabic letters is said in the agent's Arabic voice, its numbers in the
 caller's register, so an Arabic sentence the model slipped into an English reply is not read by
@@ -317,8 +330,8 @@ after an Arabic sentence), and a reply in Arabic never changes voice, so a Latin
 the tag each reply began in, and `TurnRecord.spoken_languages` the tags its clauses were said
 in, so a reply in another language than the one heard shows in its own turn.
 
-The three settings are off by default (GP-18), so a call answers as it did; the flight app
-turns them on, and Ole5 keeps them off until its own check.
+The four settings are off by default (GP-18), so a call answers as it did; the flight app
+turns on all but the note, Agent Lab all four, and Ole5 keeps them off until its own check.
 
 ## Saudi Arabic and MSA
 

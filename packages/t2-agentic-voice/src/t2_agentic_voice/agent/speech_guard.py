@@ -27,11 +27,12 @@ turn's (agent/turn.py): it is dropped before any clause of it reaches here.
 - **Rule B, IDs** (domain/guard.py's `check_ids`): its evidence is every tool result of this
   call (passages included), the record's results and the caller's heard words, so a claim
   rule A passed, whose numbers are its action's, passes it too; and, for an agent that asks
-  (`VoiceAgent.instructions_as_evidence`, off by default, D-141), its own text instructions
-  (`instruction_evidence`: its one text, or each language's; never a `Dated` function's, whose
-  text is not fixed), which its talker keeps as evidence from the call's first reply
-  (agent/talker.py), since a phone number or a price its team wrote there is the team's own
-  word. A number from the model's own knowledge (a year, an oven's heat) stays blocked.
+  (`VoiceAgent.instructions_as_evidence`, off by default, D-141), its own instructions
+  (`instruction_evidence`: its one text, or each language's; for a `Dated` function, the text
+  it writes for the call's day in each of the agent's languages, the team's words the same
+  every day and the day's dates true), which its talker keeps as evidence from the call's first
+  reply (agent/talker.py), since a phone number or a price its team wrote there is the team's
+  own word. A number from the model's own knowledge (a year, an oven's heat) stays blocked.
 
 Both run on what the record and the tools hold as each clause comes, so a write that completes
 during a reply is evidence from then on.
@@ -41,6 +42,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import date
 from typing import Protocol
 
 from t2_agentic_voice.actions.action import Action
@@ -78,13 +80,16 @@ def claimants(actions: Sequence[Action], tools: Sequence[Tool]) -> tuple[Claiman
     return (*actions, *(_ToolClaims(t.name, t.claims) for t in tools if t.claims is not None))
 
 
-def instruction_evidence(agent: VoiceAgent) -> tuple[str, ...]:
-    """What `agent`'s own instructions add to rule B's evidence (the module's docstring): with
-    `instructions_as_evidence` on, its one text or each language's; none with it off, with no
-    instructions, or for instructions a `Dated` function writes."""
+def instruction_evidence(agent: VoiceAgent, today: date) -> tuple[str, ...]:
+    """What `agent`'s own instructions add to rule B's evidence on `today`, the call's day in its
+    time zone (the module's docstring): with `instructions_as_evidence` on, its one text or each
+    language's, or what its `Dated` function writes for `today` in each of its languages; none
+    with it off or with no instructions."""
     instructions = agent.instructions
-    if not agent.instructions_as_evidence or instructions is None or callable(instructions):
+    if not agent.instructions_as_evidence or instructions is None:
         return ()
+    if callable(instructions):
+        return tuple(instructions(today, language.tag) for language in agent.languages)
     return (instructions,) if isinstance(instructions, str) else tuple(instructions.values())
 
 

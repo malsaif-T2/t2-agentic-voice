@@ -4,16 +4,26 @@ saved agent is rebuilt at start whatever its tools' servers are doing.
 - **Named** by its id, an agent name and an offer id at once (`lab-` and 8 lowercase letters and
   digits), its `version` `r<revision>`, stamped on its traces.
 - **Opened as a general agent** (`framing` "general", D-141), not as a support call; its own
-  text instructions are evidence for the output guard's rule on numbers
-  (`instructions_as_evidence`), since the user wrote them; a short overlap is judged by a model
-  (`ask_on_uncertain_overlaps`, D-069); "Today is" in Riyadh (`TIME_ZONE`, +03:00).
+  instructions asked to be evidence for the output guard's rule on numbers
+  (`instructions_as_evidence`), since the user wrote them, which the library reads as they are
+  written for the call's day (agent/speech_guard.py), so a number the user wrote is said, and
+  the calendar's dates are evidence too, being true; a short overlap is judged by a model
+  (`ask_on_uncertain_overlaps`, D-069); "Today is" in Riyadh (`TIME_ZONE`, +03:00), the day its
+  instructions' calendar is written for.
 - **Each language** from its preset, with its greeting and Agent Lab's own progress line
   (mock_tools.py's `WORKING`), three wordings said in turn (`WORKING_WORDINGS`, the owner's "Use
   the drafts" of 2026-11-23).
-- **Its instructions** as the user wrote them, then, for a Saudi Arabic reply, the flight app's
-  Najdi line (`NAJDI`, copied from its alpha's instructions, TD-167), then one line of Agent Lab's
-  (`tools_line`): the tools it has, by name, and that it has no others, since a model told of a
-  tool it lacks writes a call the provider refuses.
+- **Its instructions** written for the day (the library's `Dated` kind, D-135; dated.py): the
+  calendar of the prompt's day in the reply's language, written once a day and kept, so a request
+  pays a lookup; then the instructions as the user wrote them, then, for a Saudi Arabic reply,
+  the flight app's Najdi line (`NAJDI`, copied from its alpha's instructions, TD-167), then one
+  line of Agent Lab's (`tools_line`): the tools it has, by name, and that it has no others, since
+  a model told of a tool it lacks writes a call the provider refuses; for an agent of one
+  language, last, its one-language line (`ONE_LANGUAGE`): it answers in that language whatever
+  the caller speaks, as the page's note says ("Pick one language for an agent that always
+  answers in it."). G12's replay of 2026-11-23 had an English-only agent write Arabic to an
+  Arabic caller on 3 of 15 turns (one-ar-SA: 0 of 15), so the rule added this line (plan 012's
+  G12).
 - **Its tools**: each mock tool made a library `Tool` (mock_tools.py).
 
 `register_of` gives the Arabic its calls are held in, whatever the caller speaks (the owner's
@@ -32,11 +42,13 @@ from typing import Final, Literal
 from pydantic import ValidationError
 from t2_agentic_voice import ConfigurationError, Language, Tool, VoiceAgent
 
+from agent_lab.dated import dated
 from agent_lab.definition import Definition, Tag
 from agent_lab.mock_tools import WORKING, Sleep, mock_tool
 
 __all__ = [
     "NAJDI",
+    "ONE_LANGUAGE",
     "TIME_ZONE",
     "WORKING_WORDINGS",
     "ComposeError",
@@ -62,6 +74,17 @@ NAJDI: Final = (
     "everyday words and natural phrasing a Najdi speaker uses, never formal Arabic, and never "
     "English carried word for word into Arabic or spelled in Arabic letters."
 )
+# The last line of an agent of one language (the module's docstring), by that language; its
+# Arabic register is left to the Najdi line and the library's held section.
+_ONE: Final = (
+    "You speak only {name}: answer in {name} in every reply of the call, whatever language the "
+    "caller speaks."
+)
+ONE_LANGUAGE: Final[Mapping[Tag, str]] = {
+    "ar-SA": _ONE.format(name="Arabic"),
+    "ar": _ONE.format(name="Arabic"),
+    "en": _ONE.format(name="English"),
+}
 _PRESETS: Final[Mapping[Tag, Callable[..., Language]]] = {
     "ar-SA": Language.saudi_arabic,
     "ar": Language.arabic,
@@ -112,7 +135,7 @@ def compose(
             name=agent_id,
             version=f"r{revision}",
             languages=[_language(definition, tag) for tag in definition.languages],
-            instructions={tag: _told(definition, tag, line) for tag in definition.languages},
+            instructions=dated({tag: _told(definition, tag, line) for tag in definition.languages}),
             tools=tools,
             ask_on_uncertain_overlaps=True,
             time_zone=TIME_ZONE,
@@ -130,7 +153,9 @@ def _language(definition: Definition, tag: Tag) -> Language:
 
 
 def _told(definition: Definition, tag: Tag, line: str) -> str:
-    """The instructions of a reply in `tag`: the user's, the Najdi line for Saudi Arabic, then
-    the tools line."""
+    """The instructions of a reply in `tag`, after the day's calendar (dated.py): the user's, the
+    Najdi line for Saudi Arabic, the tools line, then for an agent of one language its
+    one-language line."""
     najdi = [NAJDI] if tag == "ar-SA" else []
-    return "\n\n".join([definition.instructions.rstrip(), *najdi, line])
+    alone = [ONE_LANGUAGE[tag]] if len(definition.languages) == 1 else []
+    return "\n\n".join([definition.instructions.rstrip(), *najdi, line, *alone])

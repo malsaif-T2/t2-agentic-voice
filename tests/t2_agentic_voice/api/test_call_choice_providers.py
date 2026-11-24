@@ -49,7 +49,7 @@ from tests.t2_agentic_voice.api.runtime_support import (
     post,
     serving,
 )
-from tests.t2_agentic_voice.fakes import FakeCalls
+from tests.t2_agentic_voice.fakes import FakeCalls, FakeClock
 
 pytestmark = pytest.mark.usefixtures("patched_stores")
 
@@ -98,7 +98,9 @@ def test_each_chosen_provider_is_built_once_reused_and_closed_never_the_runtimes
             assert third.chat is first.chat  # one adapter per provider
             assert built.chats[0][0].llm.provider == "openai"
             assert fourth.chat is chat  # a model of the runtime's provider: its own adapter
-            talker = first.talker(TalkerCall(call_id="c", caller=caller, language="en"), 0)
+            talker = first.talker(
+                TalkerCall(call_id="c", caller=caller, language="en"), FakeClock()
+            )
             assert isinstance(talker, ChatTalker) and talker.model is first.chat
             assert talker.settings.llm.model == "gpt-5.5" and talker.settings is first.settings
             assert first.stt_model == "scribe_v3" and fourth.stt_model is None

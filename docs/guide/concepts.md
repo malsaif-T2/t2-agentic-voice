@@ -298,7 +298,7 @@ fixed phrases are not read.
   next pass with no evidence, since the prompt holds today's date.
 - **Evidence** is what this call has seen: its tools' results (a passage's text included, and a
   `ToolResult`'s `evidence`) and the caller's own heard words. A number in a passage may be said
-  as a fact. An agent built with `instructions_as_evidence=True` counts its own text
+  as a fact. An agent built with `instructions_as_evidence=True` counts its own
   instructions too, so a phone number or a price your team wrote there is said (D-141;
   [safety.md](safety.md), "The ID rule").
 - **A blocked clause** is never spoken. By `guard.on_block`, it and the rest of the reply are
@@ -439,9 +439,11 @@ sends each turn in the language a classifier heard instead (D-086); whether that
 measured before it is promised (plan 007's run H), so until then a caller who will ask in
 English picks English in the client. The prompt's language
 section, your instructions for that language and the voice all follow the reply's language.
-Three settings, off by default, keep a switched call's replies in the caller's language (D-139):
+Four settings, off by default, keep a switched call's replies in the caller's language (D-139):
 `llm.reply_line_always` ends every request with a line naming it, not only a request after a
-tool's result; `words.hold_reply_language` answers a short turn ("yes please") in the
+tool's result; `llm.switch_note` ends the caller's own message with a note naming it when the
+last reply they heard was in the other language, which the model weighs more than a line at the
+request's end; `words.hold_reply_language` answers a short turn ("yes please") in the
 caller's last plain language, under `session`; and `tts.voice_by_script` says an Arabic clause
 of an English reply in the Arabic voice. The rule in full, these settings, and how Saudi Arabic
 and MSA are told apart, are in [languages.md](languages.md).

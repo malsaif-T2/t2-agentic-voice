@@ -120,11 +120,11 @@ class VoiceAgent(Declared):
     call.", or "general" as "You speak with the caller on a voice call.", for an agent that is
     no support desk (a tutor, a game), its "I cannot" kept for what needs a tool it lacks, every
     other rule kept (agent/prompt.py); and
-    `instructions_as_evidence`, whether its own text instructions count as evidence for the
-    output guard's rule on numbers (False; on, a phone number or a price its team wrote in them
-    is said, never a `Dated` function's: agent/speech_guard.py). It runs the talker when it
-    declares instructions (`instructed`). Frozen, with no IO; built once and handed to the
-    runtime."""
+    `instructions_as_evidence`, whether its own instructions count as evidence for the output
+    guard's rule on numbers (False; on, a phone number or a price its team wrote in them is
+    said, a `Dated` function's as it writes them for the call's day: agent/speech_guard.py).
+    It runs the talker when it declares instructions (`instructed`). Frozen, with no IO; built
+    once and handed to the runtime."""
 
     name: str
     # Given as any sequence (a list, as the design writes it), kept as a tuple.
