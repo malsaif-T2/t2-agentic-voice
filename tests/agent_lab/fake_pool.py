@@ -1,26 +1,32 @@
 """A fake of the pool of MCP links (agent_lab/mcp/protocol.py's `Pool`, D-142), with its
 signatures, for the tests of what calls it: the writes, the routes, the registry and the
-lifespan. The contract suite (tests/agent_lab/contracts.py) holds it to the real pool (plan 012's
-G6), so it models the pool's protocol, never a test's convenience:
+lifespan. The pool's contract suite (tests/agent_lab/mcp/pool_contracts.py, its fake world
+fake_world.py) holds it to the real pool (plan 012's G6), so it models the pool's protocol, never
+a test's convenience:
 
 - **Servers by address** (`FakeServer`): up or down, the token it asks for (None: none), what its
-  discovery lists (`Discovered`), and how each remote tool answers (`Answer`, given the
-  arguments as sent): its answer, a `ToolError` (a result the server marked an error), or one of
-  the pool's outcomes raised (`EndUnknownError`, `ToolFailedError`), or held until the test lets
-  it go (`held`). An address no server is at is not reachable.
+  discovery lists (`Discovered`), how each remote tool answers (`Answer`, given the arguments as
+  sent): its answer, a `ToolError` (a result the server marked an error), or one of the pool's
+  outcomes raised (`EndUnknownError`, `ToolFailedError`), or held until the test lets it go
+  (`held`); and its `generation`, moved on by a restart, which ends every session it had. A
+  server answers its address whatever its query (an HTTP server routes by the path); an address
+  no server is at is not reachable.
 - **The token**, as the real pool finds it: the one saved for a server's agent and key, through
   `tokens` (protocol.py's `Tokens`, the store's), only when it was saved for that same address;
   discovery takes the token given, else the saved one under that same rule. Each token the fake
   would send is kept with its address (`sent`), so a test sees which reached which address.
 - **One link per address and token** (`LinkKey`), opened by `connect` or by the first call,
   whichever comes first, its handshake counted (`handshakes`), kept until `keep` is told servers
-  none of which resolves to it, or `aclose`. A link whose server is down is `not_reachable`, one
-  whose token is missing or wrong `needs_token`; a call on it is a `LinkDownError` of that kind
-  at once, nothing sent.
-- **A call** runs in the caller's task, within `bound_s` (its own timeout is `EndUnknownError`
-  "timed_out", the tool cancelled on the server); each one sent is kept (`Ran`: the address, the
-  remote name, the arguments, the token, and how it ended: running, ended, failed or cancelled),
-  so a test counts the executions per call."""
+  none of which resolves to it, or `aclose`; a server restarted since its handshake costs one
+  more, and no call. A link whose server is down is `not_reachable`, one whose token is missing
+  or wrong `needs_token`; a call on it is a `LinkDownError` of that kind at once, nothing sent.
+- **A call** runs in the caller's task, within `bound_s`: an answer later than the SDK's read
+  timeout (`SDK_UNDER_S` under the bound) is `EndUnknownError` "request_timeout" with its code,
+  the tool cancelled on the server, as the real pool's; each one sent is kept (`Ran`: the
+  address, the remote name, the arguments, the token, and how it ended: running, ended, failed
+  or cancelled), so a test counts the executions per call.
+- **Discovery** names each tool clear of `taken` and of the ones before it (names.py), as the
+  real pool's does."""
 
 from __future__ import annotations
 
@@ -28,9 +34,13 @@ import asyncio
 from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Literal
+from urllib.parse import urlsplit
 
 from agent_lab.mcp.discover import Discovered, DiscoveryError
+from agent_lab.mcp.names import model_name
 from agent_lab.mcp.protocol import (
+    REQUEST_TIMEOUT,
+    SDK_UNDER_S,
     EndUnknownError,
     LinkDownError,
     LinkKey,
@@ -84,6 +94,7 @@ class FakeServer:
     token: str | None = None
     listed: Discovered = field(default_factory=lambda: Discovered(tools=()))
     tools: dict[str, Answer] = field(default_factory=dict)
+    generation: int = 0
 
 
 @dataclass
@@ -104,7 +115,7 @@ class FakePool:
     def __init__(self, tokens: Tokens, servers: Mapping[str, FakeServer] | None = None) -> None:
         self._tokens = tokens
         self.servers: dict[str, FakeServer] = dict(servers or {})
-        self.links: set[LinkKey] = set()
+        self.links: dict[LinkKey, int] = {}
         self.handshakes: dict[str, int] = {}
         self.kept: list[tuple[ServerRef, ...]] = []
         self.connected: list[ServerRef] = []
@@ -116,7 +127,7 @@ class FakePool:
         """Every link none of `servers` resolves to is closed."""
         self.kept.append(tuple(servers))
         named = {await self._key(server) for server in servers}
-        self.links &= named
+        self.links = {key: held for key, held in self.links.items() if key in named}
 
     async def connect(self, server: ServerRef) -> LinkState:
         """`server`'s link opened, or the open one reused, and its state."""
@@ -134,13 +145,15 @@ class FakePool:
         ran = Ran(key.address, name, dict(arguments), key.token)
         self.ran.append(ran)
         self.sent.append((key.address, key.token))
-        answer = self.servers[key.address].tools.get(name, raising(ToolError("Unknown tool.")))
+        at = self._at(key.address)
+        assert at is not None, "a connected link's server"
+        answer = at.tools.get(name, raising(ToolError("Unknown tool.")))
         try:
-            async with asyncio.timeout(bound_s):
+            async with asyncio.timeout(max(bound_s - SDK_UNDER_S, 0.0)):
                 value = await answer(ran.arguments)
         except TimeoutError:
             ran.ending = "cancelled"
-            raise EndUnknownError("timed_out") from None
+            raise EndUnknownError("request_timeout", REQUEST_TIMEOUT) from None
         except asyncio.CancelledError:
             ran.ending = "cancelled"
             raise
@@ -162,13 +175,17 @@ class FakePool:
         it was saved for this same address."""
         if token is None and saved is not None:
             token = await self._tokens.token_for(saved[0], saved[1], address)
-        found = self.servers.get(address)
+        found = self._at(address)
         if found is None or not found.up:
             raise DiscoveryError("not_reachable")
         self.sent.append((address, token))
         if found.token is not None and token != found.token:
             raise DiscoveryError("needs_token")
-        return found.listed
+        names, tools = [*taken], []
+        for each in found.listed.tools:
+            tools.append(each.model_copy(update={"name": model_name(each.remote_name, names)}))
+            names.append(tools[-1].name)
+        return Discovered(tools=tuple(tools), more=found.listed.more)
 
     async def aclose(self) -> None:
         """Every link closed."""
@@ -181,17 +198,22 @@ class FakePool:
 
     def _state(self, key: LinkKey) -> LinkState:
         """The state of `key`'s link, opened (its handshake counted) when its server takes it."""
-        found = self.servers.get(key.address)
+        found = self._at(key.address)
         if found is None or not found.up:
             return "not_reachable"
         if found.token is not None and key.token != found.token:
             self.sent.append((key.address, key.token))
             return "needs_token"
-        if key not in self.links:
-            self.links.add(key)
+        if self.links.get(key) != found.generation:
+            self.links[key] = found.generation
             self.handshakes[key.address] = self.handshakes.get(key.address, 0) + 1
             self.sent.append((key.address, key.token))
         return "connected"
+
+    def _at(self, address: str) -> FakeServer | None:
+        """The server that answers `address`, whatever its query."""
+        path = urlsplit(address)._replace(query="", fragment="").geturl()
+        return self.servers.get(address) or self.servers.get(path)
 
 
 class NoTokens:

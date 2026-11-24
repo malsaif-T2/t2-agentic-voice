@@ -7,11 +7,11 @@ fake before a call depends on it. test_pool_contracts.py runs each case in each 
 A case runs in a `PoolWorld`: a notes server it starts (the demo's five tools, its notes kept
 across a restart, a bearer token asked when one is given), stops and starts again on its
 address; the sessions that server opened; and the pool under test over a tokens table. The real
-world is the loopback server and `Links` (`LoopbackWorld`); a fake world is a small class with
-the same six members. Every method of the protocol is covered: `keep`, `connect` (each of the
-three states), `call` (an answer, a tool's error, the link down, a token refused, a bound
-passed, a restart between calls), `discover` (the saved token for its own address alone, a
-refusal) and `aclose`.
+world is the loopback server and `Links` (`LoopbackWorld`); the fake world (fake_world.py) is a
+small class with the same six members. Every method of the protocol is covered: `keep`,
+`connect` (each of the three states), `call` (an answer, a tool's error, the link down, a token
+refused, a bound passed, a restart between calls), `discover` (the saved token for its own
+address alone, a refusal) and `aclose`.
 """
 
 from __future__ import annotations
