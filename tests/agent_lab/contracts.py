@@ -9,7 +9,7 @@ agent is given (`make`, with the call choices on or off), and how that runtime r
 the fake's is a flag; the library's is a `VoiceRuntime` on the library's own test fakes (its
 providers, its calls, its phrase cache and used-token store, tests/t2_agentic_voice/), its
 lifespan run. Every public method is covered: `put` (and each of its refusals), `remove`, `get`,
-`names` and `prepare` (and its refusals).
+`names` and `prepare` (and its refusals). The pool's half is tests/agent_lab/mcp/pool_contracts.py.
 """
 
 from __future__ import annotations
