@@ -16,6 +16,8 @@ The friend's suites gave their stand-in tools in the suite file; here an agent's
   `CallAgents.put(agent, register=...)` holds every call of a saved agent (D-141), so a play's
   settings hold it too (`words.fixed_register`, `PlayedAgent.held`): Saudi Najdi for `ar-SA`, MSA
   for `ar`, whatever the caller speaks.
+- **Its hook** (play.py's `PlayHook`) and what closes what it opened (`close`): none for
+  `lab_agent`; the write replay's source (replay.py) gives both.
 - **Refused before anything is sent** (`run_refused`, exit 2): an entry that names no example and
   no file that can be read, a file that is not a definition (its `FormatError`, or pydantic's
   ValidationError by the paths at fault, check.py's `problems`), and a definition the library
@@ -27,21 +29,23 @@ A test gives its own source, of library agents built directly.
 from __future__ import annotations
 
 import contextlib
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Protocol
+from typing import Any, Final, Protocol
 
 from pydantic import ValidationError
 from t2_agentic_voice import VoiceAgent, VoiceSettings
 from t2_agentic_voice.evals import run_refused
 
 from agent_lab.check import problems
+from agent_lab.checks.play import PlayHook
 from agent_lab.compose import ComposeError, Register, compose, register_of
 from agent_lab.definition import Definition
 from agent_lab.definition_format import FormatError, upgraded_text
 from agent_lab.examples import SLUGS, example
 
-__all__ = ["CHECK_ID", "AgentSource", "PlayedAgent", "lab_agent"]
+__all__ = ["CHECK_ID", "AgentSource", "PlayedAgent", "definition_of", "lab_agent"]
 
 # The id a played agent is built under: an agent name, as a saved agent's id is (store.py's ID).
 CHECK_ID: Final = "lab-check000"
@@ -50,10 +54,14 @@ _FIX_FILE: Final = "check the agent on Agent Lab's page, fix it there and export
 
 @dataclass(frozen=True)
 class PlayedAgent:
-    """The agent a suite plays, and the Arabic register its calls are held in (None: none)."""
+    """The agent a suite plays, the Arabic register its calls are held in (None: none), each
+    play's hook (None: none), and what closes what its source opened for the run (None:
+    nothing)."""
 
     agent: VoiceAgent
     register: Register | None = None
+    hook: PlayHook | None = None
+    close: Callable[[], Coroutine[Any, Any, None]] | None = None
 
     def held(self, settings: VoiceSettings) -> VoiceSettings:
         """`settings` with the call held in the register (`words.fixed_register`), as a call of
@@ -76,14 +84,21 @@ def lab_agent(entry: str) -> PlayedAgent:
     """Agent Lab's agent of `entry` (the module's docstring): a shipped example's, else an
     exported file's; refused, by `run_refused`, when it cannot be built. Each refusal is raised
     once the error it reads is handled, so it carries none (nor the value that error holds)."""
-    found = _definition(entry)
-    if isinstance(found, str):
-        raise run_refused(found, _FIX_FILE)
+    found = definition_of(entry)
     try:
         return PlayedAgent(compose(found, agent_id=CHECK_ID, revision=0), register_of(found))
     except ComposeError as error:
         at = _at(error.field)
     raise run_refused(f"the library cannot build the suite's agent{at}", _FIX_FILE)
+
+
+def definition_of(entry: str) -> Definition:
+    """The definition `entry` names (the module's docstring), refused by `run_refused` when its
+    file cannot be read or is not a definition."""
+    found = _definition(entry)
+    if isinstance(found, str):
+        raise run_refused(found, _FIX_FILE)
+    return found
 
 
 def _definition(entry: str) -> Definition | str:
