@@ -10,15 +10,22 @@
 // them hidden, and no group is ever sent. Each voice shows its note beside its name, about how
 // soon it starts speaking (Agent Lab's own, `voice_notes` in `GET api/defaults`; never sent with
 // a choice). The choice lives in the selects alone, never in storage, a cookie or the address;
-// every label is set with textContent.
+// every label is set with textContent. `menuOf` and `voiceFor` read a menu for any page that
+// calls a saved agent, whatever selects it shows.
 
 import { fill } from "./texts.js";
 
-// The groups: the menu's list, its default's key, the select's id.
+// The menu's three lists: each one's name in the server's menu, and its default's key.
+const LISTS = [
+  { list: "stt", key: "stt" },
+  { list: "models", key: "model" },
+  { list: "voices", key: "voice" },
+];
+// The groups the selects show: the menu's key, the select's id.
 const GROUPS = [
-  { list: "stt", key: "stt", id: "choice-stt" },
-  { list: "models", key: "model", id: "choice-model" },
-  { list: "voices", key: "voice", id: "choice-voice" },
+  { key: "stt", id: "choice-stt" },
+  { key: "model", id: "choice-model" },
+  { key: "voice", id: "choice-voice" },
 ];
 
 // The offers of a menu's list that name an id, as text.
@@ -26,6 +33,28 @@ function offers(list) {
   return (Array.isArray(list) ? list : []).filter(
     (offer) => offer && typeof offer === "object" && typeof offer.id === "string" && offer.id !== "",
   );
+}
+
+// The server's menu (`GET voice/choices`' body) as the page reads it: {stt, model, voice}, each
+// its offers, and `default`, each list's default id when it offers that id, else null; null for
+// anything but a menu.
+export function menuOf(body) {
+  if (!body || typeof body !== "object") return null;
+  const given = body.default && typeof body.default === "object" ? body.default : {};
+  const menu = { default: {} };
+  for (const { list, key } of LISTS) {
+    menu[key] = offers(body[list]);
+    menu.default[key] = menu[key].some((offer) => offer.id === given[key]) ? given[key] : null;
+  }
+  return menu;
+}
+
+// The voice a call sends for `voice` (an id, or null): the id when `menu` offers it and it is not
+// the menu's default voice, else null, the server's own.
+export function voiceFor(menu, voice) {
+  if (!menu) return null;
+  const offered = menu.voice.some((offer) => offer.id === voice);
+  return offered && voice !== menu.default.voice ? voice : null;
 }
 
 export class Choices {
@@ -43,16 +72,7 @@ export class Choices {
     let menu = null;
     try {
       const response = await fetch("voice/choices", { cache: "no-store" });
-      const body = response.ok ? await response.json() : null;
-      if (body && typeof body === "object") {
-        const given = body.default && typeof body.default === "object" ? body.default : {};
-        menu = { default: {} };
-        for (const group of GROUPS) {
-          menu[group.key] = offers(body[group.list]);
-          const id = given[group.key];
-          menu.default[group.key] = menu[group.key].some((o) => o.id === id) ? id : null;
-        }
-      }
+      menu = menuOf(response.ok ? await response.json() : null);
     } catch {
       menu = null;
     }
@@ -127,7 +147,7 @@ export class Choices {
 
   // The voice a call would run on: its offer's id, or null for the server's own.
   voice() {
-    return this.#changed("voice");
+    return voiceFor(this.#menu, this.$("choice-voice").value);
   }
 
   // The voice a call would run on by name, the server's own's when it runs on that.

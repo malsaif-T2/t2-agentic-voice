@@ -2,11 +2,11 @@
 // it (`./voice/client/1/t2v-client.js`, relative, as every URL of the page) at the first call. It
 // calls the saved agent in the builder, with the three menus (choices.js) and the language to
 // start in (one of the agent's). Picking them asks `POST api/agents/{id}/prepare` for the voice
-// the call would run on: while it runs the panel says "Getting <voice> ready", then "Ready"; a
-// 202 (the server held the ask about 20 s) is asked again at once, six times in a row, then
-// every 30 s. Readiness lights (lights.js): the builder (problems: fault; unsaved: wait; saved:
-// ready), the voice (getting ready: wait; ready; refused: fault, in the server's words) and
-// each MCP server, from prepare's answer (one not reachable or needing a token leaves Call on,
+// the call would run on (ready.js' `prepared`): while it runs the panel says "Getting <voice>
+// ready", then "Ready"; a 202 (the server held the ask about 20 s) is asked again at once, six
+// times in a row, then every 30 s. Readiness lights (lights.js): the builder (problems: fault;
+// unsaved: wait; saved: ready), the voice (getting ready: wait; ready; refused: fault, in the
+// server's words) and each MCP server, from prepare's answer (one not reachable or needing a token leaves Call on,
 // its light saying so: the call still starts). The Call button is off with its reason in words,
 // and reads Save and talk while the draft is unsaved, ported from their builder
 // (BuilderPage.tsx): one press saves the draft (posted, or put with its revision), has it ready
@@ -16,19 +16,12 @@
 // first call asks whether the server serves it. Every text is set as text.
 
 import { Captions } from "./captions.js";
-import { el, problemsOf, request, said, same } from "./form.js";
+import { el, same } from "./form.js";
 import { BUILDER_LIGHTS, light, serverLights } from "./lights.js";
+import { IDLE, TokenError, prepared, token } from "./ready.js";
 import { LANGUAGES, WORDS, fill } from "./texts.js";
 
 const CLIENT = "./voice/client/1/t2v-client.js";
-// The 202s in a row asked again at once, and the pause after them.
-const AT_ONCE = 6;
-const PAUSE_MS = 30_000;
-// The join token's consent: no consent text is versioned here, and no audio is recorded.
-const CONSENT = { version: null, record_audio: false };
-const IDLE = { key: null, state: "idle", voice: null, why: "", done: Promise.resolve(false) };
-
-class TokenError extends Error {}
 
 export class CallPanel {
   #ready = IDLE;
@@ -92,7 +85,13 @@ export class CallPanel {
     }
     const ready = { key, state: "preparing", voice, why: "", done: null };
     this.#ready = ready;
-    ready.done = this.#ask(ready, saved.id, 0);
+    const still = () => this.#ready === ready;
+    ready.done = prepared(saved.id, voice, still, (servers) => (ready.servers = servers)).then((got) => {
+      if (got === null || !still()) return false;
+      Object.assign(ready, got); // its state, why and each MCP server's state, by key
+      this.render();
+      return got.state === "ready";
+    });
     this.render();
     return ready.done;
   }
@@ -158,30 +157,6 @@ export class CallPanel {
     if (this.#ready.state === "refused") return { on: false, why: this.#ready.why };
     if (this.#ready.state === "ready") return { on: true, why: WORDS.callReady };
     return { on: false, why: WORDS.callNone };
-  }
-
-  // One ask of `prepare` for `ready`, asked again while the server answers 202.
-  async #ask(ready, id, asked) {
-    let answer;
-    try {
-      answer = await request(`api/agents/${encodeURIComponent(id)}/prepare`, { method: "POST", body: { voice: ready.voice } });
-    } catch (error) {
-      if (this.#ready !== ready) return false;
-      ready.state = "refused";
-      ready.why = problemsOf(error).find((p) => p.path === "voice")?.message ?? said(error);
-      this.render();
-      return false;
-    }
-    if (this.#ready !== ready) return false;
-    ready.servers = answer?.servers ?? null; // each MCP server's state, by key
-    if (answer?.state === "ready") {
-      ready.state = "ready";
-      this.render();
-      return true;
-    }
-    if (asked + 1 < AT_ONCE) return this.#ask(ready, id, asked + 1);
-    await new Promise((done) => setTimeout(done, PAUSE_MS));
-    return this.#ready === ready ? this.#ask(ready, id, 0) : false;
   }
 
   async #start(audio) {
@@ -271,15 +246,4 @@ export class CallPanel {
     this.$("call-language-field").hidden = languages.length === 0;
   }
 
-}
-
-// A join token from the token route, open: no access code, no audio recorded.
-async function token() {
-  try {
-    const answer = await request("token", { method: "POST", body: { consent: CONSENT } });
-    if (typeof answer?.token === "string" && answer.token !== "") return answer.token;
-  } catch {
-    // said below, in the page's words
-  }
-  throw new TokenError(WORDS.tokenFailed);
 }

@@ -101,6 +101,7 @@ FILES: Final = {
     "/found.js": ("found.js", _JS),
     "/told.js": ("told.js", _JS),
     "/call.js": ("call.js", _JS),
+    "/ready.js": ("ready.js", _JS),
     "/lights.js": ("lights.js", _JS),
     "/captions.js": ("captions.js", _JS),
     "/choices.js": ("choices.js", _JS),
