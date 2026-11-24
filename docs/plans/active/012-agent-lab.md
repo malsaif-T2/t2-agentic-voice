@@ -807,7 +807,8 @@ repository"), adapted to Python 3.12, our harness and the house style:
   `_BearerOnly`, the port of their token wrapper, which compares bytes taken from the raw scope
   headers with `secrets.compare_digest`: theirs compares `str`, which raises `TypeError` on a
   header holding a non-ASCII character (Starlette decodes headers as latin-1), so it answers 500
-  rather than 401 (G7). One builder function makes the app, which the tests' server reuses. It
+  rather than 401 (G7). One builder function makes the app, which the tests' server reuses, the
+  hosts it allows a keyword (by default the two above; `--host` adds its own on any port). It
   lets try 2 check an MCP tool, a token and a write with no outside service; pure-logic tests run
   the same tools on `Client(server)` in process, the rest on the loopback server (Block 2's shared
   shapes).

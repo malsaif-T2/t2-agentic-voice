@@ -6,12 +6,14 @@ carried `mcp-session-id`, answered 404, whatever its body); the backoff of faile
 SDK's codes Agent Lab restates, tied to its own (GP-20); the outcomes' kinds and words, which
 hold nothing a server sent; a link's key never showing its token; the servers a saved agent
 names; the demo server's command parsing `--help`, and its hosts, the loopback's on any port, as
-2.3 checks them; and each part not built yet saying so."""
+2.3 checks them, a keyword of its app, with a `--host` of its own beside them; and each part not
+built yet saying so."""
 
 from __future__ import annotations
 
 import ast
 import asyncio
+import inspect
 import json
 import subprocess
 import sys
@@ -171,6 +173,15 @@ def test_the_demo_servers_command_prints_its_help(capsys: pytest.CaptureFixture[
     printed = capsys.readouterr().out
     assert "--notes-file" in printed and "--token-file" in printed and "--port" in printed
     assert demo_mcp.ADDRESS == "http://127.0.0.1:7864/mcp"
+
+
+def test_the_demo_app_takes_the_hosts_it_allows() -> None:
+    allowed = inspect.signature(demo_mcp.make_app).parameters["allowed_hosts"]
+    assert allowed.kind is inspect.Parameter.KEYWORD_ONLY
+    assert allowed.default == demo_mcp.ALLOWED_HOSTS
+    assert demo_mcp.hosts_for("127.0.0.1") == demo_mcp.ALLOWED_HOSTS
+    assert demo_mcp.hosts_for("localhost") == demo_mcp.ALLOWED_HOSTS
+    assert demo_mcp.hosts_for("192.168.1.5") == (*demo_mcp.ALLOWED_HOSTS, "192.168.1.5:*")
 
 
 async def _echoed(url: str) -> str:

@@ -9,7 +9,9 @@ wrapper).
   `mcp.server.fastmcp`, which raises on import in 2.x. DNS-rebinding protection is on, for
   `ALLOWED_HOSTS`: 127.0.0.1 and localhost on any port (2.3's `host:*`), so `--port` and the tests'
   servers on a port the system picks are answered, and a host by any other name is refused 421.
-  `mcp` is imported when the app is made, never at the module's top, so `--help` stays fast.
+  `make_app` takes them as `allowed_hosts`; `main` gives it `hosts_for(<its --host>)`, which adds
+  a `--host` other than the loopback's on any port. `mcp` is imported when the app is made, never
+  at the module's top, so `--help` stays fast.
 - **Its tools** (`TOOLS`), with their annotations: `list_notes` and `read_note` read;
   `slow_lookup` reads and answers after `SLOW_S`, so a try hears the silence after the working
   line; `add_note` and `delete_note` change things.
@@ -40,6 +42,7 @@ __all__ = [
     "SLOW_S",
     "TOOLS",
     "BearerOnly",
+    "hosts_for",
     "main",
     "make_app",
 ]
@@ -73,9 +76,17 @@ class BearerOnly:
         raise NotImplementedError(_UNBUILT + "BearerOnly")
 
 
-def make_app(*, notes_file: Path, token: bytes | None) -> App:
+def hosts_for(host: str) -> tuple[str, ...]:
+    """The Host headers the demo server takes when bound to `host`: `ALLOWED_HOSTS`, with `host`
+    on any port beside them when it is not the loopback's."""
+    return ALLOWED_HOSTS if host in (HOST, "localhost") else (*ALLOWED_HOSTS, f"{host}:*")
+
+
+def make_app(
+    *, notes_file: Path, token: bytes | None, allowed_hosts: Sequence[str] = ALLOWED_HOSTS
+) -> App:
     """The demo server's app (the module's docstring), its notes in `notes_file`, behind
-    `token` when one is given."""
+    `token` when one is given, DNS-rebinding protection on for `allowed_hosts`."""
     raise NotImplementedError(_UNBUILT + "make_app")
 
 
