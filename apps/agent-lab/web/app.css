@@ -113,7 +113,8 @@ body {
 
   .agents { flex-direction: column; align-items: stretch; position: sticky; top: 16px; }
   .agent-list { display: flex; flex-direction: column; gap: 6px; }
-  .agent-picker { display: none; }
+  /* Outranks `.field`'s flex, which comes later: shown, the select took a long title's width. */
+  .agents > .agent-picker { display: none; }
 }
 
 /* Fields: the label above its control, then what it is for, then what is wrong. */

@@ -79,6 +79,16 @@ def test_the_look_has_its_own_reset_and_fits_a_phone() -> None:
     assert 'name="viewport" content="width=device-width, initial-scale=1"' in PAGE
 
 
+def test_the_saved_agents_select_is_hidden_where_the_list_stands_for_it() -> None:
+    """From 1280 px the list replaces the select, by a rule that outranks `.field`'s flex, which
+    comes later: the lead's smoke (G17, 2026-11-24) found the select still shown at 1440 px, sized
+    to a 60-character Arabic title, 479 px in the 336 px column, over the builder's fields."""
+    rules = re.sub(r"/\*.*?\*/", "", STYLE, flags=re.DOTALL)
+    wide = rules[rules.index("@media (min-width: 1280px)") :]
+    assert ".agents > .agent-picker { display: none; }" in wide
+    assert re.search(r"(?<![>\w-] )\.agent-picker \{ display: none; \}", wide) is None
+
+
 def test_a_save_carries_the_revision_it_edited() -> None:
     assert "?revision=${editing.revision}`" in SCRIPTS["app.js"]
 
