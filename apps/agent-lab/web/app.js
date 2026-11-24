@@ -22,9 +22,17 @@ import { WORDS, fill } from "./texts.js";
 
 const $ = (id) => document.getElementById(id);
 const choices = new Choices($, () => WORDS);
-const builder = new Builder($, choices, { changed: () => call.render(), save });
-const agents = new Agents($, { current: () => builder.saved, open, fill: draft, deleted });
+const builder = new Builder($, choices, { changed, save });
+const agents = new Agents($, {
+  current: () => builder.saved, dirty: () => builder.dirty(), open, fill: draft, deleted,
+});
 const call = new CallPanel($, choices, builder, { lock, ended, save });
+
+// What reads the builder drawn again: the call, and the talk page's link.
+function changed() {
+  call.render();
+  agents.talk();
+}
 
 // The saved agent of `id` in the builder, `note` said under Save.
 async function open(id, note = "") {
@@ -36,14 +44,14 @@ async function open(id, note = "") {
     $("agents-note").textContent = said(error);
   }
   agents.render();
-  call.agentChanged(true);
+  call.prepare();
 }
 
 // An unsaved draft of `definition` (null: a blank one) in the builder.
 function draft(definition) {
   builder.load(definition ?? blankDraft(builder.defaults));
   agents.render();
-  call.agentChanged(true);
+  call.prepare();
 }
 
 // The draft saved (Save, and Save and talk): the saved agent, or null when refused, its refusal
@@ -63,7 +71,7 @@ async function save() {
     const fields = summary.problems.map((p) => p.path || WORDS.wholeAgent).join(", ");
     builder.note(summary.state === "saved" ? WORDS.saved : fill(WORDS.savedNeedsFix, { fields }));
     agents.load();
-    call.agentChanged(false);
+    call.prepare();
     return builder.saved;
   } catch (error) {
     builder.note(said(error));
@@ -72,7 +80,7 @@ async function save() {
       builder.saved = null;
       builder.note(`${said(error)} ${WORDS.saveAsNew}`);
       agents.load();
-      call.agentChanged(false);
+      call.prepare();
     } else if (problemsOf(error).length > 0) builder.refused(problemsOf(error));
     return null;
   } finally {
@@ -88,7 +96,7 @@ function savedOf(detail) {
 function deleted(id) {
   if (builder.saved?.id !== id) return;
   builder.unavailable(null);
-  call.agentChanged(true);
+  call.prepare();
 }
 
 // The builder and the list off during a call (`on`), the menus being the call's own.
@@ -105,7 +113,7 @@ async function ended() {
       const detail = await request(`api/agents/${encodeURIComponent(saved.id)}`);
       if (detail.revision !== saved.revision && detail.definition && !builder.dirty()) {
         builder.load(detail.definition, savedOf(detail), WORDS.newerLoaded);
-        call.agentChanged(false);
+        call.prepare();
       }
     } catch {
       // the draft stays as it is: a save says what changed
@@ -122,8 +130,7 @@ async function boot() {
   }, () => null);
   await Promise.all([defaults, agents.load(), agents.loadExamples(), choices.load()]);
   builder.voices();
-  if (builder.draft !== null) call.agentChanged(true);
-  else call.render();
+  call.prepare(); // an agent opened before the menu came is prepared on its voice now
 }
 
 boot();

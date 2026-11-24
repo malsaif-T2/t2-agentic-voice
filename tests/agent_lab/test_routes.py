@@ -78,6 +78,23 @@ def test_a_create_a_read_a_save_and_a_delete_keep_the_registry_in_step(tmp_path:
         refusal(gone, 404, "not_found")
 
 
+def test_the_newest_agent_is_listed_first_and_a_save_again_keeps_its_place(
+    tmp_path: Path,
+) -> None:
+    with serving(tmp_path) as lab:
+        made = [_made(lab.client, title=title)["id"] for title in ("One", "Two", "Three")]
+        listed = [agent["id"] for agent in lab.client.get("/api/agents").json()["agents"]]
+        assert listed == made[::-1]
+        again = sent(lab.client, "PUT", f"/api/agents/{made[0]}?revision=1", base(title="Uno"))
+        assert again.status_code == 200, again.text
+        agents = lab.client.get("/api/agents").json()["agents"]
+        assert [(agent["id"], agent["title"]) for agent in agents] == [
+            (made[2], "Three"),
+            (made[1], "Two"),
+            (made[0], "Uno"),
+        ]
+
+
 def test_a_stale_revision_is_409_with_the_row_unchanged(tmp_path: Path) -> None:
     with serving(tmp_path) as lab:
         agent_id = _made(lab.client)["id"]

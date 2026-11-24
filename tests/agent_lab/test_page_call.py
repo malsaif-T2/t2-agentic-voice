@@ -3,10 +3,12 @@ fake browser (tests/browser.py) on the page's markup with the library's client: 
 reason in words in each of five states (problems; unsaved, the button reading Save and talk;
 getting ready; the voice refused; ready), and the lights beside it; `prepare` answering 202, then
 200, then a refusal; Save and talk saving, preparing and calling in one press, three presses from
-the list to the greeting with nothing typed, and a refused save starting nothing; the menus, the
-voice on the agent's default voice, and the agent's id in the choice; the setup locked during the
-call and unlocked after it, the agent read again; captions from the call's own events, as text;
-Mute; and a refused start told in the library's words (plan 012's G17)."""
+the list to the greeting with nothing typed, and a refused save starting nothing; Hear and Think
+folded under Options, whose summary names both picks; the agent's saved voice in the choice, a
+voice picked in the builder prepared at once and, saved again, the next call's; the agent's id
+in the choice; the setup locked during the call and unlocked after it, the agent read again;
+captions from the call's own events, as text; Mute; and a refused start told in the library's
+words (plan 012's G17)."""
 
 from __future__ import annotations
 
@@ -38,7 +40,7 @@ from tests.agent_lab.page_support import (
     whole,
 )
 from tests.agent_lab.test_page_builder import BLANK
-from tests.browser import Shown, receive, text
+from tests.browser import Shown, descendants, receive, text
 
 READY = "Ready."
 PREPARING = (
@@ -53,6 +55,7 @@ OPEN = press("button.agent-open", 0)
 CALL = [click("call-button"), {"do": "open"}]
 SAVED = answers(first_saved())
 CHOSEN = {"call_id": "c-1", "offer_secret": "made-up-secret"}
+NOT_SAVED = "Saves the agent, then calls it."
 # Each state: the steps to it, the routes' answers, and the button's label, whether it is on,
 # its reason, and the builder's and the voice's lights.
 STATES: dict[str, tuple[list[dict[str, Any]], dict[str, Any], tuple[str, bool, str, str, str]]] = {
@@ -64,7 +67,7 @@ STATES: dict[str, tuple[list[dict[str, Any]], dict[str, Any], tuple[str, bool, s
     "unsaved": (
         example_pick("clinic"),
         answers(),
-        ("Save and talk", True, "Saves the agent, then calls it.", "wait", ""),
+        ("Save and talk", True, NOT_SAVED, "wait", ""),
     ),
     "preparing": (
         [OPEN],
@@ -105,14 +108,20 @@ def test_prepare_answers_202_then_200_then_a_refusal(tmp_path: Path) -> None:
         refused("voice_unavailable"),
     ]
     given = SAVED | {"POST prepare": {"sequence": sequence}}
-    steps = [OPEN, whole(), *picked("choice-voice", "orpheus-f"), whole()]
+    steps = [OPEN, whole(), *picked("voice", "orpheus-f"), whole()]
     shown = page(tmp_path, steps, given)
     ready, refusal = shown["snapshots"]
     assert text(at(ready, "call-why")) == READY
-    assert text(at(refusal, "call-why")) == UNAVAILABLE
-    assert "disabled" in at(refusal, "call-button")["attrs"]
+    assert at(refusal, "light-voice")["attrs"]["data-light"] == "fault"
+    assert text(at(refusal, "call-why")) == NOT_SAVED  # Save and talk asks again
     asked = [r["body"] for r in requests(shown, "POST", f"/api/agents/{FIRST}/prepare")]
     assert asked == [{"voice": None}, {"voice": None}, {"voice": "orpheus-f"}]
+
+
+def _resaved(**changes: object) -> dict[str, Any]:
+    """The routes' answers with the saved agent, its save again answered as its revision 2."""
+    again = stored(FIRST, copied("clinic") | changes, revision=2)
+    return SAVED | {f"PUT {FIRST}": [200, summary_of(again)]}
 
 
 def _saving() -> dict[str, Any]:
@@ -169,8 +178,10 @@ def test_a_refused_save_and_talk_starts_nothing_and_says_why(tmp_path: Path) -> 
 
 
 def test_the_agents_id_and_a_changed_voice_go_in_the_choice(tmp_path: Path) -> None:
-    steps = [OPEN, *picked("choice-voice", "orpheus-f"), *picked("choice-stt", "whisper"), *CALL]
-    shown = page(tmp_path, steps, SAVED)
+    steps = [OPEN, *picked("voice", "orpheus-f"), *picked("choice-stt", "whisper"), *CALL]
+    shown = page(tmp_path, steps, _resaved(voice="orpheus-f"))
+    (put,) = requests(shown, "PUT", f"/api/agents/{FIRST}")
+    assert put["body"]["voice"] == "orpheus-f"
     (chosen,) = requests(shown, "POST", "/voice/choices")
     sent = CHOSEN | {"stt": "whisper", "voice": "orpheus-f"}
     assert chosen["body"] == sent | {"agent": FIRST}
@@ -179,29 +190,57 @@ def test_the_agents_id_and_a_changed_voice_go_in_the_choice(tmp_path: Path) -> N
     assert order.index(join) < order.index(choose) < order.index(offer)
 
 
-def test_the_voice_menu_starts_on_the_agents_default_voice(tmp_path: Path) -> None:
+def test_the_call_speaks_the_agents_saved_voice(tmp_path: Path) -> None:
     voiced = stored(FIRST, copied("clinic") | {"voice": "telnyx-bayan-f"})
-    shown = page(tmp_path, [OPEN, whole()], answers(voiced))
+    shown = page(tmp_path, [OPEN, whole(), *CALL], answers(voiced))
     (seen,) = shown["snapshots"]
-    assert at(seen, "choice-voice")["value"] == "telnyx-bayan-f"
+    assert at(seen, "voice")["value"] == "telnyx-bayan-f"
     assert "hidden" in at(seen, "voice-gone")["attrs"]
     (asked,) = requests(shown, "POST", f"/api/agents/{FIRST}/prepare")
     assert asked["body"] == {"voice": "telnyx-bayan-f"}
+    (chosen,) = requests(shown, "POST", "/voice/choices")
+    assert chosen["body"] == CHOSEN | {"agent": FIRST, "voice": "telnyx-bayan-f"}
     groq_only = MENU | {"voices": [v for v in MENU["voices"] if v["provider"] == "groq"]}
     given = answers(voiced) | {"GET choices": [200, groq_only]}
-    shown = page(tmp_path / "groq", [OPEN, whole()], given)
+    shown = page(tmp_path / "groq", [OPEN, whole(), *CALL], given)
     (seen,) = shown["snapshots"]
-    assert at(seen, "choice-voice")["value"] == "orpheus"
     assert text(at(seen, "voice-gone")) == (
         "This agent's voice, Telnyx Bayan (Reem), is not offered on this server: the server's own "
         "is used."
     )
     (asked,) = requests(shown, "POST", f"/api/agents/{FIRST}/prepare")
     assert asked["body"] == {"voice": None}
+    (chosen,) = requests(shown, "POST", "/voice/choices")
+    assert chosen["body"] == CHOSEN | {"agent": FIRST}
+
+
+def test_a_resaved_voice_is_the_next_calls_voice(tmp_path: Path) -> None:
+    steps = [OPEN, *CALL, receive(wire(Ended(reason="hangup"))), *picked("voice", "telnyx-huda")]
+    shown = page(tmp_path, [*steps, *CALL], _resaved(voice="telnyx-huda"))
+    first, second = (r["body"] for r in requests(shown, "POST", "/voice/choices"))
+    assert first == CHOSEN | {"agent": FIRST}
+    assert second == CHOSEN | {"agent": FIRST, "voice": "telnyx-huda"}
+    asked = [r["body"] for r in requests(shown, "POST", f"/api/agents/{FIRST}/prepare")]
+    assert asked[0] == {"voice": None} and asked[-1] == {"voice": "telnyx-huda"}
+
+
+def test_hear_and_think_fold_under_options_whose_summary_names_both_picks(
+    tmp_path: Path,
+) -> None:
+    steps = [OPEN, whole(), *picked("choice-stt", "whisper"), whole()]
+    before, after = page(tmp_path, steps, SAVED)["snapshots"]
+    options = at(before, "choices")
+    assert options["tag"] == "details" and "open" not in options["attrs"]
+    assert "hidden" not in options["attrs"]
+    selects = [each["attrs"]["id"] for each in descendants(options) if each["tag"] == "select"]
+    assert selects == ["choice-stt", "choice-model"]
+    summary = "Options: {} · gpt-oss-120b (Groq)"
+    assert text(at(before, "choices-summary")) == summary.format("ElevenLabs Scribe")
+    assert text(at(after, "choices-summary")) == summary.format("Whisper (Groq)")
 
 
 LOCKED = ("title", "instructions", "add-tool", "tool-0-name", "new", "import", "delete", "export")
-MENUS = ("choice-stt", "choice-model", "choice-voice", "call-language")
+MENUS = ("choice-stt", "choice-model", "call-language")
 
 
 def test_the_setup_is_locked_during_a_call_and_the_agent_read_again_after(tmp_path: Path) -> None:
@@ -270,8 +309,9 @@ def test_a_call_ended_while_muted_leaves_the_next_one_unmuted(tmp_path: Path) ->
 
 def test_a_refused_start_is_told_in_the_librarys_words_and_unlocks(tmp_path: Path) -> None:
     words = "This call is still getting ready on that voice: try again in a moment."
-    given = SAVED | {"POST choices": [409, {"code": "still_preparing", "message": words}]}
-    steps = [OPEN, *picked("choice-voice", "orpheus-f"), click("call-button"), whole()]
+    refusal = {"POST choices": [409, {"code": "still_preparing", "message": words}]}
+    given = _resaved(voice="orpheus-f") | refusal
+    steps = [OPEN, *picked("voice", "orpheus-f"), click("call-button"), whole()]
     (seen,) = page(tmp_path, steps, given)["snapshots"]
     assert text(at(seen, "call-message")) == words
     assert "disabled" not in at(seen, "title")["attrs"]

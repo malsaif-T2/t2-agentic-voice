@@ -1,43 +1,42 @@
 // The call (for app.js), on the library's reference client, loaded from where the server serves
 // it (`./voice/client/1/t2v-client.js`, relative, as every URL of the page) at the first call. It
-// calls the saved agent in the builder, with the three menus (choices.js) and the language to
-// start in (one of the agent's). Picking them asks `POST api/agents/{id}/prepare` for the voice
-// the call would run on: while it runs the panel says "Getting <voice> ready", then "Ready"; a
-// 202 (the server held the ask about 20 s) is asked again at once, six times in a row, then
-// every 30 s. Readiness lights (lights.js): the builder (problems: fault; unsaved: wait; saved:
-// ready), the voice (getting ready: wait; ready; refused: fault, in the server's words) and
-// each MCP server, from prepare's answer (one not reachable or needing a token leaves Call on,
-// its light saying so: the call still starts). The Call button is off with its reason in words,
-// and reads Save and talk while the draft is unsaved, ported from their builder
-// (BuilderPage.tsx): one press saves the draft (posted, or put with its revision), has it ready
-// and starts the call, `choice: {agent, ...}`; a refusal starts nothing and says why. During a call the builder, the list and the menus are off (app.js's
-// `lock`), "Hang up to change the agent." Then Hang up, Mute, the state and the captions of what
-// was heard and said (captions.js); under `env` dev the test console's link, shown once the
-// first call asks whether the server serves it. Every text is set as text.
+// calls the saved agent in the builder on the agent's own voice, with Hear and Think (choices.js)
+// and the language to start in (one of the agent's). The agent in hand, or a voice picked in the
+// builder, asks `POST api/agents/{id}/prepare` for the saved revision on that voice (ready.js'
+// `prepared`; a draft never saved prepares nothing until its save), so a voice saved again is the
+// next call's: while it runs the panel says "Getting <voice> ready", then "Ready"; a 202 (the
+// server held the ask about 20 s) is asked again at once, six times in a row, then every 30 s.
+// Readiness lights (lights.js): the builder (problems: fault; unsaved: wait; saved: ready), the
+// voice (getting ready: wait; ready; refused: fault, in the server's words) and each MCP server,
+// from prepare's answer (one not reachable or needing a token leaves Call on, its light saying
+// so: the call still starts). The Call button is off with its reason in words, and reads Save and
+// talk while the draft is unsaved, ported from their builder (BuilderPage.tsx): one press saves
+// the draft (posted, or put with its revision), has it ready and starts the call, `choice:
+// {agent, ...}`; a refusal starts nothing and says why. During a call the builder, the list and
+// the menus are off (app.js's `lock`), "Hang up to change the agent." Then Hang up, Mute, the
+// state and the captions of what was heard and said (captions.js), each tool call folded in
+// among them from the server's watch (watch.js, loaded at the first call; once the call ends, the
+// rows still running are settled when the server says it ended); under `env` dev the test
+// console's link, shown once the first call asks whether the server serves it. Every text is set
+// as text.
 
 import { Captions } from "./captions.js";
-import { el, problemsOf, request, said, same } from "./form.js";
+import { el, same } from "./form.js";
 import { BUILDER_LIGHTS, light, serverLights } from "./lights.js";
+import { IDLE, TokenError, prepared, token } from "./ready.js";
 import { LANGUAGES, WORDS, fill } from "./texts.js";
 
 const CLIENT = "./voice/client/1/t2v-client.js";
-// The 202s in a row asked again at once, and the pause after them.
-const AT_ONCE = 6;
-const PAUSE_MS = 30_000;
-// The join token's consent: no consent text is versioned here, and no audio is recorded.
-const CONSENT = { version: null, record_audio: false };
-const IDLE = { key: null, state: "idle", voice: null, why: "", done: Promise.resolve(false) };
-
-class TokenError extends Error {}
+const WATCH = "./watch.js";
 
 export class CallPanel {
   #ready = IDLE;
   #call = null;
+  #watch = null; // the call's tool lines (watch.js), while followed
+  #calls = 0; // the calls started, so a late watch never touches the next one's rows
   #busy = ""; // saving, preparing or starting, while a press runs
   #locked = false;
   #muted = false;
-  #agent = null; // the id the menus were last set for
-  #voicePicked = false; // the voice menu picked since the agent in hand was loaded
   #said = ""; // the state line's text, unmuted
   #probed = false; // whether the test console was asked for
 
@@ -49,34 +48,17 @@ export class CallPanel {
     $("call-button").addEventListener("click", () => this.press());
     $("hangup").addEventListener("click", () => this.#call?.hangup());
     $("mute").addEventListener("click", () => this.#mute(!this.#muted));
-    $("choice-voice").addEventListener("change", () => {
-      this.#voicePicked = true;
-      this.prepare();
-    });
+    $("voice").addEventListener("change", () => this.prepare()); // after the builder's own
     this.captions = new Captions($("captions"));
   }
 
-  // The agent in the builder changed: the voice menu set from its default voice when another
-  // agent is in hand (`reset`), a pick kept through the draft's first save, and the agent prepared.
-  agentChanged(reset) {
-    const saved = this.builder.saved;
-    const id = saved?.id ?? null;
-    if (reset || id !== this.#agent) {
-      const kept = !reset && this.#agent === null && this.#voicePicked; // the draft's first save
-      this.#agent = id;
-      if (!kept) {
-        this.choices.startOn(saved?.definition?.voice ?? null);
-        this.#voicePicked = false;
-      }
-    }
-    const voice = saved?.definition?.voice ?? null;
-    const offered = this.choices.voices();
-    this.$("voice-gone").hidden = voice === null || offered.includes(voice);
-    this.$("voice-gone").textContent = fill(WORDS.voiceGone, { voice: this.choices.name(voice ?? "") });
-    this.prepare();
+  // The voice the agent in hand speaks: the draft's, a pick not saved yet included.
+  #voice() {
+    return this.builder.draft?.voice ?? null;
   }
 
-  // The saved agent ready on the call's voice: whether it is, once known.
+  // The saved agent ready on the agent's voice (app.js asks again whenever the agent in hand
+  // changes): whether it is, once known.
   prepare() {
     const saved = this.builder.saved;
     if (!saved?.definition || saved.state !== "saved") {
@@ -84,7 +66,7 @@ export class CallPanel {
       this.render();
       return IDLE.done;
     }
-    const voice = this.choices.voice();
+    const voice = this.choices.voice(this.#voice());
     const key = `${saved.id} ${saved.revision} ${voice ?? ""}`;
     if (this.#ready.key === key && this.#ready.state !== "refused") {
       this.render();
@@ -92,7 +74,13 @@ export class CallPanel {
     }
     const ready = { key, state: "preparing", voice, why: "", done: null };
     this.#ready = ready;
-    ready.done = this.#ask(ready, saved.id, 0);
+    const still = () => this.#ready === ready;
+    ready.done = prepared(saved.id, voice, still, (servers) => (ready.servers = servers)).then((got) => {
+      if (got === null || !still()) return false;
+      Object.assign(ready, got); // its state, why and each MCP server's state, by key
+      this.render();
+      return got.state === "ready";
+    });
     this.render();
     return ready.done;
   }
@@ -113,8 +101,9 @@ export class CallPanel {
     this.$("call-agent").textContent = draft === null ? WORDS.callAgentNone
       : fill(this.builder.dirty() ? WORDS.callAgentUnsaved : WORDS.callAgent, { title: draft.title });
     this.#languages();
+    this.#voiceGone();
     light(this.$("light-builder"), ...BUILDER_LIGHTS[state]);
-    const name = this.choices.voiceName();
+    const name = this.choices.voiceName(this.#voice());
     const voice = { idle: ["", WORDS.voiceIdle], preparing: ["wait", fill(WORDS.voicePreparing, { voice: name })],
       ready: ["ready", fill(WORDS.voiceReady, { voice: name })], refused: ["fault", WORDS.voiceRefused] }[this.#ready.state];
     light(this.$("light-voice"), ...voice);
@@ -145,7 +134,7 @@ export class CallPanel {
   }
 
   #reason(state) {
-    const preparing = fill(WORDS.preparing, { voice: this.choices.voiceName() });
+    const preparing = fill(WORDS.preparing, { voice: this.choices.voiceName(this.#voice()) });
     if (this.#busy === "saving") return { on: false, why: WORDS.callSaving };
     if (this.#busy === "starting") return { on: false, why: WORDS.callStarting };
     if (state === "none") return { on: false, why: WORDS.callNone };
@@ -158,30 +147,6 @@ export class CallPanel {
     if (this.#ready.state === "refused") return { on: false, why: this.#ready.why };
     if (this.#ready.state === "ready") return { on: true, why: WORDS.callReady };
     return { on: false, why: WORDS.callNone };
-  }
-
-  // One ask of `prepare` for `ready`, asked again while the server answers 202.
-  async #ask(ready, id, asked) {
-    let answer;
-    try {
-      answer = await request(`api/agents/${encodeURIComponent(id)}/prepare`, { method: "POST", body: { voice: ready.voice } });
-    } catch (error) {
-      if (this.#ready !== ready) return false;
-      ready.state = "refused";
-      ready.why = problemsOf(error).find((p) => p.path === "voice")?.message ?? said(error);
-      this.render();
-      return false;
-    }
-    if (this.#ready !== ready) return false;
-    ready.servers = answer?.servers ?? null; // each MCP server's state, by key
-    if (answer?.state === "ready") {
-      ready.state = "ready";
-      this.render();
-      return true;
-    }
-    if (asked + 1 < AT_ONCE) return this.#ask(ready, id, asked + 1);
-    await new Promise((done) => setTimeout(done, PAUSE_MS));
-    return this.#ready === ready ? this.#ask(ready, id, 0) : false;
   }
 
   async #start(audio) {
@@ -202,9 +167,10 @@ export class CallPanel {
     }
     this.#lock(true);
     this.#stateLine(WORDS.connecting);
+    const watching = this.#watching(); // its secret asked as the call starts, never waited for
     try {
       const call = await client.VoiceClient.start({
-        choice: this.choices.picked(saved.id),
+        choice: this.choices.picked(saved.id, saved.definition.voice ?? null),
         base: "voice",
         language: this.$("call-language").value || undefined,
         getToken: token,
@@ -217,7 +183,9 @@ export class CallPanel {
         },
       });
       this.#call = call.closed ? null : call;
+      this.#follow(watching, call.callId);
     } catch (error) {
+      watching.then((watch) => watch?.stop());
       this.#lock(false);
       this.#stateLine("");
       const known = error instanceof client.VoiceClientError || error instanceof TokenError;
@@ -230,7 +198,38 @@ export class CallPanel {
     this.#mute(false); // a new call starts unmuted
     this.#lock(false);
     this.#stateLine(e?.reason === "transport" ? WORDS.lost : WORDS.ended);
+    this.#settled();
     this.hooks.ended();
+  }
+
+  // A watch (watch.js) for the call that starts now, the last one's stopped; null where it
+  // cannot load, which leaves the tool rows out.
+  #watching() {
+    this.#watch?.stop();
+    this.#watch = null;
+    const n = ++this.#calls;
+    return import(WATCH).then(({ Watch }) => (n === this.#calls ? new Watch() : null), () => null);
+  }
+
+  // The started call's tool lines followed into the captions; settled at once if it ended first.
+  #follow(watching, callId) {
+    const n = this.#calls;
+    watching.then((watch) => {
+      if (watch === null || n !== this.#calls) return watch?.stop();
+      this.#watch = watch;
+      watch.follow(callId, (e) => this.captions.tool(e));
+      if (this.#call === null) this.#settled();
+    });
+  }
+
+  // The call ended: its rows still running settled once the server says it ended too.
+  #settled() {
+    const watch = this.#watch;
+    const n = this.#calls;
+    this.#watch = null;
+    watch?.ended().then(() => {
+      if (n === this.#calls) this.captions.settle();
+    });
   }
 
   #lock(on) {
@@ -259,6 +258,14 @@ export class CallPanel {
     this.$("call-message").textContent = text;
   }
 
+  // The agent's voice, when the menu does not offer it, said to fall back to the server's own.
+  #voiceGone() {
+    const voice = this.#voice();
+    const gone = voice !== null && !this.choices.voices().includes(voice);
+    this.$("voice-gone").hidden = !gone;
+    this.$("voice-gone").textContent = gone ? fill(WORDS.voiceGone, { voice: this.choices.name(voice) }) : "";
+  }
+
   // The language select from the agent's languages, its pick kept.
   #languages() {
     const languages = this.builder.draft?.languages ?? [];
@@ -271,15 +278,4 @@ export class CallPanel {
     this.$("call-language-field").hidden = languages.length === 0;
   }
 
-}
-
-// A join token from the token route, open: no access code, no audio recorded.
-async function token() {
-  try {
-    const answer = await request("token", { method: "POST", body: { consent: CONSENT } });
-    if (typeof answer?.token === "string" && answer.token !== "") return answer.token;
-  } catch {
-    // said below, in the page's words
-  }
-  throw new TokenError(WORDS.tokenFailed);
 }
