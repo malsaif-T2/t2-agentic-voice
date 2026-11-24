@@ -7,15 +7,26 @@ still in progress starts the talker early too: that reply is stopped first, as t
 would stop it, so the talker reads it as cut and its turn as rolled back (TD-117), nothing plays
 before the hold ends, and the turn's own transcript starts nothing more; speech resumed in the
 hold drops that early work and the turn is answered once, whole; while the call is confirming,
-or with the setting off, the turn starts nothing early, as before."""
+or with the setting off, the turn starts nothing early, as before. A finish tool called by the
+stopped reply while it was kept, which ends in the gap between the held words' stop and the
+turn's own transcript, is told start first, then end, once the reply is let go."""
 
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
 
 import pytest
+from t2_agentic_voice.agent.talker import (
+    ModelRequested,
+    ReplyScope,
+    TalkerEvent,
+    ToolBegan,
+    ToolEnded,
+)
 from t2_agentic_voice.core.config import VoiceSettings
-from t2_agentic_voice.core.events import Interrupted, LanguageBy
+from t2_agentic_voice.core.conversation import TalkerTurn
+from t2_agentic_voice.core.events import Interrupted, LanguageBy, ToolStarted
 from t2_agentic_voice.core.settings.session import SessionSettings
 from t2_agentic_voice.voice.session.read_back import Confirming
 from t2_agentic_voice.voice.session.session_events import Transcribing
@@ -24,7 +35,13 @@ from t2_agentic_voice.voice.session.yes_turns import YesTurns
 from tests.t2_agentic_voice.session_fakes import FakeSessionIO
 from tests.t2_agentic_voice.voice.session.overlap_support import two_step
 from tests.t2_agentic_voice.voice.session.session_support import emitted, greeted, speaks
-from tests.t2_agentic_voice.voice.session.talker_support import settle, talker_call
+from tests.t2_agentic_voice.voice.session.talker_support import (
+    Step,
+    Work,
+    answer,
+    settle,
+    talker_call,
+)
 from tests.t2_agentic_voice.voice.session.test_talker_kept_steps import (
     SEARCHED,
     WORDS,
@@ -165,3 +182,52 @@ def test_off_or_while_confirming_a_turn_over_a_reply_starts_nothing_early(
 
     asyncio.run(drive())
     assert early == [[0]]
+
+
+def _booking(turn: TalkerTurn) -> list[Step]:
+    """Turn 0's model takes 0.5 s, then calls a booking that runs on; any later turn's says
+    one clause."""
+    if turn.turn_id == 0:
+        return [
+            ModelRequested(model="m"),
+            Work(0.5),
+            ToolBegan(call_id="b-1", tool="book"),
+            Work(9),
+        ]
+    return answer("Exporting is under Tickets.")
+
+
+def test_a_kept_replys_finish_tool_that_ends_before_it_is_let_go_is_told_start_first(
+    settings: VoiceSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Turn 1 opens 0.3 s in, so turn 0's reply is kept, and its booking is called while kept;
+    the held words stop the reply, the booking ends (its end told to the reply's scope), and
+    only then does the turn's own transcript let the reply go: nothing is told before, then the
+    booking's start and its end, in that order, with turn 0's id."""
+    io, _, talker = talker_call(_over_reply(settings), _booking)
+    scopes: list[ReplyScope] = []
+    replying = talker.reply
+
+    def scoped(turn: TalkerTurn, *, scope: ReplyScope) -> AsyncIterator[TalkerEvent]:
+        scopes.append(scope)
+        return replying(turn, scope=scope)
+
+    monkeypatch.setattr(talker, "reply", scoped)
+    booked = ToolEnded(call_id="b-1", tool="book", ok=True, ms=900.0, result='{"booked": 1}')
+    told: list[list[tuple[str, str, int | None]]] = []
+
+    def rows() -> list[tuple[str, str, int | None]]:
+        tools = [e for e in io.emitted if isinstance(e, ToolStarted)]
+        return [(type(e).__name__, e.tool, e.turn_id) for e in tools]
+
+    async def drive() -> None:
+        await _searching(io)
+        await _held(io, WORDS)  # turn 0's reply stopped by the held words
+        scopes[0].outlived(booked)
+        told.append(rows())
+        await _closed(io, WORDS)
+
+    asyncio.run(drive())
+    assert told == [[]]
+    assert rows() == [("ToolStarted", "book", 0), ("ToolFinished", "book", 0)]
+    assert [e.turn_id for e in emitted(io, Interrupted)] == [0]

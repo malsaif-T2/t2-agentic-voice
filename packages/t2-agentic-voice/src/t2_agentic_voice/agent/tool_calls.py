@@ -4,7 +4,8 @@ replies (`Memory`).
 - **Run.** Each call the model asked for in a request starts at once, through the runner
   (actions/runner.py, which never raises for the tool's own failure): in the reply's scope, so a
   stop cancels it with the reply, but for a tool whose barge-in is `finish`, which the talker
-  holds itself, its result kept for the next turn if the reply ends first.
+  holds itself, its result kept for the next turn if the reply ends first, and its end, as the
+  stream would have given it, told to the reply's scope (`ReplyScope.outlived`).
 - **Progress.** The first call in a reply of a tool with a progress line gives that line
   (`ProgressDue`, with the soonest `progress_after_s` of the request's tools), for the session
   to say if the wait runs long: one line a reply, however many tools.
@@ -182,15 +183,7 @@ class ToolCalls:
                     call = tasks[task]
                     result = results[call.id] = task.result()
                     self._took(call.name, result)
-                    ms = max(0.0, self.clock.now() - began) * 1000
-                    yield ToolEnded(
-                        call_id=call.id,
-                        tool=call.name,
-                        ok=result.ok,
-                        ms=ms,
-                        failure=result.failure,
-                        result=json.dumps(result.data, ensure_ascii=False),
-                    )
+                    yield self._ended(call, result, began)
                     if result.card is not None and self.shown(result.card, call.name):
                         yield ShownCard(card=result.card)
         finally:
@@ -198,7 +191,7 @@ class ToolCalls:
                 if task in finished:
                     continue
                 if _finishes(self.runner.tool(call.name)):
-                    self._keep_when_done(call, task)
+                    self._keep_when_done(call, task, began)
                 elif not task.done():
                     task.cancel()
 
@@ -247,14 +240,30 @@ class ToolCalls:
         after_s, name, key = min(lined)
         return ProgressDue(tool=name, key=key, language=self.ctx.language, after_s=after_s)
 
-    def _keep_when_done(self, call: ToolCallRequest, task: asyncio.Future[ToolResult]) -> None:
-        """A `finish` tool's call outlived its reply: its result is kept for the next turn."""
+    def _ended(self, call: ToolCallRequest, result: ToolResult, began: float) -> ToolEnded:
+        """`call`'s end, which gave `result`, its request's calls begun at `began`."""
+        return ToolEnded(
+            call_id=call.id,
+            tool=call.name,
+            ok=result.ok,
+            ms=max(0.0, self.clock.now() - began) * 1000,
+            failure=result.failure,
+            result=json.dumps(result.data, ensure_ascii=False),
+        )
+
+    def _keep_when_done(
+        self, call: ToolCallRequest, task: asyncio.Future[ToolResult], began: float
+    ) -> None:
+        """A `finish` tool's call outlived its reply: its result is kept for the next turn, and
+        its end told to the reply's scope (the module's run)."""
 
         def kept(ended: asyncio.Future[ToolResult]) -> None:
             if ended.cancelled() or ended.exception() is not None:
                 return
-            self._took(call.name, ended.result())
-            self.memory.keep(self.turn_id, exchange([call], {call.id: ended.result()}))
+            result = ended.result()
+            self._took(call.name, result)
+            self.memory.keep(self.turn_id, exchange([call], {call.id: result}))
+            self.scope.outlived(self._ended(call, result, began))
 
         if task.done():
             kept(task)

@@ -155,7 +155,7 @@ type TalkerEvent = (
 
 class ReplyScope(Protocol):
     """What the talker starts its work in: the reply's cancel scope (voice/session/scope.py's
-    `CancelScope` meets it)."""
+    `CancelScope` meets it); and where the end of a tool call that outlived the reply is told."""
 
     def start[T](self, work: Coroutine[Any, Any, T], *, name: str) -> asyncio.Task[T]:
         """Run `work` as a task of the scope, cancelled with the reply."""
@@ -164,4 +164,9 @@ class ReplyScope(Protocol):
     @property
     def cancelled(self) -> bool:
         """Whether the reply's scope has been cancelled."""
+        ...
+
+    def outlived(self, ended: ToolEnded) -> None:
+        """A tool call of the reply's that outlived it (a `finish` tool's, which the talker
+        holds itself) ended: its end, for the session to tell once the stream is gone."""
         ...

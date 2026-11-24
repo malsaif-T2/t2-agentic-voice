@@ -30,6 +30,7 @@ from tests.agent_lab.write_support import CALL, agreed, ended, heard, said, seen
         ((said(None, "Hello."), heard(0), heard(1, played="Shall I"), said(0)), True),  # over it
         ((said(None, "Hello."), heard(0), heard(1, played="Other"), said(0)), False),
         ((said(None, "Hello."), heard(0), said(0), heard(1, words="  ")), False),  # none heard
+        ((said(None, "Hello."), heard(0), said(0, ""), heard(1)), False),  # cut before a word
     ],
 )
 def test_the_rail_reads_a_reply_ended_and_the_caller_after_it(
@@ -38,6 +39,21 @@ def test_the_rail_reads_a_reply_ended_and_the_caller_after_it(
     rail = Rail()
     asyncio.run(seen(rail, *events))
     assert rail.passed(CALL, "add_note") is passes
+
+
+def test_a_reply_cut_before_any_of_it_was_said_answers_nothing_since_a_write() -> None:
+    """The clinic call's order, live: a write made, then the reply it was called in stopped
+    before any of it played (its end told with no text), then the caller's next turn heard: no
+    reply answered since the write, so a repeat of it is still refused (writes.py's line (d))."""
+    rail = Rail()
+
+    async def scene() -> bool:
+        await seen(rail, *agreed())
+        made = rail.seen(CALL)
+        await seen(rail, said(1, "", 1.0), heard(2, "Yes, I agree."))
+        return rail.answered_since(CALL, made)
+
+    assert asyncio.run(scene()) is False
 
 
 def test_a_refusal_starts_the_rail_again_so_a_retry_with_no_new_turn_is_refused() -> None:

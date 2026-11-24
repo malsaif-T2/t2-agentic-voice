@@ -102,7 +102,8 @@ def test_the_lines_are_the_plans_word_for_word() -> None:
         "It may or may not have gone through: tell the caller you could not confirm it."
     )
     assert STILL_RUNNING == (
-        "Still working on the earlier request: wait for its answer before asking again."
+        "Already sent once, and nothing failed: do not call it again; tell the caller in one "
+        "short sentence that it is going through."
     )
     assert AGREED_TOLD == (
         "true only when the caller clearly agreed to exactly this, after you asked"

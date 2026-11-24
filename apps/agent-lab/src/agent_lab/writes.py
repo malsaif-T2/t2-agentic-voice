@@ -22,7 +22,9 @@ service had refused it.
   agent's, ended and answered by the caller, has followed since it ended (rail.py's `Made.seen`):
   refused at once, nothing sent and nothing waiting, since a write still running when its reply
   is cut joins the history only once it ends, so the cut-in's request shows no call of it and
-  the model may call it again, its call coming while the write runs or once it ended. A tool that
+  the model may call it again, its call coming while the write runs or once it ended; the line
+  tells the model nothing failed and gives it words to say, so the turn neither spends its
+  requests calling again nor ends with no words (and the library's `error` notice). A tool that
   failed (`ToolFailedError`) is told in the pool's words, and a result the server marked an
   error comes back as its `ToolError`.
 - **A barge-in never cuts one** (`on_interrupt="finish"`), and the reply to the cut-in does not
@@ -102,7 +104,8 @@ NOT_CONFIRMED: Final = (
     "It may or may not have gone through: tell the caller you could not confirm it."
 )
 STILL_RUNNING: Final = (
-    "Still working on the earlier request: wait for its answer before asking again."
+    "Already sent once, and nothing failed: do not call it again; tell the caller in one short "
+    "sentence that it is going through."
 )
 # The switch, and the argument it adds to each write tool's schema.
 CALLER_AGREED: Final = False
