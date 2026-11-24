@@ -3,17 +3,19 @@
 // agent added (D-141), read from the server's own menu (`GET voice/choices`, the library's call
 // choices, D-140, which list only what the server holds a key for) and sent with each call (the
 // client's `choice`, by the offers' ids, between its join and its offer). Hear and Think are two
-// selects folded under Options, whose summary names both picks and follows them; each starts on
-// the server's own (marked "(default)"; "Server's own" first where no offer is), so a group is
-// sent only when it is not the server's own. The voice is the agent's own, picked in the builder
-// alone and saved with it: every call of the agent speaks it, sent when the menu offers it and
-// it is not the server's own (`voiceFor`). The agent, the saved one in the builder, is always
-// sent. A server that offers no choice (the route's 404, or anything but the menu) leaves Options
-// hidden, and no group is ever sent. Each voice shows its note beside its name, about how soon it
-// starts speaking (Agent Lab's own, `voice_notes` in `GET api/defaults`; never sent with a
-// choice). The choice lives in the selects and the agent alone, never in storage, a cookie or the
-// address; every label is set with textContent. `menuOf` and `voiceFor` read a menu for any page
-// that calls a saved agent, whatever selects it shows.
+// selects folded under Options, each starting on the server's own (marked "(default)"; "Server's
+// own" first where no offer is), so a group is sent only when it is not the server's own. The
+// voice is the agent's own, its select the third under Options (`showVoice`, shown with an agent
+// in hand alone) and its pick the draft's, saved with the agent (builder.js), never a group: every
+// call of the agent speaks it, sent when the menu offers it and it is not the server's own
+// (`voiceFor`). Options' summary names the three picks in short words and follows them. The
+// agent, the saved one in the builder, is always sent. A server that offers no choice (the
+// route's 404, or anything but the menu) leaves Options hidden, and no group is ever sent. Each
+// voice shows its note beside its name, about how soon it starts speaking (Agent Lab's own,
+// `voice_notes` in `GET api/defaults`; never sent with a choice). The choice lives in the selects
+// and the agent alone, never in storage, a cookie or the address; every label is set with
+// textContent. `menuOf` and `voiceFor` read a menu for any page that calls a saved agent,
+// whatever selects it shows.
 
 import { fill } from "./texts.js";
 
@@ -23,7 +25,8 @@ const LISTS = [
   { list: "models", key: "model" },
   { list: "voices", key: "voice" },
 ];
-// The groups the selects show (Hear and Think): the menu's key, the select's id.
+// The groups the selects show (Hear and Think): the menu's key, the select's id. The voice is
+// not one: a call sends the agent's saved voice, never the select's.
 const GROUPS = [
   { key: "stt", id: "choice-stt" },
   { key: "model", id: "choice-model" },
@@ -66,7 +69,9 @@ export class Choices {
   constructor($, words) {
     this.$ = $;
     this.words = words;
-    for (const group of GROUPS) $(group.id).addEventListener("change", () => this.#summary());
+    for (const id of [...GROUPS.map((group) => group.id), "voice"]) {
+      $(id).addEventListener("change", () => this.#summary());
+    }
   }
 
   // The server's menu, or none when it offers no choice (the module's comment).
@@ -92,7 +97,8 @@ export class Choices {
   // Each menu, its value kept, else the default.
   render() {
     const menu = this.#menu;
-    const shown = menu !== null && GROUPS.some((group) => menu[group.key].length > 0);
+    const lists = [...GROUPS.map((group) => group.key), "voice"];
+    const shown = menu !== null && lists.some((key) => menu[key].length > 0);
     this.$("choices").hidden = !shown;
     if (!shown) return;
     const words = this.words();
@@ -120,14 +126,30 @@ export class Choices {
     for (const group of GROUPS) this.$(group.id).disabled = !on;
   }
 
-  // Options' summary: each shown menu's pick by name, the server's own's where none is picked.
+  // The agent's voice select, from the menu's voices, on the voice of `draft` (the agent in hand;
+  // null: none, the select hidden), one the menu no longer offers listed as not offered here.
+  showVoice(draft) {
+    const offered = this.voices();
+    const voice = draft?.voice ?? null;
+    const ids = voice && !offered.includes(voice) ? [...offered, voice] : offered;
+    const words = this.words();
+    this.$("voice").replaceChildren(this.#option("", words.voiceNone), ...ids.map((id) => this.#option(id,
+      offered.includes(id) ? this.label(id) : fill(words.voiceNotHere, { voice: this.name(id) }))));
+    this.$("voice").value = voice ?? "";
+    this.$("voice-field").hidden = draft === null || offered.length === 0;
+    this.#summary();
+  }
+
+  // Options' summary: each shown menu's pick by its short name, the server's own's where none is
+  // picked, and the voice a call of the agent in hand speaks.
   #summary() {
     const menu = this.#menu;
     if (menu === null) return;
     const picks = GROUPS.filter((group) => menu[group.key].length > 0).map((group) => {
       const value = this.$(group.id).value;
-      return value === "" ? this.words().choiceServer : this.name(value);
+      return value === "" ? this.words().choiceServer : this.short(value);
     });
+    if (!this.$("voice-field").hidden) picks.push(this.voiceName(this.$("voice").value || null, true));
     this.$("choices-summary").textContent = fill(this.words().options, { picks: picks.join(" · ") });
   }
 
@@ -135,6 +157,12 @@ export class Choices {
   name(id) {
     const names = this.words().choiceNames ?? {};
     return Object.hasOwn(names, id) ? names[id] : id;
+  }
+
+  // An offer's short name (the summary's), else its name.
+  short(id) {
+    const names = this.words().shortNames ?? {};
+    return Object.hasOwn(names, id) ? names[id] : this.name(id);
   }
 
   // A voice's name with its note beside it, as its menus show it.
@@ -157,10 +185,10 @@ export class Choices {
     return voiceFor(this.#menu, voice);
   }
 
-  // That voice by name, the server's own's when it runs on that.
-  voiceName(voice) {
+  // That voice by name (`short`: its short name), the server's own's when it runs on that.
+  voiceName(voice, short = false) {
     const id = this.voice(voice) ?? this.#menu?.default.voice ?? null;
-    return id === null ? this.words().choiceServer : this.name(id);
+    return id === null ? this.words().choiceServer : short ? this.short(id) : this.name(id);
   }
 
   // The call's choice: the `agent`, its `voice` when sent (`voiceFor`), and each group whose

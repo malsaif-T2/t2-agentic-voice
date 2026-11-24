@@ -23,15 +23,12 @@ import { WORDS, fill } from "./texts.js";
 const $ = (id) => document.getElementById(id);
 const choices = new Choices($, () => WORDS);
 const builder = new Builder($, choices, { changed, save });
-const agents = new Agents($, {
-  current: () => builder.saved, dirty: () => builder.dirty(), open, fill: draft, deleted,
-});
+const agents = new Agents($, { current: () => builder.saved, open, fill: draft, deleted });
 const call = new CallPanel($, choices, builder, { lock, ended, save });
 
-// What reads the builder drawn again: the call, and the talk page's link.
+// What reads the builder drawn again: the call, its talk page's button among it.
 function changed() {
   call.render();
-  agents.talk();
 }
 
 // The saved agent of `id` in the builder, `note` said under Save.
@@ -129,7 +126,7 @@ async function boot() {
     choices.noted(answer?.voice_notes);
   }, () => null);
   await Promise.all([defaults, agents.load(), agents.loadExamples(), choices.load()]);
-  builder.voices();
+  choices.showVoice(builder.draft);
   call.prepare(); // an agent opened before the menu came is prepared on its voice now
 }
 
