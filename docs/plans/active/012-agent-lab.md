@@ -30,8 +30,9 @@ read "Notes for the builders" first.*
 Anyone who opens Agent Lab's page can make a voice agent of their own on T2 Agentic Voice and
 talk to it at once: its title, the languages it speaks with a greeting in each, its instructions,
 and its tools (mock tools whose answer the user writes, and the tools of an MCP server the user
-names by its address), saved on the server; and, for each call, the speech-to-text, the chat
-model and the voice from three menus. Each call picks its agent, so two people talk to two
+names by its address) and its voice, saved on the server; and, for each call, the
+speech-to-text and the chat model from two menus (the voice in one place, the owner's notes on
+try 1); each saved agent also has a talk page of its own to present it. Each call picks its agent, so two people talk to two
 different agents at the same time, with no restart. Every agent runs on the library's public API
 with the voice settings the flight agent proved, so the page is a test bench of the package as
 much as a playground. The library gains this as a general feature: **a call's agent chosen among
@@ -63,8 +64,9 @@ named; the tests named prove the rest offline.
   Save adds an agent, and an example is never listed, edited or deleted. An agent exported to a
   file and imported back is a new agent equal but for its id and revision, and no file holds a
   token (tests at the routes; the page's download and upload in the lead's smoke).
-- [ ] **The menus** (try 1). Each call's speech-to-text, model and voice are picked from three
-  menus (the offers open question 1 settles, each listed only when the server holds its key, each
+- [ ] **The menus** (try 1; after it, Block 2b). Each call's speech-to-text, model and voice are
+  picked from three menus, and from Block 2b the voice in the builder alone, saved with the agent,
+  and the speech-to-text and the model in a closed Options line naming both (the offers open question 1 settles, each listed only when the server holds its key, each
   voice measured for its first audio and its words heard back before the owner's ear picks it,
   G20). In tries 1 and 2 the test console's Model usage table names each model the call used and
   the greeting heard tells which agent answered (the console's setup panel and its Heard by name
@@ -74,6 +76,12 @@ named; the tests named prove the rest offline.
   owner on headphones with one call muted at a time (the steps under Block 1): each call greets
   with its own agent's greeting and keeps that agent's instructions, tools and languages to its
   end; an agent saved again during a call applies from the next call.
+- [ ] **The page after try 1** (Block 2b, then try 2; the owner's notes, 2026-11-24). The newest
+  agent is first in the list; one voice field; the conversation fills the call column, each
+  tool call one folded row under its turn that opens on what it was given and what came back;
+  and each saved agent has a talk page in the flight page's look (the orb, one round Call
+  button, Mute, the conversation folded) that calls it and shows nothing of the builder. Try 2
+  ends with a call on the talk page.
 - [ ] **A write only after the caller agreed** (try 2). A tool marked "changes things" (an MCP
   one, and a mock one) is used only after the agent said what it will do and the caller agreed, a
   yes said over the end of its question included (D-116); a "no" leaves it unused; the model
@@ -487,7 +495,7 @@ fields refused). Every limit is shown on the page beside its field.
 | `title` | 1 to 60 characters, one line | Shown in the list |
 | `languages` | 1 or 2: at most one Arabic (`ar-SA`, Saudi Najdi, or `ar`, MSA) and `en`; both Arabic tags refused at the field | The library's presets; the call's language is picked among them; one Arabic, since its register is held (open question 3) |
 | the Arabic register | no field of its own: an `ar-SA` agent is put with `"saudi"` and an `ar` one with `"msa"`, held for the whole call | Open question 3: no caller matching (Track L item 2); `ar-SA` adds the flight app's Najdi wording line (TD-167) |
-| `voice` | optional: one of the voice menu's ids | The agent's default voice, which the call panel starts on and the save prepares; still changed per call; an id no longer offered falls back to the server's own, and the page says so |
+| `voice` | optional: one of the voice menu's ids | The agent's voice, which the save prepares; until Block 2b also the call panel's starting pick, changed per call; from Block 2b picked in the builder alone and spoken by every call of the agent, in the lab and on its talk page (the owner's notes on try 1); an id no longer offered falls back to the server's own, and the page says so |
 | `greetings` | one per language, 1 to 200 characters, one line, no unseen characters | A fixed phrase, made per voice; prefilled per language on the page |
 | `instructions` | 1 to 6,000 characters (about 1,500 tokens) | Every token is paid on every request; the flight line's real instructions are under 5 KB; the page shows the count; the prompt-size replay before try 1 sets the final limit |
 | `tools` | at most 8 in all, names unique, the page warning past 5; all their descriptions and schemas together at most 16,000 characters, counted on the page | Every tool's schema rides on each request but a turn's last; Groq advises 3 to 5; the same replay times it |
@@ -1019,7 +1027,10 @@ reset: box-sizing, margins, form fonts; a system font stack; no `@import`): thre
   panel does it.
 
 The page is plain in Block 1 beyond the ported layout: it works on a phone and a laptop, and its
-look waits until the tries have shown what the owner uses.
+look waits until the tries have shown what the owner uses. Try 1 showed it (Block 2b): the
+newest agent first, the voice in the builder alone, Hear and Think under a closed Options line,
+the call column wider and to the window's end with the conversation filling it, the tool lines
+of the call panel's watch, and a talk page per saved agent.
 
 **The page's own call panel** (`agent_lab/watch.py`, `web/call.js`, Block 3). An observer of the
 public events (`runtime.on`: `UserTurnEnded`, `AgentSpeechEnded`, `TurnMetrics`, `ToolStarted`,
@@ -1036,7 +1047,13 @@ worked and its result cut to 300 characters, a rail refusal shown as "not run", 
 with the caller's turn before it, interruptions and guard blocks; and at the end the call's
 report (mean and worst time to first audio, turns, usage) with the agent, speech-to-text, model
 and voice it ran on (`runtime.call_choice`), its numbers worked out as the lead's script works
-them out from Export JSON, the script being its test's oracle (G18).
+them out from Export JSON, the script being its test's oracle (G18). Its tool lines come first,
+in Block 2b (Track U), on these routes: each tool call one folded row after its caller's line,
+its arguments and result or error each cut at 2,000 characters in the fold; the watch observes
+`ToolStarted` and `CallEnded` alone, since `ToolFinished` is a `ToolStarted` and the runtime
+hands an observer each subclass, so a finish would be kept twice; a claim on a call it has not
+seen yet binds it; and the page polls until the server says the call ended (a few seconds at
+most) before marking a row "no result reported". Block 3 builds the rest of the panel on it.
 
 **Hosting readiness** (Block 3; ruling 2; the hosting itself is its own plan, when the server is
 available). Nothing is deployed; Agent Lab is left so that the hosting plan only configures it.
@@ -1310,8 +1327,40 @@ lost-session test each gain a case over each fixture, the offline attach verdict
 2's discovery, in one commit before Block 3 (G21). The block's last gate is followed by `poe
 quality`, agent_lab's coverage logged (G16).
 
+**Block 2b · Try 1's notes (two builders: the lab page, the talk page).** After Block 2's merge
+and before try 2, which waits for it (the owner's "Yes, build it", 2026-11-24). First the lead's
+shared commit: `web/ready.js` (the prepare loop and the token, moved out of `call.js`);
+`choices.js`'s pure `menuOf` (over its own list of the three menus, apart from the selects'
+groups) and `voiceFor`; the talk page's files as stubs in `server.py`'s FILES; and the talk link
+among the agents' actions, hidden for a draft never saved, one with unsaved changes and one that
+needs a fix. Track U, the lab page: the newest agent first (the list route reversed; a save
+again keeps its place; the list alone scrolls, its actions after it); columns 3 : 4 : 5 from
+1280 px and 1 : 1 from 980 px, the call column to the window's end and its conversation filling
+it, the controls above it on fewer rows; the voice in the builder alone (the Speak menu gone; a
+voice picked prepares the saved revision on it; a voice saved again is the next call's, a slip
+the proposal's reading found: the save skipped the panel's new start); Hear and Think in a
+closed Options line naming both picks; and the tool lines (the call panel's watch, below).
+Track T, the talk page (`web/talk.html`, `talk.css`, `talk.js`, `talk_texts.js`, `orb.js`): one
+saved agent by its id in the address (`talk?agent=<id>`), the flight page's look copied with its
+source named, since an app imports no app (dark glass, the orb moving with the sound, its level
+set through a data attribute so no script sets `.style`, one round Call and End button, Mute,
+the language buttons for a two-language agent, the conversation folded), its words in English
+(open question 4), on the agent's saved voice and the server's own Hear and Think, showing
+nothing of the builder (no instructions, tools, addresses, tokens or lights; a server not
+connected is one line naming no address). U merges first, then T, each with its gate and a
+review for what breaks a call (the security lens on the watch routes). Then the lead's smoke
+under both locks: the lab at 390, 1024 and 1440 px with the maximal Arabic draft and the
+largest MCP draft (0 px sideways); the conversation's size at the owner's window and at
+1440 × 900, beside today's 420 by 378 px; G17's presses and first load again (requests and
+bytes: Track W's four modules and `ready.js` take it past 15 requests, and the lead rules the
+number again); one demo-notes call's tool rows (`add_note` "not run" before the yes, "worked"
+after); the talk page at 390 and 1440 px, its Call to first audio three times beside the lab's
+three. The builders' brief, with the proposal's corrections, is the lead's (`p012/pages/`).
+Set aside: Hear and Think saved with the agent, tool lines on the talk page, a description or
+"try saying" lines on it, and a list of agents at a bare talk address.
+
 **Block 3 · Ready to host (two builders: the panel, and the rest).** Track P: the page's call panel,
-its report tested against the lead's script over one recorded event stream (G18), its page files run
+on Block 2b's watch, its report tested against the lead's script over one recorded event stream (G18), its page files run
 10 times in a row at its merge (G16). Track H: HOSTING.md (with the company server's lessons), the
 app's README, ARCHITECTURE.md's layout, `docs/design/agent-lab.md` (the app's spec, linked from
 D-142, so DOC-ORPHAN finds it), the debt rows brought up to date. Track S, only if open question 6
@@ -1334,6 +1383,8 @@ done).
 | E | 1, in L's slot after L merges; merged after A | The scenario checks, ported from the friend's scenario tests | `agent_lab/checks/` (each module at or under 300 lines), `apps/agent-lab/evals/checks/` (suites as TOML, read with `tomllib`, and `judge_cases.toml`), the `lab-check` task's line in the root `pyproject.toml` and CLAUDE.md's words for it, `tests/agent_lab/checks/` | The library's `t2_agentic_voice.evals` (`TextCall`, `ScriptedLLM`, `PacedChat`, `Spend`, `run_checkout`, `HeardClause`, `TurnExpectations`) alone; Track A's compose and mock tools once merged | Each expect kind and operator; the turn timing on `TextCall`'s own names (`during="agent_speaking"`, `at="tool_running"`, `advance`); the k-of-n report; a suite past $10 stopped; the main checkout refused; keys from `--env-file` alone; the judge reading heard clauses as data and asked once more on an empty answer; `--judge-check` below 35 of 36 verdicts, or with a case right in fewer than 2 of its 3 repeats, refusing to grade unless `--judge-anyway`, and no case's text in the rubric prompt (G10); one suite run 3 times on `ScriptedLLM` with the virtual clock, 0 differences between the records (G9) |
 | M | 2 | MCP tools | `agent_lab/mcp/` (pool, discover, names, results, tools), `agent_lab/demo_mcp.py` (from the shared shapes' stub), `tests/agent_lab/mcp/` (`servers.py`, `test_pool_lifetime.py` among them; `loopback.py` from the shared shapes), the pool's half of `tests/agent_lab/contracts.py` | Block 2's shared shapes; `agent_lab/hints.py` | On `Client(server)` in process and the loopback server: discovery, its refusals and hints; the bridge (odd names, required, extra refused); names (dots, a digit first, 70 characters, a clash, the library's own names, the pattern tied to the library's); results (structured content first and its text twin dropped, error, text, image named, cut at 4,000 with its count, the token cleared before the cut, codes mapped, never messages; an output-validation failure by kind); the pool (their crash-and-restart and shared-link shapes; G1's restart cycles, 5 for each of `SessionGone`'s three forms and for a real stop and start, each a `list_notes` and an `add_note`: 0 lost calls, 1 execution per call id, 0 sleeps before the reconnect on a recorded clock, a second lost session the tool failed; a 202 and a cross-origin 307 never retried; a server stopped mid-call fails within its bound and reconnects after 1, 2, 4 and 5 s on a fake clock, used within 5 s of its return and one connect; `CONNECTION_CLOSED` marks the link broken; no request hangs past its bound; a cut-in over an 8 s read sends its next request before the tool ends and leaves 0 handlers running 200 ms after, 10 of 10, the call in the caller's task (G3); two agents share one `mcp-session-id`; at most 20 links; a tool gone from the live list logged by its ids; 20 cycles through `DropAfter`, `SessionGone` and a stopped server, the idle close, `aclose` and the last agent removed, after each every client closed and no `agent-lab mcp <agent id>/<server key>` task left (G5); a failure logged by its kind alone); the loopback's starts timed, p50 and p95 printed (G4); the demo server (3 of 3 notes read back after a restart; `_BearerOnly`'s five headers; DNS-rebinding protection; G7) |
 | W | 2, once E merges | Writes and tokens | `agent_lab/writes.py`, `agent_lab/store.py`, `agent_lab/routes.py`, `agent_lab/compose.py`, `agent_lab/server.py`, `agent_lab/registry.py`, `agent_lab/mock_tools.py`, `agent_lab/examples/` (`book_slot`), `web/builder.js`, `web/tools.js`, `web/call.js` (the servers' lights), `tests/agent_lab/test_writes.py`, `test_tokens.py`, the write replay's suite under `apps/agent-lab/evals/checks/`, the two SECURITY rows and invariants 1, 5 and 6's sentences, the guide's safety sentence | Block 2's shared shapes, Track M's protocols through fakes, Track E's checks | The adversarial tests under Security (G2's sent-once cases and G5's 55 pairs among them); the `ScriptedLLM` dialogue with a no (G9); a cut-in over an 8 s write cancels no handler (G3); the end-to-end routes test (1 handshake over 10 calls within the idle window; with the server stopped or hung at the join, the greeting plays and the join never awaits the pool; G1); the page's MCP section (tools attached and marked, then saved; a server not reachable or needing a token leaves Call on, its light saying so, G17); G13's 14 MCP drafts and G15's MCP round trips; the write replay's three passes |
+| U | 2b | The lab page after try 1 | `agent_lab/watch.py`, `agent_lab/watch_routes.py`, `agent_lab/routes.py` (the list's order), `agent_lab/server.py` (the watch's observer and routes), `web/watch.js`, `web/index.html`, `web/app.css`, `web/app.js`, `web/choices.js`, `web/call.js`, `web/captions.js`, `web/texts.js`, `tests/agent_lab/page_support.py`, a row of `docs/SECURITY.md` | Block 2 merged; the shared commit | The list newest first, a save again keeping its place; one voice list, a voice picked prepared, a voice saved again the next call's; Options closed and naming both picks; a claim by another page refused, a claim before any event binding the call, one finish kept per tool call, events dropped after 10 minutes, nothing written or logged; a folded row per tool call after its caller's line, "not run" and "no result reported"; a watch answering 500 leaving the call as it is |
+| T | 2b | The talk page | `web/talk.html`, `web/talk.css`, `web/talk.js`, `web/talk_texts.js`, `web/orb.js` (from the shared commit's stubs), `tests/agent_lab/talk_support.py`, `test_page_talk.py`, the talk page's rules in `test_page_files.py`, `test_server.py`'s `/talk` | Block 2 merged; the shared commit; `ready.js`, `choices.js`, `captions.js`, `form.js`, `texts.js`, read only | The saved agent's title and voice, Call off until ready; the join's choice and language; the orb following the call's state; captions in the fold; Mute and End; a server not connected one line naming no address; a missing, unknown or needing-a-fix agent one sentence and a link back; nothing of the builder in the page |
 | P | 3 | The page's call panel | `agent_lab/watch.py`, its routes, `web/call.js` | Everything merged | A claim by another page refused; events dropped after 10 minutes; nothing written to disk or logged; a call's content only to the page that claimed it; a rail refusal drawn as "not run"; the panel's report on one recorded event stream against the lead's script, every turn's three times shown and its mean and worst within 1 ms (G18) |
 | H | 3 | Ready to host | `apps/agent-lab/HOSTING.md`, ARCHITECTURE.md, `docs/design/agent-lab.md`, the roadmap, tech-debt | Everything merged | A staging boot test (no test console, the open token route, no daily count); every URL in the page's files relative |
 | S | 3, only if taken; in H's slot | The wider spoken forms (open question 6), ported from the friend's spoken-form finders | New `domain/text` modules (with `from __future__ import annotations`), an opt-in setting such as `tts.spoken_forms_wide` (off by default, GP-18), their tests, `docs/generated/settings.md` and `.env.example` | The library | Each form in Saudi, MSA and English from our register tables; a year told from a count by rule; off, every text byte for byte as before; 0 unread forms on G19's 60-form list and at most 1 ms added a clause at p95, offline (G19) |
@@ -1476,6 +1527,11 @@ app's).
   Also to make the agents more presentable make a separate polished page with good UI and voice
   oriented (similar to the flight agent) as way to test these custom agents"
   The page's changes are proposed to the owner before any is built (WORKING-RULES).
+- 2026-11-24, the page after try 1: "Yes, build it", to the lead's proposal (newest agents
+  first; the voice in the builder alone; Hear and Think per call, folded under Options; the
+  conversation filling the call column with each tool call folded under its turn; a talk page
+  per saved agent in the flight page's look), with its two recommendations: Hear and Think stay
+  per call, and try 2 waits for these changes (Block 2b).
 - 2026-11-24, open questions 7 and 8, at Block 2's start: "15 s read, 20 s write"; "Demo server
   only for now"; on the write tools' "done" phrases, "We should be more loose on this matter,
   we don't know how different tools might report their completion. So I think we should leave
@@ -2459,7 +2515,8 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
     not fit and not their retry of writes.
 14. An agent named in the signed join token, for a team whose website decides which agent a caller
     gets.
-15. The page's look, once the tries show what the owner uses most.
+15. The page's look, once the tries show what the owner uses most (taken in part after try 1, in
+    Block 2b: the layout, one voice field, the tool lines, a talk page per agent).
 16. "Try it in text": a text chat with a saved agent through `TextCall`, with the same tools and
     mock replies, to check instructions and tools with no microphone and no voice spend; it spends
     model requests on an open lab (TD-161).
@@ -2795,6 +2852,14 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
     (the owner reported none as slow).
   Next: the owner's notes as a proposal (the page's layout, one place for the voice, the
   conversation with its tools, a page to present an agent); Block 2 goes on meanwhile.
+- 2026-11-24: the owner's notes on try 1 as a proposal, read only (four readers: the page, the
+  voice's two pickers, what the page can be told of a call's tools, the flight page; three
+  designs, the smallest change, a workbench and a talk page first, scored 7, 8 and 6; one
+  synthesis, then a completeness critic whose corrections went into the builders' brief:
+  a finish kept once, a claim before any event, the poll until the call ended, the list's
+  actions outside its scroll, the layout's numbers measured rather than worked out, no question
+  re-asked that open question 7 answered; `p012/pages/`). The owner: "Yes, build it"; recorded
+  as Block 2b, which starts once Block 2 merges.
 
 ## Decision log
 
@@ -2976,3 +3041,15 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   the new language), and a language tag kept on each heard clause in place of the heard
   words' script (a change to the conversation's types, the session's history, the speaker
   and the testing kit).
+- 2026-11-24 (the owner's "Yes, build it" on the lead's proposal after try 1; D-142): Block 2b
+  between Block 2 and try 2, from the owner's notes on try 1. The voice is the agent's own,
+  picked in the builder alone, since two pickers let a call speak a voice the agent was not
+  saved with, and a talk page needs one; Hear and Think stay per call (try 1's 15 calls never
+  changed them, and saving them would make trying a model a save everyone sees on an open
+  lab), folded under Options, which names both picks so a change is never hidden. The tool
+  lines are the call panel's watch moved from Block 3 on its designed routes (a watch secret,
+  the first claim winning, memory only), since try 2 is the MCP try; the rest of the panel
+  stays in Block 3 on it. The talk page copies the flight page's look rather than importing
+  it (an app imports no app). Set aside: Hear and Think saved with the agent (two definition
+  fields, a shared save to try a model, an agent saved on an OpenAI model failing while its
+  credit is spent), tool lines on the talk page, a list of agents at a bare talk address.
