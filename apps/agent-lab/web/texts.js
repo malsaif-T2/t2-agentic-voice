@@ -181,6 +181,7 @@ export const REFUSALS = {
   full: "Agent Lab holds as many agents as it can: delete one, then save again.",
   newer: "A newer Agent Lab saved this agent, so this one leaves it as it is.",
   needs_fix: "This agent needs a fix before it can be called: fix what is marked and save it.",
+  watched: "Another page follows this call.",
   too_large: "Not done: this agent is too large to send. Shorten its instructions or its tools.",
   unsupported_media_type: "Not done: the page sent it in a form the server does not take. Reload the page and try again.",
   not_started: "Agent Lab is still starting: try again in a moment.",

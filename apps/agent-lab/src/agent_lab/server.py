@@ -14,7 +14,9 @@ call chooses its agent by id, beside its speech-to-text, model and voice among c
   starts the runtime (the library's router's lifespan), and closes them all as it ends; the
   join never awaits the pool.
 - **The rail** of every write tool (writes.py) reads each call's events, which `make_app` has
-  the runtime give it (`runtime.on`, rail.py's `OBSERVED`).
+  the runtime give it (`runtime.on`, rail.py's `OBSERVED`); so does **the watch** (watch.py's
+  `WATCHED`), whose routes (watch_routes.py) give each call's tool lines to the page that
+  claimed it.
 - **The demo notes server's address** (demo_mcp.py's `ADDRESS`) is in the defaults the page
   reads under `env` dev alone, for its button that fills a new server with it.
 - **The token route** is the library's `access_code_router`, open (no access code) and with no
@@ -71,6 +73,8 @@ from agent_lab.registry import CallAgents
 from agent_lab.routes import PREPARE_ANSWER_S, lab_router
 from agent_lab.settings import Settings, load
 from agent_lab.starter import STARTER
+from agent_lab.watch import WATCHED, Watch
+from agent_lab.watch_routes import watch_router
 from agent_lab.writes import Writes
 
 HOST: Final = "127.0.0.1"
@@ -135,6 +139,7 @@ def build_app(
     agents: CallAgents,
     pool: PoolMaker,
     writes: Writes | None = None,
+    watch: Watch | None = None,
     clock: Callable[[], float] = time.monotonic,
     web: Path = WEB,
     prepare_answer_s: float = PREPARE_ANSWER_S,
@@ -142,8 +147,8 @@ def build_app(
     """The app: the page's files from `web`, the token route minting with `minter` (its guard
     on `clock`), Agent Lab's routes over the saved agents kept in `agents`, their MCP tools on
     the pool `pool` makes and their write tools behind `writes` (writes of its own when None),
-    and the library's `router` under VOICE_PREFIX, inside the lifespan (the module's
-    docstring)."""
+    the routes of `watch` (one of its own when None), and the library's `router` under
+    VOICE_PREFIX, inside the lifespan (the module's docstring)."""
     app = FastAPI(telemetry=TELEMETRY_OFF, openapi_url=None)
     app.add_middleware(
         CORSMiddleware,
@@ -158,6 +163,7 @@ def build_app(
     app.include_router(
         lab_router(lambda: running.lab, prepare_answer_s=prepare_answer_s, demo=demo)
     )
+    app.include_router(watch_router(Watch() if watch is None else watch))
     app.include_router(router, prefix=VOICE_PREFIX)
     # The router's lifespan, merged into the app's as it was included, runs inside the lab's.
     tools = Tools(pool, Writes() if writes is None else writes)
@@ -176,17 +182,25 @@ def make_app(settings: Settings, *, pool: PoolMaker = lab_pool) -> FastAPI:
     token route mints (the key `join.current_kid` names), each call's agent chosen among the
     saved agents, put in the runtime's `call_agents`, its choices among `CALL_OPTIONS`, its MCP
     tools on the pool `pool` makes (`lab_pool`'s by default) and its write tools behind one rail,
-    which observes the runtime's calls."""
+    which observes the runtime's calls, as the watch does."""
     voice = settings.voice
     tokens = SignedJoinTokens.from_settings(voice.join, prefix=voice.prefix)
     runtime = VoiceRuntime(STARTER, settings=voice, identity=tokens, call_options=CALL_OPTIONS)
-    writes = Writes()
+    writes, watch = Writes(), Watch()
     for kind in OBSERVED:
         runtime.on(kind)(writes.rail.observed)
+    for kind in WATCHED:
+        runtime.on(kind)(watch.observed)
     agents = runtime.call_agents
     router = runtime.router()
     return build_app(
-        settings, router=router, minter=tokens, agents=agents, pool=pool, writes=writes
+        settings,
+        router=router,
+        minter=tokens,
+        agents=agents,
+        pool=pool,
+        writes=writes,
+        watch=watch,
     )
 
 
