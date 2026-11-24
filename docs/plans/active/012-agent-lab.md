@@ -1298,7 +1298,9 @@ test over a minimal 2.3 app, those tests run 10 times in a row (G4); the `lab-mc
 add up to, and asks open question 7. Track M builds `agent_lab/mcp/` (the pool ported, with its
 lost-session recovery, its 5 s backoff cap and the names check; discovery with hints; names; results
 ported) and fills the demo server, with the counts G1, G3 (the read path), G4, G5 (the lifetime), G6
-and G7 register, `tests/agent_lab/mcp/` run 10 times in a row at its merge (G4); Track W, which
+and G7 register, `tests/agent_lab/mcp/` run 10 times in a row at its merge (G4, before the
+owner's ruling on repeats of 2026-11-24; from then on, 5 runs of the files that hang on real
+time, ports or threads, WORKING-RULES); Track W, which
 starts once Track E has merged (the write replay runs on E's checks), builds the writes and their
 fixed lines, the refusal of a second call while one runs and the runner's timeouts, the
 `caller_agreed` switch, the tokens, the discovery route, `prepare`'s MCP part with each server's
@@ -1310,8 +1312,10 @@ hung at the join (G1), the counts G2, G3 (the write path), G5 (the tokens), G13'
 G15's MCP round trips register, and the write replay's three passes (G9), whose rubric verdicts are
 read only after the judge's first calibration run (G10). Reviewed and merged as Block 1, M then W,
 the pool's half of `contracts.py` run at each merge with its divergences logged (G6), W's tests that
-use the server and its page files run 10 times in a row at its merge (G4, G16), the lead completing
-D-142. If the Telnyx probe kept REST, its adapter commit goes to whichever builder finishes first.
+use a real server run 5 times in a row at its merge (G4) and its page files once in each gate
+(G16; the owner's ruling on repeats, 2026-11-24; the stage then running kept its 10), the lead
+completing D-142. If the Telnyx probe kept REST, its adapter commit goes to whichever builder
+finishes first.
 **Try 2** (both locks): an agent with the demo server's notes tools (with its token) and a mock
 tool; a note added only after a yes, a yes said over the end of the question included, and none
 after a no; `slow_lookup` heard, and the owner cutting in over it, the time to the reply heard
@@ -1359,9 +1363,10 @@ three. The builders' brief, with the proposal's corrections, is the lead's (`p01
 Set aside: Hear and Think saved with the agent, tool lines on the talk page, a description or
 "try saying" lines on it, and a list of agents at a bare talk address.
 
-**Block 3 · Ready to host (two builders: the panel, and the rest).** Track P: the page's call panel,
-on Block 2b's watch, its report tested against the lead's script over one recorded event stream (G18), its page files run
-10 times in a row at its merge (G16). Track H: HOSTING.md (with the company server's lessons), the
+**Block 3 · Ready to host (two builders: the panel, and the rest).** Track P: the page's call
+panel, on Block 2b's watch, its report tested against the lead's script over one recorded event
+stream (G18), its tests on real time run 5 times in a row at its merge (G4) and its page files
+once in each gate (G16). Track H: HOSTING.md (with the company server's lessons), the
 app's README, ARCHITECTURE.md's layout, `docs/design/agent-lab.md` (the app's spec, linked from
 D-142, so DOC-ORPHAN finds it), the debt rows brought up to date. Track S, only if open question 6
 takes the wider spoken forms on G19's evidence (the voices misread at least 3 kinds of form): in
@@ -1532,6 +1537,10 @@ app's).
   conversation filling the call column with each tool call folded under its turn; a talk page
   per saved agent in the flight page's look), with its two recommendations: Hear and Think stay
   per call, and try 2 waits for these changes (Block 2b).
+- 2026-11-24, test repeats: "Why 10 times doing the same test? this seems excessive and a
+  waste (or am i missing something?)" To the lead's answer (no repeats for the page tests; 5,
+  not 10, for the files a change adds or touches that hang on real time, ports or threads; a
+  test that fails once in a gate repeated then): "Yes, cut them" (WORKING-RULES, the gate).
 - 2026-11-24, open questions 7 and 8, at Block 2's start: "15 s read, 20 s write"; "Demo server
   only for now"; on the write tools' "done" phrases, "We should be more loose on this matter,
   we don't know how different tools might report their completion. So I think we should leave
@@ -2096,8 +2105,9 @@ The entries, MCP and writes first, then the checks, the page and the voice:
   every gate, so a broken page is caught at the commit that broke it, and every refusal the routes
   give is shown in its own words at its field; theirs runs its browser tests by hand only, and
   tells anything but a 422 as "the server did not answer". *Metric:* Agent Lab's page scenarios
-  run by `poe check`; their applicable scenarios with a counterpart; failures over 10 repeats of
-  the page files a merge adds, and seconds per test; of the routes' six refusals (400 with
+  run by `poe check`; their applicable scenarios with a counterpart; page test failures in the
+  gates (no repeats: the owner's ruling of 2026-11-24, since the fake browser has no network
+  and no audio; a page file that fails once is repeated then), and seconds per test; of the routes' six refusals (400 with
   problems, 409 edited meanwhile, 409 full, 413, 415, 404), those shown with their own sentence and
   reference, and at their field when the refusal names one; agent_lab's coverage as `poe quality`
   grades it, and each module's. *Baseline:* theirs: 30 Playwright tests in `web/e2e` (8 for the
@@ -2107,7 +2117,7 @@ The entries, MCP and writes first, then the checks, the page and the voice:
   (`pyproject.toml:36-46`). Ours today: the flight page's tests on `tests/browser.py` run in every
   gate. *Target:* 100% of the scenarios in `poe check` (theirs: 0 of 30 in CI); a counterpart for
   each of their builder (8), tools (4) and talk (2) scenarios that Agent Lab has, their layout (2)
-  and barge-in (3) going to the lead's smoke; 0 failures in 10 repeats, and seconds per test no
+  and barge-in (3) going to the lead's smoke; 0 page test failures in the gates, and seconds per test no
   more than the flight page suite's; 6 of 6 refusals in our words, none showing raw JSON or a sent
   value; agent_lab's coverage read at each block's last gate, a module under 90% getting its
   tests in that block. *Design:* a table in `page_support.py`'s docstring maps each of their
@@ -3053,3 +3063,8 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   it (an app imports no app). Set aside: Hear and Think saved with the agent (two definition
   fields, a shared save to try a model, an agent saved on an OpenAI model failing while its
   credit is spent), tool lines on the talk page, a list of agents at a bare talk address.
+- 2026-11-24 (the owner's "Yes, cut them"): test repeats only for the files that hang on real
+  time, ports or threads, 5 runs, at the merge that adds or touches them (G4); the page files
+  run once in each gate (G16's target is 0 failures in the gates, not in 10 repeats); a test
+  that fails once in a gate is repeated then. The stage then running (Track W's second part)
+  kept its 10, since changing a running workflow would build its part again. In WORKING-RULES.

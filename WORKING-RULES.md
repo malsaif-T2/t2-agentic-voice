@@ -64,6 +64,19 @@ mistake costs real time, the lesson goes **here**, in the same session, in this 
   commit, and the full `poe check` before closing a block.
 - `poe fmt` first when `lint` fails.
 - A timing test that fails under heavy load is rerun alone before it is treated as real.
+- **Repeat only the tests that can flake, 5 times.** At a merge, the test files it adds or
+  touches that hang on real time, ports, threads or child processes (servers on the loopback,
+  end-to-end calls) run 5 times in a row under the test lock; deterministic tests (the page
+  tests in the fake browser, pure logic) run once, in the gate. A test that fails once in a
+  gate is repeated then, to find its cause.
+  - Why: 2026-11-24, plan 012: the owner asked "Why 10 times doing the same test? this seems
+    excessive and a waste (or am i missing something?)". The page tests run in a fake browser
+    with no network or audio, and their repeats had found nothing, while 10 runs of a page
+    suite and of the MCP folder held the test lock
+    about 15 minutes a merge; the one find (a crash at exit in 1 of 10 runs) was on real
+    servers and threads.
+  - How to apply: a plan names the files repeated and the count; never a whole folder of
+    deterministic tests; a failure in any run is diagnosed, never rerun until green.
 - A gate failure in a file this session did not touch may be another session's half-done work:
   look before "fixing" it.
 
