@@ -28,7 +28,9 @@ all of them share one call id.
 **Each call's writes** (`Ledger`): the write tools running now (a second call of one is refused
 at once, writes.py's line (d)), the tools locked once a write's end is not known (never sent
 again in the call: invariant 6's own rule), and the writes made, each tool's name with the
-arguments it was sent, so a try shows what a mock write did; nothing of it outlives the call.
+arguments it was sent, so a try shows what a mock write did, and how many of the call's events
+the rail had seen as it ended (`Made.seen`: a call repeating it is refused, line (d), until a
+reply ended and the caller spoke after it, `answered_since`); nothing of it outlives the call.
 """
 
 from __future__ import annotations
@@ -83,10 +85,12 @@ Seen = Said | Heard
 
 @dataclass(frozen=True)
 class Made:
-    """A write made in a call: the tool's name, and the arguments it was sent."""
+    """A write made in a call: the tool's name, the arguments it was sent, and how many of the
+    call's events the rail had seen as it ended."""
 
     tool: str
     arguments: dict[str, JsonValue]
+    seen: int = field(default=0, compare=False)
 
 
 @dataclass
@@ -176,7 +180,12 @@ class Rail:
     def passed(self, call_id: str, tool: str) -> bool:
         """Whether a reply of the agent's to a turn of the caller's ended since `tool` was last
         refused in the call, and the caller spoke after it (the module's docstring)."""
-        seen = self._events(call_id)[self.ledger(call_id).since.get(tool, 0) :]
+        return self.answered_since(call_id, self.ledger(call_id).since.get(tool, 0))
+
+    def answered_since(self, call_id: str, start: int) -> bool:
+        """Whether, among the call's events from its `start`th seen, a reply of the agent's to a
+        turn of the caller's ended and the caller spoke after it (the module's docstring)."""
+        seen = self._events(call_id)[start:]
         for n, each in enumerate(seen):
             if not isinstance(each, Said) or each.turn is None:
                 continue
@@ -187,7 +196,11 @@ class Rail:
 
     def refused(self, call_id: str, tool: str) -> None:
         """`tool` was refused in the call: the rail starts again for it from the events seen."""
-        self.ledger(call_id).since[tool] = len(self._events(call_id))
+        self.ledger(call_id).since[tool] = self.seen(call_id)
+
+    def seen(self, call_id: str) -> int:
+        """How many of the call's events the rail has seen so far."""
+        return len(self._events(call_id))
 
     def _call(self, call_id: str) -> _Call:
         held = self._calls.get(call_id)

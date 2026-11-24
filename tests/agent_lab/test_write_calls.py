@@ -12,7 +12,8 @@ answer_yes_over_question` on):
   writes 1 (it reads no words), the rail with `caller_agreed` (the call's argument false) 0;
 - G2: the caller says yes again while the write runs and the model calls it again: refused at
   once with line (d), so the server's recorder counts exactly 1 execution, for an MCP write and
-  for the clinic example's mock write `book_slot` alike;
+  for the clinic example's mock write `book_slot` alike, and so when the model's call comes once
+  the write has ended (`late`: its request showed no call of the write);
 - G3's write path: a cut-in over a slow write (held until the test lets it go) is answered
   before the write ends, and the write's handler is never cancelled, 10 of 10."""
 
@@ -38,6 +39,7 @@ from tests.agent_lab.write_support import ADD, ASK, ASKED, talker
 
 STEP_S = 0.25
 WAIT_S = 60.0
+LATE_S = 1.5  # the model's time to answer the yes again, when the write ends first
 
 
 @dataclass
@@ -185,44 +187,49 @@ def test_a_no_then_a_write_called_anyway(caller_agreed: bool, writes: int) -> No
 
 
 async def _yes_again_while_it_runs(
-    call: TextCall, gate: asyncio.Event, running: Any, llm: FunctionLLM, again: str
+    call: TextCall, gate: asyncio.Event, running: Any, llm: FunctionLLM, again: str, late: bool
 ) -> None:
     """Asked and agreed, then the caller's words `again` while the write runs, before it is let
-    go: the cut-in's request is sent while it still runs."""
+    go: the cut-in's request is sent while it still runs; `late`, let go before its answer."""
     await call.user(ASKED)
     await call.advance(10.0)
     await call.user("Yes.")
     assert await _until(call, running)
     await call.user(again, at="tool_running")
-    await call.advance(2.0)
+    await call.advance(LATE_S / 3 if late else 2.0)
     assert running(), "the write ended before the test let it go"
     assert any(again in _last_words(r) for r in llm.requests), "no request for it"
     gate.set()
     await call.advance(10.0)
 
 
+@pytest.mark.parametrize("late", [False, True])
 @pytest.mark.parametrize("repeat", range(3))
-def test_a_yes_again_while_an_mcp_write_runs_is_refused_and_it_runs_once(repeat: int) -> None:
+def test_a_yes_again_while_an_mcp_write_runs_is_refused_and_it_runs_once(
+    repeat: int, late: bool
+) -> None:
     gate = asyncio.Event()
     lab = Lab(answer=held(gate, {"id": 1}))
     again = "Yes, add it please."
-    llm = talker({ASKED: [ScriptedLLM.reply(ASK)], "Yes.": [ADD], again: [ADD]})
+    called = (LATE_S, *ADD) if late else ADD
+    llm = talker({ASKED: [ScriptedLLM.reply(ASK)], again: [called], "Yes.": [ADD]})
 
     def running() -> bool:
         return [r.ending for r in lab.pool.ran] == ["running"]
 
     async def scene() -> None:
         async with lab.call(llm) as call:
-            await _yes_again_while_it_runs(call, gate, running, llm, again)
+            await _yes_again_while_it_runs(call, gate, running, llm, again, late)
 
     asyncio.run(scene())
     assert [(r.name, r.ending) for r in lab.pool.ran] == [("add_note", "ended")]
-    assert STILL_RUNNING in _results(llm)[0]
+    assert any(STILL_RUNNING in each for each in _results(llm))
 
 
+@pytest.mark.parametrize("late", [False, True])
 @pytest.mark.parametrize("repeat", range(3))
 def test_a_yes_again_while_the_clinics_mock_write_runs_is_refused_and_it_runs_once(
-    repeat: int,
+    repeat: int, late: bool
 ) -> None:
     gate = asyncio.Event()
     waits: list[float] = []
@@ -241,7 +248,8 @@ def test_a_yes_again_while_the_clinics_mock_write_runs_is_refused_and_it_runs_on
     )
     book = ScriptedLLM.call_tool("book_slot", day="Monday", time="09:30")
     again = "Yes, book it please."
-    llm = talker({ASKED: [ScriptedLLM.reply(ASK)], "Yes.": [book], again: [book]})
+    called = (LATE_S, *book) if late else book
+    llm = talker({ASKED: [ScriptedLLM.reply(ASK)], again: [called], "Yes.": [book]})
 
     def running() -> bool:
         return len(waits) == 1 and not gate.is_set()
@@ -250,7 +258,7 @@ def test_a_yes_again_while_the_clinics_mock_write_runs_is_refused_and_it_runs_on
         settings = for_the_lab(VoiceSettings(env="test"))
         async with TextCall(agent, llm=llm, settings=settings, language="en") as call:
             writes.rail.read_from(lambda: call.emitted)
-            await _yes_again_while_it_runs(call, gate, running, llm, again)
+            await _yes_again_while_it_runs(call, gate, running, llm, again, late)
             return call.emitted[0].call_id
 
     call_id = asyncio.run(scene())
@@ -259,7 +267,7 @@ def test_a_yes_again_while_the_clinics_mock_write_runs_is_refused_and_it_runs_on
         ("book_slot", {"day": "Monday", "time": "09:30"})
     ]
     assert waits == [1.0]  # sent once
-    assert STILL_RUNNING in _results(llm, "book_slot")[0]  # the second call's, at once
+    assert any(STILL_RUNNING in each for each in _results(llm, "book_slot"))  # the second's
 
 
 def _cut_in_over_a_slow_write() -> list[tuple[str, str]]:
@@ -275,7 +283,7 @@ def _cut_in_over_a_slow_write() -> list[tuple[str, str]]:
 
     async def scene() -> None:
         async with lab.call(llm) as call:
-            await _yes_again_while_it_runs(call, gate, running, llm, cut_in)
+            await _yes_again_while_it_runs(call, gate, running, llm, cut_in, late=False)
 
     asyncio.run(scene())
     return [(r.name, r.ending) for r in lab.pool.ran]

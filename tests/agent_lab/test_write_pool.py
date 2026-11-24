@@ -5,7 +5,8 @@ in calls held in text (`TextCall`), the agent composed as a saved agent is: the 
 
 - **G2, a yes again while the write runs**: the caller says yes again while a 3 s write runs (its
   answer sent 3 s late, `Delay`; the server ran it at once) and the model calls it again: refused
-  at once with line (d), nothing waiting, so the server runs it exactly once, 3 of 3.
+  at once with line (d), nothing waiting, so the server runs it exactly once, 3 of 3; and so when
+  the model's call comes once the write has ended (`late`), its request showing no call of it.
 - **G2, a write past its bound**: its answer later than the SDK's read timeout (`Delay`): line
   (c), never the runner's generic failure, and the tool locked, so asked again nothing is sent.
   Its bounds are shortened (`SHORT`: 2 s for the call, so 1.5 s for the SDK and 3 s for the
@@ -50,6 +51,7 @@ SHORT: Final = Bounds(call_s=2.0, sdk_read_s=1.5, runner_s=3.0)
 LATE_S: Final = 5.0
 HELD_S: Final = 1.5
 FAST: Final = 400.0
+ANSWERED_S: Final = 1.5  # the model's time to answer the yes again, when the write ends first
 # The notebook's `wait`, attached as a tool that changes things.
 WAIT: Final = remote(
     "wait",
@@ -116,13 +118,15 @@ def _scene(
     asyncio.run(scene())
 
 
+@pytest.mark.parametrize("late", [False, True])
 @pytest.mark.parametrize("repeat", range(3))
 def test_a_yes_again_while_a_loopback_write_runs_is_refused_and_it_runs_once(
-    tmp_path: Path, repeat: int
+    tmp_path: Path, repeat: int, late: bool
 ) -> None:
     notebook = Notebook(tmp_path / "notes.json")
     again = "Yes, add it please."
-    llm = talker({ASKED: [ScriptedLLM.reply(ASK)], "Yes.": [ADD], again: [ADD]})
+    called = (ANSWERED_S, *ADD) if late else ADD
+    llm = talker({ASKED: [ScriptedLLM.reply(ASK)], again: [called], "Yes.": [ADD]})
 
     async def play(call: TextCall, writes: Writes) -> None:
         await call.user(ASKED)
@@ -130,9 +134,14 @@ def test_a_yes_again_while_a_loopback_write_runs_is_refused_and_it_runs_once(
         await call.user("Yes.")
         ledger = writes.rail.ledger(call.emitted[0].call_id)
         await eventually(lambda: "add_note" in ledger.running)
+        asked = len(llm.requests)
         await call.user(again, at="tool_running")
+        if late:  # its request sent while the write runs, its answer once the write ended
+            await eventually(lambda: len(llm.requests) > asked)
+            await eventually(lambda: not ledger.running)
+            await call.advance(ANSWERED_S)
         await eventually(lambda: any(STILL_RUNNING in each for each in _results(llm, "add_note")))
-        assert ledger.running == {"add_note"}, "the write ended before the yes again was answered"
+        assert late or ledger.running == {"add_note"}, "the write ended before the yes again was"
         await eventually(lambda: not ledger.running)
         await call.advance(10.0)
         await call.user("Is it saved?")  # the next request holds the write's own result

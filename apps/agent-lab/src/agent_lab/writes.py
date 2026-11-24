@@ -18,10 +18,13 @@ service had refused it.
   the server's timeout or the call's own), after which the tool is locked for the rest of the
   call and never sent again (invariant 6's own rule; TD-165), every later call of it told (c)
   too; (d) `STILL_RUNNING`, a second call of a write while the same tool's earlier call in the
-  call still runs: refused at once, nothing sent and nothing waiting, since a write still running
-  when its reply is cut joins the history only once it ends, so the next request shows no call
-  and the model may call it again. A tool that failed (`ToolFailedError`) is told in the pool's
-  words, and a result the server marked an error comes back as its `ToolError`.
+  call still runs, or a call with the arguments of a write made in the call that no reply of the
+  agent's, ended and answered by the caller, has followed since it ended (rail.py's `Made.seen`):
+  refused at once, nothing sent and nothing waiting, since a write still running when its reply
+  is cut joins the history only once it ends, so the cut-in's request shows no call of it and
+  the model may call it again, its call coming while the write runs or once it ended. A tool that
+  failed (`ToolFailedError`) is told in the pool's words, and a result the server marked an
+  error comes back as its `ToolError`.
 - **A barge-in never cuts one** (`on_interrupt="finish"`), and the reply to the cut-in does not
   wait for it. Its progress line is the mock tools' `working` at 1.5 s.
 - **Its bounds**: an MCP write is called within `bounds(changes_things=True)`'s 20 s, its runner's
@@ -191,11 +194,11 @@ class Writes:
         ledger = self.rail.ledger(call_id)
         if tool in ledger.locked:
             raise ToolError(NOT_CONFIRMED)
-        if tool in ledger.running:
-            raise ToolError(STILL_RUNNING)
         given = dict(said)
         agreed = given.pop(AGREED, None) if self.caller_agreed else True
         given = {renamed.get(name, name): value for name, value in given.items()}
+        if tool in ledger.running or self._repeated(call_id, tool, given):
+            raise ToolError(STILL_RUNNING)
         if agreed is not True or not self.rail.passed(call_id, tool):
             self.rail.refused(call_id, tool)
             raise ToolError(NOT_YET)
@@ -214,8 +217,18 @@ class Writes:
             raise
         finally:
             ledger.running.discard(tool)
-        ledger.made.append(Made(tool, given))
+        ledger.made.append(Made(tool, given, self.rail.seen(call_id)))
         return answer
+
+    def _repeated(self, call_id: str, tool: str, given: Mapping[str, JsonValue]) -> bool:
+        """Whether `given` repeats a write of `tool` made in the call that no reply, ended and
+        answered by the caller, has followed since it ended (line (d))."""
+        return any(
+            made.tool == tool
+            and made.arguments == given
+            and not self.rail.answered_since(call_id, made.seen)
+            for made in self.rail.ledger(call_id).made
+        )
 
 
 def mcp_write(entry: McpTool, *, server: ServerRef, pool: Pool, writes: Writes) -> Tool:
