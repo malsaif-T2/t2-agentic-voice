@@ -13,8 +13,10 @@ voice/session/call.py.
   one in the history as it ended (`rolled_back` when none of its reply played: then one turn).
 - **Its events, in order** (agent/talker.py; each played by talker_play.py): a clause is said
   (`SpokenClause`, in its language, open_reply.py's speech); a card is shown (`ShownCard`, `t2v/1`'s
-  `card`); a tool's start and end are the public `ToolStarted` and `ToolFinished`, and while the
-  talker or a tool works with nothing left to play the agent is `thinking` (playback.py); a progress
+  `card`); a tool's start and end are the public `ToolStarted` and `ToolFinished` (a kept reply's
+  told as it is let go, and a `finish` tool's end that outlives its reply as it comes:
+  talker_play.py), and while the talker or a tool works with nothing left to play the agent is
+  `thinking` (playback.py); a progress
   line is said from the phrase cache in its language (`ProgressDue`, timed apart: **the progress
   line** below); an action's read-back is said, and the call is confirming (`ReadBackRequested`,
   read_back.py); a clause the guard blocked is never said (`ClauseBlocked`): the reply's failure
