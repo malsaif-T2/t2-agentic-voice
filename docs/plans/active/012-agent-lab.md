@@ -3013,6 +3013,27 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   - **Call to first audio**, the notes agent, three calls each with the pane hidden for both:
     the lab 476, 597 and 517 ms (median 517), the talk page 376, 520 and 445 (median 445).
   Next: try 2, the owner's, on both pages, ending with a call on the talk page.
+- 2026-11-24: **Try 2**, the owner's, on the lab and its talk pages (the lab and the demo notes
+  server from `p012/smoke2b/serve_try2.py`, `var/g17`): 9 calls, 40 replies, the mean time to
+  first audio 2.78 s, the median 2.65 s, 2.00 s with no tool (try 1: 2.70, 2.15 and 1.82 s). The
+  owner's notes: "The voice option should be beside the STT and the LLM models. The 'Open its talk page'
+  button should be an obvious button beside 'call' button. bring the 'call' button bellow the
+  conversation to make more vertical space for the conversation. Also 'The agent may answer its
+  own question' happened way too many times, we need a simple and reliable solution for it. The
+  UI seems overwhelming with one color for everything with no clear separator, we need to work on
+  it. After we are done, I want to make a use case with a real MCP server to have it as a proper
+  demo".
+  Seen in the call records: 3 of the 40 replies spoke past their own question, all in one notes
+  call with `add_note` (twice "Is that correct?" then "Okay, I'll add that note" or "Yes, that's
+  correct", each after the note was already saved; once "User provides note text…"); try 1's 46
+  replies, with no tool that changes things, had none (G9's replay: 5 of 54). In the clinic call
+  the caller's yes was cut by their next words, then the next turn's three `book_slot` calls were
+  each refused as still running, the agent said a small fault had happened and asked again, and
+  the turn after said the booking was made; its cause is to be read. The block's list for try 2
+  (a token, `slow_lookup` cut into, a restart of either server) was not asked of the owner, whose
+  try was free: those stand on Block 2's measures (G1, G3, G7), and no real server was named.
+  Next: the notes as a proposal, read only; then the real MCP server demo the owner asked for
+  after it.
 
 ## Decision log
 
