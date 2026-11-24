@@ -1,10 +1,9 @@
 """What Agent Lab's route tests share: settings built in code on the test's own folder, with a
 made-up join key; a minter that keeps each caller it minted for; the app as `build_app` builds it
 over a router of the test's, the page's files from a folder of the test's, the fake registry
-(fakes.py) and a fake pool of MCP links over the test's servers (fake_pool.py), its MCP tools
-that read made by the fake's `read_tool` (`fake_reads`), served with its lifespan run
-(`serving`); a body posted as JSON; and the one error shape read back (`refusal`), its message
-checked to hold none of the values given."""
+(fakes.py) and a fake pool of MCP links over the test's servers (fake_pool.py), served with its
+lifespan run (`serving`); a body posted as JSON; and the one error shape read back (`refusal`), its
+message checked to hold none of the values given."""
 
 from __future__ import annotations
 
@@ -37,7 +36,7 @@ from t2_agentic_voice import (
 )
 from t2_agentic_voice.core.config import Environment
 
-from tests.agent_lab.fake_pool import FakePool, FakeServer, Pools, fake_reads
+from tests.agent_lab.fake_pool import FakePool, FakeServer, Pools
 from tests.agent_lab.fakes import FakeCallAgents
 from tests.agent_lab.mcp.pooling import sdk_levels
 
@@ -127,7 +126,7 @@ def serving(
         web=web_folder(var_dir / "web"),
         prepare_answer_s=prepare_answer_s,
     )
-    with sdk_levels(), fake_reads(), TestClient(built, client=LOOPBACK, base_url=LOCAL) as client:
+    with sdk_levels(), TestClient(built, client=LOOPBACK, base_url=LOCAL) as client:
         yield Lab(client=client, agents=held, minter=minter, pools=pools, writes=writing)
 
 

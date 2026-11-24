@@ -32,7 +32,7 @@ from t2_agentic_voice.evals import FunctionLLM, ScriptedLLM, TextCall, TextTurn
 from t2_agentic_voice.ports import ChatRequest
 
 from tests.agent_lab.drafts import example_draft
-from tests.agent_lab.fake_pool import FakePool, FakeServer, NoTokens, answers, held, read_tool
+from tests.agent_lab.fake_pool import FakePool, FakeServer, NoTokens, answers, held
 from tests.agent_lab.mcp_drafts import DEMO, with_mcp
 from tests.agent_lab.write_support import ADD, ASK, ASKED, talker
 
@@ -54,7 +54,7 @@ class Lab:
         self.writes = Writes(caller_agreed=self.caller_agreed)
         tools = {"add_note": self.answer, "list_notes": answers({"notes": []})}
         self.pool = FakePool(NoTokens(), {DEMO: FakeServer(tools=tools)})
-        wiring = Wiring(pool=self.pool, writes=self.writes, reads=read_tool)
+        wiring = Wiring(pool=self.pool, writes=self.writes)
         self.agent = compose(
             upgraded(with_mcp()), agent_id="lab-k3m9x2pq", revision=1, wiring=wiring
         )

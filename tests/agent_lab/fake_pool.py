@@ -20,23 +20,15 @@ G6), so it models the pool's protocol, never a test's convenience:
 - **A call** runs in the caller's task, within `bound_s` (its own timeout is `EndUnknownError`
   "timed_out", the tool cancelled on the server); each one sent is kept (`Ran`: the address, the
   remote name, the arguments, the token, and how it ended: running, ended, failed or cancelled),
-  so a test counts the executions per call.
-
-`read_tool` stands in for mcp/tools.py's until it is built: an MCP tool that reads, on the
-pool's protocol and a read's bounds, its outcomes told by the pool's own words; `fake_reads`
-has compose.py build every MCP tool that reads with it, a save's and the check route's too."""
+  so a test counts the executions per call."""
 
 from __future__ import annotations
 
 import asyncio
-import contextlib
-from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from typing import Literal
-from unittest import mock
 
-from agent_lab.bridge import arguments, parameters
-from agent_lab.definition import McpTool
 from agent_lab.mcp.discover import Discovered, DiscoveryError
 from agent_lab.mcp.protocol import (
     EndUnknownError,
@@ -47,11 +39,9 @@ from agent_lab.mcp.protocol import (
     Pool,
     ServerRef,
     Tokens,
-    bounds,
 )
-from agent_lab.mock_tools import WORKING, WORKING_AFTER_S
 from pydantic import JsonValue
-from t2_agentic_voice import Tool, ToolError
+from t2_agentic_voice import ToolError
 
 # How a remote tool answers a call, given its arguments as sent.
 Answer = Callable[[Mapping[str, JsonValue]], Awaitable[JsonValue]]
@@ -228,34 +218,3 @@ class Pools:
     def pool(self) -> FakePool:
         """The pool made last."""
         return self.made[-1]
-
-
-def read_tool(entry: McpTool, *, server: ServerRef, pool: Pool) -> Tool:
-    """`entry`, a tool that reads, as a library `Tool` on `pool` (the module's docstring)."""
-    bound = bounds(changes_things=False)
-    model = parameters(entry.input_schema)
-
-    async def run(**given: JsonValue) -> JsonValue:
-        try:
-            return await pool.call(
-                server, entry.remote_name, arguments(model, given), bound_s=bound.call_s
-            )
-        except McpCallError as error:
-            raise ToolError(str(error)) from None
-
-    return Tool(
-        name=entry.name,
-        description=entry.description,
-        parameters=model,
-        function=run,
-        timeout_s=bound.runner_s,
-        progress=WORKING,
-        progress_after_s=WORKING_AFTER_S,
-    )
-
-
-@contextlib.contextmanager
-def fake_reads() -> Iterator[None]:
-    """compose.py's MCP tools that read made by `read_tool` meanwhile (the module's docstring)."""
-    with mock.patch("agent_lab.compose.read_tool", read_tool):
-        yield

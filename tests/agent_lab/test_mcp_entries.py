@@ -1,40 +1,46 @@
 """An agent whose definition holds MCP servers and tools, or tools that change things, is checked,
-built, saved and read (D-142): every tool is built in the definition's order, an MCP tool that
-reads on the pool (here the fake pool's `read_tool`, fake_pool.py, until mcp/tools.py's is built),
-and a tool of either kind that changes things as a write tool (writes.py: its description ending
-with the write rail's sentence, a barge-in never cutting it, a write's bounds for an MCP one, a
-mock one's own); the tools line names them all and the write line the writes, in what the model
-is told; the hints read a tool's mark (a tool marked as changing things is not warned that its
-name says so) and an MCP tool's own schema; the counts take its schema in; a save keeps its
+built, saved and read (D-142): every tool is built in the definition's order, an MCP tool that reads
+on the pool (mcp/tools.py's `read_tool`; here on the real pool over the loopback server, a list of
+notes answered), and a tool of either kind that changes things as a write tool (writes.py: its
+description ending with the write rail's sentence, a barge-in never cutting it, a write's bounds for
+an MCP one, a mock one's own); the tools line names them all and the write line the writes, in what
+the model is told; the hints read a tool's mark (a tool marked as changing things is not warned that
+its name says so) and an MCP tool's own schema; the counts take its schema in; a save keeps its
 servers and tools, and the token sent with it is kept in the tokens table alone, never in the
 agent's row or in any answer."""
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
 import sqlite3
 from pathlib import Path
+from typing import Final
 
 from agent_lab.check import check, read_draft
-from agent_lab.compose import compose, tools_line
+from agent_lab.compose import Wiring, compose, tools_line
 from agent_lab.definition_format import upgraded
+from agent_lab.mcp.pool import Links
 from agent_lab.mcp.protocol import bounds
-from agent_lab.mock_tools import TIMEOUT_AFTER_S
+from agent_lab.mock_tools import TIMEOUT_AFTER_S, WORKING, WORKING_AFTER_S
 from agent_lab.store import STORE_FILE
 from agent_lab.writes import DESCRIPTION_END, write_line
 from t2_agentic_voice import Tool
 
 from tests.agent_lab.drafts import base, characters, mock
-from tests.agent_lab.fake_pool import fake_reads
 from tests.agent_lab.lab_support import rows, sent, serving
+from tests.agent_lab.mcp.pooling import Saved
+from tests.agent_lab.mcp.servers import Notebook
+from tests.agent_lab.mcp.servers import serving as serving_notes
 from tests.agent_lab.mcp_drafts import DEMO, TOKEN, remote, server, with_mcp
+
+BOUND_S: Final = 30.0
 
 
 def test_an_agent_with_mcp_tools_builds_each_of_them_and_names_its_writes() -> None:
-    with fake_reads():
-        agent = compose(upgraded(with_mcp()), agent_id="lab-k3m9x2pq", revision=1)
-        checked = check(with_mcp())
+    agent = compose(upgraded(with_mcp()), agent_id="lab-k3m9x2pq", revision=1)
+    checked = check(with_mcp())
     found, write, reads = agent.tools
     assert isinstance(found, Tool) and isinstance(write, Tool) and isinstance(reads, Tool)
     assert [tool.name for tool in agent.tools] == ["find_slots", "add_note", "list_notes"]
@@ -48,6 +54,30 @@ def test_an_agent_with_mcp_tools_builds_each_of_them_and_names_its_writes() -> N
     assert all(f"{line}\n\n{wrote}" in told for told in checked.told.values())
     plain = check(base()).told
     assert plain is not None and all(wrote not in told for told in plain.values())
+
+
+def test_a_saved_agents_mcp_read_tool_answers_over_the_real_pool(tmp_path: Path) -> None:
+    notebook = Notebook(tmp_path / "notes.json")
+    with serving_notes(notebook) as (url, _, loop):
+        draft = with_mcp(mcp_servers=[server(address=url)])
+        links = Links(Saved())
+        wiring = Wiring(pool=links)
+        agent = compose(upgraded(draft), agent_id="lab-k3m9x2pq", revision=1, wiring=wiring)
+        listing = {tool.name: tool for tool in agent.tools if isinstance(tool, Tool)}["list_notes"]
+
+        async def listed() -> object:
+            try:
+                return await asyncio.wait_for(listing.function(), BOUND_S)
+            finally:
+                await links.aclose()
+
+        answer = asyncio.run(listed())
+    assert answer == {"text": "There are no notes yet."}
+    assert listing.timeout_s == bounds(changes_things=False).runner_s == 16.0
+    assert (listing.progress, listing.progress_after_s) == (WORKING, WORKING_AFTER_S)
+    assert listing.on_interrupt == "cancel" and listing.claims is None
+    assert [ran.tool for ran in notebook.ran] == ["list_notes"]  # by its remote name
+    assert (len(loop.of("initialize")), len(loop.of("tools/call"))) == (1, 1)
 
 
 def test_a_mock_tool_that_changes_things_is_a_write_tool() -> None:
@@ -79,8 +109,7 @@ def test_the_hints_read_the_mark_and_an_mcp_tools_schema() -> None:
         changes_things=False,
         input_schema={"type": "object", "properties": {"text": {"type": "string"}}},
     )
-    with fake_reads():
-        hinted = check(base(tools=[mock(), bare], mcp_servers=[server()]))
+    hinted = check(base(tools=[mock(), bare], mcp_servers=[server()]))
     found = [h.message for h in hinted.hints if h.path == "tools[1]"]
     assert "Marked reads, but its name says it changes things." in found
     assert any("no description" in message for message in found)
@@ -88,9 +117,8 @@ def test_the_hints_read_the_mark_and_an_mcp_tools_schema() -> None:
 
 def test_the_counts_take_an_mcp_tools_schema_in() -> None:
     raw = with_mcp()
-    with fake_reads():
-        counted = check(raw).counts
-        assert not read_draft(raw).problems
+    counted = check(raw).counts
+    assert not read_draft(raw).problems
     assert counted.tools == 3
     mocks = characters([raw["tools"][0]])
     schemas = sum(

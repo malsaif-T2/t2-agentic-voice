@@ -18,7 +18,6 @@ from pathlib import Path
 from agent_lab.demo_mcp import ADDRESS as DEMO
 from agent_lab.mcp.discover import Discovered
 
-from tests.agent_lab.fake_pool import fake_reads
 from tests.agent_lab.mcp_drafts import TOKEN, server, with_mcp
 from tests.agent_lab.page_mcp_support import (
     DEV,
@@ -156,8 +155,7 @@ def test_a_saves_mcp_refusals_are_said_at_their_fields(tmp_path: Path) -> None:
         ("mcp_servers[0].token.set", "A token is 1 to 4,096 visible ASCII characters."),
         ("tools[1].name", "Taken: pick another."),
     ]
-    with fake_reads():  # the check composes the draft's MCP tool that reads
-        ok, label = checked(with_mcp()), checked(with_mcp(mcp_servers=[server(label="")]))
+    ok, label = checked(with_mcp()), checked(with_mcp(mcp_servers=[server(label="")]))
     given = answers(stored(FIRST, with_mcp())) | {
         f"PUT {FIRST}": refused("invalid_request", *problems),
         "POST check": {"sequence": [ok, ok, label]},
