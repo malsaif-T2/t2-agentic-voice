@@ -2159,7 +2159,8 @@ The entries, MCP and writes first, then the checks, the page and the voice:
   refused for an MCP server's state (its light shows it, the agent still greets, its tools say the
   server is not reachable); 3 presses, 0 typed fields and 0 page changes from the list to a
   greeting; every Getting ready in try 1 at or under 2 s, since the smoke opened each offered voice
-  once; at most 150 KB and 15 requests on a first load, no host but 127.0.0.1, the list drawn
+  once; at most 150 KB and 15 requests on a first load (20 from Block 2b's smoke, the lead's
+  ruling in the decision log), no host but 127.0.0.1, the list drawn
   within 300 ms; 0 px of overflow at the three widths, the call's controls in view at 1440 px.
   *Design:* the page test (Track A): Call off, with its reason, in each of five states (problems;
   unsaved, the button reading Save and talk; preparing; the voice refused; ready); `/prepare`
@@ -2972,6 +2973,46 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
     - `outcome()` raises on an error that is not a string, which no tool returns today;
     - stopping the lab mid-call waits up to 20 s for a held poll.
   Next: the lead's smoke under both locks, then try 2.
+- 2026-11-24: **the lead's smoke after Block 2b** under both locks, in the browser pane (Agent
+  Lab on 127.0.0.1:7863 with a clip route for a fake microphone, its files in `var/g17`; the demo
+  MCP server on 7864 with no token; `T2V_ENV=dev`; scratch `p012/smoke2b/`). One fault, fixed
+  (84a13de7, its test seen failing first): from 1280 px the agents' title took the whole column, its
+  basis of 100% (the 980 px row's) now a column's height, and the list went to a second column,
+  307 px in the 336 px box, scrolled sideways; the column now undoes the row's wrap and basis.
+  - **The lab** at 390, 1024 and 1440 px, with G17's maximal Arabic draft and the largest MCP
+    draft (three servers at 60-character labels and 2,000-character addresses, eight MCP tools):
+    0 px sideways in each, no element past the window. At 1440 × 900 the conversation is 527 by
+    493 px with the Arabic draft (533 by 517 with no agent), beside 420 by 378 before; 527 by
+    333 with the largest MCP draft, its three server lines taking the rest; its bottom at 867 px,
+    in view at scroll 0 and scrolled; the list's actions and the talk link in view (812 px). At
+    1024 × 768 the call starts below the agents' row, so its bottom is below the fold at scroll 0
+    and in view once scrolled (sticky 80 to 752 px); with the largest MCP draft its log's bottom is
+    then under the call's own scroll (the log at its 240 px floor). At 390 px the log is 325 by
+    355. The pane's own width (935 px) shows the one-column page.
+  - **First load**: 20 requests (the page, 15 files, 4 reads), 133 KB, 121 ms, all from the
+    page's origin, beside G17's 15 and 95 KB (Track W's four modules and `ready.js`). The watch
+    adds nothing at load (`watch.js` is imported at the first call) and three kinds of request a
+    call (8 in a call of about a minute). The lead re-rules G17's cap: 20 requests and 150 KB,
+    every file the page's own and loaded in parallel; a far host's load is measured with the
+    hosting (Block 3).
+  - **G17's presses**: New, Family clinic, Save and talk: a call in 3 presses, its first audio
+    370 ms after the last; the new agent first in the list and in hand, its talk link shown.
+  - **A demo-notes call** (an agent with `add_note`, which changes things, and `list_notes`):
+    the model read the note back and asked before any call, so no "not run" row was seen live
+    (the page tests hold it); after the yes, "add_note · worked · 14 ms" after the caller's line
+    and before the reply (the live turn IDs match the captions'), its fold the arguments and the
+    result as formatted JSON; then "list_notes · worked · 8 ms"; after the hang-up both rows
+    kept, none running; the note's text in no log line.
+  - **The talk page**: 13 requests, 70 KB, 43 ms; at 390 and 1440 px 0 px sideways; the orb's
+    state followed the call (speaking, listening, thinking) and its level moved in its steps;
+    Mute said "Listening · Muted"; End brought Call back; English picked, the English greeting;
+    the largest MCP draft's unreachable servers one line naming no address, its language buttons
+    in the bar; an unknown ID one sentence and the link back; the page held no address and no
+    instructions. The lab's talk link held the right address; the pane opens no tab for a new
+    tab's link (the pane's own rule).
+  - **Call to first audio**, the notes agent, three calls each with the pane hidden for both:
+    the lab 476, 597 and 517 ms (median 517), the talk page 376, 520 and 445 (median 445).
+  Next: try 2, the owner's, on both pages, ending with a call on the talk page.
 
 ## Decision log
 
@@ -3183,3 +3224,7 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   address that cannot be called names which of five things it is (no ID, unknown, needs a fix,
   saved by a newer Agent Lab, not readable now). The watch's mint asked beside the call's start
   and never waited for, so the call waits on nothing new.
+- 2026-11-24 (the lead's smoke after Block 2b; G17): the first load's cap re-ruled from 15
+  requests to 20, its 150 KB kept: the page has no build step, its 15 files are its own origin's
+  and load in parallel (20 requests, 133 KB and 121 ms on the loopback), and a far host's load is
+  measured with the hosting in Block 3 rather than guessed here.
