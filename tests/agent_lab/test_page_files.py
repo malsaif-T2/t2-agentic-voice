@@ -92,6 +92,20 @@ def test_the_saved_agents_select_is_hidden_where_the_list_stands_for_it() -> Non
     assert re.search(r"(?<![>\w-] )\.agent-picker \{ display: none; \}", wide) is None
 
 
+def test_the_agents_column_undoes_the_rows_wrap_where_it_is_held_to_the_windows_height() -> None:
+    """From 1280 px the agents' box is a column of fixed height, so the 980 px row's wrap and its
+    full-width basis (100% of a column's height) are undone by rules as specific as theirs: the
+    lead's smoke after try 1's page changes (2026-11-24) found the title taking the whole column
+    at 1440 px and the list sent to a second column, 307 px wide in a 336 px box, scrolled sideways."""
+    rules = re.sub(r"/\*.*?\*/", "", STYLE, flags=re.DOTALL)
+    narrow = rules[rules.index("@media (min-width: 980px)") : rules.index("@media (min-width: 1280px)")]
+    wide = rules[rules.index("@media (min-width: 1280px)") :]
+    assert ".agents > :is(h2, .menu, .ask, .note, .muted) { flex-basis: 100%; }" in narrow
+    assert ".agents > :is(h2, .menu, .ask, .note, .muted) { flex-basis: auto; }" in wide
+    held = wide[wide.index(".agents {") : wide.index("}", wide.index(".agents {"))]
+    assert "flex-direction: column;" in held and "flex-wrap: nowrap;" in held
+
+
 def test_the_talk_page_holds_no_inline_script_or_style_and_nothing_from_elsewhere() -> None:
     assert re.findall(r"<script(?![^>]*\bsrc=)", TALK_PAGE) == []
     assert " style=" not in TALK_PAGE and "<style" not in TALK_PAGE

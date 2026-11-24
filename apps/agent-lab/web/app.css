@@ -120,9 +120,12 @@ body {
     grid-template-areas: "agents builder call";
   }
 
-  /* The agents' column held as the call's is: the list alone scrolls, its actions after it. */
+  /* The agents' column held as the call's is: the list alone scrolls, its actions after it. The
+     row's wrap and its full-width basis undone, which in a column of fixed height took all of
+     it and sent the list to a second column. */
   .agents {
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     position: sticky;
     top: calc(var(--bar-block) + 16px);
@@ -131,6 +134,7 @@ body {
   }
 
   .agents > * { flex-shrink: 0; }
+  .agents > :is(h2, .menu, .ask, .note, .muted) { flex-basis: auto; }
   .agents > .agent-list { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; }
   .agent-list { display: flex; flex-direction: column; gap: 6px; }
   .agent-list > li { flex-shrink: 0; }
