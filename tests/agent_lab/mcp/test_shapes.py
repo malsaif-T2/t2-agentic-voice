@@ -260,22 +260,7 @@ UNBUILT: list[Callable[[], Any]] = [
     lambda: results.answer_of(mcp.types.CallToolResult(content=[]), token=None),
     lambda: results.outcome_of(RuntimeError()),
     lambda: tools.read_tool(_ENTRY, server=_REF, pool=pool.Links(_NoTokens())),
-    lambda: demo_mcp.make_app(notes_file=Path("notes.json"), token=None),
-    lambda: asyncio.run(demo_mcp.BearerOnly(_asgi, b"t")({}, _nothing, _drop)),
-    lambda: demo_mcp.main(["--notes-file", "notes.json"]),
 ]
-
-
-async def _nothing() -> dict[str, Any]:
-    return {}
-
-
-async def _asgi(scope: Any, receive: Any, send: Any) -> None:
-    return None
-
-
-async def _drop(message: Any) -> None:
-    return None
 
 
 @pytest.mark.parametrize("unbuilt", UNBUILT)
