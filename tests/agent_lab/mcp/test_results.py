@@ -1,16 +1,17 @@
 """A tool's result as the model reads it (agent_lab/mcp/results.py, D-142): structured content
 first and its text twin dropped; text joined, read as JSON when it parses; an image, audio, a
 file and a link named; the whole cut at 4,000 characters with its count; the token cleared
-before any cut, wherever it sits; an error result a `ToolError` of its text cut to 300; a call's
-`MCPError` mapped by its code, never its message; and an output-validation failure by its kind.
-The results of the tests' tools are read on `Client(server)` in process."""
+before any cut, wherever it sits, and again in the JSON a text is read as, where an escape hid it;
+an error result a `ToolError` of its text cut to 300; a call's `MCPError` mapped by its code,
+never its message; and an output-validation failure by its kind. The results of the tests' tools
+are read on `Client(server)` in process."""
 
 from __future__ import annotations
 
 import asyncio
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import pytest
 from agent_lab.mcp.protocol import (
@@ -98,6 +99,31 @@ def test_the_token_is_cleared_before_any_cut_wherever_it_sits() -> None:
     with pytest.raises(ToolError) as refused:
         answer_of(_result(*_text("e" * (ERROR_CUT_AT - 10) + TOKEN), error=True), token=TOKEN)
     assert not [piece for piece in [TOKEN, *_pieces(TOKEN)] if piece in str(refused.value)]
+
+
+# A token a JSON encoder escapes: PHP writes `/` as `\/`, Go `&`, `<` and `>` as `\u00XX`, and
+# any encoder `"` as `\"`.
+ESCAPED: Final = 'tok/made-up"by-a-test-4d1e'
+
+
+def _said(value: Any) -> str:
+    """Every text in `value`, keys too, as it is (a JSON dump would escape the quote again)."""
+    if isinstance(value, dict):
+        return "\n".join(f"{_said(key)}\n{_said(held)}" for key, held in value.items())
+    if isinstance(value, list):
+        return "\n".join(_said(held) for held in value)
+    return str(value)
+
+
+def test_a_token_escaped_in_json_text_is_cleared_once_read() -> None:
+    dumped = json.dumps({"seen": ESCAPED})
+    slashed = dumped.replace("/", "\\/")
+    coded = '{"seen": "' + "".join(f"\\u{ord(each):04x}" for each in ESCAPED) + '"}'
+    for text in (slashed, coded):
+        said = _said(answer_of(_result(*_text(text)), token=ESCAPED))
+        assert ESCAPED not in said and not [piece for piece in _pieces(ESCAPED) if piece in said]
+    twinned = answer_of(_result(*_text(dumped), structured={"seen": ESCAPED}), token=ESCAPED)
+    assert twinned == {"seen": ""}
 
 
 def test_clearing_never_leaves_a_token_two_pieces_join_into() -> None:

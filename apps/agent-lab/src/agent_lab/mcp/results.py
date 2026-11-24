@@ -14,8 +14,10 @@
   outcomes); the SDK's output-validation `RuntimeError`, whose text quotes the server's content,
   is a `ToolFailedError` of kind `output_invalid`.
 - **The token** (`cleared`): every string a server sends (names, descriptions, schemas, results,
-  error texts) is cleared of the link's own token before any cut, so a server that echoes the
-  header cannot put it, whole or in part, in front of the model, the events or the traces.
+  error texts) is cleared of the link's own token before any cut, and the JSON a text is read as
+  is cleared again (a server's encoder may escape a slash, a quote or any character, which hides
+  the token from the text alone), so a server that echoes the header cannot put it, whole or in
+  part, in front of the model, the events or the traces.
 """
 
 from __future__ import annotations
@@ -96,7 +98,7 @@ def answer_of(result: CallToolResult, *, token: str | None) -> JsonValue:
     for block in result.content:
         if isinstance(block, types.TextContent):
             text = cleared(block.text, token)
-            if structured is None or not _twin(text, structured):
+            if structured is None or not _twin(text, structured, token):
                 pieces.append(text)
         elif isinstance(block, types.ResourceLink):
             pieces.append(f"[link: {cleared(block.name, token)}]")
@@ -107,7 +109,7 @@ def answer_of(result: CallToolResult, *, token: str | None) -> JsonValue:
         said = body or ("" if structured is None else json.dumps(structured, ensure_ascii=False))
         raise ToolError(said.strip()[:ERROR_CUT_AT] or _SILENT_ERROR)
     if structured is None:
-        return _cut(_read(body))
+        return _cut(cleared_json(_read(body), token))
     return _cut(structured if not body else {"data": structured, "text": body})
 
 
@@ -124,10 +126,12 @@ def _no_constant(name: str) -> None:
     raise ValueError(name)
 
 
-def _twin(text: str, structured: JsonValue) -> bool:
-    """Whether `text` parses to `structured`, the same JSON."""
+def _twin(text: str, structured: JsonValue, token: str | None) -> bool:
+    """Whether `text` parses to `structured`, the same JSON once cleared of `token`."""
     try:
-        return bool(json.loads(text, parse_constant=_no_constant) == structured)
+        return bool(
+            cleared_json(json.loads(text, parse_constant=_no_constant), token) == structured
+        )
     except (ValueError, RecursionError):
         return False
 
