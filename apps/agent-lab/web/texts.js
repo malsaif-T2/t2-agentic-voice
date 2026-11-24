@@ -166,6 +166,7 @@ export const WORDS = {
   agent: "Agent",
   cutShort: "cut short",
   reference: "Reference: {reference}.",
+  options: "Options: {picks}",
   choiceDefault: "(default)",
   voiceNoted: "{voice} · {note}",
   choiceServer: "Server's own",

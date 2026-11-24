@@ -1,8 +1,10 @@
 // The call (for app.js), on the library's reference client, loaded from where the server serves
 // it (`./voice/client/1/t2v-client.js`, relative, as every URL of the page) at the first call. It
-// calls the saved agent in the builder, with the three menus (choices.js) and the language to
-// start in (one of the agent's). Picking them asks `POST api/agents/{id}/prepare` for the voice
-// the call would run on (ready.js' `prepared`): while it runs the panel says "Getting <voice>
+// calls the saved agent in the builder on the agent's own voice, with Hear and Think (choices.js)
+// and the language to start in (one of the agent's). The agent in hand, or a voice picked in the
+// builder, asks `POST api/agents/{id}/prepare` for the saved revision on that voice (ready.js'
+// `prepared`; a draft never saved prepares nothing until its save), so a voice saved again is the
+// next call's: while it runs the panel says "Getting <voice>
 // ready", then "Ready"; a 202 (the server held the ask about 20 s) is asked again at once, six
 // times in a row, then every 30 s. Readiness lights (lights.js): the builder (problems: fault;
 // unsaved: wait; saved: ready), the voice (getting ready: wait; ready; refused: fault, in the
@@ -29,8 +31,6 @@ export class CallPanel {
   #busy = ""; // saving, preparing or starting, while a press runs
   #locked = false;
   #muted = false;
-  #agent = null; // the id the menus were last set for
-  #voicePicked = false; // the voice menu picked since the agent in hand was loaded
   #said = ""; // the state line's text, unmuted
   #probed = false; // whether the test console was asked for
 
@@ -42,34 +42,17 @@ export class CallPanel {
     $("call-button").addEventListener("click", () => this.press());
     $("hangup").addEventListener("click", () => this.#call?.hangup());
     $("mute").addEventListener("click", () => this.#mute(!this.#muted));
-    $("choice-voice").addEventListener("change", () => {
-      this.#voicePicked = true;
-      this.prepare();
-    });
+    $("voice").addEventListener("change", () => this.prepare()); // after the builder's own
     this.captions = new Captions($("captions"));
   }
 
-  // The agent in the builder changed: the voice menu set from its default voice when another
-  // agent is in hand (`reset`), a pick kept through the draft's first save, and the agent prepared.
-  agentChanged(reset) {
-    const saved = this.builder.saved;
-    const id = saved?.id ?? null;
-    if (reset || id !== this.#agent) {
-      const kept = !reset && this.#agent === null && this.#voicePicked; // the draft's first save
-      this.#agent = id;
-      if (!kept) {
-        this.choices.startOn(saved?.definition?.voice ?? null);
-        this.#voicePicked = false;
-      }
-    }
-    const voice = saved?.definition?.voice ?? null;
-    const offered = this.choices.voices();
-    this.$("voice-gone").hidden = voice === null || offered.includes(voice);
-    this.$("voice-gone").textContent = fill(WORDS.voiceGone, { voice: this.choices.name(voice ?? "") });
-    this.prepare();
+  // The voice the agent in hand speaks: the draft's, a pick not saved yet included.
+  #voice() {
+    return this.builder.draft?.voice ?? null;
   }
 
-  // The saved agent ready on the call's voice: whether it is, once known.
+  // The saved agent ready on the agent's voice (app.js asks again whenever the agent in hand
+  // changes): whether it is, once known.
   prepare() {
     const saved = this.builder.saved;
     if (!saved?.definition || saved.state !== "saved") {
@@ -77,7 +60,7 @@ export class CallPanel {
       this.render();
       return IDLE.done;
     }
-    const voice = this.choices.voice();
+    const voice = this.choices.voice(this.#voice());
     const key = `${saved.id} ${saved.revision} ${voice ?? ""}`;
     if (this.#ready.key === key && this.#ready.state !== "refused") {
       this.render();
@@ -112,8 +95,9 @@ export class CallPanel {
     this.$("call-agent").textContent = draft === null ? WORDS.callAgentNone
       : fill(this.builder.dirty() ? WORDS.callAgentUnsaved : WORDS.callAgent, { title: draft.title });
     this.#languages();
+    this.#voiceGone();
     light(this.$("light-builder"), ...BUILDER_LIGHTS[state]);
-    const name = this.choices.voiceName();
+    const name = this.choices.voiceName(this.#voice());
     const voice = { idle: ["", WORDS.voiceIdle], preparing: ["wait", fill(WORDS.voicePreparing, { voice: name })],
       ready: ["ready", fill(WORDS.voiceReady, { voice: name })], refused: ["fault", WORDS.voiceRefused] }[this.#ready.state];
     light(this.$("light-voice"), ...voice);
@@ -144,7 +128,7 @@ export class CallPanel {
   }
 
   #reason(state) {
-    const preparing = fill(WORDS.preparing, { voice: this.choices.voiceName() });
+    const preparing = fill(WORDS.preparing, { voice: this.choices.voiceName(this.#voice()) });
     if (this.#busy === "saving") return { on: false, why: WORDS.callSaving };
     if (this.#busy === "starting") return { on: false, why: WORDS.callStarting };
     if (state === "none") return { on: false, why: WORDS.callNone };
@@ -179,7 +163,7 @@ export class CallPanel {
     this.#stateLine(WORDS.connecting);
     try {
       const call = await client.VoiceClient.start({
-        choice: this.choices.picked(saved.id),
+        choice: this.choices.picked(saved.id, saved.definition.voice ?? null),
         base: "voice",
         language: this.$("call-language").value || undefined,
         getToken: token,
@@ -232,6 +216,14 @@ export class CallPanel {
 
   #message(text) {
     this.$("call-message").textContent = text;
+  }
+
+  // The agent's voice, when the menu does not offer it, said to fall back to the server's own.
+  #voiceGone() {
+    const voice = this.#voice();
+    const gone = voice !== null && !this.choices.voices().includes(voice);
+    this.$("voice-gone").hidden = !gone;
+    this.$("voice-gone").textContent = gone ? fill(WORDS.voiceGone, { voice: this.choices.name(voice) }) : "";
   }
 
   // The language select from the agent's languages, its pick kept.

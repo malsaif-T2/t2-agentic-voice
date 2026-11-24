@@ -95,8 +95,8 @@
         <small>The system prompt as the model is given it, but for the line each request opens with, which changes every time.</small>
         <small id="told-tools"></small>
       </details>
-      <p class="field"><label for="voice">Default voice</label> <select id="voice" aria-describedby="voice-note voice-problem"></select>
-        <small id="voice-note">The voice a call starts on: each call may pick another.</small>
+      <p class="field"><label for="voice">Voice</label> <select id="voice" aria-describedby="voice-note voice-problem"></select>
+        <small id="voice-note">Every call of this agent speaks in this voice, here and on its talk page. A saved agent gets ready on a voice as soon as it is picked; a new one, once it is saved.</small>
         <small id="voice-problem" class="fault" hidden></small></p>
       <section class="tools" aria-labelledby="tools-title">
         <h3 id="tools-title">Tools</h3>
@@ -121,11 +121,10 @@
   <section id="call" class="part call" aria-labelledby="call-title">
     <h2 id="call-title">Call</h2>
     <p id="call-agent" class="note" dir="auto"></p>
-    <div id="choices" class="choices" hidden>
+    <details id="choices" class="choices told" hidden><summary id="choices-summary">Options</summary>
       <p id="choice-stt-field" class="field"><label for="choice-stt">Hear (speech-to-text)</label> <select id="choice-stt"></select></p>
       <p id="choice-model-field" class="field"><label for="choice-model">Think (model)</label> <select id="choice-model"></select></p>
-      <p id="choice-voice-field" class="field"><label for="choice-voice">Speak (voice)</label> <select id="choice-voice"></select></p>
-    </div>
+    </details>
     <p id="voice-gone" class="note" hidden></p>
     <p id="call-language-field" class="field"><label for="call-language">Start in</label> <select id="call-language"></select></p>
     <ul class="lights">

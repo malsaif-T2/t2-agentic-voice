@@ -1,9 +1,10 @@
 """Each voice's note on Agent Lab's page (apps/agent-lab/web/choices.js, builder.js), run in the
-fake browser (tests/browser.py) on the page's markup: with every provider's key held the menu
-offers all nine voices, each shown with its note beside its name (choices.py's `VOICE_NOTES`,
-served with the defaults), in the call's voice menu and in the agent's default voice alike, as
-text; a note never goes out with a call, whose choice carries the voice's id alone; and a voice
-picked for a new agent is the one Save and talk gets ready and calls on (D-142)."""
+fake browser (tests/browser.py) on the page's markup: with every provider's key held the agent's
+one voice list, in the builder, offers all nine voices, each shown with its note beside its name
+(choices.py's `VOICE_NOTES`, served with the defaults), as text, and the call panel holds none; a
+note never goes out with a call, whose choice carries the agent's saved voice by its id alone;
+and a voice picked in the builder of a new agent goes out in its save, its prepare and its
+call's choice (D-142)."""
 
 from __future__ import annotations
 
@@ -18,17 +19,18 @@ from tests.agent_lab.page_support import (
     MENU,
     answers,
     at,
-    click,
+    copied,
     example_pick,
     first_saved,
     page,
     picked,
     press,
     requests,
+    stored,
     whole,
 )
 from tests.agent_lab.test_page_call import CALL, _saving
-from tests.browser import text
+from tests.browser import descendants, text
 
 OPEN: Final = press("button.agent-open", 0)
 SAVED: Final = answers(first_saved())
@@ -45,22 +47,20 @@ NAMES: Final = {  # texts.js's names of the nine voices
 }
 
 
-def test_each_voice_is_offered_with_its_note_beside_it(tmp_path: Path) -> None:
+def test_one_voice_list_in_the_builder_each_voice_with_its_note(tmp_path: Path) -> None:
     ids = [offer["id"] for offer in MENU["voices"]]
     assert ids == [offer.id for offer in CALL_OPTIONS.voices] and len(ids) == 9
     (seen,) = page(tmp_path, [OPEN, whole()], SAVED)["snapshots"]
-    called = [text(option) for option in at(seen, "choice-voice")["children"]]
-    assert called == [
-        f"{NAMES[id]}{' (default)' if id == 'orpheus' else ''} · {VOICE_NOTES[id]}" for id in ids
-    ]
     none, *voiced = (text(option) for option in at(seen, "voice")["children"])
     assert none == "None: the server's own"
     assert voiced == [f"{NAMES[id]} · {VOICE_NOTES[id]}" for id in ids]
+    selects = [each["attrs"].get("id") for each in descendants(seen) if each["tag"] == "select"]
+    assert "choice-voice" not in selects and selects.count("voice") == 1
 
 
 def test_a_note_never_goes_out_with_a_call(tmp_path: Path) -> None:
-    steps = [OPEN, *picked("choice-voice", "telnyx-huda"), click("call-button"), {"do": "open"}]
-    shown = page(tmp_path, steps, SAVED)
+    huda = stored(FIRST, copied("clinic") | {"voice": "telnyx-huda"})
+    shown = page(tmp_path, [OPEN, *CALL], answers(huda))
     (chosen,) = requests(shown, "POST", "/voice/choices")
     assert chosen["body"] == {
         "call_id": "c-1",
@@ -73,9 +73,11 @@ def test_a_note_never_goes_out_with_a_call(tmp_path: Path) -> None:
         assert note not in sent, note
 
 
-def test_a_voice_picked_for_a_new_agent_is_kept_through_save_and_talk(tmp_path: Path) -> None:
-    steps = [*example_pick("clinic"), *picked("choice-voice", "orpheus-f"), *CALL]
+def test_a_voice_picked_in_the_builder_of_a_new_agent_goes_out_with_it(tmp_path: Path) -> None:
+    steps = [*example_pick("clinic"), *picked("voice", "orpheus-f"), *CALL]
     shown = page(tmp_path, steps, _saving())
+    (posted,) = requests(shown, "POST", "/api/agents")
+    assert posted["body"]["voice"] == "orpheus-f"
     asked = [r["body"] for r in requests(shown, "POST", f"/api/agents/{FIRST}/prepare")]
     assert asked == [{"voice": "orpheus-f"}]
     (chosen,) = requests(shown, "POST", "/voice/choices")
@@ -85,3 +87,4 @@ def test_a_voice_picked_for_a_new_agent_is_kept_through_save_and_talk(tmp_path: 
         "agent": FIRST,
         "voice": "orpheus-f",
     }
+
