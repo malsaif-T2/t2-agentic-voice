@@ -4869,6 +4869,29 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   (`ONE_LANGUAGE`, G12's rule: 3 of 30 turns in the other language before, 0 of 30 in three
   replays after). The profile turns on `llm.switch_note` (D-144): G12's switched turns 0 of 18
   in two replays, from 6 to 9 of 18 in every run before.
+- **As built at Block 2's merge** (65007962, 2026-11-24, from Tracks M and W's notes): the
+  MCP SDK imported in the lifespan, off the loop, before the pool, its five loggers (`mcp`,
+  `httpx2`, `httpcore2`, `httpx`, `httpcore`) silent unless `logging.content` is on, which is
+  dev only, since their debug lines name an address and a server's echo of its token; the pool
+  (`mcp/pool.py`, `link.py`, `session.py`): one owner task a link, at most 20 links (the least
+  recently used idle one closed, a new one refused when all are busy), a link closed after 10
+  minutes unused or once no agent names it, no DELETE when a session closes, a lost session
+  reopened at once and the call sent once more within its bound, a second loss told in the
+  pool's words, a 202 or a redirect off the origin never sent again, the waits between failed
+  connects 1, 2, 4, then 5 s; a call bounded at 15 s a read and 20 s a write, the SDK's read
+  timeout half a second under what is left; a result's structured content first, cleared of
+  the link's token (escaped in JSON too) before any cut (4,000 characters, 300 an error);
+  discovery on a session of its own, 50 tools within 10 s, failing by kind alone; the names the
+  model sees tied to the library's rule (GP-20); the demo notes server on 2.3's low-level
+  `Server`, its notes in a file, its token compared as bytes, a foreign host refused. The
+  writes: the rail as ruled, `caller_agreed` off by G9's rule (a tie with the noise); line (d)
+  refusing a call while the same tool runs, and a call repeating a write's arguments until a
+  reply ended and the caller spoke after it, since a write cut into joins the history only once
+  it ends; a write whose end is not known locking its tool; a result marked an error passing as
+  its `ToolError`. Tokens saved write-only (`has_token` beside a definition), cleared with an
+  address change, a removed server or a deleted agent in the save's own transaction, and held
+  in memory as a plain string in the pool's link key, out of its repr. The fake pool is held to
+  the real one by 8 shared contract cases (G6).
 
 ## D-143 · Telnyx Ultra's voices over REST at 24 kHz, beside Bayan on its socket (`TelnyxModel` gains `Telnyx.Ultra`) · 2026-11-23 · Accepted (the owner, on plan 012's G20 sheet: "Keep every candidate, with a quick note about their estimated latency for users when picking"; off for every agent that names no Ultra voice, GP-18; written when the work started, completed by the lead from the builder's notes at its merge)
 

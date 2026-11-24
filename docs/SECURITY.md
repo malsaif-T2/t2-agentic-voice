@@ -168,10 +168,13 @@ ticket system's, and for Agent Lab's page, after the call choices' (D-142).
    by adversarial tests in the plan that builds call set-up, plan 003: Track F's (each
    adversarial body posted through the router answers with no value or key it sent).
    Agent Lab's saved MCP tokens are a secret of another kind (D-142, the owner's ruling 6,
-   "Saved, write-only"): a `SecretStr` in memory, plain in `agents.sqlite3` at rest
-   (TD-162), never sent back (a route answers `has_token` alone), logged, traced or put in
-   an event, cleared when its server's address changes unless the same save sets one, and
-   sent only to its own server's origin (`tests/agent_lab/test_tokens.py`).
+   "Saved, write-only"): a `SecretStr` in a saved definition and a plain string in the
+   pool's link key (out of its repr), plain in `agents.sqlite3` at rest (TD-162), never
+   sent back (a route answers `has_token` alone), logged while `logging.content` is off,
+   as it is beyond dev (on, the MCP SDK's own debug lines can carry a server's echo of
+   it), traced or put in an event, cleared when its server's address changes unless the
+   same save sets one, and sent only to its own server's origin
+   (`tests/agent_lab/test_tokens.py`, `test_token_pool.py`).
 6. **Writes are never cut in half.** A ticket write runs as a job outside the turn that asked
    for it. Its unique request ID goes into a durable outbox (behind a `domain` port, under
    `var/`) before the ticket system is called. A write with no reply is never repeated blindly.

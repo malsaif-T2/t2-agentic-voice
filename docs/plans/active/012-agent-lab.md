@@ -2873,6 +2873,63 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   actions outside its scroll, the layout's numbers measured rather than worked out, no question
   re-asked that open question 7 answered; `p012/pages/`). The owner: "Yes, build it"; recorded
   as Block 2b, which starts once Block 2 merges.
+- 2026-11-24: **Block 2 merged** into the integration branch (65007962, no conflict:
+  `plan-012-block-2` fast-forwarded to Track W's ab25a031, then merged), built in two stages
+  under the test lock while try 1 ran. The gate at the merge: 12,134 passed, 2 skipped,
+  coverage 98.73%; `poe quality` after it grades `agent_lab` B (84): coverage 98%, every
+  module within 300 lines (the largest `link.py`, 299), 104 duplicate pairs (12.2 per 1,000
+  lines), which hold its grade down (G16's coverage read).
+  - **The shared shapes** (1a23cfed): G4's loopback server 10 of 10 runs, its starts p50
+    0.019 s and p95 0.044 s.
+  - **Track M**, the MCP tools and the pool (5e3f08fe, 2c4aa8d5; two review fixes: the SDK's
+    five loggers silent unless `logging.content` is on, 419ed75e, and a token escaped in an
+    answer's JSON cleared once parsed, e2d2e812; its gate 11,972 passed, 98.75%). G7: the demo
+    server's notes 3 of 3 after a restart, the five token headers 401, 401, 200, 401, 401 (no
+    500), a foreign host 421. G1, the pool: 0 lost calls and 1 execution a call over four kinds
+    of lost session, 5 cycles each, no wait before a reconnect, the waits between failed
+    connects 1, 2, 4, then 5 s, no request past its bound. G3, the read path: 10 of 10 cut-ins
+    sent while the 8 s tool ran, 0 handlers left. `tests/agent_lab/mcp/` 10 runs in a row, 162
+    passed each; run 5 exited 0xC0000005 at the interpreter's shutdown after a clean summary,
+    not seen again in 5 serial runs with `-X faulthandler` or in any run since.
+  - **Track W**, the writes, the tokens and the page's MCP section, in two parts (bca07890 on
+    the fake pool; e097195b on the real pool, after merging Track M). G1 end to end: 1
+    initialize over 10 calls on the demo server; a stopped or hung server leaves the join, the
+    choice and the offer at 0.02 s with the greeting played, and prepare says `not_reachable`
+    within its bound. G2: 1 execution in every case (a yes again over a 3 s loopback write; a
+    write past its bound told line (c) and locked). G3, the write path: 10 of 10 cut-ins
+    answered first, 0 writes cut. G5: 0 of 50 pairs (5 failure paths by 10 surfaces on the
+    real pool; 0 of 35 on the fake) hold the token or a half, and no traceparent is sent. G6:
+    8 shared cases over [fake, real], 16 of 16 once 3 divergences were fixed in the fake. G13
+    14 of 14; G15's round trip equal; G16's 8 page files 10 of 10 runs, 63 passed each (the
+    stage began before the ruling on repeats); W's server tests 10 of 10 runs.
+  - **G10**, the judge's calibration ($0.0034): 36 of 36, each case right 3 of 3. **G9**, the
+    write replay (six dialogues on the demo server in process, three passes of 18 plays,
+    $0.05), by the code's counts: 0 writes after a no and 0 asks made twice in 54 plays; the
+    rail alone wrote unasked once in 36 plays (A1), the rail with `caller_agreed` 0 in 18; 0
+    rejections; the write turns' median first clause 652 ms against 735 and 691. By the rule,
+    a tie with the noise: **`caller_agreed` stays off**; no play went to the owner.
+  - **The review** (security, contract and harness, each finding put to skeptics): 3
+    confirmed, all fixed with a test seen failing first, the gate at ab25a031 12,134 passed,
+    98.73%, the touched files 10 of 10 runs. A write agreed once was sent twice when the
+    model's second call came after the first had ended (c1cebe79: line (d) now also refuses a
+    call repeating a write's arguments until a reply ended and the caller spoke after it); a
+    rail pointed at a new call held in text kept the last one's ledger (2f918a1e); the scenario
+    checks' agents had a rail nothing fed, so `poe lab-check` refused every write (ab25a031).
+  - **Seen, not fixed** (none blocks try 2):
+    - the talker answered its own question aloud in 5 of 54 plays ("Is that okay? Yes, please
+      add it. Note added."), and once the rail let that write through (open question 8's kind);
+    - the judge failed right replies in 34 of the replay's 90 verdicts (an offer worded "I will
+      save ... Is that okay?", a list read after a no), so a replay's rubric verdicts mean
+      nothing until G10 holds such cases; G9 reads the code's counts alone;
+    - once a write's end is not known, every later call of that tool, a different request
+      never sent included, is told line (c), that it may or may not have gone through;
+    - the page has no Reads or Changes things mark for a mock tool (the clinic's `book_slot`
+      is the one mock write);
+    - `poe lab-check` leaves an agent's MCP tools unlinked (a pool there would reach any
+      address with no saved token: the owner's call, if ever wanted);
+    - a write repeated with other wording passes on the earlier yes (line (d)'s accepted
+      residue, so one yes still covers two writes in a turn).
+  Next: Block 2b's shared commit, then Tracks U and T.
 
 ## Decision log
 
@@ -3071,3 +3128,10 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   run once in each gate (G16's target is 0 failures in the gates, not in 10 repeats); a test
   that fails once in a gate is repeated then. The stage then running (Track W's second part)
   kept its 10, since changing a running workflow would build its part again. In WORKING-RULES.
+- 2026-11-24 (G9's rule and the review, at Block 2's merge; D-142): `caller_agreed` stays
+  off: with it the rail wrote nothing unasked in 18 plays, and without it once in 36, a tie with
+  the noise, which the registered rule keeps off. Line (d) widened (the review's W-SEC-1): a
+  call repeating a write's arguments is refused, nothing sent, until a reply ended and the
+  caller spoke after that write ended, since the request for a cut-in over a running write
+  shows no call of it and a real model may call it again once it ended; a write with other
+  arguments still passes on the same yes, so one yes covers two writes in a turn.
