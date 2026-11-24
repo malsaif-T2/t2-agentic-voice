@@ -28,6 +28,7 @@ from fastapi import APIRouter
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from t2_agentic_voice import Caller, Consent, JoinSettings, StorageSettings, VoiceSettings
+from t2_agentic_voice.core.config import Environment
 
 from tests.agent_lab.fake_pool import FakePool, FakeServer, Pools, fake_reads
 from tests.agent_lab.fakes import FakeCallAgents
@@ -51,11 +52,11 @@ class Minter:
         return "made-up-token"
 
 
-def lab_settings(var_dir: Path, **app: object) -> Settings:
-    """The app's settings built in code: `env` dev on `var_dir`, a made-up join key, and `app`'s
-    own."""
+def lab_settings(var_dir: Path, *, env: Environment = "dev", **app: object) -> Settings:
+    """The app's settings built in code: `env` (dev by default) on `var_dir`, a made-up join key,
+    and `app`'s own."""
     voice = VoiceSettings(
-        env="dev",
+        env=env,
         storage=StorageSettings(var_dir=var_dir),
         join=JoinSettings(keys={"k1": SecretStr(KEY)}, current_kid="k1"),
     )
@@ -95,15 +96,16 @@ def serving(
     prepare_answer_s: float = 5.0,
     servers: Mapping[str, FakeServer] | None = None,
     writes: Writes | None = None,
+    env: Environment = "dev",
     **app: object,
 ) -> Iterator[Lab]:
-    """The app on `var_dir` with its lifespan run, over `agents` (a new fake by default) and a
-    fake pool of `servers` by address, its write tools behind `writes`."""
+    """The app on `var_dir` with its lifespan run under `env`, over `agents` (a new fake by
+    default) and a fake pool of `servers` by address, its write tools behind `writes`."""
     held = FakeCallAgents(STARTER) if agents is None else agents
     minter, pools = Minter(), Pools(servers)
     writing = Writes() if writes is None else writes
     built = build_app(
-        lab_settings(var_dir, **app),
+        lab_settings(var_dir, env=env, **app),
         router=APIRouter(),
         minter=minter,
         agents=held,

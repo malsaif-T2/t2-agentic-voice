@@ -29,8 +29,8 @@ each answering JSON in the one error shape (answers.py), never cached:
   address (discovery.py), nothing saved; 400 naming the field to fix when it fails.
 - `GET /api/examples`, `GET /api/examples/{slug}`: the shipped examples, and one's definition;
   nothing writes, lists as saved, edits or deletes one.
-- `GET /api/defaults`: the format number, the default greetings, every limit and each voice's
-  note.
+- `GET /api/defaults`: the format number, the default greetings, every limit, each voice's
+  note and the demo MCP server's address the app was given (`demo`, under `env` dev alone).
 
 An agent's id and an example's slug are matched against their patterns before any lookup (404
 otherwise), and every body is read as answers.py's `read_json` reads it: 415 before a byte is
@@ -112,9 +112,13 @@ class PrepareAsk(BaseModel):
 
 
 def lab_router(
-    running: Callable[[], Lab | None], *, prepare_answer_s: float = PREPARE_ANSWER_S
+    running: Callable[[], Lab | None],
+    *,
+    prepare_answer_s: float = PREPARE_ANSWER_S,
+    demo: str | None = None,
 ) -> APIRouter:
-    """The routes (the module's docstring) over what `running` gives while the app runs."""
+    """The routes (the module's docstring) over what `running` gives while the app runs, the
+    defaults naming `demo` as the demo MCP server's address."""
     router = APIRouter()
 
     def lab() -> Lab:
@@ -220,7 +224,7 @@ def lab_router(
         return json_answer(example_view(found))
 
     async def defaults_read(request: Request) -> Response:
-        return json_answer(defaults())
+        return json_answer(defaults(demo))
 
     for path, method, route in (
         ("/api/agents", "GET", agents_listed),

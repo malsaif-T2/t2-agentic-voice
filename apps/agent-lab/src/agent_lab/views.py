@@ -83,13 +83,15 @@ def example_view(example: Example) -> dict[str, object]:
     return {"slug": example.slug, "definition": example.definition.model_dump(mode="json")}
 
 
-def defaults() -> dict[str, object]:
+def defaults(demo: str | None = None) -> dict[str, object]:
     """What a new draft starts from: the format number, the default greeting in each language,
-    every limit of a definition (definition.py's `LIMITS`), and each voice's note by its offer's
-    id (choices.py's `VOICE_NOTES`)."""
+    every limit of a definition (definition.py's `LIMITS`), each voice's note by its offer's id
+    (choices.py's `VOICE_NOTES`), and the demo MCP server's address, `demo` (None off `env` dev,
+    where the page offers no demo server)."""
     return {
         "format": FORMAT,
         "greetings": dict(DEFAULT_GREETINGS),
         "limits": LIMITS.model_dump(),
         "voice_notes": dict(VOICE_NOTES),
+        "demo_mcp": demo,
     }

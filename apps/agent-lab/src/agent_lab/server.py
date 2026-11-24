@@ -15,6 +15,8 @@ call chooses its agent by id, beside its speech-to-text, model and voice among c
   join never awaits the pool.
 - **The rail** of every write tool (writes.py) reads each call's events, which `make_app` has
   the runtime give it (`runtime.on`, rail.py's `OBSERVED`).
+- **The demo notes server's address** (demo_mcp.py's `ADDRESS`) is in the defaults the page
+  reads under `env` dev alone, for its button that fills a new server with it.
 - **The token route** is the library's `access_code_router`, open (no access code) and with no
   daily count (`AccessCodeGuard(tokens_per_day=None)`, the owner's ruling of 2026-11-23): each
   token names a new caller of its own (`lab_caller`), which nothing said in a call changes
@@ -61,6 +63,7 @@ from t2_agentic_voice.server import AccessCodeGuard, TokenMinter, access_code_ro
 
 from agent_lab import LOGGERS
 from agent_lab.choices import CALL_OPTIONS
+from agent_lab.demo_mcp import ADDRESS as DEMO_ADDRESS
 from agent_lab.lifespan import PoolMaker, Running, Tools, lab_lifespan, lab_pool
 from agent_lab.rail import OBSERVED
 from agent_lab.registry import CallAgents
@@ -139,7 +142,10 @@ def build_app(
     guard = AccessCodeGuard(clock=clock, tokens_per_day=None)
     app.include_router(access_code_router(None, minter, caller=lab_caller, guard=guard))
     running = Running()
-    app.include_router(lab_router(lambda: running.lab, prepare_answer_s=prepare_answer_s))
+    demo = DEMO_ADDRESS if settings.voice.env == "dev" else None
+    app.include_router(
+        lab_router(lambda: running.lab, prepare_answer_s=prepare_answer_s, demo=demo)
+    )
     app.include_router(router, prefix=VOICE_PREFIX)
     # The router's lifespan, merged into the app's as it was included, runs inside the lab's.
     tools = Tools(pool, Writes() if writes is None else writes)
