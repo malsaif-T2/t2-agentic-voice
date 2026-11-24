@@ -1,7 +1,208 @@
-/* The talk page's look (talk.html): for now a reset and a phone's 16px gutter, by logical
-   properties alone, with no @import and no web font. */
+/* The talk page's look (talk.html), copied from the flight page's
+   (apps/flight-voice-agent/web/app.css; an app imports no app) and trimmed to its call: dark
+   only, deep navy to violet with a soft glow, glass panels (translucent, blurred, a thin light
+   edge), one accent gradient from violet to blue, and system fonts, with no @import and no web
+   font. By logical properties alone, usable at a phone's width with a 16px gutter and no side
+   scroll. The orb follows the call's state (talk.js sets data-state) and its sound: orb.js sets
+   data-level, 0 to 10, and the rules below turn each step into `--level`, 0 to 1, which the
+   orb's own transitions smooth. It stays still, and every transition goes, for a caller who asks
+   for less motion. Left out of the copy: the cards, the trips, the bookings and the access code. */
+
+:root {
+  color-scheme: dark;
+  --night: #070818;
+  --deep: #0e1033;
+  --ink: #eef0ff;
+  --muted: #b2b8dc;
+  --faint: #8f97c7;
+  --glass: rgb(255 255 255 / 0.055);
+  --glass-strong: rgb(255 255 255 / 0.09);
+  --edge: rgb(255 255 255 / 0.12);
+  --edge-soft: rgb(255 255 255 / 0.07);
+  --violet: #7c3aed;
+  --blue: #2563eb;
+  --accent: linear-gradient(135deg, var(--violet), var(--blue));
+  --accent-ink: #ffffff;
+  --focus: #a5b4fc;
+  --warn: #fca5a5;
+  --link: #c7d2fe;
+  --shadow: 0 18px 50px rgb(3 4 20 / 0.55);
+  --radius: 22px;
+  --level: 0;
+}
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; font-family: system-ui, sans-serif; overflow-wrap: anywhere; }
-.talk { padding: 16px; padding-inline: 16px; }
+html { background: var(--night); color: var(--ink); }
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: var(--ink);
+  font: 16px/1.55 system-ui, "Segoe UI", Roboto, "Noto Sans Arabic", Tahoma, sans-serif;
+  overflow-wrap: anywhere;
+  overflow-x: hidden;
+}
+
+/* The glow behind everything, fixed while the page scrolls. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(60% 45% at 50% 0%, rgb(124 58 237 / 0.38), transparent 70%),
+    radial-gradient(45% 40% at 90% 100%, rgb(37 99 235 / 0.28), transparent 70%),
+    radial-gradient(40% 35% at 0% 70%, rgb(56 189 248 / 0.12), transparent 70%),
+    linear-gradient(180deg, var(--deep), var(--night) 70%);
+  pointer-events: none;
+}
+
+.glass {
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--glass);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+
+button { font: inherit; color: inherit; }
+button { min-height: 40px; padding-block: 6px; padding-inline: 16px; border: 1px solid var(--edge); border-radius: 999px; background: var(--glass-strong); cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, filter 0.2s ease; }
+button:hover:not(:disabled) { background: rgb(255 255 255 / 0.14); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.primary { border-color: transparent; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+button.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.12); }
+button[aria-pressed="true"] { border-color: rgb(165 180 252 / 0.6); background: rgb(124 58 237 / 0.28); font-weight: 600; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+a { color: var(--link); }
+a:hover { color: var(--ink); }
+
+/* The bar: the link back to the lab, and the languages of a two-language agent. */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; width: min(688px, 100% - 32px); margin-block: 16px 0; margin-inline: auto; padding-block: 8px; padding-inline: 16px; border-radius: 28px; }
+.bar p { margin: 0; }
+.back { margin-inline-end: auto; font-size: 0.95rem; font-weight: 650; }
+.back a { color: var(--ink); text-decoration: none; }
+.back a::before { content: "\2190\00a0" / ""; color: var(--muted); }
+.back a:hover { text-decoration: underline; }
+.languages { display: flex; flex-wrap: wrap; gap: 2px; padding: 3px; border: 1px solid var(--edge-soft); border-radius: 999px; }
+.languages button { min-height: 30px; padding-block: 2px; padding-inline: 10px; border-color: transparent; background: transparent; font-size: 0.85rem; }
+.languages button[aria-pressed="true"] { background: rgb(124 58 237 / 0.35); }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; max-width: 720px; margin-block: 0; margin-inline: auto; padding: 16px; }
+
+h1 { margin-block: 0; font-size: clamp(1.5rem, 4.6vw, 2.1rem); font-weight: 650; line-height: 1.25; letter-spacing: -0.01em; }
+h1:empty { display: none; }
+
+.hero { display: grid; justify-items: center; gap: 10px; padding-block: 28px 24px; padding-inline: 16px; text-align: center; }
+.callable { display: grid; justify-items: center; gap: 10px; inline-size: 100%; }
+.message:empty { display: none; }
+
+/* The orb: a glow, a ring and a core; the core grows with the sound, the glow brightens. */
+.stage { display: grid; place-items: center; padding-block: 18px 6px; }
+.orb { position: relative; width: clamp(150px, 46vw, 210px); aspect-ratio: 1; animation: float 7s ease-in-out infinite; }
+.orb > span { position: absolute; border-radius: 50%; }
+
+/* The level orb.js measured, in eleven steps. */
+.orb[data-level="0"] { --level: 0; }
+.orb[data-level="1"] { --level: 0.1; }
+.orb[data-level="2"] { --level: 0.2; }
+.orb[data-level="3"] { --level: 0.3; }
+.orb[data-level="4"] { --level: 0.4; }
+.orb[data-level="5"] { --level: 0.5; }
+.orb[data-level="6"] { --level: 0.6; }
+.orb[data-level="7"] { --level: 0.7; }
+.orb[data-level="8"] { --level: 0.8; }
+.orb[data-level="9"] { --level: 0.9; }
+.orb[data-level="10"] { --level: 1; }
+
+.orb-glow {
+  inset: -22%;
+  background: radial-gradient(circle, rgb(124 58 237 / 0.6), rgb(37 99 235 / 0.25) 45%, transparent 68%);
+  filter: blur(14px);
+  opacity: calc(0.45 + var(--level) * 0.55);
+  transform: scale(calc(0.95 + var(--level) * 0.2));
+  transition: opacity 0.12s linear, transform 0.12s linear;
+}
+
+.orb-ring { inset: -7%; border: 1.5px solid rgb(255 255 255 / 0.14); transition: border-color 0.4s ease; }
+
+.orb-core {
+  inset: 0;
+  background:
+    radial-gradient(circle at 34% 26%, rgb(255 255 255 / 0.55), transparent 30%),
+    radial-gradient(circle at 74% 78%, rgb(56 189 248 / 0.6), transparent 48%),
+    radial-gradient(circle at 22% 76%, rgb(192 132 252 / 0.7), transparent 50%),
+    radial-gradient(circle at 50% 45%, #4f46e5, #3b1d8f 62%, #1e1452);
+  box-shadow: inset 0 -12px 30px rgb(10 8 40 / 0.55), 0 0 40px rgb(124 58 237 / 0.45);
+  filter: saturate(0.85) brightness(0.9);
+  transform: scale(calc(0.9 + var(--level) * 0.16));
+  transition: transform 0.12s linear, filter 0.5s ease;
+}
+
+/* Calm, distinct states: breathing while it listens, a turning shimmer while it thinks (or
+   connects), pulsing with the level while it speaks, a warmer breath while it waits for a yes. */
+.orb[data-state="listening"] { animation: breathe 3.6s ease-in-out infinite; }
+.orb[data-state="listening"] .orb-core { filter: saturate(1) brightness(1); }
+.orb[data-state="listening"] .orb-ring { border-color: rgb(165 180 252 / 0.4); }
+.orb[data-state="connecting"] .orb-ring, .orb[data-state="thinking"] .orb-ring {
+  border-color: rgb(255 255 255 / 0.08);
+  border-block-start-color: rgb(186 230 253 / 0.9);
+  animation: spin 1.3s linear infinite;
+}
+.orb[data-state="thinking"] .orb-core { animation: shimmer 2.4s ease-in-out infinite; }
+.orb[data-state="speaking"] .orb-core { filter: saturate(1.2) brightness(1.1); }
+.orb[data-state="speaking"] .orb-ring { border-color: rgb(186 230 253 / 0.45); }
+.orb[data-state="speaking"]:not([data-live]) .orb-glow { animation: pulse 0.9s ease-in-out infinite alternate; }
+.orb[data-state="confirming"] { animation: breathe 2.2s ease-in-out infinite; }
+.orb[data-state="confirming"] .orb-core { filter: saturate(1.1) hue-rotate(25deg); }
+.orb[data-state="confirming"] .orb-ring { border-color: rgb(240 171 252 / 0.55); }
+
+@keyframes float { 50% { transform: translateY(-6px); } }
+@keyframes breathe { 50% { transform: scale(1.045); } }
+@keyframes spin { to { transform: rotate(1turn); } }
+@keyframes shimmer { 50% { filter: saturate(1.15) brightness(1.15) hue-rotate(-18deg); } }
+@keyframes pulse { to { opacity: 0.95; transform: scale(1.12); } }
+
+.state { min-height: 1.55em; margin: 0; color: var(--muted); }
+.state[data-state="speaking"], .state[data-state="listening"] { color: var(--ink); }
+.message { margin: 0; color: var(--warn); }
+/* The tools that cannot be reached: one quiet line, small, under the call. */
+.servers { max-inline-size: 46ch; margin: 0; color: var(--faint); font-size: 0.85rem; line-height: 1.45; }
+.gone { max-inline-size: 46ch; margin: 0; color: var(--muted); }
+
+/* The one round button: Call, then End. */
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; margin-block: 6px 0; }
+.call-button { display: inline-grid; place-items: center; width: 96px; height: 96px; padding: 10px; border-radius: 50%; font-size: 0.95rem; line-height: 1.2; box-shadow: 0 10px 34px rgb(79 70 229 / 0.5); }
+.call-button.primary:hover:not(:disabled) { transform: scale(1.04); }
+.call-button.end { border-color: rgb(252 165 165 / 0.5); background: rgb(190 18 60 / 0.75); color: #ffffff; font-weight: 600; box-shadow: 0 10px 34px rgb(190 18 60 / 0.35); }
+.call-button.end:hover:not(:disabled) { background: rgb(190 18 60 / 0.9); }
+
+/* The mute button beside the end-call button: round and smaller, its microphone crossed when muted. */
+.mute { display: inline-grid; place-items: center; width: 60px; height: 60px; padding: 0; border-radius: 50%; }
+.mute svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mute:not([aria-pressed="true"]) .mute-cross { display: none; }
+.mute[aria-pressed="true"] { border-color: rgb(252 165 165 / 0.55); background: rgb(190 18 60 / 0.3); color: var(--warn); }
+
+/* The conversation, folded: its lines in a bounded list that scrolls inside itself. */
+.fold { padding-block: 4px; padding-inline: 16px; }
+.fold summary { padding-block: 10px; color: var(--muted); cursor: pointer; }
+.fold summary:hover { color: var(--ink); }
+.fold[open] { padding-block-end: 14px; }
+.log { max-block-size: 50vh; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.log li { margin-block: 8px; }
+.log .who { margin-inline-end: 6px; color: #c4b5fd; font-weight: 600; }
+.log .caller .who { color: #93c5fd; }
+.log .cut { color: var(--faint); text-decoration: line-through; }
+.log .cut-note { margin-inline-start: 6px; color: var(--faint); font-size: 0.85rem; }
+
+@media (max-width: 480px) {
+  .bar { margin-block-start: 12px; }
+  .hero { padding-block: 22px 18px; }
+  .call-button { width: 88px; height: 88px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .orb-core, .orb-glow { transform: none; }
+}

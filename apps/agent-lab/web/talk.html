@@ -1,8 +1,14 @@
 <!doctype html>
 <!-- A saved agent's talk page (talk.js), served by Agent Lab's server (agent_lab/server.py) at
      `talk?agent=<id>` with the library's page headers: no inline script or style, every URL
-     relative, so it serves under a sub-path too. In English. For now it only links back to the
-     lab; its call is built on these files. The empty icon spares the browser a request. -->
+     relative, so it serves under a sub-path too. In English. The flight page's call in its look
+     (apps/flight-voice-agent/web/index.html; talk.css): the agent's title, the orb, the state
+     line, one round button that calls and then ends the call, Mute beside it during a call, a
+     line for what went wrong, one quiet line for tools that cannot be reached, and the
+     conversation folded below it; the bar holds the link back to the lab and, for an agent of two
+     languages, a button for each. Where there is no agent to call, one sentence and the link back
+     stand in for the call. Every text that changes is set by talk.js with textContent. The empty
+     icon spares the browser a request. -->
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
@@ -14,8 +20,37 @@
 <script type="module" src="talk.js"></script>
 </head>
 <body>
-<main class="talk">
-  <p><a href="./">Back to Agent Lab</a></p>
+<header class="bar glass">
+  <p class="back"><a href="./">Agent Lab</a></p>
+  <nav id="languages" class="languages" aria-label="Language" hidden></nav>
+</header>
+
+<main class="layout">
+  <section class="hero glass" aria-labelledby="agent-title">
+    <h1 id="agent-title" dir="auto"></h1>
+    <div id="callable" class="callable">
+      <div class="stage">
+        <div id="orb" class="orb" data-state="" data-level="0" aria-hidden="true">
+          <span class="orb-glow"></span>
+          <span class="orb-ring"></span>
+          <span class="orb-core"></span>
+        </div>
+      </div>
+      <p id="state" class="state" role="status" aria-live="polite"></p>
+      <p class="actions">
+        <button type="button" id="call-button" class="call-button primary" disabled>Call</button>
+        <button type="button" id="mute" class="mute" aria-pressed="false" aria-label="Mute" title="Mute" hidden><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/><path class="mute-cross" d="M4 4l16 16"/></svg></button>
+      </p>
+      <p id="message" class="message" role="alert"></p>
+      <p id="servers" class="servers" hidden></p>
+    </div>
+    <p id="gone" class="gone" hidden><span id="gone-why"></span> <a href="./">Back to Agent Lab</a></p>
+  </section>
+
+  <details id="fold" class="fold glass">
+    <summary>Conversation</summary>
+    <ol id="captions" class="log" aria-live="polite"></ol>
+  </details>
 </main>
 </body>
 </html>

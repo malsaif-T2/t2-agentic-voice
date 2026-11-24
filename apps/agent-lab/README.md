@@ -52,6 +52,14 @@ calls and model usage. Its runtime keeps its files in `agent-lab/` under `T2V_ST
 apart from the flight app's, so both servers run at once on one `.env`. A voice's first opening
 in that folder takes 8 to 46 s, once a machine; after it, a call's phrases come from its files.
 
+Each saved agent also has a talk page of its own, `http://127.0.0.1:7863/talk?agent=<its id>`,
+which the lab opens in a new tab from "Open its talk page" once the agent is saved:
+`web/talk.html`, with `talk.css`, `talk.js`, `talk_texts.js` and `orb.js`, the flight page's
+look copied (the orb moving with the sound, one round button to call and end, Mute, the
+conversation folded). It calls that agent on its saved voice and the server's own speech-to-text
+and model, in its languages, and shows nothing of the builder; an address with no agent, or one
+that cannot be called, says so in one sentence and links back to the lab.
+
 ## Not built yet
 
 Plan 012 builds the rest in its later steps: the rest of the page's own call panel (each turn's
