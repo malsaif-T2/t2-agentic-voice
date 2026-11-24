@@ -23,7 +23,7 @@ from agent_lab.choices import VOICE_NOTES
 from agent_lab.definition import DEFAULT_GREETINGS, LIMITS, Definition
 from agent_lab.definition_format import upgraded
 from agent_lab.examples import SLUGS
-from agent_lab.store import STORE_FILE
+from agent_lab.store import SCHEMA_VERSION, STORE_FILE
 from t2_agentic_voice import ConfigurationError
 
 from tests.agent_lab.drafts import PLANTED, TOLD, Draft, base, example_draft
@@ -119,7 +119,7 @@ def test_the_defaults_are_the_definitions(tmp_path: Path) -> None:
         assert answer.json() == {
             "format": 1,
             "greetings": dict(DEFAULT_GREETINGS),
-            "limits": LIMITS.model_dump(),
+            "limits": LIMITS.model_dump(mode="json"),
             "voice_notes": dict(VOICE_NOTES),
         }
 
@@ -146,7 +146,8 @@ def test_a_store_a_newer_agent_lab_wrote_stops_the_start_and_is_left_as_it_was(
 ) -> None:
     seeded(tmp_path, ("lab-valid000", json.dumps(base())))
     with contextlib.closing(sqlite3.connect(tmp_path / STORE_FILE, isolation_level=None)) as db:
-        db.execute("UPDATE meta SET value = '2' WHERE key = 'schema_version'")
+        newer = str(SCHEMA_VERSION + 1)
+        db.execute("UPDATE meta SET value = ? WHERE key = 'schema_version'", (newer,))
     before = hashlib.sha256((tmp_path / STORE_FILE).read_bytes()).hexdigest()
     with pytest.raises(ConfigurationError) as refused, serving(tmp_path):
         pass

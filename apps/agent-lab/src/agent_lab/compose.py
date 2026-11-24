@@ -24,7 +24,10 @@ saved agent is rebuilt at start whatever its tools' servers are doing.
   answers in it."). G12's replay of 2026-11-23 had an English-only agent write Arabic to an
   Arabic caller on 3 of 15 turns (one-ar-SA: 0 of 15), so the rule added this line (plan 012's
   G12).
-- **Its tools**: each mock tool made a library `Tool` (mock_tools.py).
+- **Its tools**: each mock tool made a library `Tool` (mock_tools.py), one that changes things
+  as any other for now; an MCP tool stays in the definition, its snapshot kept, and is not built
+  here until the MCP pool attaches it (agent_lab/mcp/), so the tools line names the tools the
+  agent has.
 
 `register_of` gives the Arabic its calls are held in, whatever the caller speaks (the owner's
 answer of 2026-11-23: one Arabic an agent): Saudi Najdi for `ar-SA`, MSA for `ar`. A definition
@@ -43,7 +46,7 @@ from pydantic import ValidationError
 from t2_agentic_voice import ConfigurationError, Language, Tool, VoiceAgent
 
 from agent_lab.dated import dated
-from agent_lab.definition import Definition, Tag
+from agent_lab.definition import Definition, MockTool, Tag
 from agent_lab.mock_tools import WORKING, Sleep, mock_tool
 
 __all__ = [
@@ -125,6 +128,8 @@ def compose(
     library refuses."""
     tools: list[Tool] = []
     for index, mock in enumerate(definition.tools):
+        if not isinstance(mock, MockTool):
+            continue  # an MCP tool (the module's docstring)
         try:
             tools.append(mock_tool(mock, sleep=sleep))
         except (ConfigurationError, ValidationError):

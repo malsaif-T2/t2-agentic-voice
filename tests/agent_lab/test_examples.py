@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from agent_lab.check import check
 from agent_lab.compose import compose, register_of
+from agent_lab.definition import MockTool
 from agent_lab.examples import SLUGS, example, examples, listed
 from agent_lab.mock_tools import mock_tool
 from agent_lab.starter import STARTER
@@ -68,10 +69,10 @@ def test_the_three_examples_in_the_kept_wordings() -> None:
 
 def test_the_clinics_and_the_order_desks_mock_reads() -> None:
     (slots,) = examples()[1].definition.tools
-    assert (slots.name, slots.delay_s) == ("find_slots", 1.0)
+    assert isinstance(slots, MockTool) and (slots.name, slots.delay_s) == ("find_slots", 1.0)
     assert json.loads(slots.reply) == {"open_times": ["09:30", "11:00", "16:15"]}
     (order,) = examples()[2].definition.tools
-    assert order.name == "check_order" and order.delay_s == 0
+    assert isinstance(order, MockTool) and order.name == "check_order" and order.delay_s == 0
     assert order.reply == (
         "Order {order_id} left our warehouse yesterday and arrives tomorrow before 6 pm."
     )

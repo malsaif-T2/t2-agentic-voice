@@ -62,6 +62,15 @@ class Limits(BaseModel):
     parameters: int = 8
     reply_characters: int = 2000
     delay_s: float = 10.0
+    mcp_servers: int = 3
+    server_key_characters: int = 32
+    label_characters: int = 60
+    address_characters: int = 2000
+    address_schemes: tuple[str, ...] = ("http", "https")
+    remote_name_characters: int = 128
+    schema_characters: int = 8192
+    schema_properties: int = 20
+    token_characters: int = 4096
 
 
 LIMITS: Final = Limits()
@@ -98,12 +107,12 @@ def not_own(value: str) -> str:
     return value
 
 
-def unique(names: Sequence[str], what: str) -> None:
-    """Refuse the first of `names` that repeats an earlier one, at its index."""
+def unique(names: Sequence[str], what: str, field: str = "name") -> None:
+    """Refuse the first of `names` that repeats an earlier one, at its index's `field`."""
     seen: set[str] = set()
     for index, name in enumerate(names):
         if name in seen:
-            raise FieldError(f"Two {what} share this name.", f"[{index}].name")
+            raise FieldError(f"Two {what} share this {field}.", f"[{index}].{field}")
         seen.add(name)
 
 

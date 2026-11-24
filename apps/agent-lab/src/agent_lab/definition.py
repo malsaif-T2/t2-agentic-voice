@@ -8,12 +8,14 @@ which the page shows beside each field):
 - `greetings`: one for each language, 1 to 200 characters, one line, no unseen character;
 - `instructions`: 1 to 6,000 characters (about 1,500 tokens);
 - `voice`: optional, a voice's offer id, the agent's default voice (choices.py);
-- `tools`: at most 8, names unique, their descriptions and schemas together at most 16,000
-  characters;
+- `tools`: at most 8 in all, mock and MCP tools, names unique, their descriptions and schemas
+  together at most 16,000 characters;
 - a mock tool: a name (the library's rule, not one of its own tools'), a description of 1 to 400
   characters, up to 8 parameters (a name, a type: string, number, integer or boolean, whether
   required, a description), a reply of up to 2,000 characters (JSON or text), a delay of 0 to
-  10 s.
+  10 s, and whether it changes things (`changes_things`, off unless it says so);
+- `mcp_servers`: at most 3, each key once; an MCP tool names one of them (definition_mcp.py,
+  where a server's and an MCP tool's limits are).
 
 An agent's Arabic is held for the whole call in its register (compose.py's `register_of`), so it
 has no field of its own. The id, the revision and the time saved are the server's, never the
@@ -29,7 +31,7 @@ import json
 from collections.abc import Mapping
 from typing import Annotated, Any, Final, Literal
 
-from pydantic import AfterValidator, Field, ValidationInfo, field_validator
+from pydantic import AfterValidator, Field, ValidationInfo, field_validator, model_validator
 from t2_agentic_voice import ConfigurationError, Language
 
 from agent_lab.definition_fields import (
@@ -48,6 +50,7 @@ from agent_lab.definition_fields import (
     says_something,
     unique,
 )
+from agent_lab.definition_mcp import McpServer, McpTool
 
 __all__ = [
     "ARABIC",
@@ -61,6 +64,8 @@ __all__ = [
     "Definition",
     "FieldError",
     "Limits",
+    "McpServer",
+    "McpTool",
     "MockParameter",
     "MockTool",
     "Tag",
@@ -88,6 +93,12 @@ def _greeting(value: str) -> str:
     return value
 
 
+def _unset(value: object) -> bool:
+    """Whether a field added since the first version is at its default (off, or none), so a
+    dump of an agent that does not use it reads as it did before it."""
+    return not value
+
+
 class MockParameter(Strict):
     """One parameter of a mock tool: its name, its JSON type, whether the model must give it,
     and what it takes."""
@@ -112,6 +123,7 @@ class MockTool(Strict):
     parameters: tuple[MockParameter, ...] = Field(default=(), max_length=LIMITS.parameters)
     reply: str = Field(default="", max_length=LIMITS.reply_characters)
     delay_s: float = Field(default=0.0, ge=0, le=LIMITS.delay_s, allow_inf_nan=False)
+    changes_things: bool = Field(default=False, exclude_if=_unset)
 
     @field_validator("parameters")
     @classmethod
@@ -121,8 +133,8 @@ class MockTool(Strict):
 
 
 # A tool of a definition, told apart by its `kind`, and the kinds there are.
-ToolEntry = Annotated[MockTool, Field(discriminator="kind")]
-TOOL_KINDS: Final = frozenset({"mock"})
+ToolEntry = Annotated[MockTool | McpTool, Field(discriminator="kind")]
+TOOL_KINDS: Final = frozenset({"mock", "mcp"})
 
 
 class Definition(Strict):
@@ -148,6 +160,9 @@ class Definition(Strict):
     ]
     voice: Annotated[str, Field(pattern=OFFER_ID)] | None = None
     tools: tuple[ToolEntry, ...] = Field(default=(), max_length=LIMITS.tools)
+    mcp_servers: tuple[McpServer, ...] = Field(
+        default=(), max_length=LIMITS.mcp_servers, exclude_if=_unset
+    )
 
     @field_validator("languages")
     @classmethod
@@ -173,7 +188,7 @@ class Definition(Strict):
 
     @field_validator("tools")
     @classmethod
-    def _tooled(cls, value: tuple[MockTool, ...]) -> tuple[MockTool, ...]:
+    def _tooled(cls, value: tuple[MockTool | McpTool, ...]) -> tuple[MockTool | McpTool, ...]:
         unique([each.name for each in value], "tools")
         most = LIMITS.tool_characters
         if sum(characters_of(each) for each in value) > most:
@@ -181,9 +196,27 @@ class Definition(Strict):
             raise FieldError(message)
         return value
 
+    @field_validator("mcp_servers")
+    @classmethod
+    def _keyed(cls, value: tuple[McpServer, ...]) -> tuple[McpServer, ...]:
+        unique([each.key for each in value], "servers", "key")
+        return value
 
-def schema_of(tool: MockTool) -> dict[str, Any]:
-    """The JSON schema of `tool`'s parameters, as the model is shown it."""
+    @model_validator(mode="after")
+    def _served(self) -> Definition:
+        keys = {each.key for each in self.mcp_servers}
+        for index, tool in enumerate(self.tools):
+            if isinstance(tool, McpTool) and tool.server not in keys:
+                message = "No server of this agent has this key: add it, or pick one it has."
+                raise FieldError(message, f"tools[{index}].server")
+        return self
+
+
+def schema_of(tool: MockTool | McpTool) -> dict[str, Any]:
+    """The JSON schema of `tool`'s parameters, as the model is shown it: an MCP tool's as its
+    server gave it."""
+    if isinstance(tool, McpTool):
+        return dict(tool.input_schema)
     properties: dict[str, Any] = {}
     for each in tool.parameters:
         shown: dict[str, Any] = {"type": each.type}
@@ -198,7 +231,7 @@ def schema_of(tool: MockTool) -> dict[str, Any]:
     return schema
 
 
-def characters_of(tool: MockTool) -> int:
+def characters_of(tool: MockTool | McpTool) -> int:
     """The characters `tool` adds to every request: its description and its schema as compact
     JSON."""
     schema = json.dumps(schema_of(tool), ensure_ascii=False, separators=(",", ":"))

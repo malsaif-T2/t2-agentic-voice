@@ -21,6 +21,7 @@ from agent_lab.checks import run_args
 from agent_lab.checks.agents import CHECK_ID, lab_agent
 from agent_lab.checks.run import RunParts, main
 from agent_lab.compose import TIME_ZONE, compose, register_of
+from agent_lab.definition import MockTool
 from agent_lab.definition_format import upgraded
 from agent_lab.examples import SLUGS, example
 from agent_lab.store import ID
@@ -123,7 +124,8 @@ def test_each_shipped_example_builds_as_a_saved_agent_held_in_its_register(slug:
 
 def test_a_shipped_example_plays_on_the_virtual_clock_its_tool_called(tmp_path: Path) -> None:
     shipped = example("order-desk")
-    assert shipped is not None and [t.delay_s for t in shipped.definition.tools] == [0]
+    assert shipped is not None
+    assert [t.delay_s for t in shipped.definition.tools if isinstance(t, MockTool)] == [0]
     tree = Tree(tmp_path)
     tree.put(run_args.SUITES / "desk.toml", ORDER_DESK)
     talker = Talker(
