@@ -1,9 +1,10 @@
 """A call through the pool and what the pool logs (agent_lab/mcp/link.py and pool.py, D-142), on
 the loopback server: `CONNECTION_CLOSED` ending a session, the next call on a new one; an answer
-mapped and cleared of the token, an error result a `ToolError` cut to 300; a tool gone from the
-live list logged by the agent's id, the server's key and its remote name; and each failure by
-the link's name, its kind and its code, the first in a row a warning and the rest at DEBUG, never
-an address, a token or a server's text (the SDK's own loggers are the server's to quiet)."""
+mapped and cleared of the token, an error result a `ToolError` cut to 300, an answer that breaks
+its tool's output schema the tool failing by its kind; a tool gone from the live list logged by
+the agent's id, the server's key and its remote name; and each failure by the link's name, its
+kind and its code, the first in a row a warning and the rest at DEBUG, never an address, a token
+or a server's text (the SDK's own loggers are the server's to quiet)."""
 
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ from typing import Final
 
 import pytest
 from agent_lab.mcp.pool import Links
-from agent_lab.mcp.protocol import EndUnknownError, LinkDownError, ServerRef
+from agent_lab.mcp.protocol import EndUnknownError, LinkDownError, ServerRef, ToolFailedError
 from t2_agentic_voice import ToolError
 
 from tests.agent_lab.mcp.loopback import DropAfter
@@ -139,6 +140,10 @@ def test_an_answer_is_mapped_and_cleared_of_the_token(tmp_path: Path) -> None:
             assert holding(TOKEN, shown(refused.value)) == [] and len(refused.value.message) == 300
             picture = await links.call(_ref(url), "picture", {}, bound_s=15.0)
             assert picture == {"text": "A white pixel.\n[image omitted]"}
+            assert await links.call(_ref(url), "shaped", {}, bound_s=15.0) == {"count": 3}
+            with pytest.raises(ToolFailedError) as invalid:
+                await links.call(_ref(url), "shaped", {"valid": False}, bound_s=15.0)
+            assert (invalid.value.kind, invalid.value.code) == ("output_invalid", None)
             await links.aclose()
 
         _run(scene)
