@@ -155,8 +155,8 @@ UNLINKED: Final = Unlinked()
 class Wiring:
     """What an agent's MCP tools and write tools are wired to (the module's docstring): the
     `pool` its MCP tools call, the `writes` its write tools run behind (one for every agent of a
-    server, its rail observing the calls), and how an MCP tool that reads is made (`reads`;
-    mcp/tools.py's `read_tool`, as this module names it when it is built, when None)."""
+    server, its rail observing the calls), and how an MCP tool that reads is made (`reads`:
+    mcp/tools.py's `read_tool`, looked up as this module names it, when None)."""
 
     pool: Pool = UNLINKED
     writes: Writes = field(default_factory=Writes)
