@@ -2,7 +2,8 @@
 the calls and results of a past turn reach the next turn's request, which the heard history does
 not hold, so "only the second step" is answered from the card the caller saw; a number a tool
 gave may be said in a later turn; and a tool whose barge-in is `finish` outlives its cut reply,
-its result reaching the next turn. Every passage is written for the test."""
+its result reaching the next turn and its end told to the reply's scope. Every passage is written
+for the test."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from typing import Any
 
 from t2_agentic_voice.actions.knowledge import NAME, knowledge_tool
 from t2_agentic_voice.actions.tools import CallContext, tool
-from t2_agentic_voice.agent.talker import SpokenClause, TalkerEvent
+from t2_agentic_voice.agent.talker import SpokenClause, TalkerEvent, ToolEnded
 from t2_agentic_voice.core.conversation import (
     Conversation,
     PastTurn,
@@ -123,6 +124,36 @@ def test_a_finish_tool_outlives_its_reply_and_its_result_reaches_the_next_turn()
         "user",
     ]
     assert SpokenClause(text="It is 9137.", language="en") in events
+
+
+def test_a_finish_tool_that_outlives_its_reply_tells_its_end_to_the_replys_scope() -> None:
+    """Once its reply is gone, the finish tool's end is told to the reply's scope (`outlived`:
+    the session tells its `ToolFinished`), once, as it comes, with what it gave back."""
+    release = asyncio.Event()
+
+    @tool(description="Made up.", on_interrupt="finish", timeout_s=30.0)
+    async def lasting(ctx: CallContext) -> dict[str, str]:
+        await release.wait()
+        return {"found": "9137 in the record"}
+
+    chat = talker(FakeChat(calls(call("lasting")), said("It is 9137.")), lasting)
+    told: list[ToolEnded] = []
+
+    async def run() -> list[ToolEnded]:
+        scope = CancelScope(name="reply-1", clock=chat.clock)
+        scope.on_outlived(told.append)
+        scope.start(_drain(chat, TURN, scope), name="reply-1-talker")
+        await settle()
+        await scope.cancel()  # the barge-in: the reply goes, the tool finishes
+        running = list(told)
+        release.set()
+        await settle()
+        return running
+
+    assert asyncio.run(run()) == []
+    (ended,) = told
+    assert (ended.call_id, ended.tool, ended.ok) == ("c-1", "lasting", True)
+    assert "9137 in the record" in ended.result
 
 
 async def _drain(chat: Any, turn: TalkerTurn, scope: CancelScope) -> None:
