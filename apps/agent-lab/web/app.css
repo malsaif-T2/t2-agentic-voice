@@ -1,31 +1,75 @@
-/* Agent Lab's page (index.html): plain and light, in system fonts. The layout, the fields, the
-   preview of what the model is told, the captions log and the readiness lights are the friend's
-   rules (their web/src/index.css: the bench, .field, .preview, .log, the units' lights), on our
-   own tokens and under a small reset of our own, since theirs sat on Tailwind's: box-sizing,
-   margins and lists, form fonts, and `hidden` kept hidden. Three columns from 1280 px, the
-   agents, the builder and the call at 3 : 4 : 5, the agents' column and the call's each held
-   below the bar to the window's end: the list alone scrolls, its actions after it, and the
-   conversation fills the call's column under its controls; from 980 px to 1279 px the list
-   becomes a select row above the builder and the call, half and half; under 980 px one column,
-   the call before the builder. A 16px gutter, no sideways scroll, long words wrapped anywhere,
-   and logical properties alone, so a text written right to left (every free text has dir=auto)
-   sits as it should. No @import and no web font. */
+/* Agent Lab's page (index.html), a light workbench and a dark stage: the agents and the builder
+   lie flat and light, in titled sections with edges a control can be seen by (3:1) and a heading
+   scale, Save in a band held at the builder's foot while the builder is in view; the call is a
+   dark stage in the talk page's look (talk.css: its night, the violet glow, glass, the
+   violet-to-blue gradient), so building and talking read as two modes. The conversation is the
+   stage's focal area and Call its gradient pill in the dock under it. Every colour is a token on
+   :root; the stage re-binds the page's role tokens (ink, muted, fault, the dots, the control
+   edge, the field) to its own tokens, so the shared rules serve both. The fields, the preview
+   of what the model is told, the captions log and the readiness lights began as the friend's
+   rules (their web/src/index.css), under a small reset of our own, since theirs sat on Tailwind's.
+   Three columns from 1280 px at 3 : 4 : 5, the agents' and the call's held to the window, the
+   list alone scrolling; from 980 px the list as a select row above the builder and the call;
+   under 980 px one column, the call before the builder, its dock held at the window's foot. A
+   16px gutter, no sideways scroll, long words wrapped anywhere, logical properties alone (every
+   free text has dir=auto), system fonts and no url. */
 
 :root {
   color-scheme: light;
-  --paper: #f7f5f0;
+  /* The workbench. */
+  --ground: #e1e4ed;
   --panel: #ffffff;
-  --well: #f1ece3;
-  --ink: #1c1915;
-  --muted: #5f5a52;
-  --rule: #ddd6ca;
-  --accent: #1f5fbf;
+  --band: #eff1f6;
+  --ink: #181b33;
+  --muted: #4c5170;
+  --edge: #b5bacb;
+  --rule: #dfe2ea;
+  --control: #777d97;
+  --hover: #eff1f6;
+  --accent: #4338ca;
   --accent-ink: #ffffff;
-  --ready: #1f8a4c;
-  --wait: #b97f08;
+  --accent-wash: #eceefd;
+  --ready: #1d7f46;
+  --wait: #a46b00;
+  --wait-ink: #7f5300;
   --fault: #b3261e;
-  --off: #9a948a;
-  --radius: 10px;
+  --off: #7b8098;
+  /* The stage: the talk page's night and glass. */
+  --night: #070818;
+  --deep: #0e1033;
+  --glow-violet: rgb(124 58 237 / 0.3);
+  --glow-blue: rgb(37 99 235 / 0.16);
+  --stage-ink: #eef0ff;
+  --stage-muted: #b2b8dc;
+  --stage-faint: #adb4dc;
+  --stage-control: #8b94d0;
+  --glass: rgb(255 255 255 / 0.055);
+  --glass-strong: rgb(255 255 255 / 0.09);
+  --glass-hover: rgb(255 255 255 / 0.15);
+  --glass-edge: rgb(255 255 255 / 0.12);
+  --caller-wash: rgb(147 197 253 / 0.12);
+  --tool-wash: rgb(0 0 0 / 0.22);
+  --dock: rgb(7 8 24 / 0.9);
+  --field-dark: #161942;
+  --code: #0a0b22;
+  --who-agent: #c4b5fd;
+  --who-caller: #93c5fd;
+  --link: #c7d2fe;
+  --warn: #fca5a5;
+  --focus: #a5b4fc;
+  --lit-ready: #4ade80;
+  --lit-wait: #fbbf24;
+  --lit-off: #7c84b0;
+  --violet: #7c3aed;
+  --blue: #2563eb;
+  --call: linear-gradient(135deg, var(--violet), var(--blue));
+  --call-glow: rgb(79 70 229 / 0.45);
+  --orb-shine: rgb(255 255 255 / 0.55);
+  --end: rgb(190 18 60 / 0.8);
+  --end-edge: rgb(252 165 165 / 0.5);
+  --end-wash: rgb(190 18 60 / 0.3);
+  --radius: 12px;
+  --stage-radius: 20px;
   --bar-block: 4rem; /* the bar's height on one line: the side columns are held below it */
 }
 
@@ -38,65 +82,31 @@ legend { padding: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 
-body {
-  min-height: 100vh;
-  background: var(--paper);
-  color: var(--ink);
-  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic", Tahoma, sans-serif;
-  overflow-wrap: anywhere;
-  overflow-x: hidden;
-}
+body { min-height: 100vh; background: var(--ground); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic", Tahoma, sans-serif; overflow-wrap: anywhere; overflow-x: hidden; }
 
-.bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 16px;
-  min-block-size: var(--bar-block);
-  padding: 16px;
-  padding-inline: 16px;
-  border-block-end: 1px solid var(--rule);
-}
+.bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; min-block-size: var(--bar-block); padding: 16px; padding-inline: 16px; border-block-end: 1px solid var(--edge); background: var(--panel); }
 
-.bar h1 { font-size: 1.25rem; }
+.bar h1 { font-size: 1.375rem; font-weight: 750; line-height: 1.25; letter-spacing: -0.015em; }
+/* The talk page's orb, small, as the lab's mark. */
+.bar h1::before { display: inline-block; inline-size: 0.8em; block-size: 0.8em; margin-inline-end: 0.45em; vertical-align: -0.06em; border-radius: 50%; background: radial-gradient(circle at 34% 28%, var(--orb-shine), transparent 45%), var(--call); content: ""; }
 
 /* The bench: one column under 980 px, the call before the builder. */
-.lab {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "agents" "call" "builder";
-  align-items: start;
-  gap: 16px;
-  padding: 16px;
-}
+.lab { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "agents" "call" "builder"; align-items: start; gap: 16px; padding: 16px; }
 
 .agents { grid-area: agents; }
 .builder { grid-area: builder; }
 .call { grid-area: call; }
 
-.part {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  padding: 16px;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: var(--panel);
-}
+.part { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
 
-.part h2 { font-size: 1.1rem; }
+.part h2 { font-size: 1.25rem; font-weight: 750; line-height: 1.3; letter-spacing: -0.01em; }
 .part h3 { font-size: 1rem; }
 .agent-list { display: none; }
-.agent-picker { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
+.agents > .agent-picker { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; } /* outranks .field's column */
 .agent-picker select { inline-size: auto; max-inline-size: 100%; }
 
 @media (min-width: 980px) {
-  .lab {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "agents agents" "builder call";
-    gap: 24px;
-  }
+  .lab { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "agents agents" "builder call"; gap: 24px; }
 
   /* The list as a select row above the builder and the call. */
   .agents { flex-direction: row; flex-wrap: wrap; align-items: center; }
@@ -104,70 +114,49 @@ body {
 
   /* The call held below the bar to the window's end, wherever the page is scrolled, so the
      conversation's newest line stays in view; the conversation takes what its controls leave. */
-  .call {
-    position: sticky;
-    top: calc(var(--bar-block) + 16px);
-    block-size: calc(100vh - var(--bar-block) - 32px);
-    overflow-y: auto;
-  }
+  .call { position: sticky; top: calc(var(--bar-block) + 16px); block-size: calc(100vh - var(--bar-block) - 32px); overflow-y: auto; }
 
   .call .log { flex: 1 1 0; block-size: auto; min-block-size: 240px; }
+  .call > .call-dock { padding-block: 12px 0; } /* at the column's foot: its own padding below */
 }
 
 @media (min-width: 1280px) {
-  .lab {
-    grid-template-columns: minmax(220px, 3fr) minmax(0, 4fr) minmax(0, 5fr);
-    grid-template-areas: "agents builder call";
-  }
+  .lab { grid-template-columns: minmax(220px, 3fr) minmax(0, 4fr) minmax(0, 5fr); grid-template-areas: "agents builder call"; }
 
   /* The agents' column held as the call's is: the list alone scrolls, its actions after it. The
      row's wrap and its full-width basis undone, which in a column of fixed height took all of
      it and sent the list to a second column. */
-  .agents {
-    flex-direction: column;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    position: sticky;
-    top: calc(var(--bar-block) + 16px);
-    block-size: calc(100vh - var(--bar-block) - 32px);
-    overflow-y: auto;
-  }
+  .agents { flex-direction: column; flex-wrap: nowrap; align-items: stretch; position: sticky; top: calc(var(--bar-block) + 16px); block-size: calc(100vh - var(--bar-block) - 32px); overflow-y: auto; }
 
   .agents > * { flex-shrink: 0; }
   .agents > :is(h2, .menu, .ask, .note, .muted) { flex-basis: auto; }
-  .agents > .agent-list { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .agent-list { display: flex; flex-direction: column; gap: 6px; }
+  .agents > .agent-list { flex: 1 1 auto; min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; padding-block: 4px; border-block: 1px solid var(--edge); }
+  .agent-list { display: flex; flex-direction: column; gap: 0; }
   .agent-list > li { flex-shrink: 0; }
   /* Outranks `.field`'s flex, which comes later: shown, the select took a long title's width. */
   .agents > .agent-picker { display: none; }
 }
 
+/* The builder: titled sections, each title a band across the panel; Save in the band at its foot. */
+.form { display: flex; flex-direction: column; gap: 28px; }
+.builder-part { display: flex; flex-direction: column; gap: 16px; }
+.builder .builder-part-title { margin-inline: -16px; padding-block: 9px; padding-inline: 16px; border-block: 1px solid var(--edge); background: var(--band); font-size: 1.0625rem; font-weight: 700; }
+.builder-foot { position: sticky; inset-block-end: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-inline: -16px; margin-block-end: -16px; padding-block: 12px; padding-inline: 16px; border-block-start: 1px solid var(--edge); border-end-start-radius: var(--radius); border-end-end-radius: var(--radius); background: var(--panel); }
+.builder-foot > #draft-problems { flex-basis: 100%; }
+.builder-foot .primary { min-block-size: 44px; padding-inline: 32px; }
+
 /* Fields: the label above its control, then what it is for, then what is wrong. */
-.form { display: flex; flex-direction: column; gap: 16px; }
-.field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.field > label, .field > legend { font-weight: 600; }
-small { display: block; color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field > label, .field > legend { font-size: 0.9375rem; font-weight: 600; }
+small { display: block; max-inline-size: 65ch; color: var(--muted); font-size: 0.8125rem; line-height: 1.4; }
 .fault, small.fault { color: var(--fault); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .row select { inline-size: auto; }
 .box { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
 
-input[type="text"], input[type="number"], input[type="password"], select, textarea {
-  inline-size: 100%;
-  min-width: 0;
-  padding: 8px 12px;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: var(--panel);
-}
+input[type="text"], input[type="number"], input[type="password"], select, textarea { inline-size: 100%; min-width: 0; padding: 8px 12px; border: 1px solid var(--control); border-radius: 8px; background: var(--panel); }
 
-textarea {
-  min-block-size: 5rem;
-  max-block-size: 28rem;
-  overflow-y: auto;
-  line-height: 1.45;
-  resize: vertical;
-}
+textarea { min-block-size: 5rem; max-block-size: 28rem; overflow-y: auto; line-height: 1.45; resize: vertical; }
 
 #instructions { min-block-size: 11.5rem; }
 
@@ -175,120 +164,114 @@ textarea {
 :is(input, select, textarea, button):disabled { opacity: 0.55; cursor: not-allowed; }
 [aria-invalid="true"] { box-shadow: inset 0 0 0 2px var(--fault); }
 
-button {
-  padding: 7px 14px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: var(--panel);
-  cursor: pointer;
-}
-
-.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+button, .button-link { min-block-size: 38px; padding-block: 6px; padding-inline: 14px; border: 1px solid var(--control); border-radius: 8px; background: var(--panel); font-weight: 550; cursor: pointer; }
+:is(button, .button-link):not(.primary, .danger):hover:not(:disabled) { background: var(--hover); }
+.button-link { display: inline-flex; align-items: center; color: inherit; text-decoration: none; }
+.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 650; }
 .danger { border-color: var(--fault); color: var(--fault); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .note { color: var(--muted); }
 .muted { color: var(--muted); font-size: 0.9rem; }
 
 /* What the model is told: a bounded preview. */
-.told summary { font-weight: 600; cursor: pointer; }
+.told summary { inline-size: fit-content; color: var(--accent); font-weight: 600; cursor: pointer; }
 .told > * + * { margin-block-start: 8px; }
+.preview { max-block-size: 16rem; padding: 10px 12px; overflow-y: auto; overflow-wrap: anywhere; overscroll-behavior: contain; border: 1px solid var(--rule); border-radius: 8px; background: var(--band); font: 0.875rem/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; }
 
-.preview {
-  max-block-size: 16rem;
-  padding: 10px 12px;
-  overflow-y: auto;
-  overflow-wrap: anywhere;
-  overscroll-behavior: contain;
-  border-radius: 8px;
-  background: var(--well);
-  font: 0.92rem/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
-  white-space: pre-wrap;
-}
+/* The tools: a server's box white, the tools inside it sunk a step. */
+.greetings, .tool-list, .parameters { display: flex; flex-direction: column; gap: 12px; }
+.picks { display: flex; flex-direction: column; gap: 2px; }
+.unit { display: grid; gap: 12px; padding: 14px; border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); }
+.unit > legend { padding-inline: 6px; font-weight: 700; }
+.unit .unit { background: var(--band); }
+.parameter { display: grid; gap: 8px; padding-block-start: 8px; border-block-start: 1px dashed var(--control); }
+.hints li { color: var(--wait-ink); font-size: 0.9rem; }
+:is(.hints, .tool-list):empty { display: none; } /* no gap held for a list with nothing in it yet */
 
-/* The tools. */
-.tools { display: flex; flex-direction: column; gap: 10px; }
-.tool-list, .parameters, .picks { display: flex; flex-direction: column; gap: 10px; }
-.unit { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--rule); border-radius: var(--radius); }
-.unit > legend { padding-inline: 4px; font-weight: 600; }
-.parameter { display: grid; gap: 8px; padding-block-start: 8px; border-block-start: 1px dashed var(--rule); }
-.hints li { color: var(--wait); font-size: 0.9rem; }
-.tools h4 { margin: 0; font-size: 1rem; }
-
-/* The agents. */
-.agent-open, .picks button {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  inline-size: 100%;
-  border-radius: 8px;
-  text-align: start;
-}
-
-.agent-open[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.agent-meta { color: var(--muted); font-size: 0.85rem; }
-.menu, .ask { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--rule); border-radius: var(--radius); }
+/* The agents: flat rows, the open one marked by an accent bar. */
+.agent-open, .picks button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; inline-size: 100%; padding-block: 8px; padding-inline: 10px; border: 0; border-inline-start: 3px solid transparent; border-radius: 6px; background: transparent; font-weight: 400; text-align: start; }
+.agent-list > li + li { border-block-start: 1px solid var(--rule); }
+.agent-title { font-weight: 600; }
+.agent-open[aria-current="true"] { border-inline-start-color: var(--accent); background: var(--accent-wash); }
+.agent-meta { color: var(--muted); font-size: 0.8125rem; }
+.menu, .ask { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--edge); border-radius: 10px; }
 .ask { border-color: var(--fault); }
 
-/* The call's controls on few rows: Options beside Start in, the lights beside the reason. */
-.call-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-.call-row > .choices { flex: 1 1 14rem; min-width: 0; }
-.call-row > .field { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; }
-.call-row > .field select { inline-size: auto; max-inline-size: 100%; }
-.call-row > .note { flex: 1 1 12rem; }
-
-/* Readiness lights: off, ready, waiting, at fault; the call's in wrapped rows. */
-.lights { display: flex; flex-direction: column; gap: 4px; }
-.call .lights { flex-direction: row; flex-wrap: wrap; column-gap: 12px; }
-.lights li::before, .mark::before {
-  display: inline-block;
-  inline-size: 0.7em;
-  block-size: 0.7em;
-  margin-inline-end: 0.5em;
-  border-radius: 50%;
-  background: var(--off);
-  content: "";
+/* The stage: the call in the talk page's night, its roles re-bound to the stage's tokens. */
+.call {
+  --ink: var(--stage-ink);
+  --muted: var(--stage-muted);
+  --fault: var(--warn);
+  --accent: var(--focus);
+  --control: var(--stage-control);
+  --panel: var(--field-dark);
+  --hover: var(--glass-hover);
+  --ready: var(--lit-ready);
+  --wait: var(--lit-wait);
+  --off: var(--lit-off);
+  color-scheme: dark;
+  gap: 12px;
+  border-color: var(--deep);
+  border-radius: var(--stage-radius);
+  background: radial-gradient(90% 40% at 50% 0%, var(--glow-violet), transparent 72%), radial-gradient(70% 45% at 100% 62%, var(--glow-blue), transparent 70%), linear-gradient(180deg, var(--deep), var(--night) 80%);
+  color: var(--ink);
 }
 
-[data-light="ready"]::before { background: var(--ready); }
-[data-light="wait"]::before { background: var(--wait); }
-[data-light="fault"]::before { background: var(--fault); }
-.mark { font-size: 0.85rem; }
+.call option { background: var(--field-dark); }
+.call a { color: var(--link); }
+.call .choices > summary { max-inline-size: 100%; padding-block: 7px; padding-inline: 14px; border: 1px solid var(--control); border-radius: 999px; background: var(--glass-strong); color: var(--ink); }
+.call .choices[open] { padding: 12px; border: 1px solid var(--glass-edge); border-radius: 16px; background: var(--glass); }
+.call .choices[open] > summary { padding-inline: 0; border-color: transparent; background: none; } /* open, the fold is the panel */
+
+/* The call's controls on few rows: Options beside Start in, the lights on one line. */
+.call-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; }
+.call-row > .choices { flex: 1 1 14rem; min-width: 0; }
+.call-row > .field { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px; min-block-size: 40px; }
+.call-row > .field select { inline-size: auto; max-inline-size: 100%; }
+.call-lights { font-size: 0.875rem; }
+
+/* The dock under the conversation: Call the gradient pill, the talk page a glass one beside it,
+   then the call's lines; held in view at the column's foot (the window's, under 980 px); a line
+   out of the flow while empty, still announced. */
+.call-dock { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; flex-shrink: 0; position: sticky; inset-block-end: 0; padding-block: 12px; border-block-start: 1px solid var(--glass-edge); background: var(--dock); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+.call-dock .actions { gap: 10px; }
+.call-dock :is(button, .button-link) { min-block-size: 46px; padding-inline: 22px; border-color: var(--control); border-radius: 999px; background: var(--glass-strong); font-weight: 600; }
+.call-dock .primary { padding-inline: 40px; border-color: transparent; background: var(--call); color: var(--accent-ink); box-shadow: 0 8px 26px var(--call-glow); }
+.call-dock .danger { border-color: var(--end-edge); background: var(--end); color: var(--accent-ink); }
+.call-dock #mute[aria-pressed="true"] { border-color: var(--end-edge); background: var(--end-wash); color: var(--warn); }
+.call-lines { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; flex: 1 1 12rem; min-width: 0; }
+.call-lines > :is(#call-state, #call-why):empty, #captions + #call-message:empty, label[for="instructions"] { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+#console-line { font-size: 0.8125rem; }
+
+/* Readiness lights: off, ready, waiting, at fault; on the stage lit, in a soft glow. */
+.lights { display: flex; flex-direction: column; gap: 4px; }
+.call .lights { flex-direction: row; flex-wrap: wrap; column-gap: 14px; color: var(--muted); }
+.lights li::before, .mark::before { display: inline-block; inline-size: 0.65em; block-size: 0.65em; margin-inline-end: 0.5em; border-radius: 50%; background: var(--dot, var(--off)); content: ""; }
+
+:is(.lights li, .mark)[data-light="ready"]::before { --dot: var(--ready); } /* (0,2,2): outranks the base */
+:is(.lights li, .mark)[data-light="wait"]::before { --dot: var(--wait); }
+:is(.lights li, .mark)[data-light="fault"]::before { --dot: var(--fault); }
+.call .lights li::before { box-shadow: 0 0 9px var(--dot); } /* no glow while off: --dot is unset */
+.mark { font-size: 0.8125rem; }
 .state { font-weight: 600; }
 
-/* The captions: a bounded log, its newest line followed. */
-.log {
-  block-size: clamp(220px, 42dvh, 440px);
-  min-block-size: 0;
-  padding: 8px 14px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  border-radius: 8px;
-  background: var(--well);
-}
+/* The conversation, the stage's focal area: a glass log, the agent's turns open on the stage,
+   the caller's in a tinted bubble at the line's end, its newest line followed. */
+.log { block-size: clamp(220px, 42dvh, 440px); min-block-size: 0; padding-block: 6px; padding-inline: 14px; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; border: 1px solid var(--glass-edge); border-radius: 16px; background: var(--glass); }
 
-.log li { padding-block: 10px; border-block-end: 1px solid var(--rule); }
-.log .who, .log .cut-note { display: block; color: var(--muted); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
-.log .said { display: block; }
-.log .said .cut { color: var(--muted); }
-.log .cut-note { margin-block-start: 4px; }
+.log li { padding-block: 10px; }
+.log .who { display: block; margin-block-end: 2px; color: var(--who-agent); font-size: 0.8125rem; font-weight: 650; }
+.log .caller { inline-size: fit-content; max-inline-size: 88%; margin-block: 6px; margin-inline-start: auto; padding-block: 8px; padding-inline: 14px; border-radius: 14px; border-end-end-radius: 4px; background: var(--caller-wash); }
+.log .caller .who { color: var(--who-caller); }
+.log .said { display: block; line-height: 1.55; }
+.log .said .cut { color: var(--stage-faint); text-decoration: line-through; }
+.log .cut-note { display: block; margin-block-start: 4px; color: var(--stage-faint); font-size: 0.8125rem; }
 
 /* A tool call's folded row: its summary on one line, what it was given and what came back each
    in a bounded box that scrolls inside itself. */
-.log .tool { padding-block: 6px; }
-.log .tool summary { color: var(--muted); font-size: 0.9rem; cursor: pointer; }
-.log .tool-fold { display: flex; flex-direction: column; gap: 4px; margin-block-start: 6px; }
-.log .tool-label { color: var(--muted); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
-
-.log .tool pre {
-  max-block-size: 12rem;
-  padding: 8px 10px;
-  overflow: auto;
-  overscroll-behavior: contain;
-  border-radius: 6px;
-  background: var(--panel);
-  font: 0.85rem/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
+.log .tool { padding-block: 4px; }
+.log .tool details { padding-block: 6px; padding-inline: 10px; border: 1px dashed var(--glass-edge); border-radius: 10px; background: var(--tool-wash); }
+.log .tool summary { color: var(--muted); font-size: 0.8125rem; cursor: pointer; }
+.log .tool-fold { display: flex; flex-direction: column; gap: 4px; margin-block-start: 8px; }
+.log .tool-label { color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+.log .tool pre { max-block-size: 12rem; padding: 8px 10px; overflow: auto; overscroll-behavior: contain; border-radius: 8px; background: var(--code); font: 0.8125rem/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
