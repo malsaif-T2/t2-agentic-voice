@@ -87,4 +87,3 @@ def test_a_voice_picked_in_the_builder_of_a_new_agent_goes_out_with_it(tmp_path:
         "agent": FIRST,
         "voice": "orpheus-f",
     }
-
