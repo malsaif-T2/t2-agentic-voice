@@ -16,16 +16,27 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Final
 
-from t2_agentic_voice import Tool
+from pydantic import JsonValue
+from t2_agentic_voice import Tool, ToolError
 
+from agent_lab.bridge import arguments, parameters
 from agent_lab.definition import Definition, McpTool
-from agent_lab.mcp.protocol import Pool, ServerRef
+from agent_lab.mcp.protocol import FailureKind, McpCallError, Pool, ServerRef, bounds
+from agent_lab.mock_tools import WORKING, WORKING_AFTER_S
 
-__all__ = ["read_tool", "server_refs"]
+__all__ = ["READ_SAID", "read_tool", "server_refs"]
 
-_UNBUILT: Final = "Not built yet, with Agent Lab's MCP tools (D-142): "
+# What a read's outcome is told to the model as, by its kind; any other kind: the tool failed.
+READ_SAID: Final[Mapping[FailureKind, str]] = {
+    "request_timeout": "The tool's server did not answer in time.",
+    "timed_out": "The tool's server did not answer in time.",
+    "not_reachable": "The tool's server is not reachable just now.",
+    "needs_token": "The tool's server is not reachable just now.",
+}
+_FAILED: Final = "The tool failed."
 
 
 def server_refs(definition: Definition, agent_id: str) -> dict[str, ServerRef]:
@@ -48,5 +59,26 @@ def server_refs(definition: Definition, agent_id: str) -> dict[str, ServerRef]:
 
 def read_tool(entry: McpTool, *, server: ServerRef, pool: Pool) -> Tool:
     """`entry`, a tool that reads, as a library `Tool` calling `server` through `pool` (the
-    module's docstring)."""
-    raise NotImplementedError(_UNBUILT + "read_tool")
+    module's docstring). Built directly, so a field the library refuses is pydantic's
+    ValidationError."""
+    model = parameters(entry.input_schema)
+    bound = bounds(changes_things=False)
+
+    async def run(**given: JsonValue) -> JsonValue:
+        said = arguments(model, given)
+        try:
+            return await pool.call(server, entry.remote_name, said, bound_s=bound.call_s)
+        except McpCallError as error:
+            kind = error.kind
+        raise ToolError(READ_SAID.get(kind, _FAILED))  # outside the handler: nothing chained
+
+    return Tool(
+        name=entry.name,
+        description=entry.description,
+        parameters=model,
+        function=run,
+        timeout_s=bound.runner_s,
+        progress=WORKING,
+        progress_after_s=WORKING_AFTER_S,
+        on_interrupt="cancel",
+    )

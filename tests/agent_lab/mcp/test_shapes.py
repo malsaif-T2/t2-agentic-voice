@@ -14,7 +14,6 @@ from __future__ import annotations
 import ast
 import asyncio
 import inspect
-import json
 import subprocess
 import sys
 from collections.abc import Callable
@@ -25,7 +24,6 @@ import httpx2
 import mcp.types
 import pytest
 from agent_lab import demo_mcp
-from agent_lab.definition import McpTool
 from agent_lab.definition_format import upgraded
 from agent_lab.mcp import discover, pool, protocol, tools
 from agent_lab.mcp.protocol import (
@@ -230,7 +228,6 @@ class _NoTokens:
 
 _REF = ServerRef("lab-k3m9x2pq", "notes", "http://127.0.0.1:7864/mcp")
 _KEY = LinkKey(_REF.address)
-_ENTRY = McpTool.model_validate_json(json.dumps(remote()))
 
 
 def _link() -> pool.Link:
@@ -254,7 +251,6 @@ UNBUILT: list[Callable[[], Any]] = [
     lambda: asyncio.run(pool.Links(_NoTokens()).call(_REF, "t", {}, bound_s=1.0)),
     lambda: asyncio.run(pool.Links(_NoTokens()).discover(_REF.address)),
     lambda: asyncio.run(pool.Links(_NoTokens()).aclose()),
-    lambda: tools.read_tool(_ENTRY, server=_REF, pool=pool.Links(_NoTokens())),
 ]
 
 
