@@ -4,19 +4,20 @@
 // start in (one of the agent's). Picking them asks `POST api/agents/{id}/prepare` for the voice
 // the call would run on: while it runs the panel says "Getting <voice> ready", then "Ready"; a
 // 202 (the server held the ask about 20 s) is asked again at once, six times in a row, then
-// every 30 s. Readiness lights, rebuilt from the friend's (web/src/features/builder/SlotCard.tsx,
-// web/src/features/talk/TalkPanel.tsx): the builder (problems: fault; unsaved: wait; saved:
-// ready) and the voice (getting ready: wait; ready; refused: fault, in the server's words). The
-// Call button is off with its reason in words, and reads Save and talk while the draft is
-// unsaved, ported from their builder (BuilderPage.tsx): one press saves the draft (posted, or put
-// with its revision), has it ready and starts the call, `choice: {agent, ...}`; a refusal starts
-// nothing and says why. During a call the builder, the list and the menus are off (app.js's
+// every 30 s. Readiness lights (lights.js): the builder (problems: fault; unsaved: wait; saved:
+// ready), the voice (getting ready: wait; ready; refused: fault, in the server's words) and
+// each MCP server, from prepare's answer (one not reachable or needing a token leaves Call on,
+// its light saying so: the call still starts). The Call button is off with its reason in words,
+// and reads Save and talk while the draft is unsaved, ported from their builder
+// (BuilderPage.tsx): one press saves the draft (posted, or put with its revision), has it ready
+// and starts the call, `choice: {agent, ...}`; a refusal starts nothing and says why. During a call the builder, the list and the menus are off (app.js's
 // `lock`), "Hang up to change the agent." Then Hang up, Mute, the state and the captions of what
 // was heard and said (captions.js); under `env` dev the test console's link, shown once the
 // first call asks whether the server serves it. Every text is set as text.
 
 import { Captions } from "./captions.js";
 import { el, problemsOf, request, said, same } from "./form.js";
+import { BUILDER_LIGHTS, light, serverLights } from "./lights.js";
 import { LANGUAGES, WORDS, fill } from "./texts.js";
 
 const CLIENT = "./voice/client/1/t2v-client.js";
@@ -112,11 +113,12 @@ export class CallPanel {
     this.$("call-agent").textContent = draft === null ? WORDS.callAgentNone
       : fill(this.builder.dirty() ? WORDS.callAgentUnsaved : WORDS.callAgent, { title: draft.title });
     this.#languages();
-    this.#light("light-builder", ...BUILDER_LIGHTS[state]);
+    light(this.$("light-builder"), ...BUILDER_LIGHTS[state]);
     const name = this.choices.voiceName();
     const voice = { idle: ["", WORDS.voiceIdle], preparing: ["wait", fill(WORDS.voicePreparing, { voice: name })],
       ready: ["ready", fill(WORDS.voiceReady, { voice: name })], refused: ["fault", WORDS.voiceRefused] }[this.#ready.state];
-    this.#light("light-voice", ...voice);
+    light(this.$("light-voice"), ...voice);
+    serverLights(this.$("light-servers"), this.builder.saved?.definition?.mcp_servers ?? [], this.#ready);
   }
 
   // The Call button pressed: saved first when the draft is unsaved, then ready, then called.
@@ -171,6 +173,7 @@ export class CallPanel {
       return false;
     }
     if (this.#ready !== ready) return false;
+    ready.servers = answer?.servers ?? null; // each MCP server's state, by key
     if (answer?.state === "ready") {
       ready.state = "ready";
       this.render();
@@ -268,21 +271,7 @@ export class CallPanel {
     this.$("call-language-field").hidden = languages.length === 0;
   }
 
-  #light(id, light, text) {
-    if (light) this.$(id).dataset.light = light;
-    else this.$(id).removeAttribute("data-light");
-    this.$(id).textContent = text;
-  }
 }
-
-// Each builder state's light and line.
-const BUILDER_LIGHTS = {
-  none: ["", WORDS.lightNone],
-  unavailable: ["fault", WORDS.lightUnavailable],
-  problems: ["fault", WORDS.lightProblems],
-  unsaved: ["wait", WORDS.lightUnsaved],
-  saved: ["ready", WORDS.lightSaved],
-};
 
 // A join token from the token route, open: no access code, no audio recorded.
 async function token() {

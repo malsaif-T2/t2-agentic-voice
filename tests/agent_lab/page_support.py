@@ -27,13 +27,16 @@ and the fake microphone:
 - builder, "a name that is taken is refused where it was typed": test_page_builder.py and
   test_page_refusals.py, a refusal at its field with Save off;
 - tools, "a kit of tools is added, one tool turned off, another made to ask first, and saved":
-  test_page_builder.py, a mock tool added, its rows posted, its hints beside it;
+  test_page_builder.py, a mock tool added, its rows posted, its hints beside it; and
+  test_page_mcp.py, an MCP server's tools found, some attached and marked, one left Off, then
+  saved with the server (D-142);
 - tools, "a file of your own in agents/tools is offered, and its tools listed": none, no local
   tools (the owner's ruling 3);
 - tools, "an example brings its missing tools while preserving existing permissions":
   test_page_agents.py, an example's tools coming with its draft;
-- tools, "a call that asks first says what it will do and with what, in words": none here, as
-  tools that change things are not in this version;
+- tools, "a call that asks first says what it will do and with what, in words": none on the
+  page, since the agent asks in the call (the write line, D-142): test_page_mcp.py shows a write
+  tool's line beside it, and the writes' own tests hold the rail;
 - talk, "a turn completes and closing the page ends the session": test_page_call.py, captions
   from the call's events, the call's end unlocking the setup;
 - talk, "the microphone chosen is the one heard, and is chosen again next time": none, no device
@@ -49,6 +52,7 @@ and the fake microphone:
 from __future__ import annotations
 
 import copy
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, Final
 
@@ -132,9 +136,10 @@ def summary_of(row: StoredAgent) -> dict[str, Any]:
     return summary(row, _registry())
 
 
-def detail_of(row: StoredAgent) -> dict[str, Any]:
-    """`row` as `GET /api/agents/{id}` answers it."""
-    return detail(row, _registry())
+def detail_of(row: StoredAgent, tokens: Mapping[str, str] | None = None) -> dict[str, Any]:
+    """`row` as `GET /api/agents/{id}` answers it, `tokens` the addresses its servers' saved
+    tokens were saved for, by key (none: no token saved)."""
+    return detail(row, _registry(), tokens)
 
 
 def listed(*rows: StoredAgent) -> list[Any]:

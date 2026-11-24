@@ -5,8 +5,9 @@
 // text in which `{name}` is filled from that argument) and its delay; each field with its limit
 // (`GET api/defaults`), its problems beside it (each field registered by its path, as the check
 // route names it: `tools[1].parameters[0].name`), and the tool's hints, which never block a save,
-// beside the tool. Every text is set as text; a tool or a parameter added or removed redraws the
-// list (`ui.restructure`).
+// beside the tool. An MCP tool of the draft is drawn with its server (servers.js), so a mock tool
+// is numbered among the mock tools alone, its path still its place among all of them. Every text
+// is set as text; a tool or a parameter added or removed redraws the list (`ui.restructure`).
 
 import { el } from "./form.js";
 import { WORDS, fill } from "./texts.js";
@@ -22,15 +23,16 @@ function blankParameter() {
   return { name: "", type: "string", required: true, description: "" };
 }
 
-// Each tool of `tools` as its editor, through `ui`: `field(path, label, control, ...notes)` a
+// Each mock tool of `tools` as its editor, through `ui`: `field(path, label, control, ...notes)` a
 // labelled field registered at `path`, `note(path, id)` a problems line registered at `path`,
 // `watch(control, read)` its edits read into the draft, `button(id, text, action, off)`,
 // `restructure()`, `hints` (each tool's hints list by its path) and `limits`.
 export function toolEditors(tools, ui) {
-  return tools.map((tool, index) => editor(tools, tool, index, ui));
+  const mocks = tools.map((tool, index) => [tool, index]).filter(([tool]) => tool.kind !== "mcp");
+  return mocks.map(([tool, index], n) => editor(tools, tool, index, n, ui));
 }
 
-function editor(tools, tool, index, ui) {
+function editor(tools, tool, index, n, ui) {
   const at = `tools[${index}]`;
   const id = (part) => `tool-${index}-${part}`;
   const limits = ui.limits;
@@ -55,7 +57,7 @@ function editor(tools, tool, index, ui) {
     ui.restructure();
   });
   return el("li", { className: "tool", id: id("editor") }, el("fieldset", { className: "unit" },
-    el("legend", { text: fill(WORDS.toolHeading, { n: index + 1 }) }),
+    el("legend", { text: fill(WORDS.toolHeading, { n: n + 1 }) }),
     ui.field(`${at}.name`, WORDS.toolName, name, small(WORDS.toolNameLimit)),
     ui.field(`${at}.description`, WORDS.toolDescription, description,
       small(fill(WORDS.upTo, { most: count(limits.tool_description_characters) }))),
