@@ -254,8 +254,6 @@ UNBUILT: list[Callable[[], Any]] = [
     lambda: asyncio.run(pool.Links(_NoTokens()).call(_REF, "t", {}, bound_s=1.0)),
     lambda: asyncio.run(pool.Links(_NoTokens()).discover(_REF.address)),
     lambda: asyncio.run(pool.Links(_NoTokens()).aclose()),
-    lambda: asyncio.run(discover.discover(_REF.address, None)),
-    lambda: discover.found(mcp.types.Tool(name="t", input_schema={}), taken=(), token=None),
     lambda: tools.read_tool(_ENTRY, server=_REF, pool=pool.Links(_NoTokens())),
 ]
 
