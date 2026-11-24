@@ -11,8 +11,10 @@ reply in English.]").
   each (a time alone, "09:30.") says none, and the one before it counts. The heard history keeps
   no clause's tag, so its words tell its language, as the model reads them.
 - **No note** on a turn with no such reply before it, on one whose reply is in that reply's
-  language (Saudi and MSA are one, as `ar-SA` and `ar` are), or with the setting off. A short
-  turn held in the caller's last language (`words.hold_reply_language`) most often is in it.
+  language (Saudi and MSA are one, as `ar-SA` and `ar` are), on an agent that speaks one
+  language (its only one is every reply's, and an Arabic reply may hold more Latin words than
+  Arabic ones), or with the setting off. A short turn held in the caller's last language
+  (`words.hold_reply_language`) most often is in it.
 - **The wording** names the reply's language in the register its end line names
   (agent/prompt.py's `reply_line`): an `ar-SA` reply's the Saudi dialect, or MSA to an MSA
   caller; a call held in one register (`words.fixed_register`) asks for it in either Arabic tag;
@@ -78,12 +80,18 @@ def switch_wording(language: LanguageTag, register: Register, *, held: bool) -> 
 
 
 def switch_note(
-    turn: TalkerTurn, language: LanguageTag, register: Register, settings: VoiceSettings
+    turn: TalkerTurn,
+    language: LanguageTag,
+    register: Register,
+    settings: VoiceSettings,
+    *,
+    spoken: Sequence[LanguageTag],
 ) -> str | None:
-    """The note of `turn`, answered in `language` and `register` on the call's `settings`; None
-    with `llm.switch_note` off, or when the last reply heard was in the reply's language or
-    there is none (the module's docstring)."""
-    if not settings.llm.switch_note:
+    """The note of `turn`, answered in `language` and `register` on the call's `settings` by an
+    agent that speaks `spoken`; None with `llm.switch_note` off, for an agent of one language,
+    or when the last reply heard was in the reply's language or there is none (the module's
+    docstring)."""
+    if not settings.llm.switch_note or len({primary_code(tag) for tag in spoken}) == 1:
         return None
     last = last_heard(turn.conversation.replies)
     if last is None or last == primary_code(language):
@@ -92,9 +100,15 @@ def switch_note(
 
 
 def said_now(
-    turn: TalkerTurn, language: LanguageTag, register: Register, settings: VoiceSettings
+    turn: TalkerTurn,
+    language: LanguageTag,
+    register: Register,
+    settings: VoiceSettings,
+    *,
+    spoken: Sequence[LanguageTag],
 ) -> ChatMessage:
-    """The message of `turn` answered now (`turn_message`), its switch note last, if any."""
+    """The message of `turn` answered now (`turn_message`) by an agent that speaks `spoken`, its
+    switch note last, if any."""
     message = turn_message(turn)
-    note = switch_note(turn, language, register, settings)
+    note = switch_note(turn, language, register, settings, spoken=spoken)
     return message if note is None else ChatMessage.user(f"{message.content} {note}")

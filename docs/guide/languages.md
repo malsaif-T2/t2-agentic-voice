@@ -313,8 +313,9 @@ language than the agent's last reply the caller heard (its language read from th
 that reply's heard words) ends its own message with a note in the style of the history's other
 notes: "[The caller speaks English: reply in English.]", or for Arabic "[The caller speaks
 Arabic: reply in Arabic, in the Saudi dialect.]", the MSA one ("in Modern Standard Arabic") to
-an MSA caller or in a call held in MSA. A turn in the last reply's language gets none, and a
-later turn's history never repeats it. In plan 012's replay of Agent Lab's examples, two Arabic
+an MSA caller or in a call held in MSA. A turn in the last reply's language gets none, an agent
+that speaks one language (Saudi and MSA count as one) never does, and a later turn's history
+never repeats it. In plan 012's replay of Agent Lab's examples, two Arabic
 calls' English follow-ups were answered in Arabic 3 of 3 with the line at the request's end;
 sent 5 times each, those requests were answered in Arabic 0 of 10 with the note.
 

@@ -3,9 +3,10 @@
 reply the caller heard carries one note in its own message, after its words and any other note,
 naming the reply's language in its register (held in either Arabic tag); none on a turn with no
 reply heard before it, none when the languages match (a short turn held in the caller's last
-language among them), none with the setting off (the default, GP-18); a switch the tool made
-makes it anew, and a later turn's history, on the talker that made it, never repeats it. Every
-sentence is written for the test."""
+language among them), none for an agent of one language (Saudi and MSA one), none with the
+setting off (the default, GP-18); a switch the tool made makes it anew, and a later turn's
+history, on the talker that made it, never repeats it. Every sentence is written for the
+test."""
 
 from __future__ import annotations
 
@@ -233,6 +234,37 @@ def test_a_later_turns_history_holds_a_past_turns_words_alone() -> None:
     assert not [m for m in then.messages if ENGLISH_NOTE in m.content]  # of any role
     users = [m.content for m in then.messages if m.role == "user"]
     assert users == [SAUDI_WORDS, ENGLISH_WORDS, "And the latest one?"]  # no note, none now
+
+
+LATIN_REPLY = SaidReply(  # an Arabic sentence of more Latin words than Arabic ones
+    reply_id=1,
+    turn_id=0,
+    clauses=(_clause("ايميلك john.smith@example.com وطلبك ORD-4821 iPhone 15 Pro Max"),),
+)
+
+
+@pytest.mark.parametrize(
+    ("languages", "call_in", "words", "heard", "before"),
+    [
+        ((SAUDI,), "ar-SA", ENGLISH_WORDS, "en", ENGLISH_REPLY),
+        ((SAUDI,), "ar-SA", SAUDI_WORDS, "ar", ENGLISH_REPLY),
+        ((SAUDI,), "ar-SA", SAUDI_WORDS, "ar", LATIN_REPLY),
+        ((SAUDI, MSA), "ar-SA", MSA_WORDS, "ar", ENGLISH_REPLY),
+        ((ENGLISH,), "en", ENGLISH_WORDS, "en", ARABIC_REPLY),
+    ],
+    ids=["ar-SA-english-caller", "ar-SA", "ar-SA-latin-reply", "ar-SA-and-ar", "en"],
+)
+def test_an_agent_of_one_language_carries_none(
+    languages: tuple[Language, ...],
+    call_in: LanguageTag,
+    words: str,
+    heard: str,
+    before: SaidReply,
+) -> None:
+    conversation = _after("What times do you have?", before)
+    turn = TalkerTurn(turn_id=1, words=words, language=heard, conversation=conversation)
+    [only] = _requests(turn, language=call_in, declared=agent(languages=languages))
+    assert only.messages[-1] == ChatMessage.user(words)  # its only language: nothing to switch
 
 
 def test_a_switch_the_tool_made_makes_the_note_anew() -> None:

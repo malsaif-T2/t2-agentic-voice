@@ -5,7 +5,8 @@ turn and the call as it was heard to the events the session plays, within the re
   Arabic over the call (agent/prompt.py, agent/language.py), opened by a line new on every request
   (`llm.vary_first_line`: prompt.py's `FIRST_LINE`), the call as the caller heard it with what the
   talker kept beside it (agent/context.py), then the turn, whole, under `llm.switch_note` with a
-  note naming the reply's language when the last reply heard was in another (agent/switch_note.py);
+  note naming the reply's language when the last reply heard was in another and the agent speaks
+  more than one (agent/switch_note.py);
   a request after a tool result of the turn ends with a line naming the reply's language
   (prompt.py's `reply_line`), and every request does under `llm.reply_line_always`
   (agent/turn_request.py). At most `llm.max_requests_per_turn` (3) a turn: each but the last
@@ -198,7 +199,10 @@ class Turn:
             named=named,
             continued=continued(self.turn),  # the turns it goes on with, said in its message
         )
-        now = partial(said_now, self.turn, register=self.register, settings=self.settings)
+        spoken = [language.tag for language in self.agent.languages]  # one: no switch note
+        now = partial(
+            said_now, self.turn, register=self.register, settings=self.settings, spoken=spoken
+        )
         messages = [ChatMessage.system(prompt), *past, now(self.language)]
         if self.turn.declined is not None:  # kept beside the turn, once, for the turns after it
             note = ChatMessage.system(declined_note(self.turn.declined))
