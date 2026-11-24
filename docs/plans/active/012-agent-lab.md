@@ -2707,6 +2707,39 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
     claim a booking it has no tool for ("I've noted the 09:30 slot for you"), the order desk
     pairs a past tense with "tomorrow" («ووصل لك بكرة»), and the Arabic-only agent once
     took «الأحد» for "anyone". Next: the lead's smoke (G17), then try 1.
+- 2026-11-24: the lead's smoke (G17) at aac8fe22, under both locks, in the browser pane with a
+  silent fake microphone; Agent Lab and the flight app (lean, real flights) on `T2V_ENV=dev`,
+  their files in `var/g17` of the integration worktree, the main `.env` by path (`p012/g17/`,
+  smoke_times.json).
+  - **Each voice's first opening** in Agent Lab's folder, from the pick to Ready, on a saved
+    copy of the clinic (Saudi Arabic and English): Orpheus 3.7 s (from Save), Orpheus Noura and
+    Hannah 17.7 s, ElevenLabs v4 Turbo 13.0 s, v4 24.2 s, Bayan Jasem 71.3 s, Reem 43.9 s, Amir
+    43.5 s, Salwa 42.0 s, Huda 9.5 s; a voice picked again 53 ms. Jasem's is past the 8 to 46 s
+    measured on 2026-11-22 and the page's "up to about a minute"; once a machine, so try 1 is
+    not held by it.
+  - **Save and talk to the first audio played** (a click listener and the client's
+    `client_stats`, both on `performance.now()`): 3 fresh copies of the clinic 1003, 409 and
+    329 ms (the first the page's first call), median 409 ms; 3 with the English greeting changed
+    1296, 1221 and 1260 ms, median 1260 ms, the new greeting made in 830 to 931 ms of it; the
+    flight app's Call 497, 462 and 442 ms, median 462 ms. The changed greeting's 0.80 s over the
+    flight's median is under the rule's 1 s; its step is the greeting's speech, made at Save.
+  - **Presses**: New, an example, Save and talk: 3 presses, 0 typed fields, 0 page changes to
+    the greeting; 0 of 6 calls failed or refused before their greeting. For about 0.5 s after an
+    example's pick the button still reads "Call" (drawn again once the draft's check answers);
+    a press then saves first all the same (call.js's `press` reads the draft as unsaved).
+  - **Loads**: the first 95,173 B in 15 requests, 112 ms to its load event; three reloads
+    96,376 B in 15 requests each, none from the cache, 91, 59 and 62 ms, the agents' list
+    answered at 97, 64 and 66 ms; no host but 127.0.0.1. Targets met (150 KB, 15 requests,
+    300 ms).
+  - **Layout** with the maximal Arabic draft (title 60, greetings 200, instructions 6,000,
+    8 tools at their limits; `maximal_draft.py`, imported): at 1440 px the saved agents' select
+    stayed shown beside the list, sized to the 60-character title, 479 px in the 336 px column
+    and over the builder's fields (its hiding rule lost to `.field`'s, which comes later; fixed
+    with a test seen failing first, f2ba22ca); then 0 px of overflow at 1440, 1024 and 390 px,
+    the call panel sticky with its button in view down the 28,240 px builder at 1440 and 1024.
+  - **Export and Import**: one press each (and the file chosen); the export 38,486 B with no
+    id or revision, imported back as a new agent whose definition equals it field for field.
+  Next: try 1, the owner's, on these servers (each voice already opened in this folder).
 
 ## Decision log
 
