@@ -1,8 +1,9 @@
 """What Agent Lab's route tests share: settings built in code on the test's own folder, with a
 made-up join key; a minter that keeps each caller it minted for; the app as `build_app` builds it
-over a router of the test's, the page's files from a folder of the test's and the fake registry
-(fakes.py), served with its lifespan run (`serving`); a body posted as JSON; and the one error
-shape read back (`refusal`), its message checked to hold none of the values given."""
+over a router of the test's, the page's files from a folder of the test's, the fake registry
+(fakes.py) and a fake pool of MCP links over the test's servers (fake_pool.py), served with its
+lifespan run (`serving`); a body posted as JSON; and the one error shape read back (`refusal`), its
+message checked to hold none of the values given."""
 
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import contextlib
 import json
 import re
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
@@ -21,12 +22,23 @@ from agent_lab.server import FILES, build_app
 from agent_lab.settings import AppSettings, Settings
 from agent_lab.starter import STARTER
 from agent_lab.store import STORE_FILE
+from agent_lab.writes import Writes
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from t2_agentic_voice import Caller, Consent, JoinSettings, StorageSettings, VoiceSettings
+from t2_agentic_voice import (
+    Caller,
+    Consent,
+    JoinSettings,
+    LoggingSettings,
+    StorageSettings,
+    VoiceSettings,
+)
+from t2_agentic_voice.core.config import Environment
 
+from tests.agent_lab.fake_pool import FakePool, FakeServer, Pools
 from tests.agent_lab.fakes import FakeCallAgents
+from tests.agent_lab.mcp.pooling import sdk_levels
 
 KEY: Final = "a-made-up-join-key-of-forty-bytes-0123456"
 LOCAL: Final = "http://127.0.0.1:7863"
@@ -47,13 +59,16 @@ class Minter:
         return "made-up-token"
 
 
-def lab_settings(var_dir: Path, **app: object) -> Settings:
-    """The app's settings built in code: `env` dev on `var_dir`, a made-up join key, and `app`'s
-    own."""
+def lab_settings(
+    var_dir: Path, *, env: Environment = "dev", content: bool = False, **app: object
+) -> Settings:
+    """The app's settings built in code: `env` (dev by default) on `var_dir`, a made-up join key,
+    content logged when `content`, and `app`'s own."""
     voice = VoiceSettings(
-        env="dev",
+        env=env,
         storage=StorageSettings(var_dir=var_dir),
         join=JoinSettings(keys={"k1": SecretStr(KEY)}, current_kid="k1"),
+        logging=LoggingSettings(content=content),
     )
     return Settings(app=AppSettings.model_validate(app), voice=voice)
 
@@ -68,11 +83,19 @@ def web_folder(folder: Path) -> Path:
 
 @dataclass
 class Lab:
-    """A served app's client, the fake registry it keeps, and the minter it mints with."""
+    """A served app's client, the fake registry it keeps, the minter it mints with, what made
+    its fake pool, and its writes."""
 
     client: TestClient
     agents: FakeCallAgents
     minter: Minter = field(default_factory=Minter)
+    pools: Pools = field(default_factory=Pools)
+    writes: Writes = field(default_factory=Writes)
+
+    @property
+    def pool(self) -> FakePool:
+        """The fake pool the lifespan made."""
+        return self.pools.pool
 
 
 @contextlib.contextmanager
@@ -81,21 +104,30 @@ def serving(
     *,
     agents: FakeCallAgents | None = None,
     prepare_answer_s: float = 5.0,
+    servers: Mapping[str, FakeServer] | None = None,
+    writes: Writes | None = None,
+    env: Environment = "dev",
+    content: bool = False,
     **app: object,
 ) -> Iterator[Lab]:
-    """The app on `var_dir` with its lifespan run, over `agents` (a new fake by default)."""
+    """The app on `var_dir` with its lifespan run under `env` (content logged when `content`),
+    over `agents` (a new fake by default) and a fake pool of `servers` by address, its write
+    tools behind `writes`; the SDK's loggers, which the lifespan sets, given back after it."""
     held = FakeCallAgents(STARTER) if agents is None else agents
-    minter = Minter()
+    minter, pools = Minter(), Pools(servers)
+    writing = Writes() if writes is None else writes
     built = build_app(
-        lab_settings(var_dir, **app),
+        lab_settings(var_dir, env=env, content=content, **app),
         router=APIRouter(),
         minter=minter,
         agents=held,
+        pool=pools,
+        writes=writing,
         web=web_folder(var_dir / "web"),
         prepare_answer_s=prepare_answer_s,
     )
-    with TestClient(built, client=LOOPBACK, base_url=LOCAL) as client:
-        yield Lab(client=client, agents=held, minter=minter)
+    with sdk_levels(), TestClient(built, client=LOOPBACK, base_url=LOCAL) as client:
+        yield Lab(client=client, agents=held, minter=minter, pools=pools, writes=writing)
 
 
 def sent(client: TestClient, method: str, path: str, body: object) -> httpx2.Response:

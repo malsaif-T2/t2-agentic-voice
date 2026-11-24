@@ -7,13 +7,17 @@
 // refused (409), said, and the agent reloaded with their changes; one deleted meanwhile (404)
 // leaves the draft to be saved as a new agent. After a call the agent is read again: a newer
 // revision is loaded when the draft is unchanged, and the draft kept when it is not, so its save
-// meets the 409. Nothing is kept in storage, a cookie or the address.
+// meets the 409. A save sends each MCP server's token change once: after it the draft holds no
+// token, and the builder shows which servers hold one (`has_token`, beside a saved agent's
+// definition; servers.js' `heldAfter` after a save). Nothing is kept in storage, a cookie or the
+// address.
 
 import { Agents } from "./agents.js";
 import { Builder } from "./builder.js";
 import { CallPanel } from "./call.js";
 import { Choices } from "./choices.js";
 import { blankDraft, edited, problemsOf, request, said } from "./form.js";
+import { heldAfter, withoutTokens } from "./servers.js";
 import { WORDS, fill } from "./texts.js";
 
 const $ = (id) => document.getElementById(id);
@@ -27,7 +31,7 @@ async function open(id, note = "") {
   try {
     const detail = await request(`api/agents/${encodeURIComponent(id)}`);
     if (detail.definition === null) builder.unavailable(detail);
-    else builder.load(detail.definition, { id: detail.id, revision: detail.revision, state: detail.state }, note);
+    else builder.load(detail.definition, savedOf(detail), note);
   } catch (error) {
     $("agents-note").textContent = said(error);
   }
@@ -53,7 +57,9 @@ async function save() {
   try {
     const path = editing ? `api/agents/${encodeURIComponent(editing.id)}?revision=${editing.revision}` : "api/agents";
     const summary = await request(path, { method: editing ? "PUT" : "POST", body: sent });
-    builder.saved = { id: summary.id, revision: summary.revision, state: summary.state, definition: sent };
+    const has_token = heldAfter(sent, editing);
+    builder.saved = { id: summary.id, revision: summary.revision, state: summary.state, has_token, definition: withoutTokens(sent) };
+    builder.untoken();
     const fields = summary.problems.map((p) => p.path || WORDS.wholeAgent).join(", ");
     builder.note(summary.state === "saved" ? WORDS.saved : fill(WORDS.savedNeedsFix, { fields }));
     agents.load();
@@ -72,6 +78,11 @@ async function save() {
   } finally {
     builder.saving = false;
   }
+}
+
+// A saved agent's detail as the builder keeps it, beside its definition.
+function savedOf(detail) {
+  return { id: detail.id, revision: detail.revision, state: detail.state, has_token: detail.has_token ?? {} };
 }
 
 function deleted(id) {
@@ -93,8 +104,7 @@ async function ended() {
     try {
       const detail = await request(`api/agents/${encodeURIComponent(saved.id)}`);
       if (detail.revision !== saved.revision && detail.definition && !builder.dirty()) {
-        const now = { id: detail.id, revision: detail.revision, state: detail.state };
-        builder.load(detail.definition, now, WORDS.newerLoaded);
+        builder.load(detail.definition, savedOf(detail), WORDS.newerLoaded);
         call.agentChanged(false);
       }
     } catch {

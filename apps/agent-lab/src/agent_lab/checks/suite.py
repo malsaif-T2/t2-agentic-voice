@@ -11,9 +11,13 @@ whole (`expect`: the tool calls of every turn, the reply of the last).
 
 **A turn** is the caller's words (`says`), said once the agent is silent, or over its reply as
 it plays (`during = "agent_speaking"`), or while a tool of a reply runs (`at =
-"tool_running"`): `TextCall`'s own names; `advance_s` first moves the call's clock on that long
+"tool_running"`): `TextCall`'s own names; or over the last clause of the reply before, its
+question, once every clause before it played (`during = "closing_question"`, the flight app's
+timing word: play.py); `advance_s` first moves the call's clock on that long
 (`TextCall.advance`). A turn at a tool never directly follows another, so at most one turn waits
-on its reply while the next is said.
+on its reply while the next is said. A turn may mark the caller's answer to a change the agent
+asked about (`answer`): `yes` to exactly what was asked, `yes_but` with a change, or `no`, which
+the write replay's counts read (write_counts.py).
 
 **What a turn is expected to do** (`Expect`), each read from what the caller heard, never from
 the written text (expect.py):
@@ -46,6 +50,8 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError, m
 # The language tags a call is held in: the library's three presets (a copy, tied to the
 # library's by tests/agent_lab/checks/test_suite.py).
 Tag = Literal["ar-SA", "ar", "en"]
+# The caller's answer to a change the agent asked about (the module's docstring).
+Answer = Literal["yes", "yes_but", "no"]
 OPERATORS: Final = frozenset({"starts_with", "contains", "matches", "any_of", "absent"})
 ANY: Final = "any"  # `no_calls = ["any"]`: no tool at all
 REPEATS: Final = 3
@@ -121,8 +127,9 @@ class Turn(_Strict):
     """One of the caller's turns (the module's docstring)."""
 
     says: str = Field(min_length=1, max_length=_TEXT)
-    during: Literal["agent_speaking"] | None = None
+    during: Literal["agent_speaking", "closing_question"] | None = None
     at: Literal["tool_running"] | None = None
+    answer: Answer | None = None
     advance_s: float = Field(default=0.0, ge=0, le=120, allow_inf_nan=False)
     expect: Expect = Expect()
 

@@ -30,6 +30,7 @@ from agent_lab.definition_format import upgraded
 from agent_lab.mock_tools import WORKING
 from agent_lab.starter import NOT_CHOSEN, STARTER, STARTER_NAME
 from agent_lab.voice_profile import for_the_lab
+from agent_lab.writes import write_line
 from pydantic import BaseModel
 from t2_agentic_voice import Tool, VoiceAgent, VoiceSettings, render_prompt
 from t2_agentic_voice.agent.prompt import LANGUAGE_LINES, LANGUAGE_SECTIONS
@@ -38,6 +39,9 @@ from t2_agentic_voice.ports import ChatMessage, ChatRequest
 
 from tests.agent_lab.drafts import base, example_draft, mock
 from tests.agent_lab.fakes import FakeCallAgents
+
+# The clinic's tools line: its mock read and its mock write.
+CLINIC_TOOLS = "Your tools are find_slots and book_slot; you have no others."
 
 
 def test_the_agent_is_named_by_its_id_and_runs_as_a_general_agent(tmp_path: Path) -> None:
@@ -50,8 +54,10 @@ def test_the_agent_is_named_by_its_id_and_runs_as_a_general_agent(tmp_path: Path
     for language in agent.languages:
         assert language.greeting == definition.greetings[language.tag]
         assert dict(language.progress) == {WORKING: WORKING_WORDINGS[language.tag]}
-    (tool,) = agent.tools
+    tool, booking = agent.tools
     assert isinstance(tool, Tool) and tool.name == "find_slots" and tool.progress == WORKING
+    assert isinstance(booking, Tool) and booking.name == "book_slot"
+    assert booking.on_interrupt == "finish" and booking.progress == WORKING  # a write tool
     assert list(tmp_path.iterdir()) == []
 
 
@@ -87,7 +93,7 @@ def test_the_working_wordings_are_the_owners_kept_ones() -> None:
 def test_the_instructions_then_the_najdi_line_then_the_tools_line() -> None:
     definition = upgraded(example_draft("clinic"))
     agent = compose(definition, agent_id="lab-k3m9x2pq", revision=1)
-    line = "Your one tool is find_slots; you have no others."
+    line = f"{CLINIC_TOOLS}\n\n{write_line(['book_slot'])}"
     tags: tuple[Tag, ...] = ("ar-SA", "en")
     told = {tag: render_prompt(agent, tag) for tag in tags}
     assert f"{definition.instructions}\n\n{NAJDI}\n\n{line}" in told["ar-SA"]
@@ -157,7 +163,7 @@ def test_an_english_turn_of_an_agent_held_in_saudi_is_asked_for_english() -> Non
     )
     request = requests[-1]
     system = request.messages[0].content
-    line = "Your one tool is find_slots; you have no others."
+    line = f"{CLINIC_TOOLS}\n\n{write_line(['book_slot'])}"
     assert f"{definition.instructions}\n\n{line}\n\n" in system
     assert NAJDI not in system and system.endswith(LANGUAGE_SECTIONS["en"])
     assert request.messages[-1] == ChatMessage.system(LANGUAGE_LINES["en"])

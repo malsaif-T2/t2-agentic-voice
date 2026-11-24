@@ -5,7 +5,8 @@ where the system allows, on one connection behind a lock, each operation run off
 
 - **`meta`** holds `schema_version`, read before any write: a newer one than `SCHEMA_VERSION`
   stops the start with a ConfigurationError and its FIX, the file untouched; an older one takes
-  the additive steps of `SCHEMA_STEPS`; it is never stamped down.
+  the additive steps of `SCHEMA_STEPS` in place, its rows kept; it is never stamped down. A new
+  database is made at the first version's schema and takes every step.
 - **`agents`**: one row an agent, its id (`lab-` and 8 random lowercase letters and digits, an
   agent name and an offer id at once), its revision, its definition's JSON and the time it was
   saved. Anyone may change or delete any agent (the owner's ruling of 2026-11-23), so a save
@@ -14,6 +15,9 @@ where the system allows, on one connection behind a lock, each operation run off
   `NoSuchAgentError`. A create counts and inserts inside `BEGIN IMMEDIATE`, so two creates at
   one under `max_agents` leave `max_agents` (`AgentsFullError` for the second). A delete removes
   the row: only the latest revision is kept, and an exported file is the user's own copy.
+- **`tokens`** (the step to version 2): one row a saved MCP token, apart from the definitions,
+  so no read of a definition reads a token (store_tokens.py: a create's and a save's token
+  changes in their own transaction, a delete's tokens with its row, the pool's `token_for`).
 - **A read** goes through definition_format.py's `upgraded`, never written back: a row of a
   newer format is listed as saved by a newer Agent Lab (`newer`), and one that no longer parses
   as needing a fix, with its problems by field (`needs_fix`); every row is listed.
@@ -40,6 +44,7 @@ from t2_agentic_voice import ConfigurationError
 from agent_lab.check import FieldProblem, problems
 from agent_lab.definition import Definition
 from agent_lab.definition_format import FormatError, upgraded_text
+from agent_lab.store_tokens import SavedTokens, agent_deleted, tokens_written
 
 __all__ = [
     "ID",
@@ -55,12 +60,18 @@ __all__ = [
 ]
 
 STORE_FILE: Final = "agents.sqlite3"
-SCHEMA_VERSION: Final = 1
+SCHEMA_VERSION: Final = 2
 # The additive statements that bring a database of each older schema version to the next.
-SCHEMA_STEPS: dict[int, tuple[str, ...]] = {}
+SCHEMA_STEPS: dict[int, tuple[str, ...]] = {
+    1: (
+        "CREATE TABLE IF NOT EXISTS tokens (agent_id TEXT NOT NULL, server_key TEXT NOT NULL, "
+        "address TEXT NOT NULL, token TEXT NOT NULL, PRIMARY KEY (agent_id, server_key))",
+    ),
+}
 # A saved agent's id.
 ID: Final = re.compile(r"lab-[a-z0-9]{8}")
 _ALPHABET: Final = string.ascii_lowercase + string.digits
+# The first version's schema, which a new database is made at before its steps.
 _SCHEMA: Final = (
     "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS agents (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, "
@@ -99,7 +110,7 @@ class NoSuchAgentError(Exception):
     """A save of an agent that has no row."""
 
 
-class AgentStore:
+class AgentStore(SavedTokens):
     """The saved agents (the module's docstring); made by `open`."""
 
     def __init__(self, connection: sqlite3.Connection, *, most: int) -> None:
@@ -159,6 +170,7 @@ class AgentStore:
                     "INSERT INTO agents (id, revision, definition, saved_at) VALUES (?, 1, ?, ?)",
                     (agent_id, text, saved_at),
                 )
+                tokens_written(c, agent_id, definition.mcp_servers)
             except BaseException:
                 c.execute("ROLLBACK")
                 raise
@@ -183,6 +195,8 @@ class AgentStore:
                     (text, saved_at, agent_id, revision),
                 ).rowcount
                 held = c.execute("SELECT 1 FROM agents WHERE id = ?", (agent_id,)).fetchone()
+                if changed:
+                    tokens_written(c, agent_id, definition.mcp_servers)
             except BaseException:
                 c.execute("ROLLBACK")
                 raise
@@ -197,11 +211,8 @@ class AgentStore:
         return StoredAgent(agent_id, revision + 1, saved_at, "saved", definition)
 
     async def delete(self, agent_id: str) -> bool:
-        """Delete the agent of `agent_id`, and say whether there was one."""
-        removed = await self._run(
-            lambda c: c.execute("DELETE FROM agents WHERE id = ?", (agent_id,)).rowcount
-        )
-        return bool(removed)
+        """Delete the agent of `agent_id` and its tokens, and say whether there was one."""
+        return await self._run(lambda c: agent_deleted(c, agent_id))
 
     async def close(self) -> None:
         """Close the connection."""
@@ -234,7 +245,7 @@ def _ready(connection: sqlite3.Connection) -> None:
     if version == SCHEMA_VERSION:
         return
     steps = list(_SCHEMA) if version is None else []
-    for each in range(version or SCHEMA_VERSION, SCHEMA_VERSION):
+    for each in range(version or 1, SCHEMA_VERSION):
         steps += SCHEMA_STEPS[each]
     connection.execute("BEGIN IMMEDIATE")
     for statement in steps:

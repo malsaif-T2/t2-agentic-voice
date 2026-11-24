@@ -1,7 +1,8 @@
 """Saved agents (agent_lab/store.py; plan 012's G15), on a scratch folder alone (GP-15): a save of
 a stale revision refused with the row unchanged, one of no row told apart; two creates at 99
 leave 100; a delete takes its row; a newer `schema_version` stops the start with the file byte
-for byte as it was, and an older one takes its additive steps; six seeded rows listed, each with
+for byte as it was, and an older one takes its additive steps (a first version's database gains
+its `tokens` table, its rows kept); six seeded rows listed, each with
 its state, and a read rewrites none; a pretend format step read upgraded, the stored bytes
 unchanged; a restart reads every agent back; the file its owner's alone where the system
 allows."""
@@ -105,7 +106,8 @@ def test_a_delete_takes_its_row(tmp_path: Path) -> None:
 def test_a_newer_schema_stops_the_start_and_leaves_the_file(tmp_path: Path) -> None:
     asyncio.run(_made(tmp_path))
     with _connected(tmp_path) as connection:
-        connection.execute("UPDATE meta SET value = '2' WHERE key = 'schema_version'")
+        newer = str(store.SCHEMA_VERSION + 1)
+        connection.execute("UPDATE meta SET value = ? WHERE key = 'schema_version'", (newer,))
     sha = _sha(tmp_path / STORE_FILE)
     with pytest.raises(ConfigurationError) as refused:
         asyncio.run(AgentStore.open(tmp_path, most=100))
@@ -125,13 +127,61 @@ def test_an_older_schema_takes_its_additive_steps(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     asyncio.run(_made(tmp_path))
-    monkeypatch.setattr(store, "SCHEMA_VERSION", 2)
-    monkeypatch.setattr(store, "SCHEMA_STEPS", {1: ("CREATE TABLE tokens (agent TEXT)",)})
+    steps = store.SCHEMA_STEPS | {2: ("CREATE TABLE pretend (agent TEXT)",)}
+    monkeypatch.setattr(store, "SCHEMA_VERSION", 3)
+    monkeypatch.setattr(store, "SCHEMA_STEPS", steps)
     asyncio.run(_made(tmp_path))
     with _connected(tmp_path) as connection:
         (version,) = connection.execute("SELECT value FROM meta").fetchone()
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master")}
-    assert version == "2" and "tokens" in tables and len(_rows(tmp_path)) == 2
+    assert version == "3" and {"tokens", "pretend"} <= tables and len(_rows(tmp_path)) == 2
+
+
+# The schema Agent Lab's first version made, as it made it: `meta` at version 1 and `agents`.
+BLOCK_ONE: tuple[str, ...] = (
+    "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    "CREATE TABLE agents (id TEXT PRIMARY KEY, revision INTEGER NOT NULL, "
+    "definition TEXT NOT NULL, saved_at TEXT NOT NULL)",
+    "INSERT INTO meta VALUES ('schema_version', '1')",
+)
+
+
+def test_a_first_version_database_gains_its_tokens_table_and_keeps_its_rows(
+    tmp_path: Path,
+) -> None:
+    with _connected(tmp_path) as connection:
+        for statement in BLOCK_ONE:
+            connection.execute(statement)
+        connection.executemany(
+            "INSERT INTO agents VALUES (?, 3, ?, '2026-11-23T10:00:00+00:00')", SEEDED[:2]
+        )
+    before = _rows(tmp_path)
+
+    async def opened() -> list[tuple[str, store.State]]:
+        agents = await AgentStore.open(tmp_path, most=100)
+        found = [(each.id, each.state) for each in await agents.agents()]
+        await agents.close()
+        return found
+
+    assert asyncio.run(opened()) == [("lab-valid000", "saved"), ("lab-format02", "newer")]
+    assert _rows(tmp_path) == before
+    with _connected(tmp_path) as connection:
+        (version,) = connection.execute("SELECT value FROM meta").fetchone()
+        columns = [row[1] for row in connection.execute("PRAGMA table_info(tokens)")]
+        held = connection.execute("SELECT COUNT(*) FROM tokens").fetchone()
+    assert (version, held) == (str(store.SCHEMA_VERSION), (0,)) and store.SCHEMA_VERSION == 2
+    assert columns == ["agent_id", "server_key", "address", "token"]
+    sha = _sha(tmp_path / STORE_FILE)
+    assert asyncio.run(opened())[0] == ("lab-valid000", "saved")
+    assert _sha(tmp_path / STORE_FILE) == sha  # upgraded once, then read as it is
+
+
+def test_a_new_database_is_made_with_its_tokens_table(tmp_path: Path) -> None:
+    asyncio.run(_made(tmp_path))
+    with _connected(tmp_path) as connection:
+        tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master")}
+        (version,) = connection.execute("SELECT value FROM meta").fetchone()
+    assert {"meta", "agents", "tokens"} <= tables and version == str(store.SCHEMA_VERSION)
 
 
 async def _made(folder: Path) -> None:

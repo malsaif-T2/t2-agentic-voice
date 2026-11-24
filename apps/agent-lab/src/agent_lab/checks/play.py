@@ -6,10 +6,19 @@
 then is said as it says: once the agent is silent, over its reply (`during="agent_speaking"`), or
 while a tool of a reply runs (`at="tool_running"`). On the system clock `TextCall.user` returns
 only once its reply is written, so the turn before one said at a tool is said as a task, as the
-flight app's run says it. After the last turn the call moves on, `STEP_S` at a time, until its
-reply is no longer pending, within `SETTLE_S` of the call's clock. A wait given up on, or the
-talker's AssertionError (a fake model's script that ran out), leaves the play `stuck`, a
-provider's failure `provider`; what the turns said before did is still read.
+flight app's run says it. One said over the closing question (`during="closing_question"`) is
+said as the flight app's lean play says it (its `lean_call.say`): the call moves on until the
+reply before plays its last clause, every clause before it played, then the turn is said over
+it and the call moves on until that reply ended and the turn was answered, or `HELD_S` passed (a
+yes held there is answered once the reply's tail has passed, D-116); when that reply has ended by
+then, or never came, the turn is said once the agent is silent. After the last turn the call
+moves on, `STEP_S` at a time, until its reply is no longer pending, within `SETTLE_S` of the
+call's clock. A wait given up on, or the talker's AssertionError (a fake model's script that ran
+out), leaves the play `stuck`, a provider's failure `provider`; what the turns said before did is
+still read.
+
+**A play's hook** (`PlayHook`, the write replay's: replay.py) gives the model the call asks, is
+told once the call has begun, before its first turn, and keeps the record once the call ended.
 
 **What a turn did** is read once the call settled (record.py's `TurnRecord`): what the caller
 heard (`TextTurn.heard`), its tool calls, the clauses the guard blocked, and the failure notices
@@ -29,7 +38,7 @@ import asyncio
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
-from typing import Final, Literal
+from typing import Final, Literal, Protocol
 
 from t2_agentic_voice import ProviderError, VoiceAgent, VoiceSettings
 from t2_agentic_voice.evals import TextCall, TextTurn
@@ -42,6 +51,7 @@ from agent_lab.checks.suite import Scenario, Suite, Turn
 
 STEP_S: Final = 0.1  # how far the call moves on between two looks at it
 SETTLE_S: Final = 60.0  # call seconds the last reply may take to end
+HELD_S: Final = 2.0  # call seconds a yes held over a question may take to be answered
 ClockKind = Literal["virtual", "system"]
 NOTICES: Final = ("error", "cut_off")  # the failure notices a check listens for
 
@@ -53,7 +63,53 @@ def notices_of(agent: VoiceAgent) -> frozenset[str]:
     )
 
 
-async def _say(call: TextCall, turn: Turn) -> TextTurn:
+class PlayHook(Protocol):
+    """What a play does around its call (the module's docstring)."""
+
+    def model(self, llm: ChatModel) -> ChatModel:
+        """The model the play's call asks, given the run's."""
+        ...
+
+    async def began(self, call: TextCall) -> None:
+        """The call has begun; its first turn is still to be said."""
+        ...
+
+    def ended(self, record: PlayRecord, call: TextCall) -> PlayRecord:
+        """The record kept of the call that ended."""
+        ...
+
+
+async def _until(call: TextCall, ready: Callable[[], bool], limit_s: float = SETTLE_S) -> bool:
+    """The call moved on, `STEP_S` at a time, until `ready`, at most `limit_s` call seconds."""
+    for _ in range(round(limit_s / STEP_S)):
+        if ready():
+            return True
+        await call.advance(STEP_S)
+    return ready()
+
+
+def _ended(before: TextTurn) -> bool:
+    return all(clause.fate != "unplayed" for clause in before.clauses)
+
+
+async def _over_question(call: TextCall, turn: Turn, before: TextTurn | None) -> TextTurn:
+    """`turn` said over the closing question of `before`'s reply (the module's docstring)."""
+
+    def at_question() -> bool:
+        clauses = () if before is None else before.clauses
+        return bool(clauses) and all(clause.fate == "played" for clause in clauses[:-1])
+
+    if before is None or not await _until(call, at_question) or _ended(before):
+        return await call.user(turn.says)  # said once the agent is silent
+    said = await call.user(turn.says, during="agent_speaking")
+    await _until(call, lambda: _ended(before))
+    await _until(call, lambda: said.fate != "went_on", HELD_S)
+    return said
+
+
+async def _say(call: TextCall, turn: Turn, before: TextTurn | None = None) -> TextTurn:
+    if turn.during == "closing_question":
+        return await _over_question(call, turn, before)
     return await call.user(turn.says, during=turn.during, at=turn.at)
 
 
@@ -78,7 +134,7 @@ async def _said_all(
             if clock == "system" and following is not None and following.at == "tool_running":
                 answering = asyncio.create_task(_say(call, turn))
                 continue
-            now = await _say(call, turn)
+            now = await _say(call, turn, said[-1] if said else None)
             if answering is not None:
                 said.append(await answering)
                 answering = None
@@ -115,6 +171,7 @@ async def play(
     repeat: int = 1,
     clock: ClockKind = "system",
     today: date | None = None,
+    hook: PlayHook | None = None,
 ) -> PlayRecord:
     """One play of `scenario` on `agent` and `llm` (the module's docstring), not yet checked."""
     notices = notices_of(agent)
@@ -122,10 +179,16 @@ async def play(
     failure: Stuck | None = None
     turns: tuple[TurnRecord, ...] = ()
     violations: tuple[str, ...] = ()
+    asks = llm if hook is None else hook.model(llm)
+    made = TextCall(
+        agent, llm=asks, settings=settings, language=scenario.language, clock=clock, today=today
+    )
+    began = False
     try:
-        async with TextCall(
-            agent, llm=llm, settings=settings, language=scenario.language, clock=clock, today=today
-        ) as call:
+        async with made as call:
+            if hook is not None:
+                await hook.began(call)
+                began = True
             try:
                 await _said_all(call, scenario.turns, said, clock)
             except (AssertionError, TimeoutError):  # a wait given up on, or the talker's
@@ -137,9 +200,10 @@ async def play(
             violations = call.violations
     except AssertionError:  # the talker's, raised as the call ends
         failure = failure or "stuck"
-    return PlayRecord(
+    record = PlayRecord(
         scenario=scenario.id, repeat=repeat, turns=turns, violations=violations, failure=failure
     )
+    return hook.ended(record, made) if hook is not None and began else record
 
 
 def checked(record: PlayRecord, scenario: Scenario) -> PlayRecord:
@@ -157,8 +221,8 @@ def checked(record: PlayRecord, scenario: Scenario) -> PlayRecord:
 @dataclass(frozen=True)
 class SuitePlay:
     """How a suite's plays run: the talker's model, the call's settings and clock, the judge
-    (None when no rubric is asked), whether its verdicts are verified, and what says the run
-    must stop (the paced model's cap or day)."""
+    (None when no rubric is asked), whether its verdicts are verified, what says the run must
+    stop (the paced model's cap or day), and each play's hook (None: none)."""
 
     llm: ChatModel
     settings: VoiceSettings
@@ -166,6 +230,7 @@ class SuitePlay:
     judge: Judge | None = None
     verified: bool = False
     stopped: Callable[[], bool] = lambda: False
+    hook: PlayHook | None = None
 
 
 async def play_suite(
@@ -187,6 +252,7 @@ async def play_suite(
                 repeat=repeat,
                 clock=how.clock,
                 today=suite.today,
+                hook=how.hook,
             )
             if how.stopped():
                 return tuple(records)

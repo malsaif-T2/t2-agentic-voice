@@ -8,22 +8,29 @@ each answering JSON in the one error shape (answers.py), never cached:
   server's. It is then put in the registry and prepared in the background (registry.py).
 - `POST /api/agents/check` (`MAX_DEFINITION_BYTES`): the draft checked with no IO and nothing
   saved, check.py's `{ok, problems, hints, counts, told}`, 200 whatever its problems.
-- `GET /api/agents/{id}`: one saved agent with its definition (views.py's `detail`).
+- `GET /api/agents/{id}`: one saved agent with its definition and, beside it, whether each of
+  its MCP servers holds a saved token (views.py's `detail`, `has_token`); no route reads a token.
 - `PUT /api/agents/{id}?revision=N` (`MAX_DEFINITION_BYTES`): the definition saved as the next
   revision over revision N, the one the page edited: 409 `edited_meanwhile` when another was
   saved since, 409 `newer` for an agent a newer Agent Lab saved (never rewritten), 404 when
-  there is none; 200 with its summary, then put and prepared as a new one is.
-- `DELETE /api/agents/{id}`: its row deleted and the agent removed from the registry; 204, or
-  404.
+  there is none; 200 with its summary, then put and prepared as a new one is. A create's and a
+  save's token changes are made in their own transaction (store_tokens.py).
+- `DELETE /api/agents/{id}`: its row and its tokens deleted and the agent removed from the
+  registry; 204, or 404.
 - `POST /api/agents/{id}/prepare` (`MAX_PREPARE_BYTES`): `{"voice": <an offer's id, or null for
-  the server's own>}`; the agent's fixed phrases made on that voice (registry.py's `prepare`):
-  200 `{"state": "ready"}`, or 202 `{"state": "preparing"}` once `PREPARE_ANSWER_S` have passed
+  the server's own>}`; the agent's fixed phrases made on that voice (registry.py's `prepare`)
+  and, meanwhile, each of its MCP servers' link opened (`Pool.connect`, within
+  `START_BOUND_S`), each one's state in the answer (`servers`, by key: `connected`,
+  `not_reachable` or `needs_token`), which never refuses it: 200 `{"state": "ready", "servers":
+  {...}}`, or 202 `{"state": "preparing", "servers": {...}}` once `PREPARE_ANSWER_S` have passed
   while it goes on, which the page asks again; 409 `needs_fix` for an agent not registered, 400
   for a voice this server cannot use, 503 `voice_unavailable` when its phrases cannot be made.
+- `POST /api/mcp/tools` (discovery.py's `MAX_DISCOVERY_BYTES`): the tools of the MCP server at an
+  address (discovery.py), nothing saved; 400 naming the field to fix when it fails.
 - `GET /api/examples`, `GET /api/examples/{slug}`: the shipped examples, and one's definition;
   nothing writes, lists as saved, edits or deletes one.
-- `GET /api/defaults`: the format number, the default greetings, every limit and each voice's
-  note.
+- `GET /api/defaults`: the format number, the default greetings, every limit, each voice's
+  note and the demo MCP server's address the app was given (`demo`, under `env` dev alone).
 
 An agent's id and an example's slug are matched against their patterns before any lookup (404
 otherwise), and every body is read as answers.py's `read_json` reads it: 415 before a byte is
@@ -48,7 +55,9 @@ from agent_lab.answers import NO_STORE, RefusedError, answered, json_answer, rea
 from agent_lab.check import FieldProblem, check, problems, read_draft
 from agent_lab.choices import VOICE_IDS
 from agent_lab.definition import OFFER_ID, Definition, FieldError
+from agent_lab.discovery import MAX_DISCOVERY_BYTES, discovered
 from agent_lab.examples import example
+from agent_lab.mcp.protocol import START_BOUND_S, LinkState, Pool, ServerRef
 from agent_lab.registry import Registry
 from agent_lab.store import ID, AgentsFullError, AgentStore, EditedMeanwhileError, NoSuchAgentError
 from agent_lab.views import defaults, detail, example_list, example_view, state_of, summary
@@ -80,10 +89,11 @@ _NO_EXAMPLE: Final = "There is no such example."
 
 @dataclass(frozen=True)
 class Lab:
-    """What the routes read while the app runs: the saved agents and the registry."""
+    """What the routes read while the app runs: the saved agents, the registry and the pool."""
 
     store: AgentStore
     registry: Registry
+    pool: Pool
 
 
 def _offered(voice: str) -> str:
@@ -102,9 +112,13 @@ class PrepareAsk(BaseModel):
 
 
 def lab_router(
-    running: Callable[[], Lab | None], *, prepare_answer_s: float = PREPARE_ANSWER_S
+    running: Callable[[], Lab | None],
+    *,
+    prepare_answer_s: float = PREPARE_ANSWER_S,
+    demo: str | None = None,
 ) -> APIRouter:
-    """The routes (the module's docstring) over what `running` gives while the app runs."""
+    """The routes (the module's docstring) over what `running` gives while the app runs, the
+    defaults naming `demo` as the demo MCP server's address."""
     router = APIRouter()
 
     def lab() -> Lab:
@@ -125,7 +139,7 @@ def lab_router(
             stored = await held.store.create(definition)
         except AgentsFullError:
             raise RefusedError("full") from None
-        held.registry.saved(stored)
+        await held.registry.saved(stored)
         return json_answer(summary(stored, held.registry), 201)
 
     async def draft_checked(request: Request) -> Response:
@@ -137,7 +151,7 @@ def lab_router(
         stored = await held.store.get(agent_id)
         if stored is None:
             raise RefusedError("not_found")
-        return json_answer(detail(stored, held.registry))
+        return json_answer(detail(stored, held.registry, await held.store.tokens_held(agent_id)))
 
     async def agent_saved(request: Request) -> Response:
         held, agent_id = lab(), _agent_id(request)
@@ -158,14 +172,14 @@ def lab_router(
             raise RefusedError("edited_meanwhile") from None
         except NoSuchAgentError:
             raise RefusedError("not_found") from None
-        held.registry.saved(stored)
+        await held.registry.saved(stored)
         return json_answer(summary(stored, held.registry))
 
     async def agent_deleted(request: Request) -> Response:
         held, agent_id = lab(), _agent_id(request)
         if not await held.store.delete(agent_id):
             raise RefusedError("not_found")
-        held.registry.removed(agent_id)
+        await held.registry.removed(agent_id)
         return Response(status_code=204, headers=NO_STORE)
 
     async def agent_prepared(request: Request) -> Response:
@@ -176,10 +190,14 @@ def lab_router(
             if stored is None:
                 raise RefusedError("not_found")
             raise RefusedError("needs_fix", state_of(stored, held.registry)[1])
+        linking = asyncio.ensure_future(_linked(held.pool, held.registry.servers(agent_id)))
         task = held.registry.prepare(agent_id, voice)
-        done, _ = await asyncio.wait({task}, timeout=prepare_answer_s)
+        try:
+            done, _ = await asyncio.wait({task}, timeout=prepare_answer_s)
+        finally:
+            servers = await linking
         if not done:
-            return json_answer({"state": "preparing"}, 202)
+            return json_answer({"state": "preparing", "servers": servers}, 202)
         if task.cancelled():
             raise RefusedError("not_started")
         error = task.exception()
@@ -189,7 +207,12 @@ def lab_router(
             raise RefusedError("invalid_request", (_NOT_ON_SERVER,))
         if error is not None:
             raise error
-        return json_answer({"state": "ready"})
+        return json_answer({"state": "ready", "servers": servers})
+
+    async def tools_found(request: Request) -> Response:
+        return json_answer(
+            await discovered(lab().pool, await read_json(request, MAX_DISCOVERY_BYTES))
+        )
 
     async def examples_listed(request: Request) -> Response:
         return json_answer(example_list())
@@ -201,7 +224,7 @@ def lab_router(
         return json_answer(example_view(found))
 
     async def defaults_read(request: Request) -> Response:
-        return json_answer(defaults())
+        return json_answer(defaults(demo))
 
     for path, method, route in (
         ("/api/agents", "GET", agents_listed),
@@ -214,6 +237,7 @@ def lab_router(
         ("/api/examples", "GET", examples_listed),
         ("/api/examples/{slug}", "GET", example_read),
         ("/api/defaults", "GET", defaults_read),
+        ("/api/mcp/tools", "POST", tools_found),
     ):
         router.add_api_route(path, answered(route), methods=[method], include_in_schema=False)
     return router
@@ -225,6 +249,21 @@ def _agent_id(request: Request) -> str:
     if not ID.fullmatch(agent_id):
         raise RefusedError("not_found")
     return agent_id
+
+
+async def _linked(pool: Pool, servers: tuple[ServerRef, ...]) -> dict[str, LinkState]:
+    """Each server's link opened through `pool`, at most `START_BOUND_S` each, and its state by
+    its key: one that did not answer by then is not reachable."""
+
+    async def state(server: ServerRef) -> LinkState:
+        try:
+            async with asyncio.timeout(START_BOUND_S):
+                return await pool.connect(server)
+        except TimeoutError:
+            return "not_reachable"
+
+    states = await asyncio.gather(*(state(server) for server in servers))
+    return {server.key: each for server, each in zip(servers, states, strict=True)}
 
 
 def _definition(raw: object) -> Definition:

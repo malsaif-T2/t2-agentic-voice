@@ -22,6 +22,7 @@ from fastapi import APIRouter
 from fastapi.testclient import TestClient
 
 from tests.agent_lab.drafts import FAULTS, PLANTED, Fault, base, maximal_arabic
+from tests.agent_lab.fake_pool import Pools
 from tests.agent_lab.fakes import FakeCallAgents
 from tests.agent_lab.lab_support import (
     LOCAL,
@@ -220,6 +221,7 @@ def test_before_the_lifespan_the_routes_that_need_the_agents_are_503(tmp_path: P
         router=APIRouter(),
         minter=Minter(),
         agents=FakeCallAgents(STARTER),
+        pool=Pools(),
         web=web_folder(tmp_path / "web"),
     )
     client = TestClient(built, base_url=LOCAL)  # no lifespan: the store is not opened

@@ -2,8 +2,10 @@
 <!-- Agent Lab's page (D-142), served by its server (agent_lab/server.py) with the library's page
      headers: no inline script or style, every URL relative, so it serves under a sub-path too.
      In English (the owner's answer of 2026-11-23). Three parts on one page: the saved agents
-     (agents.js), the builder of the agent in hand (builder.js, its mock tools tools.js), and the
-     call (call.js, its menus choices.js, its captions captions.js), wired by app.js; every text
+     (agents.js), the builder of the agent in hand (builder.js, its mock tools tools.js, its MCP
+     servers servers.js and their tools found.js, what the model is told told.js), and the call
+     (call.js, its menus choices.js, its lights lights.js, its captions captions.js), wired by
+     app.js; every text
      the scripts set is texts.js' or the server's, set with textContent. From 1280 px the three
      sit side by side, long instructions beside the call; from 980 px the list becomes a select
      row above the builder and the call; under 980 px one column, the call before the builder
@@ -102,6 +104,12 @@
         <small id="tools-problem" class="fault" hidden></small>
         <ol id="tools" class="tool-list"></ol>
         <p><button type="button" id="add-tool">Add a mock tool</button></p>
+        <h4 id="servers-title">MCP servers</h4>
+        <small>An attached server's tools, their descriptions and their answers reach the agent as they are: any text a server sends can steer the agent toward a change.</small>
+        <small id="mcp_servers-problem" class="fault" hidden></small>
+        <ol id="servers" class="tool-list" aria-labelledby="servers-title"></ol>
+        <p class="actions"><button type="button" id="add-server">Add an MCP server</button>
+          <button type="button" id="demo-server" hidden>Use the demo notes server</button></p>
       </section>
       <p id="draft-problems" class="fault" role="alert" hidden></p>
       <p class="actions"><button type="button" id="save" class="primary" disabled>Save</button></p>
@@ -123,6 +131,7 @@
       <li id="light-builder"></li>
       <li id="light-voice"></li>
     </ul>
+    <ul id="light-servers" class="lights" aria-label="MCP servers" hidden></ul>
     <p id="call-why" class="note" role="status"></p>
     <p class="actions">
       <button type="button" id="call-button" class="primary" disabled>Call</button>

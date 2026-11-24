@@ -14,6 +14,9 @@ try tool use and the progress line with no server.
   (`WORKING_AFTER_S`), unless a clause of the reply was asked for by then, once a reply: the
   owner's answer of 2026-11-23 ("1.5 s line, 10 s cap"), D-118's lesson that a slow tool's line
   is said as it starts. A barge-in cancels it, as any read tool.
+- **One that changes things** is a write tool (writes.py's `mock_write`): its answer
+  (`answering`) given behind the rail, its writes kept in memory per call (rail.py's `Ledger`),
+  so a try shows them; a barge-in never cuts it.
 
 The wait is `sleep`, given so a test waits on no clock.
 """
@@ -33,7 +36,15 @@ from t2_agentic_voice import Tool
 from agent_lab.bridge import arguments, parameters
 from agent_lab.definition import MockTool, schema_of
 
-__all__ = ["TIMEOUT_AFTER_S", "WORKING", "WORKING_AFTER_S", "filled", "mock_tool"]
+__all__ = [
+    "TIMEOUT_AFTER_S",
+    "WORKING",
+    "WORKING_AFTER_S",
+    "Answer",
+    "answering",
+    "filled",
+    "mock_tool",
+]
 
 # The progress line's key, which every language of an agent gives (compose.py).
 WORKING: Final = "working"
@@ -41,19 +52,31 @@ WORKING_AFTER_S: Final = 1.5
 TIMEOUT_AFTER_S: Final = 5.0
 
 Sleep = Callable[[float], Awaitable[None]]
+# What a mock tool answers, given its arguments by their own names.
+Answer = Callable[[Mapping[str, JsonValue]], Awaitable[JsonValue]]
+
+
+def answering(mock: MockTool, *, sleep: Sleep = asyncio.sleep) -> Answer:
+    """What a call of `mock` answers, given its arguments: its reply after its delay, waited by
+    `sleep` (the module's docstring)."""
+    answer = _answer(mock.reply)
+
+    async def answered(said: Mapping[str, JsonValue]) -> JsonValue:
+        if mock.delay_s:
+            await sleep(mock.delay_s)
+        return answer(said)
+
+    return answered
 
 
 def mock_tool(mock: MockTool, *, sleep: Sleep = asyncio.sleep) -> Tool:
     """`mock` as a library `Tool` (the module's docstring), its delay waited by `sleep`. Built
     directly, so a field the library refuses is pydantic's ValidationError."""
     model = parameters(schema_of(mock))
-    answer = _answer(mock.reply)
+    answered = answering(mock, sleep=sleep)
 
     async def run(**given: JsonValue) -> JsonValue:
-        said = arguments(model, given)
-        if mock.delay_s:
-            await sleep(mock.delay_s)
-        return answer(said)
+        return await answered(arguments(model, given))
 
     return Tool(
         name=mock.name,

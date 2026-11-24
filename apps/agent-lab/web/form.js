@@ -114,8 +114,10 @@ export function blankDraft(defaults) {
 }
 
 // A definition as the builder holds it, every field present, so `same` reads two that mean the
-// same as the same.
+// same as the same: its MCP servers (when it has any, as a definition with none leaves them out)
+// and its MCP tools kept as they are, a tool's schema among them.
 export function canonical(given) {
+  const servers = (given.mcp_servers ?? []).map((s) => ({ key: s.key ?? "", label: s.label ?? "", address: s.address ?? "" }));
   return {
     format: given.format,
     title: given.title ?? "",
@@ -123,19 +125,37 @@ export function canonical(given) {
     greetings: { ...(given.greetings ?? {}) },
     instructions: given.instructions ?? "",
     voice: given.voice ?? null,
-    tools: (given.tools ?? []).map((tool) => ({
-      kind: tool.kind ?? "mock",
-      name: tool.name ?? "",
-      description: tool.description ?? "",
-      parameters: (tool.parameters ?? []).map((p) => ({
-        name: p.name ?? "",
-        type: p.type ?? "string",
-        required: p.required ?? true,
-        description: p.description ?? "",
-      })),
-      reply: tool.reply ?? "",
-      delay_s: tool.delay_s ?? 0,
+    tools: (given.tools ?? []).map((tool) => (tool.kind === "mcp" ? mcpTool(tool) : mockTool(tool))),
+    ...(servers.length > 0 ? { mcp_servers: servers } : {}),
+  };
+}
+
+function mockTool(tool) {
+  return {
+    kind: tool.kind ?? "mock",
+    name: tool.name ?? "",
+    description: tool.description ?? "",
+    parameters: (tool.parameters ?? []).map((p) => ({
+      name: p.name ?? "",
+      type: p.type ?? "string",
+      required: p.required ?? true,
+      description: p.description ?? "",
     })),
+    reply: tool.reply ?? "",
+    delay_s: tool.delay_s ?? 0,
+    ...(tool.changes_things ? { changes_things: true } : {}), // a mock write keeps its mark
+  };
+}
+
+function mcpTool(tool) {
+  return {
+    kind: "mcp",
+    server: tool.server ?? "",
+    remote_name: tool.remote_name ?? "",
+    name: tool.name ?? "",
+    description: tool.description ?? "",
+    changes_things: tool.changes_things ?? true, // no mark: it changes things
+    input_schema: structuredClone(tool.input_schema ?? {}),
   };
 }
 

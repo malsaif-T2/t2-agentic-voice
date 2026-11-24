@@ -45,7 +45,7 @@ def test_the_list_shows_each_agent_its_state_and_its_title_as_text(tmp_path: Pat
     (seen,) = page(tmp_path, [whole()], answers(*rows))["snapshots"]
     agent_list = at(seen, "agent-list")
     clinic, markup, broken, newer = agent_list["children"]
-    assert text(clinic).startswith("Family clinic (copy)Saudi Arabic, English · 1 tool · saved ")
+    assert text(clinic).startswith("Family clinic (copy)Saudi Arabic, English · 2 tools · saved ")
     assert text(markup).startswith(MARKUP)  # textContent: markup would throw
     (light,) = [e for e in descendants(broken) if e["attrs"].get("data-light") == "fault"]
     assert text(light) == "Needs a fix: languages"

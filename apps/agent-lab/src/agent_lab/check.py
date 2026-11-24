@@ -14,12 +14,12 @@ always agree.
   named only when it is `ar-SA`, `ar` or `en`; the tool's kind after a list index is dropped; and
   a refusal of compose's is at `tools[i]` or at the whole draft.
 - **`check`** answers the check route: whether the draft is ready, its problems, its hints
-  (hints.py, beside each tool; they never block a save), its counts (the instructions'
-  characters and about how many tokens they make, the tools and their schemas' characters), and
-  `told`, the system prompt the agent's talker is given in each of its languages, held in the
-  agent's Arabic register as its calls are (compose.py's `register_of`, D-141), the library's
-  own text (`render_prompt`) but for the first line each request opens with
-  (`llm.vary_first_line`), absent while a problem remains.
+  (hints.py, beside each tool, with its mark; they never block a save), its counts (the
+  instructions' characters and about how many tokens they make, the tools and their schemas'
+  characters), and `told`, the system prompt the agent's talker is given in each of its
+  languages, held in the agent's Arabic register as its calls are (compose.py's `register_of`,
+  D-141), the library's own text (`render_prompt`) but for the first line each request opens
+  with (`llm.vary_first_line`), absent while a problem remains.
 """
 
 from __future__ import annotations
@@ -40,6 +40,7 @@ from agent_lab.definition import (
     TOOL_KINDS,
     Definition,
     FieldError,
+    McpTool,
     MockTool,
     Tag,
     ToolEntry,
@@ -81,17 +82,20 @@ _SAID: Final[Mapping[str, str]] = {
     "model_type": "Should be an object.",
     "model_attributes_type": "Should be an object.",
     "union_tag_invalid": "A kind of tool Agent Lab does not know.",
-    "union_tag_not_found": 'It says no kind: give "kind": "mock".',
+    "union_tag_not_found": 'It says no kind: give "kind": "mock" or "mcp".',
     "json_invalid": "Not JSON.",
 }
 # A pattern's words, by the field it holds.
 _PATTERNS: Final[Mapping[str, str]] = {
     "name": "Letters, digits, _ and -, starting with a letter or _, at most 64 characters.",
     "voice": "A voice's id: lowercase letters, digits, dots, _ and -.",
+    "key": "Lowercase letters, digits, _ and -, starting with a letter or digit, at most 32.",
+    "server": "A key of one of this agent's servers.",
+    "remote_name": "Letters, digits, dots, _ and -, at most 128 characters.",
 }
 _ANY: Final = "Not valid here."
 _NOT_OFFERED: Final = "Not one of the voices Agent Lab offers: pick another, or none."
-_TOOL: Final[TypeAdapter[MockTool]] = TypeAdapter(ToolEntry)
+_TOOL: Final[TypeAdapter[MockTool | McpTool]] = TypeAdapter(ToolEntry)
 
 
 class _Frozen(BaseModel):
@@ -188,10 +192,18 @@ def check(raw: object) -> Checked:
     )
 
 
-def tool_text(tool: MockTool) -> ToolText:
-    """What a model reads of a mock tool, for its hints; a mock tool reads."""
-    described = tuple((each.name, each.description) for each in tool.parameters)
-    return ToolText(name=tool.name, description=tool.description, parameters=described)
+def tool_text(tool: MockTool | McpTool) -> ToolText:
+    """What a model reads of a tool, for its hints: its name, its description, each parameter's
+    name and description (an MCP tool's from its schema's properties), and its mark."""
+    if isinstance(tool, MockTool):
+        described = [(each.name, each.description) for each in tool.parameters]
+    else:
+        held, described = tool.input_schema.get("properties"), []
+        for name, shown in (held if isinstance(held, dict) else {}).items():
+            text = shown.get("description") if isinstance(shown, dict) else None
+            described.append((name, text if isinstance(text, str) else ""))
+    reads = not tool.changes_things
+    return ToolText(tool.name, tool.description, parameters=tuple(described), reads=reads)
 
 
 def problems(error: ValidationError) -> list[FieldProblem]:
@@ -270,9 +282,9 @@ def _listed(raw: object) -> list[object]:
     return tools if isinstance(tools, list) else []
 
 
-def _tools_of(raw: object) -> list[tuple[int, MockTool]]:
+def _tools_of(raw: object) -> list[tuple[int, MockTool | McpTool]]:
     """Each tool of a decoded draft that parses on its own, with its index."""
-    found: list[tuple[int, MockTool]] = []
+    found: list[tuple[int, MockTool | McpTool]] = []
     for index, each in enumerate(_listed(raw)):
         try:
             found.append((index, _TOOL.validate_json(json.dumps(each))))

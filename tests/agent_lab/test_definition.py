@@ -39,6 +39,15 @@ def test_the_limits_are_the_plans() -> None:
         "parameters": 8,
         "reply_characters": 2000,
         "delay_s": 10.0,
+        "mcp_servers": 3,
+        "server_key_characters": 32,
+        "label_characters": 60,
+        "address_characters": 2000,
+        "address_schemes": ("http", "https"),
+        "remote_name_characters": 128,
+        "schema_characters": 8192,
+        "schema_properties": 20,
+        "token_characters": 4096,
     }
 
 
@@ -71,7 +80,7 @@ def test_both_arabics_are_refused_at_the_field() -> None:
 @pytest.mark.parametrize("delay", [0, 0.5, 10])
 def test_a_mock_tools_delay_is_0_to_10_s(delay: float) -> None:
     (tool,) = upgraded(base(tools=[mock(delay_s=delay)])).tools
-    assert tool.delay_s == delay
+    assert isinstance(tool, MockTool) and tool.delay_s == delay
 
 
 def test_a_mock_tools_schema_is_its_rows() -> None:
@@ -138,7 +147,7 @@ def test_a_list_parses_where_the_model_holds_a_tuple_and_the_input_is_left_alone
     made = upgraded(raw)
     assert isinstance(made, Definition)
     assert made.languages == ("ar-SA", "en") and isinstance(made.tools, tuple)
-    assert isinstance(made.tools[0].parameters, tuple)
+    assert isinstance(made.tools[0], MockTool) and isinstance(made.tools[0].parameters, tuple)
     assert json.dumps(raw) == kept
 
 

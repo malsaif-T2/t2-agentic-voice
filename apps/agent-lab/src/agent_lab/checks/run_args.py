@@ -109,6 +109,8 @@ def parser() -> argparse.ArgumentParser:
     add("--limits", type=limits, action="append", default=[], metavar="MODEL=RPM/TPM/RPD")
     add("--input-budget-tokens", type=count, default=INPUT_BUDGET)
     add("--max-attempts", type=count, default=4, help="sends of a request turned away")
+    add("--demo-mcp", action="store_true", help="the write replay: the demo MCP server in process")
+    add("--caller-agreed", action="store_true", help="its write tools take caller_agreed (off)")
     return made
 
 
@@ -201,7 +203,7 @@ def most_usd(
     talker = prices[llm.model].of(read, llm.max_output_tokens)
     overlap = prices[OVERLAP.model].of(read, OVERLAP.max_output_tokens or OUTPUT_BUDGET)
     for scenario in suite.scenarios:
-        over = sum(turn.during == "agent_speaking" for turn in scenario.turns)
+        over = sum(turn.during is not None for turn in scenario.turns)  # said over a reply
         asked = len(scenario.turns) * llm.max_requests_per_turn * talker + over * overlap
         most += suite.repeats * asked
     return most

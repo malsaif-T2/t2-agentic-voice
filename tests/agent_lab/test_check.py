@@ -130,7 +130,7 @@ def test_the_counts_and_the_hints() -> None:
     instructions = len(draft["instructions"])
     assert checked.counts.instructions_characters == instructions
     assert checked.counts.instructions_tokens == -(-instructions // 4)
-    assert checked.counts.tools == 1 and checked.counts.tool_characters > 100
+    assert checked.counts.tools == 2 and checked.counts.tool_characters > 100
     assert checked.hints == ()
     many = {**draft, "tools": [{**draft["tools"][0], "name": f"add_note_{n}"} for n in range(6)]}
     hinted = check(many)

@@ -25,6 +25,28 @@
       ],
       "reply": "{\"open_times\": [\"09:30\", \"11:00\", \"16:15\"]}",
       "delay_s": 1
+    },
+    {
+      "kind": "mock",
+      "name": "book_slot",
+      "description": "Book the appointment at the clinic at the open time the caller chose, on their day.",
+      "parameters": [
+        {
+          "name": "day",
+          "type": "string",
+          "required": true,
+          "description": "The day the caller wants, as they said it."
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "required": true,
+          "description": "The open time the caller chose, as find_slots gave it."
+        }
+      ],
+      "reply": "Booked at {time} on {day}.",
+      "delay_s": 1,
+      "changes_things": true
     }
   ]
 }

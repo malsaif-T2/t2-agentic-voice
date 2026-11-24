@@ -127,7 +127,7 @@ small { display: block; color: var(--muted); font-size: 0.85rem; line-height: 1.
 .row select { inline-size: auto; }
 .box { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; }
 
-input[type="text"], input[type="number"], select, textarea {
+input[type="text"], input[type="number"], input[type="password"], select, textarea {
   inline-size: 100%;
   min-width: 0;
   padding: 8px 12px;
@@ -187,6 +187,7 @@ button {
 .unit > legend { padding-inline: 4px; font-weight: 600; }
 .parameter { display: grid; gap: 8px; padding-block-start: 8px; border-block-start: 1px dashed var(--rule); }
 .hints li { color: var(--wait); font-size: 0.9rem; }
+.tools h4 { margin: 0; font-size: 1rem; }
 
 /* The agents. */
 .agent-open, .picks button {

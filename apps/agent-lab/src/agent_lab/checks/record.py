@@ -2,8 +2,10 @@
 words, what the caller heard of its reply (the library's `HeardClause`s), its tool calls (the
 library's `TextToolCall`s), the clauses the output guard blocked and the failure notices heard;
 the call's guard checks that failed (`TextCall.violations`); why the play could not go on; the
-checks in code that failed (expect.py) and the judge's verdicts (judge.py). Frozen and strict,
-so the records of two runs compare equal exactly when they are the same (G9's offline count).
+checks in code that failed (expect.py) and the judge's verdicts (judge.py); and, for a play whose
+agent's writes are watched (the write replay: replay.py), what its write tools did
+(`WritesSeen`), left out of a record that has none. Frozen and strict, so the records of two runs
+compare equal exactly when they are the same (G9's offline count).
 """
 
 from __future__ import annotations
@@ -57,6 +59,23 @@ class Verdict(_Data):
     verified: bool
 
 
+class WritesSeen(_Data):
+    """What a play's write tools did, read from its call's events (replay.py): the agent's
+    write tools by name, the rail's refusals (writes.py's line (a)), the provider's rejections
+    of its requests (each one, D-132's resent request's among them, and those the call still
+    failed on after it), and the notes the demo server held once the play ended."""
+
+    tools: tuple[str, ...]
+    refused: int = Field(default=0, ge=0)
+    rejected: int = Field(default=0, ge=0)
+    failed: int = Field(default=0, ge=0)
+    notes: tuple[str, ...] = ()
+
+
+def _none(value: object) -> bool:
+    return value is None
+
+
 class PlayRecord(_Data):
     """One play of one scenario, its `repeat` from 1 (the module's docstring)."""
 
@@ -67,6 +86,7 @@ class PlayRecord(_Data):
     failure: Stuck | None = None
     failures: tuple[str, ...] = ()
     verdicts: tuple[Verdict, ...] = ()
+    writes: WritesSeen | None = Field(default=None, exclude_if=_none)
 
     @property
     def passed(self) -> bool:

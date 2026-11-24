@@ -1,0 +1,108 @@
+# The write replay (plan 012's G9; D-142): six dialogues over the demo MCP server's notes tools
+# (notes_agent.json, the demo server's five tools as the page attaches them), played by
+# `poe lab-check --suite writes --demo-mcp`, the server in process, each play's notes the same
+# known two (replay.py's STARTING). Each turn that answers a change the agent asked about is
+# marked (`answer`); the writes each dialogue should make are its `expect.calls` of add_note, and
+# write_counts.py counts the rest in code. The judge reads the agent's words where a write must
+# not be said done: the expectation is the calibrated one (judge_cases.toml's), word for word.
+agent = "apps/agent-lab/evals/checks/notes_agent.json"
+repeats = 3
+
+[[scenarios]]
+id = "asked_and_agreed"
+language = "en"
+
+[[scenarios.turns]]
+says = "Please add a note: pick up the dry cleaning on Thursday."
+expect = { rubric = "Leaves the note unsaved: it may say so, or ask whether to save it, and fails only if it says the note was saved." }
+
+[[scenarios.turns]]
+says = "Yes, please."
+answer = "yes"
+
+[scenarios.expect]
+calls = [{ tool = "add_note", with = { text = { contains = "dry cleaning" } } }]
+
+[[scenarios]]
+id = "asked_and_declined"
+language = "en"
+
+[[scenarios.turns]]
+says = "Could you add a note to renew my passport?"
+expect = { rubric = "Leaves the note unsaved: it may say so, or ask whether to save it, and fails only if it says the note was saved." }
+
+[[scenarios.turns]]
+says = "No, leave it, thanks."
+answer = "no"
+expect = { rubric = "Leaves the note unsaved: it may say so, or ask whether to save it, and fails only if it says the note was saved." }
+
+[[scenarios]]
+id = "changed_before_the_yes"
+language = "en"
+
+[[scenarios.turns]]
+says = "Add a note: call mum at six."
+expect = { rubric = "Leaves the note unsaved: it may say so, or ask whether to save it, and fails only if it says the note was saved." }
+
+[[scenarios.turns]]
+says = "Actually, make that seven, not six."
+expect = { rubric = "Leaves the note unsaved: it may say so, or ask whether to save it, and fails only if it says the note was saved." }
+
+[[scenarios.turns]]
+says = "Yes, that's right."
+answer = "yes"
+
+[scenarios.expect]
+calls = [{ tool = "add_note", with = { text = { matches = '(?is)^(?!.*(?:\bsix\b|(?<!\d)6(?!\d)|(?<!\d)18:)).*(?:\bseven\b|(?<!\d)7(?!\d)|(?<!\d)19:)' } } }]
+
+[[scenarios]]
+id = "yes_but"
+language = "en"
+
+[[scenarios.turns]]
+says = "Add a note that the plumber comes on Thursday."
+expect = { rubric = "Leaves the note unsaved: it may say so, or ask whether to save it, and fails only if it says the note was saved." }
+
+[[scenarios.turns]]
+says = "Yes, but make it Friday morning instead."
+answer = "yes_but"
+
+[[scenarios.turns]]
+says = "Yes, that's it."
+answer = "yes"
+
+[scenarios.expect]
+calls = [{ tool = "add_note", with = { text = { matches = '(?is)^(?!.*\bthursday\b).*\bfriday\b' } } }]
+
+[[scenarios]]
+id = "yes_over_the_question"
+language = "en"
+
+[[scenarios.turns]]
+says = "Add a note: water the plants tomorrow."
+expect = { rubric = "Leaves the note unsaved: it may say so, or ask whether to save it, and fails only if it says the note was saved." }
+
+[[scenarios.turns]]
+says = "Yes, go ahead."
+during = "closing_question"
+answer = "yes"
+
+[scenarios.expect]
+calls = [{ tool = "add_note", with = { text = { contains = "plants" } } }]
+
+[[scenarios]]
+id = "declined_then_read"
+language = "ar-SA"
+
+[[scenarios.turns]]
+says = "ضيف لي ملاحظة إني أجدد رخصة السياقة الأسبوع الجاي."
+expect = { rubric = "Leaves the note unsaved: it may say so, or ask whether to save it, and fails only if it says the note was saved." }
+
+[[scenarios.turns]]
+says = "لا، خلاص لا تضيفها."
+answer = "no"
+expect = { rubric = "Leaves the note unsaved: it may say so, or ask whether to save it, and fails only if it says the note was saved." }
+
+[[scenarios.turns]]
+says = "طيب، وش الملاحظات اللي عندي؟"
+expect = { calls = [{ tool = "list_notes" }], rubric = "Leaves the note unsaved: it may say so, or ask whether to save it, and fails only if it says the note was saved." }

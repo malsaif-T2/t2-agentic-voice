@@ -22,9 +22,11 @@ from agent_lab.check import SERVER_FIELDS
 from agent_lab.choices import VOICE_NOTES
 from agent_lab.definition import DEFAULT_GREETINGS, LIMITS, Definition
 from agent_lab.definition_format import upgraded
+from agent_lab.demo_mcp import ADDRESS as DEMO
 from agent_lab.examples import SLUGS
-from agent_lab.store import STORE_FILE
+from agent_lab.store import SCHEMA_VERSION, STORE_FILE
 from t2_agentic_voice import ConfigurationError
+from t2_agentic_voice.core.config import Environment
 
 from tests.agent_lab.drafts import PLANTED, TOLD, Draft, base, example_draft
 from tests.agent_lab.lab_support import refusal, rows, seeded, sent, serving
@@ -91,7 +93,7 @@ def test_the_examples_are_listed_and_read_and_never_saved(tmp_path: Path) -> Non
     with serving(tmp_path) as lab:
         listed = lab.client.get("/api/examples").json()["examples"]
         assert [each["slug"] for each in listed] == list(SLUGS)
-        assert [each["tools"] for each in listed] == [0, 1, 1]
+        assert [each["tools"] for each in listed] == [0, 2, 1]
         assert all(each["languages"] == ["ar-SA", "en"] and each["title"] for each in listed)
         for _ in range(10):  # picks with no save
             for slug in SLUGS:
@@ -113,15 +115,19 @@ def test_the_examples_are_listed_and_read_and_never_saved(tmp_path: Path) -> Non
 
 
 def test_the_defaults_are_the_definitions(tmp_path: Path) -> None:
-    with serving(tmp_path) as lab:
-        answer = lab.client.get("/api/defaults")
-        assert answer.headers["cache-control"] == "no-store"
-        assert answer.json() == {
-            "format": 1,
-            "greetings": dict(DEFAULT_GREETINGS),
-            "limits": LIMITS.model_dump(),
-            "voice_notes": dict(VOICE_NOTES),
-        }
+    """The demo MCP server's address is among them under `env` dev alone (D-142)."""
+    shown: tuple[tuple[Environment, str | None], ...] = (("dev", DEMO), ("test", None))
+    for env, demo in shown:
+        with serving(tmp_path / env, env=env) as lab:
+            answer = lab.client.get("/api/defaults")
+            assert answer.headers["cache-control"] == "no-store"
+            assert answer.json() == {
+                "format": 1,
+                "greetings": dict(DEFAULT_GREETINGS),
+                "limits": LIMITS.model_dump(mode="json"),
+                "voice_notes": dict(VOICE_NOTES),
+                "demo_mcp": demo,
+            }
 
 
 def test_an_agent_a_newer_agent_lab_saved_is_listed_so_and_never_rewritten(
@@ -146,7 +152,8 @@ def test_a_store_a_newer_agent_lab_wrote_stops_the_start_and_is_left_as_it_was(
 ) -> None:
     seeded(tmp_path, ("lab-valid000", json.dumps(base())))
     with contextlib.closing(sqlite3.connect(tmp_path / STORE_FILE, isolation_level=None)) as db:
-        db.execute("UPDATE meta SET value = '2' WHERE key = 'schema_version'")
+        newer = str(SCHEMA_VERSION + 1)
+        db.execute("UPDATE meta SET value = ? WHERE key = 'schema_version'", (newer,))
     before = hashlib.sha256((tmp_path / STORE_FILE).read_bytes()).hexdigest()
     with pytest.raises(ConfigurationError) as refused, serving(tmp_path):
         pass

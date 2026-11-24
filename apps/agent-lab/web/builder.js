@@ -2,16 +2,20 @@
 // the friend's builder (web/src/features/builder/BuilderPage.tsx and SetupPanel.tsx): its title,
 // its languages (one Arabic, Saudi Najdi or formal, or none, and English if ticked), a greeting
 // for each language ticked, prefilled (`GET api/defaults`), its instructions with their count,
-// "What the model is told" (the check route's `told`), its default voice and its mock tools
-// (tools.js). Each field shows its limit. The draft is checked (`POST api/agents/check`, nothing
-// saved) on each change and 250 ms after typing stops, the latest answer winning (an
-// AbortController and a sequence number); each problem shows at its field, the rest of them
-// above Save; hints show beside their tool and never block. Save is off while the draft has
-// problems, while it is unchanged, while it saves (app.js's `save`) and during a call. Every
-// text is set as text.
+// "What the model is told" (the check route's `told`, told.js), its default voice, its mock
+// tools (tools.js) and its MCP servers with their tools (servers.js, found.js), which a re-save
+// keeps as they are. Each field shows its limit. The draft is checked (`POST
+// api/agents/check`, nothing saved) on each change and 250 ms after typing stops, the latest
+// answer winning (an AbortController and a sequence number); each problem shows at its field,
+// the rest of them above Save; hints show beside their tool and never block. Save is off while the draft has
+// problems, while it is unchanged, while it saves (app.js's `save`) and during a call. A check
+// is sent the draft without its servers' tokens, which go with a save alone. Every text is set
+// as text.
 
 import { canonical, el, place, request, said, same } from "./form.js";
+import { Servers, withoutTokens } from "./servers.js";
 import { LANGUAGES, WORDS, fill } from "./texts.js";
+import { showCounts, showTold } from "./told.js";
 import { blankTool, toolEditors } from "./tools.js";
 
 const CHECK_AFTER_MS = 250;
@@ -20,7 +24,7 @@ const CONTROLS = ["title", "arabic", "english", "instructions", "told-language",
 
 export class Builder {
   draft = null; // the definition being edited, or null
-  saved = null; // the saved agent it edits ({id, revision, state, definition}), or null
+  saved = null; // the saved agent it edits ({id, revision, state, has_token, definition}), or null
   checked = null; // the check route's answer for the draft
   defaults = null; // GET api/defaults
   #fields = new Map(); // every field the problems show at, by path
@@ -39,25 +43,28 @@ export class Builder {
   constructor($, choices, hooks) {
     Object.assign(this, { $, choices, hooks });
     for (const [path, id] of [["title", "title"], ["languages", "arabic"], ["greetings", null],
-      ["instructions", "instructions"], ["voice", "voice"], ["tools", null]]) {
+      ["instructions", "instructions"], ["voice", "voice"], ["tools", null], ["mcp_servers", null]]) {
       this.#own.set(path, { control: id && $(id), note: $(`${path}-problem`) });
     }
     this.#watch($("title"), () => (this.draft.title = $("title").value));
     this.#watch($("instructions"), () => (this.draft.instructions = $("instructions").value));
     this.#watch($("voice"), () => (this.draft.voice = $("voice").value || null));
     for (const id of ["arabic", "english"]) $(id).addEventListener("change", () => this.#languages());
-    $("told-language").addEventListener("change", () => this.#told(this.checked?.told ?? null));
+    $("told-language").addEventListener("change", () => showTold($, this.checked?.told ?? null));
     $("add-tool").addEventListener("click", () => {
       this.draft.tools.push(blankTool());
       this.#restructure();
     });
     $("save").addEventListener("click", () => hooks.save());
+    this.servers = new Servers($, { draft: () => this.draft, saved: () => this.saved, defaults: () => this.defaults,
+      restructure: () => this.#restructure(), redraw: () => this.#restructure(false) });
   }
 
-  // `definition` in the builder: a saved agent's (`saved`: its id, revision and state) or an
-  // unsaved draft's (none), `note` said under Save.
+  // `definition` in the builder: a saved agent's (`saved`: its id, revision, state and
+  // `has_token`) or an unsaved draft's (none), `note` said under Save.
   load(definition, saved = null, note = "") {
     this.draft = canonical(definition);
+    this.servers.reset();
     this.saved = saved && { ...saved, definition: structuredClone(this.draft) };
     this.checked = null;
     this.#spare = {};
@@ -124,7 +131,7 @@ export class Builder {
     const seq = ++this.#seq;
     this.hooks.changed();
     try {
-      const answer = await request("api/agents/check", { method: "POST", body: this.draft, signal: controller.signal });
+      const answer = await request("api/agents/check", { method: "POST", body: withoutTokens(this.draft), signal: controller.signal });
       if (seq === this.#seq) this.#show(answer);
     } catch (error) {
       if (seq !== this.#seq || error?.name === "AbortError") return;
@@ -149,6 +156,13 @@ export class Builder {
     this.$("save-note").textContent = text;
   }
 
+  // A save sent its servers' tokens: none kept in the draft, each server drawn as the saved
+  // agent now holds it (app.js sets `saved`).
+  untoken() {
+    this.servers.sent(this.draft);
+    this.#restructure(false);
+  }
+
   // A save's refusal that names fields: its problems shown at them.
   refused(problems) {
     this.#show({ ...this.checked, ok: false, problems });
@@ -164,31 +178,10 @@ export class Builder {
     for (const hint of checked.hints ?? []) {
       this.#hints.get(hint.path)?.append(el("li", { text: hint.message, dir: "auto" }));
     }
-    const counts = checked.counts;
-    const limits = this.defaults?.limits ?? {};
-    if (counts) {
-      this.$("instructions-count").textContent = fill(WORDS.instructionsCount, {
-        characters: number(counts.instructions_characters),
-        most: number(limits.instructions_characters),
-        tokens: number(counts.instructions_tokens),
-      });
-      const tally = { tools: counts.tools, most: limits.tools, characters: number(counts.tool_characters), limit: number(limits.tool_characters) };
-      this.$("tools-count").textContent = fill(WORDS.toolsCount, tally);
-      this.$("told-tools").textContent = fill(WORDS.toldTools, tally);
-    }
-    this.#told(checked.told ?? null);
+    if (checked.counts) showCounts(this.$, checked.counts, this.defaults?.limits ?? {});
+    showTold(this.$, checked.told ?? null);
     this.#buttons();
     this.hooks.changed();
-  }
-
-  #told(told) {
-    const select = this.$("told-language");
-    const tags = told ? Object.keys(told) : [];
-    const kept = select.value;
-    select.replaceChildren(...tags.map((tag) => el("option", { value: tag, text: LANGUAGES[tag] ?? tag })));
-    select.value = tags.includes(kept) ? kept : tags[0] ?? "";
-    this.$("told-language-field").hidden = tags.length === 0;
-    this.$("told-text").textContent = told ? told[select.value] ?? "" : WORDS.toldNone;
   }
 
   // Every field drawn from the draft.
@@ -217,10 +210,18 @@ export class Builder {
       return this.#field(`greetings.${tag}`, fill(WORDS.greetingIn, { language: LANGUAGES[tag] }), control,
         el("small", { text: fill(WORDS.greetingLimit, { most: limits.greeting_characters }) }));
     }));
-    this.$("tools").replaceChildren(...toolEditors(this.draft.tools, {
+    const ui = {
       field: (path, label, control, ...notes) => this.#field(path, label, control, ...notes),
       note: (path, id) => this.#note(path, id, null),
       watch: (control, read) => this.#watch(control, read),
+      toggle: (control, action) => {
+        this.#controls.push(control);
+        control.disabled = this.#locked;
+        control.addEventListener("change", () => {
+          action(); // on its change alone, never its input, which a box gives as well
+          this.#restructure();
+        });
+      },
       button: (id, text, action, off = false) => {
         const most = off ? "true" : null;
         const button = el("button", { type: "button", id, text, disabled: off || this.#locked, "data-off": most });
@@ -231,7 +232,9 @@ export class Builder {
       restructure: () => this.#restructure(),
       hints: this.#hints,
       limits,
-    }));
+    };
+    this.$("tools").replaceChildren(...toolEditors(this.draft.tools, ui));
+    this.$("servers").replaceChildren(...this.servers.editors(this.draft, ui));
     if (this.checked) this.#show(this.checked);
     else this.#buttons();
     if (checking) this.check();
@@ -289,9 +292,6 @@ export class Builder {
     this.$("save").disabled = this.#locked || this.#saving || this.draft === null
       || this.state() === "problems" || !this.dirty();
     this.$("add-tool").disabled = this.#locked || (this.draft?.tools.length ?? 0) >= most;
+    this.servers.buttons(this.draft, this.#locked, this.defaults);
   }
-}
-
-function number(value) {
-  return Number(value ?? 0).toLocaleString("en");
 }
