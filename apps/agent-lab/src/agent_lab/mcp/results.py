@@ -46,6 +46,7 @@ __all__ = [
     "answer_of",
     "cleared",
     "cleared_json",
+    "code_of",
     "outcome_of",
 ]
 
@@ -149,8 +150,7 @@ def outcome_of(error: BaseException) -> McpCallError | None:
     The one error within the SDK's exception groups is read."""
     from mcp import MCPError
 
-    while isinstance(error, BaseExceptionGroup) and len(error.exceptions) == 1:
-        error = error.exceptions[0]
+    error = _one(error)
     if isinstance(error, MCPError):
         code = error.code
         if code == CONNECTION_CLOSED:
@@ -163,3 +163,18 @@ def outcome_of(error: BaseException) -> McpCallError | None:
     if type(error) is RuntimeError:
         return ToolFailedError("output_invalid")
     return None
+
+
+def code_of(error: BaseException | None) -> int | None:
+    """The code of the one `MCPError` within `error`'s groups; None for any other."""
+    from mcp import MCPError
+
+    error = None if error is None else _one(error)
+    return error.code if isinstance(error, MCPError) else None
+
+
+def _one(error: BaseException) -> BaseException:
+    """The one error within the SDK's exception groups, or `error` itself."""
+    while isinstance(error, BaseExceptionGroup) and len(error.exceptions) == 1:
+        error = error.exceptions[0]
+    return error

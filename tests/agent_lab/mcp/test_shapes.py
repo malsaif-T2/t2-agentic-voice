@@ -6,8 +6,7 @@ carried `mcp-session-id`, answered 404, whatever its body); the backoff of faile
 SDK's codes Agent Lab restates, tied to its own (GP-20); the outcomes' kinds and words, which
 hold nothing a server sent; a link's key never showing its token; the servers a saved agent
 names; the demo server's command parsing `--help`, and its hosts, the loopback's on any port, as
-2.3 checks them, a keyword of its app, with a `--host` of its own beside them; and each part not
-built yet saying so."""
+2.3 checks them, a keyword of its app, with a `--host` of its own beside them."""
 
 from __future__ import annotations
 
@@ -16,7 +15,6 @@ import asyncio
 import inspect
 import subprocess
 import sys
-from collections.abc import Callable
 from pathlib import Path
 from typing import Any, get_args
 
@@ -25,7 +23,7 @@ import mcp.types
 import pytest
 from agent_lab import demo_mcp
 from agent_lab.definition_format import upgraded
-from agent_lab.mcp import discover, pool, protocol, tools
+from agent_lab.mcp import discover, protocol, tools
 from agent_lab.mcp.protocol import (
     EndUnknownError,
     LinkDownError,
@@ -219,42 +217,3 @@ def test_the_demo_servers_hosts_are_the_loopbacks_on_any_port() -> None:
         "127.0.0.1.evil.example": True,
         "localhost.x": True,
     }
-
-
-class _NoTokens:
-    async def token_for(self, agent_id: str, server_key: str, address: str) -> str | None:
-        return None
-
-
-_REF = ServerRef("lab-k3m9x2pq", "notes", "http://127.0.0.1:7864/mcp")
-_KEY = LinkKey(_REF.address)
-
-
-def _link() -> pool.Link:
-    return pool.Link(
-        _KEY, name="n", clients=pool.lab_client, clock=lambda: 0.0, sleep=asyncio.sleep
-    )
-
-
-# Each part not built yet: when one is built, its case here goes and its own tests take over.
-UNBUILT: list[Callable[[], Any]] = [
-    lambda: pool.lab_client(None, on_lost=lambda: None),
-    lambda: asyncio.run(pool.import_sdk()),
-    lambda: _link().state,
-    lambda: _link().tools,
-    lambda: asyncio.run(_link().start()),
-    lambda: asyncio.run(_link().call("t", {}, bound_s=1.0)),
-    lambda: asyncio.run(_link().aclose()),
-    lambda: asyncio.run(pool.Links(_NoTokens()).acquire(_KEY, name="n")),
-    lambda: asyncio.run(pool.Links(_NoTokens()).keep([_REF])),
-    lambda: asyncio.run(pool.Links(_NoTokens()).connect(_REF)),
-    lambda: asyncio.run(pool.Links(_NoTokens()).call(_REF, "t", {}, bound_s=1.0)),
-    lambda: asyncio.run(pool.Links(_NoTokens()).discover(_REF.address)),
-    lambda: asyncio.run(pool.Links(_NoTokens()).aclose()),
-]
-
-
-@pytest.mark.parametrize("unbuilt", UNBUILT)
-def test_each_part_not_built_yet_says_so(unbuilt: Callable[[], Any]) -> None:
-    with pytest.raises(NotImplementedError, match="Not built yet"):
-        unbuilt()
