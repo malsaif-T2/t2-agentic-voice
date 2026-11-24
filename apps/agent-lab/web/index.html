@@ -7,9 +7,10 @@
      found.js, what the model is told told.js), and the call (call.js, its menus choices.js, its
      readiness ready.js, its lights lights.js, its captions captions.js), wired by app.js; every
      text the scripts set is texts.js' or the server's, set with textContent. From 1280 px the three
-     sit side by side, long instructions beside the call; from 980 px the list becomes a select
-     row above the builder and the call; under 980 px one column, the call before the builder
-     (app.css). The empty icon spares the browser a request for one. -->
+     sit side by side, the agents' list and the call each held to the window's end, the call's
+     conversation filling it; from 980 px the list becomes a select row above the builder and the
+     call; under 980 px one column, the call before the builder (app.css). The empty icon spares
+     the browser a request for one. -->
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
@@ -121,18 +122,22 @@
   <section id="call" class="part call" aria-labelledby="call-title">
     <h2 id="call-title">Call</h2>
     <p id="call-agent" class="note" dir="auto"></p>
-    <details id="choices" class="choices told" hidden><summary id="choices-summary">Options</summary>
-      <p id="choice-stt-field" class="field"><label for="choice-stt">Hear (speech-to-text)</label> <select id="choice-stt"></select></p>
-      <p id="choice-model-field" class="field"><label for="choice-model">Think (model)</label> <select id="choice-model"></select></p>
-    </details>
+    <div class="call-row">
+      <details id="choices" class="choices told" hidden><summary id="choices-summary">Options</summary>
+        <p id="choice-stt-field" class="field"><label for="choice-stt">Hear (speech-to-text)</label> <select id="choice-stt"></select></p>
+        <p id="choice-model-field" class="field"><label for="choice-model">Think (model)</label> <select id="choice-model"></select></p>
+      </details>
+      <p id="call-language-field" class="field"><label for="call-language">Start in</label> <select id="call-language"></select></p>
+    </div>
     <p id="voice-gone" class="note" hidden></p>
-    <p id="call-language-field" class="field"><label for="call-language">Start in</label> <select id="call-language"></select></p>
-    <ul class="lights">
-      <li id="light-builder"></li>
-      <li id="light-voice"></li>
-    </ul>
-    <ul id="light-servers" class="lights" aria-label="MCP servers" hidden></ul>
-    <p id="call-why" class="note" role="status"></p>
+    <div class="call-row">
+      <ul class="lights">
+        <li id="light-builder"></li>
+        <li id="light-voice"></li>
+      </ul>
+      <ul id="light-servers" class="lights" aria-label="MCP servers" hidden></ul>
+      <p id="call-why" class="note" role="status"></p>
+    </div>
     <p class="actions">
       <button type="button" id="call-button" class="primary" disabled>Call</button>
       <button type="button" id="hangup" class="danger" hidden>Hang up</button>
