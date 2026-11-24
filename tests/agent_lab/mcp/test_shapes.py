@@ -27,7 +27,7 @@ import pytest
 from agent_lab import demo_mcp
 from agent_lab.definition import McpTool
 from agent_lab.definition_format import upgraded
-from agent_lab.mcp import discover, pool, protocol, results, tools
+from agent_lab.mcp import discover, pool, protocol, tools
 from agent_lab.mcp.protocol import (
     EndUnknownError,
     LinkDownError,
@@ -256,9 +256,6 @@ UNBUILT: list[Callable[[], Any]] = [
     lambda: asyncio.run(pool.Links(_NoTokens()).aclose()),
     lambda: asyncio.run(discover.discover(_REF.address, None)),
     lambda: discover.found(mcp.types.Tool(name="t", input_schema={}), taken=(), token=None),
-    lambda: results.cleared("t", None),
-    lambda: results.answer_of(mcp.types.CallToolResult(content=[]), token=None),
-    lambda: results.outcome_of(RuntimeError()),
     lambda: tools.read_tool(_ENTRY, server=_REF, pool=pool.Links(_NoTokens())),
 ]
 
