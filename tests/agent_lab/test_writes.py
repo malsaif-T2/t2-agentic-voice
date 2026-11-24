@@ -29,7 +29,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
+from agent_lab.compose import UNLINKED
 from agent_lab.definition import McpTool
+from agent_lab.mcp.discover import DiscoveryError
 from agent_lab.mcp.protocol import (
     EndUnknownError,
     LinkDownError,
@@ -334,5 +336,42 @@ def test_a_servers_own_caller_agreed_is_shown_under_another_name_and_sent_as_its
         given: dict[str, JsonValue] = {"text": "milk", "caller_agreed_2": "own", AGREED: True}
         assert await _called(tool, **given) == {"id": 1}
         assert [r.arguments for r in pool.ran] == [{"text": "milk", "caller_agreed": "own"}]
+
+    asyncio.run(scene())
+
+
+def test_a_write_cut_off_with_its_call_is_locked_as_one_whose_end_is_not_known() -> None:
+    async def scene() -> None:
+        pool = _pool(add_note=held(asyncio.Event(), {"id": 1}))
+        writes = Writes()
+        tool = mcp_write(_entry(), server=NOTES, pool=pool, writes=writes)
+        await _seen(writes.rail, *_agreed())
+        running = asyncio.ensure_future(_called(tool, text="milk"))
+        await asyncio.sleep(0)
+        running.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await running
+        assert [r.ending for r in pool.ran] == ["cancelled"]
+        ledger = writes.rail.ledger(CALL)
+        assert ledger.locked == {"add_note"} and ledger.running == set()
+
+    asyncio.run(scene())
+
+
+def test_an_agent_built_to_be_shown_says_its_server_is_not_reachable() -> None:
+    """compose.py's `UNLINKED`, the pool of an agent built with none (the check route's preview,
+    the scenario checks): its writes and connects reach nothing."""
+
+    async def scene() -> None:
+        writes = Writes()
+        tool = mcp_write(_entry(), server=NOTES, pool=UNLINKED, writes=writes)
+        await _seen(writes.rail, *_agreed())
+        assert await _refused(tool, text="milk") == NOT_REACHABLE
+        assert await UNLINKED.connect(NOTES) == "not_reachable"
+        with pytest.raises(DiscoveryError) as refused:
+            await UNLINKED.discover(DEMO)
+        assert refused.value.kind == "not_reachable"
+        await UNLINKED.keep([NOTES])
+        await UNLINKED.aclose()
 
     asyncio.run(scene())
