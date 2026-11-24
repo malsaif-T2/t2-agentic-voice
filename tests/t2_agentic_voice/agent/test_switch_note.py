@@ -4,8 +4,8 @@ reply the caller heard carries one note in its own message, after its words and 
 naming the reply's language in its register (held in either Arabic tag); none on a turn with no
 reply heard before it, none when the languages match (a short turn held in the caller's last
 language among them), none with the setting off (the default, GP-18); a switch the tool made
-makes it anew, and a later turn's history never repeats it. Every sentence is written for the
-test."""
+makes it anew, and a later turn's history, on the talker that made it, never repeats it. Every
+sentence is written for the test."""
 
 from __future__ import annotations
 
@@ -218,13 +218,20 @@ def test_the_note_comes_after_the_turns_other_notes() -> None:
 
 
 def test_a_later_turns_history_holds_a_past_turns_words_alone() -> None:
+    model = FakeChat(said("The earliest is 09:30."), said("Fine."))
+    chat = talker(model, language="ar-SA", settings=_on())
+    first = _after(SAUDI_WORDS, ARABIC_REPLY)
+    reply(chat, TalkerTurn(turn_id=1, words=ENGLISH_WORDS, language="ar", conversation=first))
+    assert model.requests[0].messages[-1] == ChatMessage.user(f"{ENGLISH_WORDS} {ENGLISH_NOTE}")
     answer = SaidReply(reply_id=2, turn_id=1, clauses=(_clause("The earliest is 09:30."),))
     so_far = _after(SAUDI_WORDS, ARABIC_REPLY, answer)
     asked = PastTurn(turn_id=1, words=ENGLISH_WORDS, fate="answered", reply_id=2)
     so_far = so_far.model_copy(update={"turns": (*so_far.turns, asked)})
     later = TalkerTurn(turn_id=2, words="And the latest one?", language="ar", conversation=so_far)
-    [only] = _requests(later)
-    users = [m.content for m in only.messages if m.role == "user"]
+    reply(chat, later)  # on the talker that made turn 1's note
+    _, then = model.requests
+    assert not [m for m in then.messages if ENGLISH_NOTE in m.content]  # of any role
+    users = [m.content for m in then.messages if m.role == "user"]
     assert users == [SAUDI_WORDS, ENGLISH_WORDS, "And the latest one?"]  # no note, none now
 
 
