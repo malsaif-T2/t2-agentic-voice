@@ -879,9 +879,10 @@ the caller agreed.
   caller spoke since" (a no let a repeated call run): in a `ScriptedLLM` dialogue (asked, "no,
   leave it", then `add_note` with `caller_agreed` false) the rail alone writes 1, since it reads no
   words, and the rail with the switch writes 0 (`test_writes.py`, G9).
-- Its claims: a short list of "done" phrases in each language (open question 8), so the guard
-  holds "I've added it" until the tool's result says it was done (`done` is set when the server
-  answered with no error), and `guard.retry_claims` sends the request again rather than say it.
+- Its claims: none, by the owner's answer to open question 8 (2026-11-24): the write line's
+  "never say it is done before its answer says so" is the agent's to keep, and the write replay
+  counts each write said done before its result, so a stricter rule (a short list of "done"
+  phrases held until the result, as the flight agent's booking has) waits for evidence of use.
 - **The write replay** (before Track W merges, under the run lock; spends under a dollar;
   registered as G9): six dialogues over the demo server (asked and agreed, asked and declined,
   changed before the yes, "yes, but", a yes said over the end of the question, and declined, then
@@ -1465,6 +1466,12 @@ app's).
   (`guard.min_id_digits`, set to 5 by the lead); "Leave for later" (the wider spoken forms).
 - 2026-11-23, the laptop's load: "Increase the number of allowed builders. I have about of 2gb of
   ram to be utilized". Four builders at once from then on (the progress log).
+- 2026-11-24, open questions 7 and 8, at Block 2's start: "15 s read, 20 s write"; "Demo server
+  only for now"; on the write tools' "done" phrases, "We should be more loose on this matter,
+  we don't know how different tools might report their completion. So I think we should leave
+  at up to the agent for now to never claime untrue things, we might try to be stricter if we
+  observe that it is a real and effective issue with use." Try 1 later: "Lets do it later,
+  continue what you can without it" (Block 2 builds before try 1).
 - 2026-11-23, open questions 1, 2, 4 and 5, at Track A's start: "Flight's, OpenAI listed" (the
   flight line's defaults, Scribe, gpt-oss-120b at medium and Orpheus, with OpenAI's three models
   listed although their credit is spent); "Use the drafts" (the wordings under open question 2);
@@ -2361,7 +2368,11 @@ start; 9 at Block 3's start; 10 belongs to the hosting plan.
    takes, whether the wider spoken forms are built in Block 3 (Track S, about two days, an opt-in
    setting, proposed only if the voices misread at least 3 kinds of form) or left a future
    improvement.
-7. *At Block 2's start:* 15 s and 20 s for MCP tools' timeouts, or other numbers; which real MCP
+7. *Answered 2026-11-24 (the owner): "15 s read, 20 s write", the plan's timeouts; "Demo server
+   only for now", no real MCP server in try 2 (OAuth and legacy SSE not asked for). Huda's part
+   was answered on 2026-11-23 with the voices (D-143). Told at the same time: what rulings 5, 6
+   and 7 add up to, and that a server's text can steer the agent to a write. The question as
+   asked:* *At Block 2's start:* 15 s and 20 s for MCP tools' timeouts, or other numbers; which real MCP
    server to try after the demo one, whether any the owner wants needs OAuth rather than a bearer
    token (OAuth is not in the first version), and whether any serves only legacy SSE (left out by
    the lead, not by ruling 3); and, with the Telnyx probe's result (G20), whether Telnyx Ultra's
@@ -2369,7 +2380,13 @@ start; 9 at Block 3's start; 10 belongs to the hosting plan.
    registered rule, the adapter commit following only if it did. Told at the same time, not
    asked: what rulings 5, 6 and 7 add up to (a saved token usable by every visitor; an agent
    re-pointed by anyone), and that by ruling 4 a server's text can steer the agent to a write.
-8. *At Track W's start:* the "done" phrases a write tool's claim guard holds back until its result
+8. *Answered 2026-11-24 (the owner): no list. "We should be more loose on this matter, we don't
+   know how different tools might report their completion. So I think we should leave at up to
+   the agent for now to never claime untrue things, we might try to be stricter if we observe
+   that it is a real and effective issue with use." A write tool declares no claim phrases; the
+   write line's "never say it is done before its answer says so" stays, and the write replay
+   (G9) counts the writes said done before their result, so a stricter rule has its evidence.
+   The question as asked:* *At Track W's start:* the "done" phrases a write tool's claim guard holds back until its result
    says done (proposed: a short list in each language); a list too wide blocks natural sentences,
    one too narrow lets a false "done" through.
 9. *At Block 3's start:* should the hosted lab keep its calls (a call log like the flight alpha's,
