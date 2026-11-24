@@ -28,7 +28,8 @@ The app is built as the library's mount asks, as the flight app's is:
   (D-023);
 - CORS for `server.allowed_origins` alone, with POST and PATCH, and as headers `content-type`
   and the offer secret's;
-- the page's files from a fixed map (`FILES`) with the library's page headers (`page_headers`): a
+- the page's files (the lab at `/`, a saved agent's talk page at `/talk`) from a fixed map
+  (`FILES`) with the library's page headers (`page_headers`): a
   Content-Security-Policy with no inline script and framed by no page; `nosniff`; no referrer;
   the microphone for this origin alone.
 uvicorn trusts proxy headers only from `server.forwarded_allow_ips`, none by default; it runs one
@@ -102,10 +103,16 @@ FILES: Final = {
     "/told.js": ("told.js", _JS),
     "/call.js": ("call.js", _JS),
     "/ready.js": ("ready.js", _JS),
+    "/watch.js": ("watch.js", _JS),
     "/lights.js": ("lights.js", _JS),
     "/captions.js": ("captions.js", _JS),
     "/choices.js": ("choices.js", _JS),
     "/texts.js": ("texts.js", _JS),
+    "/talk": ("talk.html", "text/html; charset=utf-8"),
+    "/talk.css": ("talk.css", "text/css; charset=utf-8"),
+    "/talk.js": ("talk.js", _JS),
+    "/talk_texts.js": ("talk_texts.js", _JS),
+    "/orb.js": ("orb.js", _JS),
 }
 # The page's files are asked again each load (an ETag answers 304 when unchanged).
 REVALIDATE: Final = {"Cache-Control": "no-cache"}

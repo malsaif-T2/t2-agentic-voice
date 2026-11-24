@@ -1,0 +1,7 @@
+/* The talk page's look (talk.html): for now a reset and a phone's 16px gutter, by logical
+   properties alone, with no @import and no web font. */
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font-family: system-ui, sans-serif; overflow-wrap: anywhere; }
+.talk { padding: 16px; padding-inline: 16px; }

@@ -2,11 +2,11 @@
 <!-- Agent Lab's page (D-142), served by its server (agent_lab/server.py) with the library's page
      headers: no inline script or style, every URL relative, so it serves under a sub-path too.
      In English (the owner's answer of 2026-11-23). Three parts on one page: the saved agents
-     (agents.js), the builder of the agent in hand (builder.js, its mock tools tools.js, its MCP
-     servers servers.js and their tools found.js, what the model is told told.js), and the call
-     (call.js, its menus choices.js, its lights lights.js, its captions captions.js), wired by
-     app.js; every text
-     the scripts set is texts.js' or the server's, set with textContent. From 1280 px the three
+     (agents.js, a saved one's talk page, talk.html, a link away), the builder of the agent in
+     hand (builder.js, its mock tools tools.js, its MCP servers servers.js and their tools
+     found.js, what the model is told told.js), and the call (call.js, its menus choices.js, its
+     readiness ready.js, its lights lights.js, its captions captions.js), wired by app.js; every
+     text the scripts set is texts.js' or the server's, set with textContent. From 1280 px the three
      sit side by side, long instructions beside the call; from 980 px the list becomes a select
      row above the builder and the call; under 980 px one column, the call before the builder
      (app.css). The empty icon spares the browser a request for one. -->
@@ -47,6 +47,7 @@
       <button type="button" id="export">Export</button>
       <button type="button" id="duplicate">Duplicate</button>
       <button type="button" id="delete" class="danger">Delete</button>
+      <a id="talk-link" href="talk" target="_blank" rel="noopener" hidden>Open its talk page</a>
     </p>
     <div id="delete-ask" class="ask" role="alertdialog" aria-labelledby="delete-question" hidden>
       <p id="delete-question" dir="auto"></p>

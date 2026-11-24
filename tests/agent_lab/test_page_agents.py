@@ -5,8 +5,10 @@ message, one saved by a newer Agent Lab marked so, each title as text; New offer
 agent, the shipped examples and a copy of a saved one, each filling an unsaved draft and never
 the list, so ten picks post nothing; Duplicate, an export and an import in one press, posting
 the agent's definition as a new agent and opening it; and Delete only after the question that
-names the agent is answered "Delete it", beside ruling 5's line. Export and Import, which need a
-download and a chosen file, are the lead's smoke."""
+names the agent is answered "Delete it", beside ruling 5's line; the talk page's link, in a new
+tab, for a saved agent alone, hidden for a draft never saved, one with unsaved changes until they
+are saved, and one that needs a fix. Export and Import, which need a download and a chosen file,
+are the lead's smoke."""
 
 from __future__ import annotations
 
@@ -29,9 +31,19 @@ from tests.agent_lab.page_support import (
     requests,
     stored,
     summary_of,
+    typed,
     whole,
 )
-from tests.browser import descendants, text
+from tests.browser import Shown, descendants, text
+
+OPEN = press("button.agent-open", 0)
+TALK = f"talk?agent={FIRST}"
+
+
+def _talk(seen: Shown) -> str | None:
+    """The talk page's link's address in `seen`, or None when it is hidden."""
+    link = at(seen, "talk-link")
+    return None if "hidden" in link["attrs"] else str(link["attrs"]["href"])
 
 
 def test_the_list_shows_each_agent_its_state_and_its_title_as_text(tmp_path: Path) -> None:
@@ -138,3 +150,46 @@ def test_duplicate_posts_the_agents_definition_as_a_new_agent_and_opens_it(
     assert text(at(seen, "agents-note")) == "Duplicated as a new agent: Family clinic (copy)."
     assert len(requests(shown, "GET", f"/api/agents/{SECOND}")) == 1  # opened
     assert "Anyone who opens Agent Lab may change or delete any agent." in text(at(seen, "agents"))
+
+
+def test_a_saved_agent_links_its_talk_page_in_a_new_tab(tmp_path: Path) -> None:
+    (seen,) = page(tmp_path, [OPEN, whole()], answers(first_saved()))["snapshots"]
+    link = at(seen, "talk-link")
+    assert _talk(seen) == TALK
+    assert (link["attrs"]["target"], link["attrs"]["rel"]) == ("_blank", "noopener")
+    assert text(link) == "Open its talk page"
+
+
+def test_a_draft_never_saved_has_no_talk_link(tmp_path: Path) -> None:
+    steps = [OPEN, whole(), click("new"), click("new-blank"), whole()]
+    steps += [*example_pick("clinic"), whole()]
+    saved, blank, example = page(tmp_path, steps, answers(first_saved()))["snapshots"]
+    assert (_talk(saved), _talk(blank), _talk(example)) == (TALK, None, None)
+
+
+def test_unsaved_changes_hide_the_talk_link_until_they_are_saved(tmp_path: Path) -> None:
+    again = stored(FIRST, copied("clinic") | {"title": "Clinic desk"}, revision=2)
+    given = answers(first_saved()) | {f"PUT {FIRST}": [200, summary_of(again)]}
+    steps = [OPEN, *typed("title", "Clinic desk"), whole(), click("save"), whole()]
+    shown = page(tmp_path, steps, given)
+    changed, saved = shown["snapshots"]
+    assert "hidden" not in at(changed, "agent-actions")["attrs"]
+    assert _talk(changed) is None
+    assert len(requests(shown, "PUT", f"/api/agents/{FIRST}")) == 1
+    assert _talk(saved) == TALK
+
+
+def test_an_agent_that_needs_a_fix_has_no_talk_link(tmp_path: Path) -> None:
+    fault = (FieldProblem(path="languages", message="a message never shown in the list"),)
+    rows = (
+        first_saved(),
+        stored(SECOND, copied("helper"), state="needs_fix", problems=fault),
+        stored("lab-n0tread1", None, state="needs_fix", problems=fault),
+    )
+    steps = [OPEN, whole(), press("button.agent-open", 1), whole()]
+    steps += [press("button.agent-open", 2), whole()]
+    saved, readable, unreadable = page(tmp_path, steps, answers(*rows))["snapshots"]
+    assert _talk(saved) == TALK
+    for seen in (readable, unreadable):
+        assert "hidden" not in at(seen, "agent-actions")["attrs"]
+        assert _talk(seen) is None
