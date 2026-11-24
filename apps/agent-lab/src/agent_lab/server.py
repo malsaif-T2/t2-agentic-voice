@@ -9,10 +9,12 @@ in the runtime's registry of call agents (`runtime.call_agents`, D-141) by regis
 call chooses its agent by id, beside its speech-to-text, model and voice among choices.py's
 `CALL_OPTIONS`.
 
-- **The lifespan** opens the saved agents (store.py, in `storage.var_dir`, Agent Lab's folder),
-  puts each one that builds, then starts the runtime (the library's router's lifespan); as it
-  ends, the registry's tasks are cancelled, the runtime stops and the store is closed. A store
-  of a newer Agent Lab stops the start with its fix, the file untouched.
+- **The lifespan** (lifespan.py) opens the saved agents, then the pool of MCP links (`pool`:
+  `lab_pool`'s, which imports `mcp` off the loop, by default), puts each agent that builds, then
+  starts the runtime (the library's router's lifespan), and closes them all as it ends; the
+  join never awaits the pool.
+- **The rail** of every write tool (writes.py) reads each call's events, which `make_app` has
+  the runtime give it (`runtime.on`, rail.py's `OBSERVED`).
 - **The token route** is the library's `access_code_router`, open (no access code) and with no
   daily count (`AccessCodeGuard(tokens_per_day=None)`, the owner's ruling of 2026-11-23): each
   token names a new caller of its own (`lab_caller`), which nothing said in a call changes
@@ -37,10 +39,9 @@ from __future__ import annotations
 import argparse
 import secrets
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Final
+from typing import Final
 
 import uvicorn
 from fastapi import APIRouter, FastAPI
@@ -60,11 +61,13 @@ from t2_agentic_voice.server import AccessCodeGuard, TokenMinter, access_code_ro
 
 from agent_lab import LOGGERS
 from agent_lab.choices import CALL_OPTIONS
-from agent_lab.registry import CallAgents, Registry
-from agent_lab.routes import PREPARE_ANSWER_S, Lab, lab_router
+from agent_lab.lifespan import PoolMaker, Running, Tools, lab_lifespan, lab_pool
+from agent_lab.rail import OBSERVED
+from agent_lab.registry import CallAgents
+from agent_lab.routes import PREPARE_ANSWER_S, lab_router
 from agent_lab.settings import Settings, load
 from agent_lab.starter import STARTER
-from agent_lab.store import AgentStore
+from agent_lab.writes import Writes
 
 HOST: Final = "127.0.0.1"
 PORT: Final = 7863
@@ -101,18 +104,7 @@ REVALIDATE: Final = {"Cache-Control": "no-cache"}
 # Each token's caller: `lab-` and 16 random hexadecimal digits.
 CALLER_PREFIX: Final = "lab-"
 
-# An app's lifespan, as FastAPI keeps it on its router: the app in, a context out.
-Lifespan = Callable[[Any], AbstractAsyncContextManager[Any]]
-
 log = get_logger(__name__)
-
-
-class Running:
-    """What the routes read while the lifespan runs: the saved agents and the registry, None
-    before it opened them and after it closed them."""
-
-    def __init__(self) -> None:
-        self.lab: Lab | None = None
 
 
 def lab_caller() -> Caller:
@@ -126,13 +118,17 @@ def build_app(
     router: APIRouter,
     minter: TokenMinter,
     agents: CallAgents,
+    pool: PoolMaker,
+    writes: Writes | None = None,
     clock: Callable[[], float] = time.monotonic,
     web: Path = WEB,
     prepare_answer_s: float = PREPARE_ANSWER_S,
 ) -> FastAPI:
     """The app: the page's files from `web`, the token route minting with `minter` (its guard
-    on `clock`), Agent Lab's routes over the saved agents kept in `agents`, and the library's
-    `router` under VOICE_PREFIX, inside the lifespan (the module's docstring)."""
+    on `clock`), Agent Lab's routes over the saved agents kept in `agents`, their MCP tools on
+    the pool `pool` makes and their write tools behind `writes` (writes of its own when None),
+    and the library's `router` under VOICE_PREFIX, inside the lifespan (the module's
+    docstring)."""
     app = FastAPI(telemetry=TELEMETRY_OFF, openapi_url=None)
     app.add_middleware(
         CORSMiddleware,
@@ -146,8 +142,9 @@ def build_app(
     app.include_router(lab_router(lambda: running.lab, prepare_answer_s=prepare_answer_s))
     app.include_router(router, prefix=VOICE_PREFIX)
     # The router's lifespan, merged into the app's as it was included, runs inside the lab's.
-    app.router.lifespan_context = _lab_lifespan(
-        app.router.lifespan_context, running, settings, agents
+    tools = Tools(pool, Writes() if writes is None else writes)
+    app.router.lifespan_context = lab_lifespan(
+        app.router.lifespan_context, running, settings, agents, tools
     )
     headers = page_headers(None)
     for path, (name, media_type) in FILES.items():
@@ -156,14 +153,23 @@ def build_app(
     return app
 
 
-def make_app(settings: Settings) -> FastAPI:
+def make_app(settings: Settings, *, pool: PoolMaker = lab_pool) -> FastAPI:
     """The app as it serves Agent Lab's calls: callers verified by the signed join tokens the
     token route mints (the key `join.current_kid` names), each call's agent chosen among the
-    saved agents, put in the runtime's `call_agents`, and its choices among `CALL_OPTIONS`."""
+    saved agents, put in the runtime's `call_agents`, its choices among `CALL_OPTIONS`, its MCP
+    tools on the pool `pool` makes (`lab_pool`'s by default) and its write tools behind one rail,
+    which observes the runtime's calls."""
     voice = settings.voice
     tokens = SignedJoinTokens.from_settings(voice.join, prefix=voice.prefix)
     runtime = VoiceRuntime(STARTER, settings=voice, identity=tokens, call_options=CALL_OPTIONS)
-    return build_app(settings, router=runtime.router(), minter=tokens, agents=runtime.call_agents)
+    writes = Writes()
+    for kind in OBSERVED:
+        runtime.on(kind)(writes.rail.observed)
+    agents = runtime.call_agents
+    router = runtime.router()
+    return build_app(
+        settings, router=router, minter=tokens, agents=agents, pool=pool, writes=writes
+    )
 
 
 def server_config(app: FastAPI, voice: VoiceSettings, *, host: str, port: int) -> uvicorn.Config:
@@ -205,36 +211,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     log.info("server_ready", address=f"http://{args.host}:{args.port}/")
     uvicorn.Server(config).run()
     return 0
-
-
-def _lab_lifespan(
-    inner: Lifespan, running: Running, settings: Settings, agents: CallAgents
-) -> Lifespan:
-    """A lifespan that opens the saved agents and puts each in `agents`, then runs `inner` (the
-    runtime's), the routes reading them through `running` meanwhile (the module's docstring)."""
-
-    @asynccontextmanager
-    async def lifespan(app: Any) -> AsyncIterator[Any]:
-        folder, most = settings.voice.storage.var_dir, settings.app.max_agents
-        try:
-            store = await AgentStore.open(folder, most=most)
-        except ConfigurationError as error:
-            log.error("server_not_started", reason=error.message)
-            raise
-        registry = Registry(agents)
-        try:
-            registry.start(await store.agents())
-            async with inner(app) as state:
-                running.lab = Lab(store=store, registry=registry)
-                try:
-                    yield state
-                finally:
-                    running.lab = None
-                    await registry.aclose()
-        finally:
-            await store.close()
-
-    return lifespan
 
 
 def _file(

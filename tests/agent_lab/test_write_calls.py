@@ -19,7 +19,6 @@ answer_yes_over_question` on):
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -29,41 +28,16 @@ from agent_lab.definition_format import upgraded
 from agent_lab.voice_profile import for_the_lab
 from agent_lab.writes import NOT_YET, STILL_RUNNING, Writes
 from t2_agentic_voice import VoiceAgent, VoiceSettings
-from t2_agentic_voice.evals import FunctionLLM, ScriptedLLM, ScriptStep, TextCall, TextTurn
+from t2_agentic_voice.evals import FunctionLLM, ScriptedLLM, TextCall, TextTurn
 from t2_agentic_voice.ports import ChatRequest
 
 from tests.agent_lab.drafts import example_draft
 from tests.agent_lab.fake_pool import FakePool, FakeServer, NoTokens, answers, held, read_tool
 from tests.agent_lab.mcp_drafts import DEMO, with_mcp
+from tests.agent_lab.write_support import ADD, ASK, ASKED, talker
 
-ASK = "I'll add a note saying buy milk. Shall I add it?"
-ASKED = "Add a note: buy milk."
-ADD = ScriptedLLM.call_tool("add_note", text="buy milk")
 STEP_S = 0.25
 WAIT_S = 60.0
-
-# What the model answers each of the caller's words with, by a part of them: each round's steps
-# in the turn, the first before any tool result, the next after one, and so on.
-Script = Mapping[str, Sequence[Sequence[ScriptStep]]]
-
-
-def talker(script: Script, *, done: str = "All right.") -> FunctionLLM:
-    """A fake model that answers by the caller's last words (`script`), and with `done` once
-    its rounds for them are spent; a write refused by the rail is answered by asking."""
-
-    def answer(request: ChatRequest) -> Sequence[ScriptStep]:
-        messages = list(request.messages)
-        users = [n for n, m in enumerate(messages) if m.role == "user"]
-        last = users[-1] if users else 0
-        results = [m.content for m in messages[last:] if m.role == "tool"]
-        if results and NOT_YET in results[-1]:
-            return ScriptedLLM.reply(ASK)
-        for words, rounds in script.items():
-            if words in messages[last].content and len(results) < len(rounds):
-                return rounds[len(results)]
-        return ScriptedLLM.reply(done)
-
-    return FunctionLLM(answer)
 
 
 @dataclass

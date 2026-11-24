@@ -16,8 +16,8 @@ where the system allows, on one connection behind a lock, each operation run off
   one under `max_agents` leave `max_agents` (`AgentsFullError` for the second). A delete removes
   the row: only the latest revision is kept, and an exported file is the user's own copy.
 - **`tokens`** (the step to version 2): one row a saved MCP token, apart from the definitions,
-  so no read of a definition reads a token: the agent's id, the server's key, the address the
-  token was saved for, and the token.
+  so no read of a definition reads a token (store_tokens.py: a create's and a save's token
+  changes in their own transaction, a delete's tokens with its row, the pool's `token_for`).
 - **A read** goes through definition_format.py's `upgraded`, never written back: a row of a
   newer format is listed as saved by a newer Agent Lab (`newer`), and one that no longer parses
   as needing a fix, with its problems by field (`needs_fix`); every row is listed.
@@ -44,6 +44,7 @@ from t2_agentic_voice import ConfigurationError
 from agent_lab.check import FieldProblem, problems
 from agent_lab.definition import Definition
 from agent_lab.definition_format import FormatError, upgraded_text
+from agent_lab.store_tokens import SavedTokens, agent_deleted, tokens_written
 
 __all__ = [
     "ID",
@@ -109,7 +110,7 @@ class NoSuchAgentError(Exception):
     """A save of an agent that has no row."""
 
 
-class AgentStore:
+class AgentStore(SavedTokens):
     """The saved agents (the module's docstring); made by `open`."""
 
     def __init__(self, connection: sqlite3.Connection, *, most: int) -> None:
@@ -169,6 +170,7 @@ class AgentStore:
                     "INSERT INTO agents (id, revision, definition, saved_at) VALUES (?, 1, ?, ?)",
                     (agent_id, text, saved_at),
                 )
+                tokens_written(c, agent_id, definition.mcp_servers)
             except BaseException:
                 c.execute("ROLLBACK")
                 raise
@@ -193,6 +195,8 @@ class AgentStore:
                     (text, saved_at, agent_id, revision),
                 ).rowcount
                 held = c.execute("SELECT 1 FROM agents WHERE id = ?", (agent_id,)).fetchone()
+                if changed:
+                    tokens_written(c, agent_id, definition.mcp_servers)
             except BaseException:
                 c.execute("ROLLBACK")
                 raise
@@ -207,11 +211,8 @@ class AgentStore:
         return StoredAgent(agent_id, revision + 1, saved_at, "saved", definition)
 
     async def delete(self, agent_id: str) -> bool:
-        """Delete the agent of `agent_id`, and say whether there was one."""
-        removed = await self._run(
-            lambda c: c.execute("DELETE FROM agents WHERE id = ?", (agent_id,)).rowcount
-        )
-        return bool(removed)
+        """Delete the agent of `agent_id` and its tokens, and say whether there was one."""
+        return await self._run(lambda c: agent_deleted(c, agent_id))
 
     async def close(self) -> None:
         """Close the connection."""

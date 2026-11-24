@@ -2,7 +2,8 @@
 library's `runtime.call_agents`, or a test's fake of it, which holds the agents a call may choose
 by id.
 
-- **At start** (`start`) every saved agent is built (compose.py) and put, with its Arabic
+- **At start** (`start`) every saved agent is built (compose.py, its tools wired by the
+  registry's `Wiring`: the server's pool and its writes) and put, with its Arabic
   register (`register_of`). One that no longer builds, or that the library refuses to put, is
   logged by its id and the field at fault, kept as needing a fix (`fault`), with that field, and
   not registered; a row the store reads as needing a fix or saved by a newer Agent Lab is not
@@ -12,6 +13,10 @@ by id.
   (D-141's snapshot); then it is prepared, its fixed phrases made, on its default voice when the
   server offers it, else on the server's own, in the background: the save never waits for it.
 - **On a delete** (`removed`) it is removed.
+- **The MCP servers kept**: at start, on each save and on each delete, the pool is told the
+  servers every registered agent names now (`Pool.keep`, mcp/tools.py's `server_refs`), so a link
+  no agent names any longer closes; `servers` gives one agent's, which the prepare route
+  connects. The pool is never awaited by a join, nor by a build.
 - **Prepared** (`prepare`): one task an agent's revision and voice, so a page asking again while
   it runs (the prepare route's 202, then again) waits on the same one; the library's own
   `prepare` shares its work the same way. A failure is logged by its kind alone and kept in the
@@ -31,8 +36,10 @@ from t2_agentic_voice import ConfigurationError, ProviderError, VoiceAgent, get_
 
 from agent_lab.check import FieldProblem
 from agent_lab.choices import VOICE_IDS
-from agent_lab.compose import ComposeError, Register, compose, register_of
+from agent_lab.compose import ComposeError, Register, Wiring, compose, register_of
 from agent_lab.definition import Definition
+from agent_lab.mcp.protocol import ServerRef
+from agent_lab.mcp.tools import server_refs
 from agent_lab.store import StoredAgent
 
 __all__ = ["NOT_PUT", "CallAgents", "Registry"]
@@ -59,36 +66,48 @@ class CallAgents(Protocol):
 
 
 class Registry:
-    """The saved agents in `agents` (the module's docstring)."""
+    """The saved agents in `agents`, their tools wired by `wiring` (compose.py's, `UNLINKED`
+    and writes of their own when None; the module's docstring)."""
 
-    def __init__(self, agents: CallAgents) -> None:
+    def __init__(self, agents: CallAgents, wiring: Wiring | None = None) -> None:
         self._agents = agents
+        self._wiring = Wiring() if wiring is None else wiring
+        self._servers: dict[str, tuple[ServerRef, ...]] = {}
         self._revisions: dict[str, int] = {}
         self._faults: dict[str, tuple[FieldProblem, ...]] = {}
         self._tasks: dict[tuple[str, int, str | None], asyncio.Task[int]] = {}
         self._background: set[asyncio.Task[int]] = set()
 
-    def start(self, stored: Sequence[StoredAgent]) -> None:
-        """Put every saved agent of `stored` that builds (the module's docstring)."""
+    async def start(self, stored: Sequence[StoredAgent]) -> None:
+        """Put every saved agent of `stored` that builds, then keep their servers (the module's
+        docstring)."""
         for each in stored:
             if each.state == "saved" and each.definition is not None:
                 self._put(each.id, each.definition, each.revision)
         log.info("agents_registered", agents=len(self._revisions), not_registered=len(self._faults))
+        await self._kept()
 
-    def saved(self, stored: StoredAgent) -> None:
-        """Put `stored`, just saved, and prepare it in the background."""
-        if stored.definition is None or not self._put(
+    async def saved(self, stored: StoredAgent) -> None:
+        """Put `stored`, just saved, keep the servers, and prepare it in the background."""
+        put = stored.definition is not None and self._put(
             stored.id, stored.definition, stored.revision
-        ):
-            return
-        voice = stored.definition.voice
-        self._background.add(self.prepare(stored.id, voice if voice in VOICE_IDS else None))
+        )
+        await self._kept()
+        if put and stored.definition is not None:
+            voice = stored.definition.voice
+            self._background.add(self.prepare(stored.id, voice if voice in VOICE_IDS else None))
 
-    def removed(self, agent_id: str) -> None:
-        """Remove the agent of `agent_id`, just deleted."""
+    async def removed(self, agent_id: str) -> None:
+        """Remove the agent of `agent_id`, just deleted, and keep the servers left."""
         self._revisions.pop(agent_id, None)
         self._faults.pop(agent_id, None)
+        self._servers.pop(agent_id, None)
         self._agents.remove(agent_id)
+        await self._kept()
+
+    def servers(self, agent_id: str) -> tuple[ServerRef, ...]:
+        """The MCP servers the registered agent of `agent_id` names; () for none."""
+        return self._servers.get(agent_id, ())
 
     def registered(self, agent_id: str) -> bool:
         """Whether the agent of `agent_id` is put, so a call may choose it."""
@@ -122,7 +141,7 @@ class Registry:
     def _put(self, agent_id: str, definition: Definition, revision: int) -> bool:
         """Build and put the agent, or keep why it cannot be; whether it was put."""
         try:
-            agent = compose(definition, agent_id=agent_id, revision=revision)
+            agent = compose(definition, agent_id=agent_id, revision=revision, wiring=self._wiring)
             self._agents.put(agent, register=register_of(definition))
         except ComposeError as error:
             return self._refused(agent_id, error.field)
@@ -131,6 +150,7 @@ class Registry:
             return self._refused(agent_id, field if field in _FIELDS else "")
         self._revisions[agent_id] = revision
         self._faults.pop(agent_id, None)
+        self._servers[agent_id] = tuple(server_refs(definition, agent_id).values())
         return True
 
     def _refused(self, agent_id: str, field: object) -> bool:
@@ -138,9 +158,14 @@ class Registry:
         path = str(field) if isinstance(field, str) else ""
         log.warning("agent_not_registered", agent_id=agent_id, field=path or "definition")
         self._revisions.pop(agent_id, None)
+        self._servers.pop(agent_id, None)
         self._agents.remove(agent_id)
         self._faults[agent_id] = (FieldProblem(path=path, message=NOT_PUT),)
         return False
+
+    async def _kept(self) -> None:
+        """The pool told the servers every registered agent names now."""
+        await self._wiring.pool.keep([ref for refs in self._servers.values() for ref in refs])
 
     async def _prepared(self, agent_id: str, voice: str | None) -> int:
         """The library's prepare, its failure logged by its kind alone and raised again."""

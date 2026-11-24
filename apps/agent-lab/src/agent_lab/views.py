@@ -3,6 +3,10 @@
 `example_view`) and what a new draft starts from (`defaults`, with each voice's note, which the
 page shows beside the voice when picking). No view holds a token: a definition holds none.
 
+A saved agent's MCP servers are shown with whether each holds a saved token (`has_token`, by
+the server's key, beside the definition and never in it, so a file built from it holds none),
+never the token, which no route reads (store_tokens.py).
+
 A saved agent's `state` is the store's (`saved`, `needs_fix` when its row no longer reads, `newer`
 when a newer Agent Lab saved it) or, for one that reads but that the registry could not build or
 put, `needs_fix`, with the registry's problems (registry.py).
@@ -10,6 +14,7 @@ put, `needs_fix`, with the registry's problems (registry.py).
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import asdict
 
 from agent_lab.check import FieldProblem
@@ -46,17 +51,24 @@ def summary(stored: StoredAgent, registry: Registry) -> dict[str, object]:
     }
 
 
-def detail(stored: StoredAgent, registry: Registry) -> dict[str, object]:
+def detail(
+    stored: StoredAgent, registry: Registry, tokens: Mapping[str, str] | None = None
+) -> dict[str, object]:
     """`stored` with its definition, the draft's shape a file holds (None for a row that does
-    not read): its id, revision, time saved, state and problems beside it, never in it."""
+    not read): its id, revision, time saved, state, problems and `has_token` beside it, never in
+    it; `tokens`, the addresses its saved tokens were saved for, by server key (store_tokens.py's
+    `tokens_held`)."""
     state, problems = state_of(stored, registry)
     definition = stored.definition
+    held = {} if tokens is None else tokens
+    servers = () if definition is None else definition.mcp_servers
     return {
         "id": stored.id,
         "revision": stored.revision,
         "saved_at": stored.saved_at,
         "state": state,
         "problems": [problem.model_dump() for problem in problems],
+        "has_token": {each.key: held.get(each.key) == each.address for each in servers},
         "definition": None if definition is None else definition.model_dump(mode="json"),
     }
 

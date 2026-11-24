@@ -25,7 +25,7 @@ def test_prepare_answers_ready_on_the_voice_asked(tmp_path: Path) -> None:
         agent_id = sent(lab.client, "POST", "/api/agents", base()).json()["id"]
         for body in ({}, {"voice": None}, {"voice": "orpheus-f"}):
             answer = sent(lab.client, "POST", f"/api/agents/{agent_id}/prepare", body)
-            assert (answer.status_code, answer.json()) == (200, {"state": "ready"})
+            assert (answer.status_code, answer.json()) == (200, {"state": "ready", "servers": {}})
             assert answer.headers["cache-control"] == "no-store"
         assert (agent_id, "orpheus-f") in lab.agents.prepared
 
@@ -39,11 +39,14 @@ def test_prepare_is_202_while_it_runs_then_200_on_the_same_task(tmp_path: Path) 
         path = f"/api/agents/{agent_id}/prepare"
         for _ in range(2):
             answer = sent(lab.client, "POST", path, {})
-            assert (answer.status_code, answer.json()) == (202, {"state": "preparing"})
+            assert (answer.status_code, answer.json()) == (
+                202,
+                {"state": "preparing", "servers": {}},
+            )
         assert agents.prepared == [(agent_id, None)]  # asked again, the same task
         lab.client.portal.call(agents.holding.set)  # type: ignore[union-attr]
         answer = sent(lab.client, "POST", path, {})
-        assert (answer.status_code, answer.json()) == (200, {"state": "ready"})
+        assert (answer.status_code, answer.json()) == (200, {"state": "ready", "servers": {}})
 
 
 def test_a_save_never_waits_for_its_prepare(tmp_path: Path) -> None:

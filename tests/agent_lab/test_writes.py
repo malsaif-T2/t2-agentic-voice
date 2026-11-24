@@ -93,9 +93,10 @@ async def _seen(rail: Rail, *events: Event) -> None:
         await rail.observed(event)
 
 
-async def _called(tool: Tool, call_id: str = CALL, **given: JsonValue) -> JsonValue:
+async def _called(tool: Tool, **given: JsonValue) -> JsonValue:
     """`tool` called as the library's runner calls it: its arguments parsed by its parameters,
-    given by field name, with the call's context."""
+    given by field name, with the call's context (`call_id`, `CALL` unless given)."""
+    call_id = str(given.pop("call_id", CALL))
     parsed = tool.parameters.model_validate(given)
     fields = {name: getattr(parsed, name) for name in type(parsed).model_fields}
     context = CallContext(caller=Caller(subject="lab-caller"), call_id=call_id, language="en")
@@ -298,7 +299,9 @@ def test_the_switch_adds_caller_agreed_and_a_false_one_never_reaches_the_server(
         writes = Writes(caller_agreed=True)
         tool = mcp_write(_entry(), server=NOTES, pool=pool, writes=writes)
         shown = tool.tool_schema().parameters
-        assert shown["properties"][AGREED] == {"type": "boolean", "description": AGREED_TOLD}
+        properties = shown["properties"]
+        assert isinstance(properties, dict)
+        assert properties[AGREED] == {"type": "boolean", "description": AGREED_TOLD}
         assert shown["required"] == ["text", AGREED]
         await _seen(writes.rail, *_agreed())
         assert await _refused(tool, text="milk", caller_agreed=False) == NOT_YET
