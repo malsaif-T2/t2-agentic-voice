@@ -8,8 +8,8 @@
 // deleted. The agent in the builder can be exported to a file (`<id>.agent.json`, its draft's
 // shape, never its id, revision or a token), duplicated (exported and imported in one press) or
 // deleted, only after the question that names it is answered "Delete it"; Import posts a chosen
-// file (at most 256 KB) as a new agent. A saved agent in the builder, unchanged and callable (no
-// fix needed), links its talk page (`talk?agent=<id>`, in a new tab). Every text is set as text.
+// file (at most 256 KB) as a new agent. The button to a saved agent's talk page is the call's
+// (call.js), beside Call. Every text is set as text.
 
 import { el, problemsOf, request, said } from "./form.js";
 import { SHORT_LANGUAGES, WORDS, fill } from "./texts.js";
@@ -25,9 +25,8 @@ export class Agents {
   #locked = false;
 
   // `$` finds an element by id; `hooks.current()` is the saved agent in the builder (or null),
-  // `hooks.dirty()` whether its draft has unsaved changes, `hooks.open(id)` opens one,
-  // `hooks.fill(definition)` fills an unsaved draft (null: a blank one), `hooks.deleted(id)`
-  // follows a delete.
+  // `hooks.open(id)` opens one, `hooks.fill(definition)` fills an unsaved draft (null: a blank
+  // one), `hooks.deleted(id)` follows a delete.
   constructor($, hooks) {
     Object.assign(this, { $, hooks });
     $("new").addEventListener("click", () => this.#menu($("new-menu").hidden));
@@ -82,18 +81,8 @@ export class Agents {
     this.$("copies").replaceChildren(...copies.map((agent) => this.#pick("pick-copy", agent, () => this.#copy(agent.id))));
     if (copies.length === 0) this.$("copies").append(el("li", { className: "muted", text: WORDS.noCopies }));
     this.$("agent-actions").hidden = !current;
-    this.talk();
     if (current?.id !== this.#asked) this.#closeAsk();
     for (const id of CONTROLS) this.$(id).disabled = this.#locked;
-  }
-
-  // The talk page's link, shown for a saved agent in the builder with no unsaved changes and no
-  // fix needed, else hidden (the draft changes without the list drawn again).
-  talk() {
-    const current = this.hooks.current();
-    const link = this.$("talk-link");
-    link.hidden = current?.state !== "saved" || this.hooks.dirty();
-    if (!link.hidden) link.setAttribute("href", `talk?agent=${encodeURIComponent(current.id)}`);
   }
 
   // Every control usable (`on`) or turned off, as during a call.

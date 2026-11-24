@@ -3,8 +3,10 @@
 // through `fill` ("{name}"), never as markup: each is set with textContent. The call choices'
 // names (`CHOICE_NAMES`, by the server's offer ids, copied from the flight page's texts.js for the
 // offers both serve) are the providers' and models' own; an id the page does not know shows as
-// itself. `REFUSALS` holds a sentence for each code of Agent Lab's one error shape
-// (agent_lab/answers.py), so each refusal is told in its own words (form.js's `said`).
+// itself. `SHORT_NAMES`, by the same ids, are the words Options' summary names its picks in, so
+// three fit on its line; an id with none shows by its full name. `REFUSALS` holds a sentence for
+// each code of Agent Lab's one error shape (agent_lab/answers.py), so each refusal is told in its
+// own words (form.js's `said`).
 
 const CHOICE_NAMES = {
   whisper: "Whisper (Groq)",
@@ -22,6 +24,24 @@ const CHOICE_NAMES = {
   "telnyx-bayan-msa": "Telnyx Bayan, formal Arabic (Amir)",
   "telnyx-bayan-msa-f": "Telnyx Bayan, formal Arabic (Salwa)",
   "telnyx-huda": "Telnyx Ultra (Huda)",
+};
+
+const SHORT_NAMES = {
+  whisper: "Whisper",
+  scribe: "Scribe",
+  "gpt-oss-120b": "gpt-oss-120b",
+  "gpt-5.5": "GPT-5.5",
+  "gpt-6-luna": "GPT-6 Luna",
+  "gpt-5.4-mini": "GPT-5.4 mini",
+  orpheus: "Orpheus",
+  "orpheus-f": "Orpheus (Noura, Hannah)",
+  "eleven-v4-turbo": "Eleven v4 Turbo",
+  "eleven-v4": "Eleven v4",
+  "telnyx-bayan": "Bayan (Jasem)",
+  "telnyx-bayan-f": "Bayan (Reem)",
+  "telnyx-bayan-msa": "Bayan MSA (Amir)",
+  "telnyx-bayan-msa-f": "Bayan MSA (Salwa)",
+  "telnyx-huda": "Ultra (Huda)",
 };
 
 // Each language an agent may speak, by its tag: in full, and short for the list.
@@ -127,9 +147,8 @@ export const WORDS = {
   // The call
   call: "Call",
   saveAndTalk: "Save and talk",
-  callAgentNone: "No agent in the builder yet.",
-  callAgent: "Calls {title}.",
-  callAgentUnsaved: "Calls {title} once it is saved.",
+  callAgentNone: "no agent yet",
+  callAgentUntitled: "a new agent",
   callNone: "Press New, or pick a saved agent, to call it.",
   callNewer: "A newer Agent Lab saved this agent: call it there.",
   callNeedsFix: "This agent needs a fix before it can be called.",
@@ -141,11 +160,6 @@ export const WORDS = {
   callFailed: "The call could not start. Try again.",
   preparing: "Getting {voice} ready for this agent: the first time only, up to about a minute.",
   voiceGone: "This agent's voice, {voice}, is not offered on this server: the server's own is used.",
-  lightNone: "Builder: no agent yet",
-  lightUnavailable: "Builder: needs a fix",
-  lightProblems: "Builder: fix what is marked",
-  lightUnsaved: "Builder: not saved yet",
-  lightSaved: "Builder: saved",
   voiceIdle: "Voice: waiting for a saved agent",
   voicePreparing: "Voice: getting {voice} ready",
   voiceReady: "Voice: {voice} ready",
@@ -179,6 +193,7 @@ export const WORDS = {
   voiceNoted: "{voice} · {note}",
   choiceServer: "Server's own",
   choiceNames: CHOICE_NAMES,
+  shortNames: SHORT_NAMES,
 };
 
 // A sentence for each code a refusal carries (the module's notes).

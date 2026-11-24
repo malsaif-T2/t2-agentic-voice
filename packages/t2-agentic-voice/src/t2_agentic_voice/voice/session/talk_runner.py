@@ -10,7 +10,9 @@ played by talker_play.py's `TalkPlayer`).
   (D-060), so the model's request never ends later, in the event loop's finalizer. A talker that
   fails is logged by its failure's kind alone, a provider's failure told (`ProviderFailed`), and
   the caller told (`tell`). Work let go (`cancel`) still counts the model requests it made while
-  held or kept in the call's usage.
+  held or kept in the call's usage, and tells the tool calls it kept once its reply was opened
+  (talker_play.py's `dropped`); the end of a tool call that outlives its reply is told as it
+  comes, through the reply's scope (`outlived`).
 """
 
 from __future__ import annotations
@@ -57,6 +59,7 @@ class TalkRunner:
         run)."""
         failure: Exception | None = None
         stream: AsyncIterator[TalkerEvent] | None = None
+        talk.scope.on_outlived(partial(self._player.outlived, talk))
         try:
             stream = self._talker.reply(turn, scope=talk.scope)  # a team's may raise here
             async for event in stream:
@@ -86,10 +89,12 @@ class TalkRunner:
             await self._close(talk, talk.failure)
 
     async def cancel(self, talk: Talk) -> None:
-        """`talk`'s work cancelled; the model requests it made while held or kept, which went
-        though none of it will play, counted in the call's usage (usage.py) as they would have
-        been."""
+        """`talk`'s work cancelled; the tool calls it kept told, once its reply was opened, a
+        finish tool's end the cancel let out among them (`TalkPlayer.dropped`); and the model
+        requests it made while held or kept, which went though none of it will play, counted in
+        the call's usage (usage.py) as they would have been."""
         await talk.scope.cancel()
+        self._player.dropped(talk)
         for event, _ in talk.pending:
             if isinstance(event, ModelRequested):
                 self._usage.chat_requested(event.model)

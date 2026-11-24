@@ -1,28 +1,30 @@
 // The call (for app.js), on the library's reference client, loaded from where the server serves
 // it (`./voice/client/1/t2v-client.js`, relative, as every URL of the page) at the first call. It
-// calls the saved agent in the builder on the agent's own voice, with Hear and Think (choices.js)
-// and the language to start in (one of the agent's). The agent in hand, or a voice picked in the
-// builder, asks `POST api/agents/{id}/prepare` for the saved revision on that voice (ready.js'
-// `prepared`; a draft never saved prepares nothing until its save), so a voice saved again is the
-// next call's: while it runs the panel says "Getting <voice> ready", then "Ready"; a 202 (the
-// server held the ask about 20 s) is asked again at once, six times in a row, then every 30 s.
-// Readiness lights (lights.js): the builder (problems: fault; unsaved: wait; saved: ready), the
-// voice (getting ready: wait; ready; refused: fault, in the server's words) and each MCP server,
-// from prepare's answer (one not reachable or needing a token leaves Call on, its light saying
-// so: the call still starts). The Call button is off with its reason in words, and reads Save and
-// talk while the draft is unsaved, ported from their builder (BuilderPage.tsx): one press saves
-// the draft (posted, or put with its revision), has it ready and starts the call, `choice:
-// {agent, ...}`; a refusal starts nothing and says why. During a call the builder, the list and
-// the menus are off (app.js's `lock`), "Hang up to change the agent." Then Hang up, Mute, the
-// state and the captions of what was heard and said (captions.js), each tool call folded in
-// among them from the server's watch (watch.js, loaded at the first call; once the call ends, the
-// rows still running are settled when the server says it ended); under `env` dev the test
-// console's link, shown once the first call asks whether the server serves it. Every text is set
-// as text.
+// calls the saved agent in the builder, named in the column's heading, on the agent's own voice,
+// with Hear and Think (choices.js) and the language to start in (one of the agent's). The agent
+// in hand, or a voice picked in Options, asks `POST api/agents/{id}/prepare` for the saved
+// revision on that voice (ready.js' `prepared`; a draft never saved prepares nothing until its
+// save), so a voice saved again is the next call's: while it runs the panel says "Getting <voice>
+// ready", then "Ready"; a 202 (the server held the ask about 20 s) is asked again at once, six
+// times in a row, then every 30 s. Readiness lights (lights.js): the voice (getting ready: wait;
+// ready; refused: fault, in the server's words) and each MCP server, from prepare's answer (one
+// not reachable or needing a token leaves Call on, its light saying so: the call still starts).
+// The dock under the conversation holds the Call button, off with its reason in words and reading
+// Save and talk while the draft is unsaved, ported from their builder (BuilderPage.tsx): one
+// press saves the draft (posted, or put with its revision), has it ready and starts the call,
+// `choice: {agent, ...}`; a refusal starts nothing and says why. Beside it the button to the
+// agent's talk page (`talk?agent=<id>`, a new tab), shown for a saved agent with no unsaved
+// changes and no fix needed, and never during a call or while a press runs; this panel alone
+// shows or hides it. During a call the builder, the list and the menus are off (app.js's
+// `lock`), "Hang up to change the agent." Then Hang up, Mute, the state and the captions of what
+// was heard and said (captions.js), each tool call folded in among them from the server's watch
+// (watch.js, loaded at the first call; once the call ends, the rows still running are settled
+// when the server says it ended); under `env` dev the test console's link, shown once the first
+// call asks whether the server serves it. Every text is set as text.
 
 import { Captions } from "./captions.js";
 import { el, same } from "./form.js";
-import { BUILDER_LIGHTS, light, serverLights } from "./lights.js";
+import { light, serverLights } from "./lights.js";
 import { IDLE, TokenError, prepared, token } from "./ready.js";
 import { LANGUAGES, WORDS, fill } from "./texts.js";
 
@@ -85,7 +87,7 @@ export class CallPanel {
     return ready.done;
   }
 
-  // The button, its reason, the lights and the agent's line, drawn again.
+  // The heading, the buttons, the reason and the lights, drawn again.
   render() {
     const state = this.builder.state();
     const live = this.#call !== null;
@@ -98,11 +100,10 @@ export class CallPanel {
     this.$("mute").hidden = !live;
     this.$("call-why").textContent = live ? "" : why;
     const draft = this.builder.draft;
-    this.$("call-agent").textContent = draft === null ? WORDS.callAgentNone
-      : fill(this.builder.dirty() ? WORDS.callAgentUnsaved : WORDS.callAgent, { title: draft.title });
+    this.$("call-agent").textContent = draft === null ? WORDS.callAgentNone : draft.title || WORDS.callAgentUntitled;
+    this.#talk(live || this.#busy !== "" || this.#locked);
     this.#languages();
     this.#voiceGone();
-    light(this.$("light-builder"), ...BUILDER_LIGHTS[state]);
     const name = this.choices.voiceName(this.#voice());
     const voice = { idle: ["", WORDS.voiceIdle], preparing: ["wait", fill(WORDS.voicePreparing, { voice: name })],
       ready: ["ready", fill(WORDS.voiceReady, { voice: name })], refused: ["fault", WORDS.voiceRefused] }[this.#ready.state];
@@ -256,6 +257,15 @@ export class CallPanel {
 
   #message(text) {
     this.$("call-message").textContent = text;
+  }
+
+  // The talk page's button: shown for a saved agent with no unsaved changes and no fix needed,
+  // unless `off` (a call runs, or a press).
+  #talk(off) {
+    const saved = this.builder.saved;
+    const link = this.$("talk-link");
+    link.hidden = off || saved?.state !== "saved" || this.builder.dirty();
+    if (!link.hidden) link.setAttribute("href", `talk?agent=${encodeURIComponent(saved.id)}`);
   }
 
   // The agent's voice, when the menu does not offer it, said to fall back to the server's own.

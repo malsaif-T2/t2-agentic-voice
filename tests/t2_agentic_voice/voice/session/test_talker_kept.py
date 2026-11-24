@@ -7,7 +7,9 @@ reply asked for has no audio yet. Heard with words, the turn stops the reply, th
 `rolled_back`, and the talker answers both turns; heard as nothing (an empty transcript, or the
 filter's text from silence), what was kept plays after the turn, whole and in order, and the
 call returns to `listening`; a stop or pause request said whole stops it, nothing kept played.
-The fake session I/O's steps are test_talker_kept_steps.py's."""
+The tool calls a stopped kept reply held are still told, each with its own turn's id: a tool
+begun or ended while kept as the reply is let go, and a `finish` tool's end once it comes (on the
+library's talker, a fake model). The fake session I/O's steps are test_talker_kept_steps.py's."""
 
 from __future__ import annotations
 
@@ -15,12 +17,15 @@ import asyncio
 from collections.abc import Callable
 
 import pytest
+from t2_agentic_voice.actions.tools import tool
 from t2_agentic_voice.agent.talker import ProgressDue, ShownCard, ToolBegan, ToolEnded
 from t2_agentic_voice.core.conversation import TalkerTurn
-from t2_agentic_voice.core.events import Interrupted
+from t2_agentic_voice.core.events import Event, Interrupted, ToolFinished, ToolStarted
 from t2_agentic_voice.domain.cards import Card
+from t2_agentic_voice.domain.declaration import VoiceAgent
+from t2_agentic_voice.domain.ports.chat_model import ChatRequest
 from t2_agentic_voice.domain.words import PRESET_WORDS
-from t2_agentic_voice.evals import TextTurn
+from t2_agentic_voice.evals import FunctionLLM, ScriptedLLM, ScriptStep, TextCall, TextTurn
 from t2_agentic_voice.voice.protocol import ShowCard, State
 from t2_agentic_voice.voice.session.call import CallSession
 from t2_agentic_voice.voice.session.commands import Command, Send
@@ -187,3 +192,68 @@ def test_a_stop_said_while_the_search_runs_stops_the_reply_and_nothing_kept_play
     assert call.talker is not None and len(call.talker.turns) == 1
     interrupted = [(e.turn_id, e.kind) for e in call._emitted if isinstance(e, Interrupted)]
     assert interrupted == [(0, "stop")]
+
+
+BOOK = "Book me in on Monday morning, please."
+# The newer turn, about 75 characters: 5 s at the text call's pace, past the look-up's second.
+MOVED = "no wait, make it Tuesday at ten instead of Monday morning, sorry about that"
+Rows = list[tuple[str, str, int | None]]
+
+
+def _rows(events: tuple[Event, ...]) -> Rows:
+    """Each tool call's start and finish the call emitted, in order: its kind, tool and turn."""
+    return [(type(e).__name__, e.tool, e.turn_id) for e in events if isinstance(e, ToolStarted)]
+
+
+def test_a_finish_tool_called_by_a_kept_reply_its_newer_turns_words_stop_is_still_told() -> None:
+    """A booking made while its reply is kept: the caller's newer turn opens while the reply's
+    look-up runs, so the reply is kept; the look-up ends and the booking (a `finish` tool) is
+    called while it is kept; then the turn's words stop the reply, none of it played. The
+    look-up's end and the booking's start are told as the reply is let go, and the booking's
+    end once it comes, each with the earlier turn's id, after the newer turn's answer."""
+    booked = asyncio.Event()
+
+    def answer(request: ChatRequest) -> list[ScriptStep]:
+        users = [n for n, m in enumerate(request.messages) if m.role == "user"]
+        if "Tuesday" in request.messages[users[-1]].content:
+            return list(ScriptedLLM.reply("Tuesday at ten, then."))
+        results = [m for m in request.messages[users[-1] :] if m.role == "tool"]
+        steps = ("look_up", "book", None)[len(results)]
+        return list(ScriptedLLM.call_tool(steps) if steps else ScriptedLLM.reply("Booked."))
+
+    llm = FunctionLLM(answer)
+
+    @tool(description="Look the free slots up.")
+    async def look_up() -> dict[str, str]:
+        assert llm.clock is not None
+        await llm.clock.sleep(1.0)
+        return {"free": "Monday 9:30"}
+
+    @tool(description="Book the slot.", on_interrupt="finish", timeout_s=60.0)
+    async def book() -> dict[str, str]:
+        await booked.wait()
+        return {"booked": "Monday 9:30"}
+
+    agent = VoiceAgent(
+        name="kept-test", languages=AGENT.languages, instructions="Answer.", tools=[look_up, book]
+    )
+
+    async def scene() -> tuple[Rows, Rows, TextCall, TextTurn, TextTurn]:
+        async with TextCall(agent, llm=llm, language="en") as call:
+            first = await call.user(BOOK)
+            second = await call.user(MOVED, at="tool_running")
+            before = _rows(call.emitted)
+            booked.set()
+            await call.advance(5.0)
+            return before, _rows(call.emitted), call, first, second
+
+    before, after, call, first, second = asyncio.run(scene())
+    told = [("ToolStarted", "look_up", 0), ("ToolFinished", "look_up", 0)]
+    assert before == [*told, ("ToolStarted", "book", 0)]
+    assert after == [*before, ("ToolFinished", "book", 0)]
+    finished = [e for e in call.emitted if isinstance(e, ToolFinished) and e.tool == "book"]
+    assert finished[0].ok and "Monday 9:30" in finished[0].result
+    assert first.fate == "rolled_back" and first.clauses == ()
+    second.expect.said(contains="Tuesday")
+    interrupted = [(e.turn_id, e.kind) for e in call.emitted if isinstance(e, Interrupted)]
+    assert interrupted == [(0, "new_words")]

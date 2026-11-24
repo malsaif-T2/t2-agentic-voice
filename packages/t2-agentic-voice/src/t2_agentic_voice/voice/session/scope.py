@@ -7,7 +7,9 @@ left; one that does not end within `wait_s` (it suppresses its cancellation, or 
 thread, which cannot be cancelled) is logged by its name alone and left to end on its own, the
 scope still holding it (`running` counts it) and reading its outcome when it ends, so it is never
 collected mid-run nor ends with an error unread. Work started outside a scope (an action's write,
-which runs as a job of `actions`, the design's 6.4) is never cancelled by one.
+which runs as a job of `actions`, the design's 6.4) is never cancelled by one. A tool call that
+outlives the reply (a `finish` tool's, which the talker holds itself) tells its end to the scope
+once it ends (`outlived`), for the one that opened it to tell (`on_outlived`).
 
 The session opens one for each reply it asks for (speaker.py) and cancels it when the reply ends,
 however: played, stopped, or cut by the call's end.
@@ -16,9 +18,10 @@ however: played, stopped, or cut by the call's end.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from typing import Any
 
+from t2_agentic_voice.agent.events import ToolEnded
 from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.voice.session.io import Clock
 
@@ -45,6 +48,7 @@ class CancelScope:
         self._wait_s = wait_s
         self._tasks: set[asyncio.Task[Any]] = set()
         self._cancelled = False
+        self._outlived: Callable[[ToolEnded], None] | None = None
 
     def start[T](self, work: Coroutine[Any, Any, T], *, name: str) -> asyncio.Task[T]:
         """Run `work` as a task of this scope, named `name`; a scope already cancelled starts
@@ -84,6 +88,16 @@ class CancelScope:
     def cancelled(self) -> bool:
         """Whether `cancel` has been asked."""
         return self._cancelled
+
+    def on_outlived(self, told: Callable[[ToolEnded], None]) -> None:
+        """Tell `told` the end of each tool call of the reply's that outlives it (`outlived`)."""
+        self._outlived = told
+
+    def outlived(self, ended: ToolEnded) -> None:
+        """A tool call of the reply's outlived it and ended (the module's docstring): its end,
+        told to the one `on_outlived` named; nothing when none was."""
+        if self._outlived is not None:
+            self._outlived(ended)
 
     @property
     def running(self) -> int:

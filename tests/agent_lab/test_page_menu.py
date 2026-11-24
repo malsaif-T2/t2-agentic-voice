@@ -1,8 +1,9 @@
 """The call's menu as each page that calls a saved agent reads it (apps/agent-lab/web/choices.js'
 `menuOf` and `voiceFor`), run in the fake browser (tests/browser.py) on a probe module that
 imports them: the server's menu read into its three lists, the voices among them whatever selects
-a page shows; and the voice a call sends, the agent's when offered and not the server's own,
-else none."""
+a page shows; the voice a call sends, the agent's when offered and not the server's own, else
+none; and the page's names of the offers (texts.js: each one's own, and the short one Options'
+summary gives), tied to Agent Lab's offers by their ids (GP-20)."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from agent_lab.choices import CALL_OPTIONS
 from agent_lab.server import WEB
 
 from tests.agent_lab.page_support import LOCATION, MENU
@@ -28,12 +30,21 @@ shown.textContent = JSON.stringify({
 });
 document.documentElement.append(shown);
 """
+# A module that shows the ids texts.js names, in full and short.
+NAMES_PROBE = """import { WORDS } from "./texts.js";
+
+const shown = document.createElement("p");
+shown.id = "shown";
+shown.textContent = JSON.stringify({ full: WORDS.choiceNames, short: WORDS.shortNames });
+document.documentElement.append(shown);
+"""
 
 
-def _probed(folder: Path, body: dict[str, Any]) -> dict[str, Any]:
-    """What the probe shows for the server's menu `body`."""
+def _probed(folder: Path, body: dict[str, Any], probed: str = PROBE) -> dict[str, Any]:
+    """What the probe (`probed`, its menu put in where it takes one) shows for the server's menu
+    `body`."""
     probe = folder / "probe.js"
-    probe.write_text(PROBE % json.dumps(body), encoding="utf-8")
+    probe.write_text(probed % json.dumps(body) if "%s" in probed else probed, encoding="utf-8")
     files = {"probe.js": probe, "choices.js": WEB / "choices.js", "texts.js": WEB / "texts.js"}
     shown = browse(
         folder / "page",
@@ -67,3 +78,12 @@ def test_the_voice_sent_is_the_agents_when_offered_and_not_the_servers_own(
     assert MENU["default"]["voice"] == "orpheus"
     found = _probed(tmp_path, MENU)
     assert found["voices"] == ["orpheus-f", None, None, None]
+
+
+def test_every_offer_has_its_name_and_a_short_one_and_no_other_id_has(tmp_path: Path) -> None:
+    lists = (CALL_OPTIONS.stt, CALL_OPTIONS.models, CALL_OPTIONS.voices)
+    offered = [offer.id for offers in lists for offer in offers]
+    found = _probed(tmp_path, MENU, NAMES_PROBE)
+    assert sorted(found["full"]) == sorted(offered) == sorted(found["short"])
+    for offer, short in found["short"].items():
+        assert 0 < len(short) <= min(len(found["full"][offer]), 24), offer

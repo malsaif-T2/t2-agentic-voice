@@ -1,10 +1,10 @@
 """Each voice's note on Agent Lab's page (apps/agent-lab/web/choices.js, builder.js), run in the
 fake browser (tests/browser.py) on the page's markup: with every provider's key held the agent's
-one voice list, in the builder, offers all nine voices, each shown with its note beside its name
-(choices.py's `VOICE_NOTES`, served with the defaults), as text, and the call panel holds none; a
+one voice list, in the call's Options beside Hear and Think, offers all nine voices, each shown
+with its note beside its name (choices.py's `VOICE_NOTES`, served with the defaults), as text; a
 note never goes out with a call, whose choice carries the agent's saved voice by its id alone;
-and a voice picked in the builder of a new agent goes out in its save, its prepare and its
-call's choice (D-142)."""
+and a voice picked for a new agent goes out in its save, its prepare and its call's choice
+(D-142)."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ NAMES: Final = {  # texts.js's names of the nine voices
 }
 
 
-def test_one_voice_list_in_the_builder_each_voice_with_its_note(tmp_path: Path) -> None:
+def test_one_voice_list_in_options_each_voice_with_its_note(tmp_path: Path) -> None:
     ids = [offer["id"] for offer in MENU["voices"]]
     assert ids == [offer.id for offer in CALL_OPTIONS.voices] and len(ids) == 9
     (seen,) = page(tmp_path, [OPEN, whole()], SAVED)["snapshots"]
@@ -56,6 +56,7 @@ def test_one_voice_list_in_the_builder_each_voice_with_its_note(tmp_path: Path) 
     assert voiced == [f"{NAMES[id]} · {VOICE_NOTES[id]}" for id in ids]
     selects = [each["attrs"].get("id") for each in descendants(seen) if each["tag"] == "select"]
     assert "choice-voice" not in selects and selects.count("voice") == 1
+    assert "voice" in [each["attrs"].get("id") for each in descendants(at(seen, "choices"))]
 
 
 def test_a_note_never_goes_out_with_a_call(tmp_path: Path) -> None:
@@ -73,7 +74,7 @@ def test_a_note_never_goes_out_with_a_call(tmp_path: Path) -> None:
         assert note not in sent, note
 
 
-def test_a_voice_picked_in_the_builder_of_a_new_agent_goes_out_with_it(tmp_path: Path) -> None:
+def test_a_voice_picked_for_a_new_agent_goes_out_with_it(tmp_path: Path) -> None:
     steps = [*example_pick("clinic"), *picked("voice", "orpheus-f"), *CALL]
     shown = page(tmp_path, steps, _saving())
     (posted,) = requests(shown, "POST", "/api/agents")

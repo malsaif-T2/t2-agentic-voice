@@ -2,9 +2,10 @@
 // the friend's builder (web/src/features/builder/BuilderPage.tsx and SetupPanel.tsx): its title,
 // its languages (one Arabic, Saudi Najdi or formal, or none, and English if ticked), a greeting
 // for each language ticked, prefilled (`GET api/defaults`), its instructions with their count,
-// "What the model is told" (the check route's `told`, told.js), its default voice, its mock
-// tools (tools.js) and its MCP servers with their tools (servers.js, found.js), which a re-save
-// keeps as they are. Each field shows its limit. The draft is checked (`POST
+// "What the model is told" (the check route's `told`, told.js), its voice (whose select sits in
+// the call's Options, drawn by choices.js' `showVoice`, a problem at it opening the fold), its
+// mock tools (tools.js) and its MCP servers with their tools (servers.js, found.js), which a
+// re-save keeps as they are. Each field shows its limit. The draft is checked (`POST
 // api/agents/check`, nothing saved) on each change and 250 ms after typing stops, the latest
 // answer winning (an AbortController and a sequence number); each problem shows at its field,
 // the rest of them above Save; hints show beside their tool and never block. Save is off while the draft has
@@ -38,7 +39,7 @@ export class Builder {
   #saving = false;
   #locked = false;
 
-  // `$` finds an element by id; `choices` is the call's menus (choices.js), for the voices;
+  // `$` finds an element by id; `choices` is the call's menus (choices.js), the voice's among them;
   // `hooks.changed()` redraws what reads the builder, `hooks.save()` saves the draft (app.js).
   constructor($, choices, hooks) {
     Object.assign(this, { $, choices, hooks });
@@ -86,6 +87,7 @@ export class Builder {
       : detail.state === "newer" ? WORDS.builderNewer : fill(WORDS.builderNeedsFix, { fields });
     this.$("builder-empty").hidden = false;
     this.$("form").hidden = true;
+    this.choices.showVoice(null);
     this.hooks.changed();
   }
 
@@ -109,16 +111,6 @@ export class Builder {
       control.disabled = !on || control.dataset.off === "true"; // a button off at its most stays off
     }
     this.#buttons();
-  }
-
-  // The voice select, from the menu's voices (call after the menu loads).
-  voices() {
-    if (this.draft === null) return;
-    const offered = this.choices.voices();
-    const ids = this.draft.voice && !offered.includes(this.draft.voice) ? [...offered, this.draft.voice] : offered;
-    this.$("voice").replaceChildren(el("option", { value: "", text: WORDS.voiceNone }), ...ids.map((id) =>
-      el("option", { value: id, text: offered.includes(id) ? this.choices.label(id) : fill(WORDS.voiceNotHere, { voice: this.choices.name(id) }) })));
-    this.$("voice").value = this.draft.voice ?? "";
   }
 
   // The draft checked now, the latest answer winning.
@@ -174,6 +166,7 @@ export class Builder {
     const rest = place(this.#fields, checked.problems ?? []);
     this.$("draft-problems").textContent = rest.map((p) => (p.path ? `${p.path}: ${p.message}` : p.message)).join(" ");
     this.$("draft-problems").hidden = rest.length === 0;
+    if (!this.$("voice-problem").hidden) this.$("choices").setAttribute("open", ""); // shown, not folded
     for (const list of this.#hints.values()) list.replaceChildren();
     for (const hint of checked.hints ?? []) {
       this.#hints.get(hint.path)?.append(el("li", { text: hint.message, dir: "auto" }));
@@ -193,7 +186,7 @@ export class Builder {
     this.$("instructions").value = draft.instructions;
     const limits = this.defaults?.limits ?? {};
     this.$("title-limit").textContent = fill(WORDS.titleLimit, { most: limits.title_characters });
-    this.voices();
+    this.choices.showVoice(draft);
     this.#restructure(false);
   }
 

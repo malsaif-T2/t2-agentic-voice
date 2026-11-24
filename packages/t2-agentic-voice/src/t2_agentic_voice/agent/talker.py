@@ -38,8 +38,9 @@ pronunciation map, keeping the clause as written for its caption.
 **The scope** (D-060). The session iterates `Talker.reply` in a task it starts in the reply's
 cancel scope (voice/session/scope.py's `CancelScope`, which `ReplyScope` describes), so a stop
 cancels the model's request, the search and the speech at once. Work the talker runs beside the
-stream (a tool) starts in the same scope, but for a tool whose barge-in is `finish`. A cancel
-ends the stream at once, with no `ReplyDone`.
+stream (a tool) starts in the same scope, but for a tool whose barge-in is `finish`, whose end,
+once the stream is gone, the talker tells the scope (`ReplyScope.outlived`), for the session to
+tell its `ToolFinished`. A cancel ends the stream at once, with no `ReplyDone`.
 
 **The clock.** The talker keeps its times on the call's clock (core/clock.py's `Clock`, the one
 the session runs on: `SYSTEM_CLOCK` in a call, `TextCall`'s virtual clock in a test), never on

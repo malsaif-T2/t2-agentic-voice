@@ -13,6 +13,11 @@ of the talker's as a `Talk` (each reply's run is talk_runner.py's `TalkRunner`).
   for its record in the call's report and its span, and so is each tag a clause of it is said in,
   each once (`spoken_languages`), for its record. A progress line with several wordings
   (`Language.progress`) is said in one of them, never the one the call said last for its key.
+- **Tool calls of a reply let go** (`dropped`, `outlived`): a reply opened, then kept behind a
+  newer turn whose words stopped it, still tells the tool calls it kept, begun or ended, in order
+  and with its own turn's id, as it is let go; and the end of a tool call that outlived its reply
+  (a `finish` tool's) is told as it comes, once its start was, else kept with what the reply
+  kept, so a start is always told before its end.
 """
 
 from __future__ import annotations
@@ -132,35 +137,10 @@ class TalkPlayer:
                 await reply.add_clause(text, language=tag, at=at, register=register)
             case ShownCard(card=card):
                 await reply.card(card)
-            case ToolBegan(call_id=tool_call, tool=tool, arguments=arguments):
-                self._trace.tool_began(turn_id, tool_call, tool=tool, arguments=arguments)
-                self._arguments[tool_call] = arguments
-                started = ToolStarted(
-                    call_id=call_id,
-                    turn_id=turn_id,
-                    at=wall,
-                    tool=tool,
-                    tool_call_id=tool_call,
-                    arguments=arguments,
-                )
-                emit(started)
-            case ToolEnded(
-                call_id=tool_call, tool=tool, ok=ok, ms=ms, failure=failure, result=result
-            ):
-                self._trace.tool_ended(tool_call, ok=ok, failure=failure, result=result)
-                finished = ToolFinished(
-                    call_id=call_id,
-                    turn_id=turn_id,
-                    at=wall,
-                    tool=tool,
-                    tool_call_id=tool_call,
-                    arguments=self._arguments.pop(tool_call, ""),
-                    ok=ok,
-                    ms=ms,
-                    result=result,
-                    failure=failure,
-                )
-                emit(finished)
+            case ToolBegan():
+                self._began(turn_id, event)
+            case ToolEnded():
+                self._finished(turn_id, event)
             case ProgressDue(key=key, language=tag):
                 progress = language_of(self._setup, tag).progress.get(key)
                 if progress is not None:
@@ -192,6 +172,58 @@ class TalkPlayer:
                 if not talk.said:  # an empty answer, or one cut before a word: never silence
                     await self.tell(talk, reply, at)
                 await reply.finish(at)
+
+    def dropped(self, talk: Talk) -> None:
+        """`talk` let go, its reply opened: the tool calls it kept, begun or ended, told in order
+        (the module's tool calls of a reply let go); nothing else of what it kept plays."""
+        if talk.reply is None:
+            return
+        for event, _ in talk.pending:
+            if isinstance(event, ToolBegan):
+                self._began(talk.turn_id, event)
+            elif isinstance(event, ToolEnded):
+                self._finished(talk.turn_id, event)
+
+    def outlived(self, talk: Talk, ended: ToolEnded) -> None:
+        """A tool call of `talk`'s that outlived its reply ended: told at once once its start
+        was, else kept with what `talk` kept (the module's tool calls of a reply let go)."""
+        if ended.call_id in self._arguments:
+            self._finished(talk.turn_id, ended)
+        else:
+            talk.pending.append((ended, self._setup.clock.now()))
+
+    def _began(self, turn_id: TurnId, began: ToolBegan) -> None:
+        """A tool call of the turn `turn_id` began: its span opened, `ToolStarted` emitted."""
+        tool_call, tool, arguments = began.call_id, began.tool, began.arguments
+        self._trace.tool_began(turn_id, tool_call, tool=tool, arguments=arguments)
+        self._arguments[tool_call] = arguments
+        started = ToolStarted(
+            call_id=self._setup.call_id,
+            turn_id=turn_id,
+            at=self._setup.clock.wall(),
+            tool=tool,
+            tool_call_id=tool_call,
+            arguments=arguments,
+        )
+        self._setup.emit(started)
+
+    def _finished(self, turn_id: TurnId, ended: ToolEnded) -> None:
+        """A tool call of the turn `turn_id` ended: its span ended, `ToolFinished` emitted."""
+        tool_call, ok, failure, result = ended.call_id, ended.ok, ended.failure, ended.result
+        self._trace.tool_ended(tool_call, ok=ok, failure=failure, result=result)
+        finished = ToolFinished(
+            call_id=self._setup.call_id,
+            turn_id=turn_id,
+            at=self._setup.clock.wall(),
+            tool=ended.tool,
+            tool_call_id=tool_call,
+            arguments=self._arguments.pop(tool_call, ""),
+            ok=ok,
+            ms=ended.ms,
+            result=result,
+            failure=failure,
+        )
+        self._setup.emit(finished)
 
     def _wording(self, key: str, said: tuple[str, ...]) -> str:
         """One of the wordings `said` of the progress line `key`, at random, but never the one

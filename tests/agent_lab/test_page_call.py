@@ -1,12 +1,12 @@
 """Agent Lab's call on its page (apps/agent-lab/web/call.js, captions.js, choices.js), run in the
 fake browser (tests/browser.py) on the page's markup with the library's client: Call off with its
 reason in words in each of five states (problems; unsaved, the button reading Save and talk;
-getting ready; the voice refused; ready), and the lights beside it; `prepare` answering 202, then
+getting ready; the voice refused; ready), and the voice's light; `prepare` answering 202, then
 200, then a refusal; Save and talk saving, preparing and calling in one press, three presses from
-the list to the greeting with nothing typed, and a refused save starting nothing; Hear and Think
-folded under Options, whose summary names both picks; the agent's saved voice in the choice, a
-voice picked in the builder prepared at once and, saved again, the next call's; the agent's id
-in the choice; the setup locked during the call and unlocked after it, the agent read again;
+the list to the greeting with nothing typed, and a refused save starting nothing; the agent's
+saved voice in the choice, a voice picked in Options (test_page_dock.py's) prepared at once and,
+saved again, the next call's; the agent's id in the choice; the setup, the voice among it, locked
+during the call and unlocked after it, the agent read again;
 captions from the call's own events, as text; Mute; and a refused start told in the library's
 words (plan 012's G17)."""
 
@@ -40,7 +40,7 @@ from tests.agent_lab.page_support import (
     whole,
 )
 from tests.agent_lab.test_page_builder import BLANK
-from tests.browser import Shown, descendants, receive, text
+from tests.browser import Shown, receive, text
 
 READY = "Ready."
 PREPARING = (
@@ -57,29 +57,29 @@ SAVED = answers(first_saved())
 CHOSEN = {"call_id": "c-1", "offer_secret": "made-up-secret"}
 NOT_SAVED = "Saves the agent, then calls it."
 # Each state: the steps to it, the routes' answers, and the button's label, whether it is on,
-# its reason, and the builder's and the voice's lights.
-STATES: dict[str, tuple[list[dict[str, Any]], dict[str, Any], tuple[str, bool, str, str, str]]] = {
+# its reason, and the voice's light.
+STATES: dict[str, tuple[list[dict[str, Any]], dict[str, Any], tuple[str, bool, str, str]]] = {
     "problems": (
         [click("new"), click("new-blank")],
         answers() | {"POST check": checked(BLANK)},
-        ("Save and talk", False, "Fix what is marked in the builder first.", "fault", ""),
+        ("Save and talk", False, "Fix what is marked in the builder first.", ""),
     ),
     "unsaved": (
         example_pick("clinic"),
         answers(),
-        ("Save and talk", True, NOT_SAVED, "wait", ""),
+        ("Save and talk", True, NOT_SAVED, ""),
     ),
     "preparing": (
         [OPEN],
         SAVED | {"POST prepare": [202, {"state": "preparing"}]},
-        ("Call", False, PREPARING, "ready", "wait"),
+        ("Call", False, PREPARING, "wait"),
     ),
     "the voice refused": (
         [OPEN],
         SAVED | {"POST prepare": refused("voice_unavailable")},
-        ("Call", False, UNAVAILABLE, "ready", "fault"),
+        ("Call", False, UNAVAILABLE, "fault"),
     ),
-    "ready": ([OPEN], SAVED, ("Call", True, READY, "ready", "ready")),
+    "ready": ([OPEN], SAVED, ("Call", True, READY, "ready")),
 }
 
 
@@ -89,13 +89,12 @@ def _calls(shown: Shown) -> list[tuple[str, str]]:
 
 @pytest.mark.parametrize("state", list(STATES))
 def test_call_is_off_with_its_reason_in_each_state(tmp_path: Path, state: str) -> None:
-    steps, given, (label, on, why, builder, voice) = STATES[state]
+    steps, given, (label, on, why, voice) = STATES[state]
     shown = page(tmp_path, [*steps, whole()], given)
     (seen,) = shown["snapshots"]
     button = at(seen, "call-button")
     assert (text(button), "disabled" not in button["attrs"]) == (label, on)
     assert text(at(seen, "call-why")) == why
-    assert at(seen, "light-builder")["attrs"].get("data-light", "") == builder
     assert at(seen, "light-voice")["attrs"].get("data-light", "") == voice
     if state == "preparing":  # asked again at once six times, then paused
         assert len(requests(shown, "POST", f"/api/agents/{FIRST}/prepare")) == 6
@@ -224,23 +223,8 @@ def test_a_resaved_voice_is_the_next_calls_voice(tmp_path: Path) -> None:
     assert asked[0] == {"voice": None} and asked[-1] == {"voice": "telnyx-huda"}
 
 
-def test_hear_and_think_fold_under_options_whose_summary_names_both_picks(
-    tmp_path: Path,
-) -> None:
-    steps = [OPEN, whole(), *picked("choice-stt", "whisper"), whole()]
-    before, after = page(tmp_path, steps, SAVED)["snapshots"]
-    options = at(before, "choices")
-    assert options["tag"] == "details" and "open" not in options["attrs"]
-    assert "hidden" not in options["attrs"]
-    selects = [each["attrs"]["id"] for each in descendants(options) if each["tag"] == "select"]
-    assert selects == ["choice-stt", "choice-model"]
-    summary = "Options: {} · gpt-oss-120b (Groq)"
-    assert text(at(before, "choices-summary")) == summary.format("ElevenLabs Scribe")
-    assert text(at(after, "choices-summary")) == summary.format("Whisper (Groq)")
-
-
 LOCKED = ("title", "instructions", "add-tool", "tool-0-name", "new", "import", "delete", "export")
-MENUS = ("choice-stt", "choice-model", "call-language")
+MENUS = ("choice-stt", "choice-model", "voice", "call-language")
 
 
 def test_the_setup_is_locked_during_a_call_and_the_agent_read_again_after(tmp_path: Path) -> None:

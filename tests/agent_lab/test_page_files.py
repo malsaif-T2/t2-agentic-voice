@@ -4,7 +4,9 @@ scripts use relative, so the page serves under a sub-path behind a proxy, the cl
 no script setting a style, writing markup or keeping anything in storage; the page in English,
 every free text written with dir=auto; the look on a reset of its own, with no @import and no
 web font, at a phone's width with a 16px gutter and long words wrapped, its three layouts at
-980 and 1280 px, by logical properties alone; a save carrying the revision it edited; the talk
+980 and 1280 px, by logical properties alone, the readiness dots in their colours, the saved
+agents' select a row, and a list the look hides while empty written with nothing in it; a save
+carrying the revision it edited; the talk
 page (talk.html, talk.css) on the same rules, dark, its orb's level in eleven steps of a data
 attribute; every file served, and each at or under 300 lines."""
 
@@ -96,14 +98,59 @@ def test_the_agents_column_undoes_the_rows_wrap_where_it_is_held_to_the_windows_
     """From 1280 px the agents' box is a column of fixed height, so the 980 px row's wrap and its
     full-width basis (100% of a column's height) are undone by rules as specific as theirs: the
     lead's smoke after try 1's page changes (2026-11-24) found the title taking the whole column
-    at 1440 px and the list sent to a second column, 307 px wide in a 336 px box, scrolled sideways."""
+    at 1440 px and the list sent to a second column, 307 px wide in a 336 px box, scrolled
+    sideways."""
     rules = re.sub(r"/\*.*?\*/", "", STYLE, flags=re.DOTALL)
-    narrow = rules[rules.index("@media (min-width: 980px)") : rules.index("@media (min-width: 1280px)")]
+    wide_from = rules.index("@media (min-width: 1280px)")
+    narrow = rules[rules.index("@media (min-width: 980px)") : wide_from]
     wide = rules[rules.index("@media (min-width: 1280px)") :]
     assert ".agents > :is(h2, .menu, .ask, .note, .muted) { flex-basis: 100%; }" in narrow
     assert ".agents > :is(h2, .menu, .ask, .note, .muted) { flex-basis: auto; }" in wide
     held = wide[wide.index(".agents {") : wide.index("}", wide.index(".agents {"))]
     assert "flex-direction: column;" in held and "flex-wrap: nowrap;" in held
+
+
+def test_the_readiness_dots_take_their_colour() -> None:
+    """Each lit dot's colour comes from a rule more specific than the dot's base rule: the readers'
+    audit after the owner's second try (2026-11-24) measured every dot grey, since the base rule
+    `.lights li::before` (0,1,2) outranked the colour rules `[data-light="ready"]::before` (0,1,1);
+    the list's marks took their colour, `.mark::before` tying and the later rule winning."""
+    rules = re.sub(r"/\*.*?\*/", "", STYLE, flags=re.DOTALL)
+    base = re.search(r"\.lights li::before, \.mark::before \{[^}]*\}", rules)
+    assert base is not None and "background: var(--dot, var(--off));" in base.group(0)
+    for light, colour in (("ready", "ready"), ("wait", "wait"), ("fault", "fault")):
+        lit = f':is(.lights li, .mark)[data-light="{light}"]::before {{ --dot: var(--{colour}); }}'
+        assert lit in rules, light
+    assert re.search(r"(?m)^\[data-light=", rules) is None
+
+
+def test_the_saved_agents_select_is_a_row_where_it_is_shown() -> None:
+    """Under 1280 px the select and its label "Agent" sit in a row, by a rule that outranks
+    `.field`'s column, which comes later: the readers' audit after the owner's second try found
+    the label above the select and centred, the 980 px agents' row 237 px tall."""
+    rules = re.sub(r"/\*.*?\*/", "", STYLE, flags=re.DOTALL)
+    narrow = rules[: rules.index("@media (min-width: 980px)")]
+    assert ".agents > .agent-picker { flex-direction: row;" in narrow
+    assert re.search(r"(?m)^\.agent-picker \{[^}]*flex-direction", rules) is None
+
+
+def test_the_call_stands_beside_the_agents_and_the_builder_from_980_px() -> None:
+    """From 980 to 1279 px the call column stands beside both the agents' row and the builder, so
+    Call, at the column's foot, is on the first screen: the lead's smoke of 2026-11-24 found the
+    dock below the fold at 1024 x 768 (page y 875 to 968), the call column under the agents' row."""
+    rules = re.sub(r"/\*.*?\*/", "", STYLE, flags=re.DOTALL)
+    wide_from = rules.index("@media (min-width: 1280px)")
+    narrow = rules[rules.index("@media (min-width: 980px)") : wide_from]
+    assert 'grid-template-areas: "agents call" "builder call";' in narrow
+
+
+def test_a_list_hidden_while_empty_is_written_with_nothing_in_it() -> None:
+    """The look hides an empty hint or tool list (`:empty`, which a space or a line break inside
+    defeats), so the markup's own are written with nothing between their tags."""
+    rules = re.sub(r"/\*.*?\*/", "", STYLE, flags=re.DOTALL)
+    assert ":is(.hints, .tool-list):empty { display: none; }" in rules
+    lists = re.findall(r'<(ul|ol) [^>]*class="(?:hints|tool-list)"[^>]*>(.*?)</(?:ul|ol)>', PAGE)
+    assert len(lists) == 3 and all(inside == "" for _, inside in lists)
 
 
 def test_the_talk_page_holds_no_inline_script_or_style_and_nothing_from_elsewhere() -> None:

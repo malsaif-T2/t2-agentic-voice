@@ -7,7 +7,7 @@ booking_check.py, since an app imports no other app.
 A write tool passes the rail in a call (`Rail.passed`) when, among the call's events since that
 tool was last refused in it:
 - a reply of the agent's to a turn of the caller's ended (never the greeting or a spoken notice,
-  which answer no turn);
+  which answer no turn, nor a reply cut before any of it was said, its end told with no text);
 - and the caller spoke after it: a turn heard after it ended; or, for a reply cut short, a later
   turn heard before it ended (`cut_by`); or a later turn heard before it ended whose speech began
   once some of the reply had played (`spoke_over`): a turn that cuts a reply, or a yes said over
@@ -187,8 +187,8 @@ class Rail:
         turn of the caller's ended and the caller spoke after it (the module's docstring)."""
         seen = self._events(call_id)[start:]
         for n, each in enumerate(seen):
-            if not isinstance(each, Said) or each.turn is None:
-                continue
+            if not isinstance(each, Said) or each.turn is None or not each.text.strip():
+                continue  # a reply cut before any of it was said answered nothing
             after = any(isinstance(later, Heard) for later in seen[n + 1 :])
             if after or cut_by(each, seen[:n]) or spoke_over(each, seen[:n]):
                 return True
