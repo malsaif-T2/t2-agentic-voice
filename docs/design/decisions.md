@@ -4922,6 +4922,16 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   app), the orb's level as `data-level` so no script sets a style, nothing of the builder shown
   (a server not connected one line naming none), an address with no callable agent one sentence
   and a link back, asking no token.
+- **As built at Block 2c's merge** (c0cfc751, 2026-11-24): the voice's select in the call's
+  Options beside Hear and Think, still the draft's voice saved with the agent and spoken by its
+  talk page, never sent per call; the summary naming the three picks in short words (texts.js'
+  names, tied to the menu's ids by a test); the dock under the conversation (Call or Save and talk,
+  the talk page's button with one writer, hidden during a call and while busy, Hang up, Mute, the
+  state and the reason); the builder in titled sections, Save at the window's foot; the stage look
+  with no new file; from 980 to 1279 px the call beside the agents' row and the builder. Line (d)
+  reworded (the model told nothing failed and to say it is going through); the rail counting no
+  reply cut before any of it was said; the library telling a dropped kept reply's tool calls and a
+  finish tool's end after its reply is gone (TD-127, in part).
 
 ## D-143 · Telnyx Ultra's voices over REST at 24 kHz, beside Bayan on its socket (`TelnyxModel` gains `Telnyx.Ultra`) · 2026-11-23 · Accepted (the owner, on plan 012's G20 sheet: "Keep every candidate, with a quick note about their estimated latency for users when picking"; off for every agent that names no Ultra voice, GP-18; written when the work started, completed by the lead from the builder's notes at its merge)
 

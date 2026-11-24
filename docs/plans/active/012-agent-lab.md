@@ -65,8 +65,8 @@ named; the tests named prove the rest offline.
   file and imported back is a new agent equal but for its id and revision, and no file holds a
   token (tests at the routes; the page's download and upload in the lead's smoke).
 - [ ] **The menus** (try 1; after it, Block 2b). Each call's speech-to-text, model and voice are
-  picked from three menus, and from Block 2b the voice in the builder alone, saved with the agent,
-  and the speech-to-text and the model in a closed Options line naming both (the offers open question 1 settles, each listed only when the server holds its key, each
+  picked from three menus, and from Block 2c the voice, saved with the agent, beside the
+  speech-to-text and the model in a closed Options line naming all three (the offers open question 1 settles, each listed only when the server holds its key, each
   voice measured for its first audio and its words heard back before the owner's ear picks it,
   G20). In tries 1 and 2 the test console's Model usage table names each model the call used and
   the greeting heard tells which agent answered (the console's setup panel and its Heard by name
@@ -82,6 +82,11 @@ named; the tests named prove the rest offline.
   and each saved agent has a talk page in the flight page's look (the orb, one round Call
   button, Mute, the conversation folded) that calls it and shows nothing of the builder. Try 2
   ends with a call on the talk page.
+- [ ] **The page after try 2** (Block 2c, then try 3; the owner's notes, 2026-11-24). The voice
+  beside the speech-to-text and the model in Options, still the agent's own; Call under the
+  conversation with the talk page's button beside it; the builder in titled sections; the stage
+  look; at 1440 × 900 the conversation at least 560 px tall and at 1024 × 768 Call on the first
+  screen. Try 3 ends with a call on the talk page.
 - [ ] **A write only after the caller agreed** (try 2). A tool marked "changes things" (an MCP
   one, and a mock one) is used only after the agent said what it will do and the caller agreed, a
   yes said over the end of its question included (D-116); a "no" leaves it unused; the model
@@ -873,8 +878,12 @@ the caller agreed.
   (c) applies; a -32600 with no mark (a 202, an unfollowed redirect) is never retried and is (c),
   since a 202's write may have run.
 - Sent once while it runs, too: a second call of a write tool made while the same tool's earlier
-  call in that call is still running is refused at once with a fourth fixed line, (d): "Still
-  working on the earlier request: wait for its answer before asking again." Nothing is sent and
+  call in that call is still running is refused at once with a fourth fixed line, (d): "Already
+  sent once, and nothing failed: do not call it again; tell the caller in one short sentence that
+  it is going through." (Block 2c; its words before, "Still working on the earlier request: wait
+  for its answer before asking again.", left the model silent after three of them in try 2's
+  clinic call, and the library said its fault notice over a booking that went through.) Nothing
+  is sent and
   nothing waits. Without it a write would go out twice: a write still running when its reply is cut
   joins the history only once it ends (`agent/tool_calls.py`'s `_keep_when_done`), so the next
   turn's request shows no call, the model may call it again, and the rail passes, since the caller
@@ -1366,6 +1375,17 @@ three. The builders' brief, with the proposal's corrections, is the lead's (`p01
 Set aside: Hear and Think saved with the agent, tool lines on the talk page, a description or
 "try saying" lines on it, and a list of agents at a bare talk address.
 
+**Block 2c · Try 2's notes (two builders: the page, the clinic's fixes).** After try 2 and before
+try 3 (the owner's "Yes, go with the stage look", 2026-11-24). Track V, the lab page: the voice's
+select in Options beside Hear and Think, still the agent's saved voice; the summary naming the
+three picks in short words; one heading "Call · <agent>"; the lights on one line; the dock under
+the conversation (Call or Save and talk, the talk page's button, Hang up, Mute, the state and the
+reason); the builder in titled sections with Save at the window's foot; the stage look; the
+readiness dots in colour and the picker a row. Track C, the clinic call's fixes: line (d)'s words,
+the rail's reply cut before any of it was said, and the library telling a dropped kept reply's
+tool calls (TD-127). The self-answers' rule is not taken: their root cause is investigated apart
+and its fix proposed to the owner before it is built.
+
 **Block 3 · Ready to host (two builders: the panel, and the rest).** Track P: the page's call
 panel, on Block 2b's watch, its report tested against the lead's script over one recorded event
 stream (G18), its tests on real time run 5 times in a row at its merge (G4) and its page files
@@ -1393,6 +1413,8 @@ done).
 | W | 2, once E merges | Writes and tokens | `agent_lab/writes.py`, `agent_lab/store.py`, `agent_lab/routes.py`, `agent_lab/compose.py`, `agent_lab/server.py`, `agent_lab/registry.py`, `agent_lab/mock_tools.py`, `agent_lab/examples/` (`book_slot`), `web/builder.js`, `web/tools.js`, `web/call.js` (the servers' lights), `tests/agent_lab/test_writes.py`, `test_tokens.py`, the write replay's suite under `apps/agent-lab/evals/checks/`, the two SECURITY rows and invariants 1, 5 and 6's sentences, the guide's safety sentence | Block 2's shared shapes, Track M's protocols through fakes, Track E's checks | The adversarial tests under Security (G2's sent-once cases and G5's 55 pairs among them); the `ScriptedLLM` dialogue with a no (G9); a cut-in over an 8 s write cancels no handler (G3); the end-to-end routes test (1 handshake over 10 calls within the idle window; with the server stopped or hung at the join, the greeting plays and the join never awaits the pool; G1); the page's MCP section (tools attached and marked, then saved; a server not reachable or needing a token leaves Call on, its light saying so, G17); G13's 14 MCP drafts and G15's MCP round trips; the write replay's three passes |
 | U | 2b | The lab page after try 1 | `agent_lab/watch.py`, `agent_lab/watch_routes.py`, `agent_lab/routes.py` (the list's order), `agent_lab/server.py` (the watch's observer and routes), `web/watch.js`, `web/index.html`, `web/app.css`, `web/app.js`, `web/choices.js`, `web/call.js`, `web/captions.js`, `web/texts.js`, `tests/agent_lab/page_support.py`, a row of `docs/SECURITY.md` | Block 2 merged; the shared commit | The list newest first, a save again keeping its place; one voice list, a voice picked prepared, a voice saved again the next call's; Options closed and naming both picks; a claim by another page refused, a claim before any event binding the call, one finish kept per tool call, events dropped after 10 minutes, nothing written or logged; a folded row per tool call after its caller's line, "not run" and "no result reported"; a watch answering 500 leaving the call as it is |
 | T | 2b | The talk page | `web/talk.html`, `web/talk.css`, `web/talk.js`, `web/talk_texts.js`, `web/orb.js` (from the shared commit's stubs), `tests/agent_lab/talk_support.py`, `test_page_talk.py`, the talk page's rules in `test_page_files.py`, `test_server.py`'s `/talk` | Block 2 merged; the shared commit; `ready.js`, `choices.js`, `captions.js`, `form.js`, `texts.js`, read only | The saved agent's title and voice, Call off until ready; the join's choice and language; the orb following the call's state; captions in the fold; Mute and End; a server not connected one line naming no address; a missing, unknown or needing-a-fix agent one sentence and a link back; nothing of the builder in the page |
+| V | 2c | The lab page after try 2 | `web/index.html`, `app.css`, `app.js`, `call.js`, `choices.js`, `builder.js`, `agents.js`, `lights.js`, `texts.js`, `tests/agent_lab/test_page_*.py`, the README's web row | Block 2b merged | The voice in Options, the summary naming three; the dock's order and the talk button's rule (hidden during a call and while busy); the heading's words; the dots' and the picker's rules; G17's presses unchanged |
+| C | 2c | The clinic call's fixes | `agent_lab/writes.py`, `rail.py`, the library's `voice/session/talk_runner.py`, `talker_play.py`, `scope.py`, `agent/tool_calls.py`, `agent/events.py`, their tests, TD-127's row | Block 2b merged | Line (d)'s words; a reply cut before any of it was said answering nothing; a dropped kept reply's tool calls told once each, a start before its end |
 | P | 3 | The page's call panel | `agent_lab/watch.py`, its routes, `web/call.js` | Everything merged | A claim by another page refused; events dropped after 10 minutes; nothing written to disk or logged; a call's content only to the page that claimed it; a rail refusal drawn as "not run"; the panel's report on one recorded event stream against the lead's script, every turn's three times shown and its mean and worst within 1 ms (G18) |
 | H | 3 | Ready to host | `apps/agent-lab/HOSTING.md`, ARCHITECTURE.md, `docs/design/agent-lab.md`, the roadmap, tech-debt | Everything merged | A staging boot test (no test console, the open token route, no daily count); every URL in the page's files relative |
 | S | 3, only if taken; in H's slot | The wider spoken forms (open question 6), ported from the friend's spoken-form finders | New `domain/text` modules (with `from __future__ import annotations`), an opt-in setting such as `tts.spoken_forms_wide` (off by default, GP-18), their tests, `docs/generated/settings.md` and `.env.example` | The library | Each form in Saudi, MSA and English from our register tables; a year told from a count by rule; off, every text byte for byte as before; 0 unread forms on G19's 60-form list and at most 1 ms added a clause at p95, offline (G19) |
@@ -1544,6 +1566,14 @@ app's).
   waste (or am i missing something?)" To the lead's answer (no repeats for the page tests; 5,
   not 10, for the files a change adds or touches that hang on real time, ports or threads; a
   test that fails once in a gate repeated then): "Yes, cut them" (WORKING-RULES, the gate).
+- 2026-11-24, the page after try 2: "Yes, go with the stage look", to the lead's proposal (the
+  voice beside Hear and Think, Call and the talk page's button under the conversation, the
+  builder in sections, the stage look; and for the self-answers the rule "a reply ends at its
+  first question", measured 5 of 54 plays to 0 of 54), with: "But I am concerned that the agent answering its own question points out to a deeper problem
+  that shouldn't be fixed with a surface level solution that actually might come with it
+  caveats, I have never seen this behavior before in any agent, and it is not a harmless bug,
+  this could spiral into unintended actions. So investigate it more properly and deeply and try
+  to solve it from its root."
 - 2026-11-24, open questions 7 and 8, at Block 2's start: "15 s read, 20 s write"; "Demo server
   only for now"; on the write tools' "done" phrases, "We should be more loose on this matter,
   we don't know how different tools might report their completion. So I think we should leave
@@ -3034,6 +3064,37 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   try was free: those stand on Block 2's measures (G1, G3, G7), and no real server was named.
   Next: the notes as a proposal, read only; then the real MCP server demo the owner asked for
   after it.
+- 2026-11-24: the owner's notes on try 2 as a proposal (`p012/try2/`): four readers (the
+  self-answers over 281 recorded replies, the clinic call reproduced in process, the page's change
+  map with a visual audit, real MCP servers for a demo); a prototype of the rule "a reply ends at
+  its first question" replayed on G9's six write dialogues and a seventh ($0.10: plays that spoke
+  past their own question 5 of 54 to 0 of 54, writes without asking 1 in 36 to 0, no duplicates);
+  a static mock of the layout from the live page with three looks, rendered in the browser pane.
+  The owner: "Yes, go with the stage look", and for the self-answers their root cause rather than
+  the rule (the owner's decisions).
+- 2026-11-24: **Block 2c merged** into the integration branch (c0cfc751): Track V fast-forwarded
+  (77b184ff, 0af82d83, a71e789d; its gate 12,211 passed, 98.74%; review: no finding), Track C merged
+  (502ea9fe, e9435b1f, a2b72d64, 6b8d6042; its own gate red on lint alone, from two over-long lines
+  of the lead's 84a13de7 that Track V wrapped, so its review ran apart: a contract and real-time lens, no finding: each tool event told once, a start before its end, nothing new able to end a call, the rail seeing no tool event), and the lead's
+  980 px change (089b14cd). The merged tree's gate before that change: 12,216 passed, 98.74%; at
+  the merge: 12,216 passed and 1 failed, a race in an older warm-up test under the load of the self-answer experiments (fixed in 59ab278f: the old wait fails 3 of 3 with its make paused 50 ms, the file passes 5 of 5), coverage 98.74%.
+  - **The lead's smoke** (Block 2c served from its worktree on 127.0.0.1:7865, its files a copy of
+    `var/g17`'s): the first load 20 requests, 143 KB, 115 ms; at 1440 × 900 the conversation 526 ×
+    575 (493 before), Call and the talk page's button at y 821, the dots green, the summary "Scribe
+    · gpt-oss-120b · Orpheus"; at 1024 × 768 Call was below the first screen as built (page y 875),
+    so from 980 to 1279 px the call now stands beside the agents' row and the builder: Call at y 655
+    at scroll 0 and scrolled, the conversation 443 × 357; at 390 px 0 px sideways. A demo-notes
+    call: Hang up and Mute in the dock and the talk page's button hidden during it; the agent read
+    the note back and asked; "add_note · worked · 88 ms" after the caller's yes; the button back
+    after the hang-up. Not seen live: the clinic's cut yes (line (d)'s words and the late row with a
+    real model).
+  - **Seen, not fixed**: at 390 px the dock held at the window's foot is 105 to 127 px tall; with
+    the largest MCP draft at 1024 px it covers the log's foot; a voice problem with no voice menu
+    would sit in a hidden field (no menu without keys, so not reachable); the lead read a gate by
+    pytest's count and missed its lint step's failure (84a13de7), so a gate is now read from its
+    end.
+  Next: the self-answers' root cause (`p012/root/`), its fix proposed to the owner; then try 3;
+  then a real MCP server as a demo.
 
 ## Decision log
 
@@ -3249,3 +3310,12 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   requests to 20, its 150 KB kept: the page has no build step, its 15 files are its own origin's
   and load in parallel (20 requests, 133 KB and 121 ms on the loopback), and a far host's load is
   measured with the hosting in Block 3 rather than guessed here.
+- 2026-11-24 (the owner's answer to the proposal after try 2; D-142): the stage look over clear
+  light and dark glass; the voice's select beside Hear and Think in Options, still the agent's
+  saved voice, which its talk page speaks; the talk page's button beside Call, hidden during a
+  call. The rule "a reply ends at its first question" is not taken though it measured 0 of 54: the
+  owner asked for the self-answers' root cause first, since a made-up yes "could spiral into
+  unintended actions".
+- 2026-11-24 (the lead's smoke of Block 2c): from 980 to 1279 px the call column stands beside the
+  agents' row and the builder (`"agents call" "builder call"`), since as built Call sat below the
+  first screen at 1024 × 768.
