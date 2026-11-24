@@ -134,6 +134,16 @@ def test_the_saved_agents_select_is_a_row_where_it_is_shown() -> None:
     assert re.search(r"(?m)^\.agent-picker \{[^}]*flex-direction", rules) is None
 
 
+def test_the_call_stands_beside_the_agents_and_the_builder_from_980_px() -> None:
+    """From 980 to 1279 px the call column stands beside both the agents' row and the builder, so
+    Call, at the column's foot, is on the first screen: the lead's smoke of 2026-11-24 found the
+    dock below the fold at 1024 x 768 (page y 875 to 968), the call column under the agents' row."""
+    rules = re.sub(r"/\*.*?\*/", "", STYLE, flags=re.DOTALL)
+    wide_from = rules.index("@media (min-width: 1280px)")
+    narrow = rules[rules.index("@media (min-width: 980px)") : wide_from]
+    assert 'grid-template-areas: "agents call" "builder call";' in narrow
+
+
 def test_a_list_hidden_while_empty_is_written_with_nothing_in_it() -> None:
     """The look hides an empty hint or tool list (`:empty`, which a space or a line break inside
     defeats), so the markup's own are written with nothing between their tags."""

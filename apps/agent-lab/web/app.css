@@ -106,9 +106,9 @@ body { min-height: 100vh; background: var(--ground); color: var(--ink); font: 16
 .agent-picker select { inline-size: auto; max-inline-size: 100%; }
 
 @media (min-width: 980px) {
-  .lab { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "agents agents" "builder call"; gap: 24px; }
+  .lab { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "agents call" "builder call"; gap: 24px; }
 
-  /* The list as a select row above the builder and the call. */
+  /* The list as a select row above the builder; the call beside both, so Call is on the first screen. */
   .agents { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .agents > :is(h2, .menu, .ask, .note, .muted) { flex-basis: 100%; }
 
