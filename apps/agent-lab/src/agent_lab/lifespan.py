@@ -3,9 +3,11 @@ lifespan (the library's router's), for server.py's app:
 
 - **The saved agents** (store.py, in `storage.var_dir`, Agent Lab's folder): a store of a newer
   Agent Lab stops the start with its fix, the file untouched.
+- **The SDK** (`mcp`) imported off the loop, once, never at a join or a call (GP-17), its
+  loggers and its HTTP clients' silenced unless `logging.content` is on (pool.py's `import_sdk`).
 - **The pool of MCP links**, made by the app's `PoolMaker`, given the store as where it finds the
-  saved tokens (protocol.py's `Tokens`): `lab_pool` imports `mcp` off the loop, once, never at a
-  join or a call (GP-17), then makes the pool's `Links`; a test gives a fake of it.
+  saved tokens (protocol.py's `Tokens`): `lab_pool` makes the pool's `Links`; a test gives a
+  fake of it.
 - **The registry** (registry.py): every saved agent that builds put, its MCP tools on that pool
   and its write tools behind the app's one rail (writes.py), and the pool told their servers.
 - Then the runtime starts (`inner`), and the routes read all three through `Running` meanwhile;
@@ -58,8 +60,7 @@ class Tools:
 
 
 async def lab_pool(tokens: Tokens) -> Pool:
-    """The pool Agent Lab serves with: `mcp` imported off the loop, then its links."""
-    await import_sdk()
+    """The pool Agent Lab serves with: its links, the SDK imported by the lifespan before."""
     return Links(tokens)
 
 
@@ -79,6 +80,7 @@ def lab_lifespan(
             log.error("server_not_started", reason=error.message)
             raise
         try:
+            await import_sdk(content=settings.voice.logging.content)
             pool = await tools.pool(store)
             registry = Registry(agents, Wiring(pool=pool, writes=tools.writes))
             try:

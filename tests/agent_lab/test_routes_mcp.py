@@ -1,8 +1,8 @@
 """Agent Lab's routes and lifespan with MCP servers (D-142), on the fake pool (fake_pool.py):
 
-- **The lifespan** makes the pool with the store as where it finds the saved tokens, tells it
-  the servers every registered agent names at start, on each save and on each delete, and closes
-  it as it ends.
+- **The lifespan** imports the SDK, its loggers silenced unless `logging.content` is on, makes
+  the pool with the store as where it finds the saved tokens, tells it the servers every
+  registered agent names at start, on each save and on each delete, and closes it as it ends.
 - **Prepare** opens each of the agent's servers' links and gives each one's state (connected,
   not reachable, needs a token), which never refuses it.
 - **Discovery** (`POST /api/mcp/tools`) answers the server's tools, saving nothing; it refuses a
@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +31,7 @@ from agent_lab.mcp.protocol import ServerRef
 from tests.agent_lab.drafts import PLANTED, Fault, base
 from tests.agent_lab.fake_pool import FakeServer
 from tests.agent_lab.lab_support import refusal, rows, seeded, sent, serving
+from tests.agent_lab.mcp.pooling import SDK_LOGGERS
 from tests.agent_lab.mcp_drafts import DEMO, MCP_FAULTS, TOKEN, server, with_mcp
 from tests.leaks import holding
 
@@ -76,6 +78,16 @@ def test_the_servers_saved_before_are_kept_at_start(tmp_path: Path) -> None:
         agent_id = sent(lab.client, "POST", "/api/agents", with_mcp()).json()["id"]
     with serving(tmp_path) as again:
         assert _refs(again.pool.kept[0]) == [(agent_id, "notes")]
+
+
+@pytest.mark.parametrize("content", [False, True], ids=["content not logged", "content logged"])
+def test_the_lifespan_imports_the_sdk_its_loggers_silent_unless_content_is_logged(
+    tmp_path: Path, content: bool
+) -> None:
+    with serving(tmp_path, content=content):
+        levels = [logging.getLogger(name).level for name in SDK_LOGGERS]
+    assert levels == [logging.NOTSET if content else logging.CRITICAL + 1] * len(SDK_LOGGERS)
+    assert [logging.getLogger(name).level for name in SDK_LOGGERS] == [logging.NOTSET] * 5
 
 
 def test_prepare_gives_each_servers_state_and_never_refuses_for_it(tmp_path: Path) -> None:

@@ -9,8 +9,8 @@ in the runtime's registry of call agents (`runtime.call_agents`, D-141) by regis
 call chooses its agent by id, beside its speech-to-text, model and voice among choices.py's
 `CALL_OPTIONS`.
 
-- **The lifespan** (lifespan.py) opens the saved agents, then the pool of MCP links (`pool`:
-  `lab_pool`'s, which imports `mcp` off the loop, by default), puts each agent that builds, then
+- **The lifespan** (lifespan.py) opens the saved agents, imports `mcp` off the loop, then opens
+  the pool of MCP links (`pool`: `lab_pool`'s by default), puts each agent that builds, then
   starts the runtime (the library's router's lifespan), and closes them all as it ends; the
   join never awaits the pool.
 - **The rail** of every write tool (writes.py) reads each call's events, which `make_app` has

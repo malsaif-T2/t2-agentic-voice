@@ -25,6 +25,7 @@ from t2_agentic_voice.server import CallChoice
 from tests.agent_lab.drafts import base
 from tests.agent_lab.fake_pool import Pools
 from tests.agent_lab.lab_support import CONSENT, KEY, LOCAL, LOOPBACK
+from tests.agent_lab.mcp.pooling import sdk_levels
 from tests.t2_agentic_voice.api.runtime_support import OFFER_SDP, patch_stores
 from tests.t2_agentic_voice.fakes import FakeCalls, FakeSpeechToText, FakeTextToSpeech
 
@@ -72,7 +73,8 @@ def test_an_agent_saved_on_the_page_is_joined_chosen_and_greets_with_its_greetin
     runtimes = _Runtimes()
     environment.setattr(server, "VoiceRuntime", runtimes)
     draft = base(greetings={"ar-SA": "هلا، معك المكتب.", "en": GREETING})
-    with TestClient(server.make_app(load(), pool=Pools()), client=LOOPBACK, base_url=LOCAL) as test:
+    app = server.make_app(load(), pool=Pools())
+    with sdk_levels(), TestClient(app, client=LOOPBACK, base_url=LOCAL) as test:
         made = test.post("/api/agents", json=draft)
         assert made.status_code == 201, made.text
         agent_id = made.json()["id"]
