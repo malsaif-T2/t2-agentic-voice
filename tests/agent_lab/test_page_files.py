@@ -4,8 +4,9 @@ scripts use relative, so the page serves under a sub-path behind a proxy, the cl
 no script setting a style, writing markup or keeping anything in storage; the page in English,
 every free text written with dir=auto; the look on a reset of its own, with no @import and no
 web font, at a phone's width with a 16px gutter and long words wrapped, its three layouts at
-980 and 1280 px, by logical properties alone; a save carrying the revision it edited; every
-file served, and each at or under 300 lines."""
+980 and 1280 px, by logical properties alone; a save carrying the revision it edited; the talk
+page's look (talk.css) on the same rules, its orb's level in eleven steps of a data attribute;
+every file served, and each at or under 300 lines."""
 
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from agent_lab.server import FILES, WEB
 PAGE = (WEB / "index.html").read_text(encoding="utf-8")
 STYLE = (WEB / "app.css").read_text(encoding="utf-8")
 SCRIPTS = {path.name: path.read_text(encoding="utf-8") for path in WEB.glob("*.js")}
+TALK_STYLE = (WEB / "talk.css").read_text(encoding="utf-8")
 
 
 def _code(script: str) -> str:
@@ -87,6 +89,21 @@ def test_the_saved_agents_select_is_hidden_where_the_list_stands_for_it() -> Non
     wide = rules[rules.index("@media (min-width: 1280px)") :]
     assert ".agents > .agent-picker { display: none; }" in wide
     assert re.search(r"(?<![>\w-] )\.agent-picker \{ display: none; \}", wide) is None
+
+
+def test_the_talk_pages_look_fits_a_phone_by_its_own_rules() -> None:
+    rules = re.sub(r"/\*.*?\*/", "", TALK_STYLE, flags=re.DOTALL)
+    assert "@import" not in rules and "@font-face" not in rules and "url(" not in rules
+    assert "*, *::before, *::after { box-sizing: border-box; }" in rules
+    assert "[hidden] { display: none !important; }" in rules
+    assert "padding: 16px;" in rules and "padding-inline: 16px;" in rules
+    assert "overflow-wrap: anywhere;" in rules and "overflow-x: hidden;" in rules
+    assert re.findall(r"\b(left|right)\b", rules) == []
+    assert "@media (prefers-reduced-motion: reduce)" in rules
+    # The orb's level, set by orb.js as a data attribute (no script sets a style), in 11 steps.
+    steps = re.findall(r'\.orb\[data-level="(\d+)"\] \{ --level: ([\d.]+); \}', rules)
+    assert [(int(step), float(level)) for step, level in steps] == [(n, n / 10) for n in range(11)]
+    assert "this.#node.dataset.level = String(shown);" in SCRIPTS["orb.js"]
 
 
 def test_a_save_carries_the_revision_it_edited() -> None:
