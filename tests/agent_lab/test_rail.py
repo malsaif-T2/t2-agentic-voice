@@ -4,7 +4,8 @@ first words after the greeting is refused, and so is one with no reply of the ag
 caller's turn ended, or no turn of the caller's heard after it; a reply cut by a later turn, or
 one a later turn began over (a yes over its closing question, D-116), passes; a refusal starts
 it again for that tool alone, so a retry with no new turn is refused again; an ended call's
-events are dropped, and at most `MAX_CALLS` calls are kept."""
+events are dropped, and at most `MAX_CALLS` calls are kept; and a rail pointed at a new call held
+in text (`read_from`: every such call has the same id) keeps nothing of the last one's."""
 
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import asyncio
 from collections.abc import Sequence
 
 import pytest
-from agent_lab.rail import MAX_CALLS, Rail
+from agent_lab.rail import MAX_CALLS, Made, Rail
 from t2_agentic_voice.events import Event
 
 from tests.agent_lab.write_support import CALL, agreed, ended, heard, said, seen
@@ -69,3 +70,20 @@ def test_an_ended_call_is_dropped_and_at_most_max_calls_are_kept() -> None:
 
     asyncio.run(scene())
     assert MAX_CALLS == 64
+
+
+def test_a_rail_pointed_at_a_new_call_held_in_text_keeps_nothing_of_the_last() -> None:
+    """A suite's plays share one rail and one call id: a refusal's mark, a lock and a write made
+    in one play never reach the next, whose asked and agreed write passes."""
+    rail = Rail()
+    first = [said(None, "Hello."), heard(0, "Add a note."), said(0, "One moment.")]
+    rail.read_from(lambda: first)
+    assert not rail.passed(CALL, "add_note")
+    rail.refused(CALL, "add_note")
+    rail.ledger(CALL).locked.add("delete_note")
+    rail.ledger(CALL).made.append(Made("add_note", {"text": "milk"}))
+    second = list(agreed())
+    rail.read_from(lambda: second)
+    assert rail.passed(CALL, "add_note")
+    kept = rail.ledger(CALL)
+    assert (kept.since, kept.locked, kept.made) == ({}, set(), [])

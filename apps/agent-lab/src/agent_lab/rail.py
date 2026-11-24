@@ -22,7 +22,8 @@ played, the turn it answered) and each `UserTurnEnded` with words heard (its tur
 reply it began over had played), which the app observes (`runtime.on(kind)(rail.observed)` for
 each kind of `OBSERVED`), kept per call in order and dropped at `CallEnded`, at most `MAX_CALLS`
 calls kept (the oldest dropped past it). A call held in text reads them from the call itself
-instead (`read_from`, the `TextCall`'s `emitted`).
+instead (`read_from`, the `TextCall`'s `emitted`), each new one starting the rail afresh, since
+all of them share one call id.
 
 **Each call's writes** (`Ledger`): the write tools running now (a second call of one is refused
 at once, writes.py's line (d)), the tools locked once a write's end is not known (never sent
@@ -154,8 +155,11 @@ class Rail:
         return len(self._calls)
 
     def read_from(self, source: Callable[[], Sequence[Event]]) -> None:
-        """Read every call's events from `source` (a call held in text: its `emitted`)."""
+        """Read every call's events from `source` (a call held in text: its `emitted`), keeping
+        nothing of the calls read before: every call held in text has the same id, so a new
+        source is a new call."""
         self._source = source
+        self._calls.clear()
 
     async def observed(self, event: Event) -> None:
         """Keep a reply that ended and a turn heard; drop an ended call's: `runtime.on(kind)
