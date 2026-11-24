@@ -1,10 +1,10 @@
 """Agent Lab's server and settings (agent_lab/server.py, settings.py): the command parses its
 arguments, so `--help` only prints help; `make_app` builds the runtime's own agent's app on
 settings built in code, with a var dir of the test's and no key of the developer's, its page
-served with the library's page headers and the library's router under `/voice`; uvicorn
-configured as the mount needs; `load` reading the file given, nesting the runtime's folder and
-refusing a setting it cannot load by its name alone; the command refusing settings it cannot
-run with, and serving the app it makes."""
+and a saved agent's talk page (`/talk`) served with the library's page headers and the
+library's router under `/voice`; uvicorn configured as the mount needs; `load` reading the file
+given, nesting the runtime's folder and refusing a setting it cannot load by its name alone; the
+command refusing settings it cannot run with, and serving the app it makes."""
 
 from __future__ import annotations
 
@@ -68,6 +68,21 @@ def test_make_app_serves_the_page_and_the_librarys_router(tmp_path: Path) -> Non
     assert (ready.status_code, ready.json()["code"]) == (503, "not_started")
     assert client.get("/ready").status_code == 404
     assert list(tmp_path.iterdir()) == []  # built with no IO: the runtime starts in the lifespan
+
+
+def test_the_talk_page_is_served_with_the_librarys_page_headers(tmp_path: Path) -> None:
+    client = TestClient(make_app(_settings(tmp_path)), base_url=LOCAL)
+    page = client.get("/talk", params={"agent": "lab-k3m9x2pq"})
+    assert page.status_code == 200
+    assert page.content == (WEB / "talk.html").read_bytes()
+    assert page.headers["content-type"] == "text/html; charset=utf-8"
+    for header, value in page_headers(None).items():
+        assert page.headers[header] == value
+    assert page.headers["cache-control"] == "no-cache"
+    for path, kind in (("talk.css", "text/css"), ("talk.js", "text/javascript")):
+        served = client.get(f"/{path}")
+        assert served.content == (WEB / path).read_bytes()
+        assert served.headers["content-type"] == f"{kind}; charset=utf-8"
 
 
 def test_uvicorn_runs_as_the_server_needs(tmp_path: Path) -> None:
