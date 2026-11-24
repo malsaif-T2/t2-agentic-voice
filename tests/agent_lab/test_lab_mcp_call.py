@@ -18,31 +18,29 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import Any, Final
 
 import pytest
-from agent_lab import demo_mcp, server
+from agent_lab import demo_mcp
 from agent_lab.demo_notes import Notes
 from agent_lab.mcp.protocol import IDLE_S
-from agent_lab.settings import load
 from agent_lab.voice_profile import for_the_lab
 from agent_lab.writes import Writes
-from fastapi.testclient import TestClient
 from t2_agentic_voice import VoiceAgent, VoiceSettings
 from t2_agentic_voice.evals import FunctionLLM, ScriptedLLM, TextCall
 from t2_agentic_voice.events import AgentSpeechEnded
 
-from tests.agent_lab.call_support import KeptWrites, Runtimes, lab_environment
-from tests.agent_lab.lab_support import CONSENT, LOCAL, LOOPBACK, sent
-from tests.agent_lab.mcp.loopback import Loopback, Served, StartsAfter, running
-from tests.agent_lab.mcp.pooling import eventually, sdk_levels
+from tests.agent_lab.call_support import ServedLab, lab_environment, served_lab
+from tests.agent_lab.drafts import Draft
+from tests.agent_lab.lab_support import sent
+from tests.agent_lab.mcp.loopback import StartsAfter
+from tests.agent_lab.mcp.pooling import eventually
 from tests.agent_lab.mcp_drafts import TOKEN, with_mcp
 from tests.agent_lab.mcp_drafts import server as notes_server
 from tests.agent_lab.write_support import talker
-from tests.t2_agentic_voice.api.runtime_support import OFFER_SDP
 
 GREETING: Final = "Hello, this is the notes desk."
 BOUND_S: Final = 60.0
@@ -66,66 +64,18 @@ def environment(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> pytest.Monke
     return lab_environment(monkeypatch, tmp_path / "var")
 
 
-@contextmanager
-def _lab(
-    environment: pytest.MonkeyPatch, tmp_path: Path
-) -> Iterator[tuple[TestClient, Served, Loopback, Runtimes, KeptWrites]]:
-    """The demo server on the loopback behind its token, and the app `make_app` builds, served
-    with its lifespan run (the module's docstring)."""
-    runtimes, writes = Runtimes(), KeptWrites()
-    environment.setattr(server, "VoiceRuntime", runtimes)
-    environment.setattr(server, "Writes", writes)
+def _lab(environment: pytest.MonkeyPatch, tmp_path: Path) -> AbstractContextManager[ServedLab]:
+    """The demo server on the loopback behind its token, and the app over it."""
     notes = demo_mcp.make_app(notes_file=tmp_path / "notes.json", token=TOKEN.encode())
-    loop = Loopback(notes)
-    with running(loop) as served:
-        app = server.make_app(load())
-        with sdk_levels(), TestClient(app, client=LOOPBACK, base_url=LOCAL) as test:
-            yield test, served, loop, runtimes, writes
+    return served_lab(environment, notes)
 
 
-def _saved(test: TestClient, served: Served) -> str:
-    """An agent saved with the demo server at `served` and its token; its id."""
-    address = f"{served.url}{demo_mcp.PATH}"
-    draft = with_mcp(
+def _draft(lab: ServedLab) -> Draft:
+    """An agent with the demo server and its token, greeting in English with `GREETING`."""
+    return with_mcp(
         greetings={"ar-SA": "هلا، معك مكتب الملاحظات.", "en": GREETING},
-        mcp_servers=[notes_server(address=address, token={"set": TOKEN})],
+        mcp_servers=[notes_server(address=lab.address, token={"set": TOKEN})],
     )
-    made = sent(test, "POST", "/api/agents", draft)
-    assert made.status_code == 201, made.text
-    agent_id: str = made.json()["id"]
-    return agent_id
-
-
-def _joined(test: TestClient, agent_id: str) -> str:
-    """A token, the join, the choice of the agent and the offer, as the page makes them; the
-    call's id."""
-    minted = test.post("/token", json={"consent": CONSENT})
-    assert minted.status_code == 200, minted.text
-    asked = {"token": minted.json()["token"], "protocol": 1, "language": "en"}
-    joined = test.post("/voice/join", json=asked)
-    assert joined.status_code == 200, joined.text
-    call = joined.json()
-    secret = {"call_id": call["call_id"], "offer_secret": call["offer_secret"]}
-    chosen = test.post("/voice/choices", json=secret | {"agent": agent_id})
-    assert chosen.status_code == 204, chosen.text
-    offer = {**secret, "sdp": OFFER_SDP, "type": "offer"}
-    assert test.post("/voice/offer", json=offer).status_code == 200
-    call_id: str = call["call_id"]
-    return call_id
-
-
-def _on_the_app[T](test: TestClient, scene: Callable[..., Awaitable[T]], *given: Any) -> T:
-    """`scene(*given)` run on the app's own loop, where its pool's links live."""
-    assert test.portal is not None, "the app runs inside its `with`"
-    return test.portal.call(scene, *given)
-
-
-def _chosen(runtimes: Runtimes, call_id: str) -> VoiceAgent:
-    """The agent the call's choice runs (D-141: as the registry held it then)."""
-    taken = runtimes.calls[-1]["chosen"](call_id)
-    assert taken is not None and taken.agent is not None
-    agent: VoiceAgent = taken.agent
-    return agent
 
 
 def _asked(llm: FunctionLLM, count: int) -> Callable[[], bool]:
@@ -176,19 +126,19 @@ def _tool_results(llm: FunctionLLM) -> list[str]:
 def test_one_handshake_over_ten_calls_once_the_agent_is_prepared(
     environment: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    with _lab(environment, tmp_path) as (test, served, loop, runtimes, writes):
-        agent_id = _saved(test, served)
+    with _lab(environment, tmp_path) as lab:
+        agent_id = lab.saved(_draft(lab))
         began = time.monotonic()
-        prepared = sent(test, "POST", f"/api/agents/{agent_id}/prepare", {})
+        prepared = sent(lab.test, "POST", f"/api/agents/{agent_id}/prepare", {})
         assert prepared.status_code == 200, prepared.text
         assert prepared.json() == {"state": "ready", "servers": {"notes": "connected"}}
-        call_id = _joined(test, agent_id)
-        (kept,) = writes.made
-        llm = _on_the_app(test, _ten_calls, _chosen(runtimes, call_id), kept)
+        call_id = lab.joined(agent_id)
+        (kept,) = lab.writes.made
+        llm = lab.on_the_app(_ten_calls, lab.chosen(call_id), kept)
         within_s = time.monotonic() - began
-    handshakes = [each for each in loop.of("initialize") if each.status == 200]
-    calls = loop.of("tools/call")
-    assert len(handshakes) == 1 and len(loop.of("initialize")) == 1
+    handshakes = [each for each in lab.loop.of("initialize") if each.status == 200]
+    calls = lab.loop.of("tools/call")
+    assert len(handshakes) == 1 and len(lab.loop.of("initialize")) == 1
     assert len(calls) == 10 and all(each.status == 200 for each in calls)
     assert within_s < IDLE_S
     assert Notes(tmp_path / "notes.json").texts == [f"note {n}" for n in range(1, 6)]
@@ -203,19 +153,19 @@ def test_a_server_down_at_the_join_never_holds_the_greeting(
 ) -> None:
     environment.setattr("agent_lab.mcp.link.START_BOUND_S", SHORT_S)
     environment.setattr("agent_lab.routes.START_BOUND_S", SHORT_S)
-    with _lab(environment, tmp_path) as (test, served, loop, runtimes, _):
-        agent_id = _saved(test, served)
+    with _lab(environment, tmp_path) as lab:
+        agent_id = lab.saved(_draft(lab))
         if down == "stopped":
-            served.stop()
+            lab.served.stop()
         else:
-            loop.arm(StartsAfter(HELD_S), on="initialize", times=None)
+            lab.loop.arm(StartsAfter(HELD_S), on="initialize", times=None)
         began = time.monotonic()
-        call_id = _joined(test, agent_id)
+        call_id = lab.joined(agent_id)
         joined_s = time.monotonic() - began
-        greeted = _on_the_app(test, _greeted, _chosen(runtimes, call_id))
-        reached: list[Any] = list(loop.received)
+        greeted = lab.on_the_app(_greeted, lab.chosen(call_id))
+        reached: list[Any] = list(lab.loop.received)
         began = time.monotonic()
-        prepared = sent(test, "POST", f"/api/agents/{agent_id}/prepare", {})
+        prepared = sent(lab.test, "POST", f"/api/agents/{agent_id}/prepare", {})
         prepared_s = time.monotonic() - began
     assert reached == []  # neither the join nor the greeting sent the server anything
     assert joined_s < SHORT_S and greeted == [GREETING]
