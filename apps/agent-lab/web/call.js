@@ -4,18 +4,21 @@
 // and the language to start in (one of the agent's). The agent in hand, or a voice picked in the
 // builder, asks `POST api/agents/{id}/prepare` for the saved revision on that voice (ready.js'
 // `prepared`; a draft never saved prepares nothing until its save), so a voice saved again is the
-// next call's: while it runs the panel says "Getting <voice>
-// ready", then "Ready"; a 202 (the server held the ask about 20 s) is asked again at once, six
-// times in a row, then every 30 s. Readiness lights (lights.js): the builder (problems: fault;
-// unsaved: wait; saved: ready), the voice (getting ready: wait; ready; refused: fault, in the
-// server's words) and each MCP server, from prepare's answer (one not reachable or needing a token leaves Call on,
-// its light saying so: the call still starts). The Call button is off with its reason in words,
-// and reads Save and talk while the draft is unsaved, ported from their builder
-// (BuilderPage.tsx): one press saves the draft (posted, or put with its revision), has it ready
-// and starts the call, `choice: {agent, ...}`; a refusal starts nothing and says why. During a call the builder, the list and the menus are off (app.js's
-// `lock`), "Hang up to change the agent." Then Hang up, Mute, the state and the captions of what
-// was heard and said (captions.js); under `env` dev the test console's link, shown once the
-// first call asks whether the server serves it. Every text is set as text.
+// next call's: while it runs the panel says "Getting <voice> ready", then "Ready"; a 202 (the
+// server held the ask about 20 s) is asked again at once, six times in a row, then every 30 s.
+// Readiness lights (lights.js): the builder (problems: fault; unsaved: wait; saved: ready), the
+// voice (getting ready: wait; ready; refused: fault, in the server's words) and each MCP server,
+// from prepare's answer (one not reachable or needing a token leaves Call on, its light saying
+// so: the call still starts). The Call button is off with its reason in words, and reads Save and
+// talk while the draft is unsaved, ported from their builder (BuilderPage.tsx): one press saves
+// the draft (posted, or put with its revision), has it ready and starts the call, `choice:
+// {agent, ...}`; a refusal starts nothing and says why. During a call the builder, the list and
+// the menus are off (app.js's `lock`), "Hang up to change the agent." Then Hang up, Mute, the
+// state and the captions of what was heard and said (captions.js), each tool call folded in
+// among them from the server's watch (watch.js, loaded at the first call; once the call ends, the
+// rows still running are settled when the server says it ended); under `env` dev the test
+// console's link, shown once the first call asks whether the server serves it. Every text is set
+// as text.
 
 import { Captions } from "./captions.js";
 import { el, same } from "./form.js";
@@ -24,10 +27,13 @@ import { IDLE, TokenError, prepared, token } from "./ready.js";
 import { LANGUAGES, WORDS, fill } from "./texts.js";
 
 const CLIENT = "./voice/client/1/t2v-client.js";
+const WATCH = "./watch.js";
 
 export class CallPanel {
   #ready = IDLE;
   #call = null;
+  #watch = null; // the call's tool lines (watch.js), while followed
+  #calls = 0; // the calls started, so a late watch never touches the next one's rows
   #busy = ""; // saving, preparing or starting, while a press runs
   #locked = false;
   #muted = false;
@@ -161,6 +167,7 @@ export class CallPanel {
     }
     this.#lock(true);
     this.#stateLine(WORDS.connecting);
+    const watching = this.#watching(); // its secret asked as the call starts, never waited for
     try {
       const call = await client.VoiceClient.start({
         choice: this.choices.picked(saved.id, saved.definition.voice ?? null),
@@ -176,7 +183,9 @@ export class CallPanel {
         },
       });
       this.#call = call.closed ? null : call;
+      this.#follow(watching, call.callId);
     } catch (error) {
+      watching.then((watch) => watch?.stop());
       this.#lock(false);
       this.#stateLine("");
       const known = error instanceof client.VoiceClientError || error instanceof TokenError;
@@ -189,7 +198,38 @@ export class CallPanel {
     this.#mute(false); // a new call starts unmuted
     this.#lock(false);
     this.#stateLine(e?.reason === "transport" ? WORDS.lost : WORDS.ended);
+    this.#settled();
     this.hooks.ended();
+  }
+
+  // A watch (watch.js) for the call that starts now, the last one's stopped; null where it
+  // cannot load, which leaves the tool rows out.
+  #watching() {
+    this.#watch?.stop();
+    this.#watch = null;
+    const n = ++this.#calls;
+    return import(WATCH).then(({ Watch }) => (n === this.#calls ? new Watch() : null), () => null);
+  }
+
+  // The started call's tool lines followed into the captions; settled at once if it ended first.
+  #follow(watching, callId) {
+    const n = this.#calls;
+    watching.then((watch) => {
+      if (watch === null || n !== this.#calls) return watch?.stop();
+      this.#watch = watch;
+      watch.follow(callId, (e) => this.captions.tool(e));
+      if (this.#call === null) this.#settled();
+    });
+  }
+
+  // The call ended: its rows still running settled once the server says it ended too.
+  #settled() {
+    const watch = this.#watch;
+    const n = this.#calls;
+    this.#watch = null;
+    watch?.ended().then(() => {
+      if (n === this.#calls) this.captions.settle();
+    });
   }
 
   #lock(on) {

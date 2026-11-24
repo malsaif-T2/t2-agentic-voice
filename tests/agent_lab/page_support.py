@@ -4,8 +4,10 @@ the fake browser (tests/browser.py) on the page's markup; and the routes' answer
 Agent Lab's own code so their shapes cannot drift from the routes': the defaults and the
 examples (views.py), a saved agent as the list and the builder read it (views.py's `summary` and
 `detail` over a store's row), a draft's check (check.py's `check`), every refusal in the one
-error shape (answers.py's `ErrorBody`, with its code's own message), and the call's menu (the
-library's `menu_of` over Agent Lab's offers, every provider's key held).
+error shape (answers.py's `ErrorBody`, with its code's own message), the call's menu (the
+library's `menu_of` over Agent Lab's offers, every provider's key held), and the watch of a call
+with no tool line (a secret, the claim, and an ended call's empty lines; `POST .../watch` names
+both the secret's route and the claim's, so the first answer is the secret's).
 
 Each of the friend's page tests (their web/e2e/*.spec.ts) and where its counterpart is (plan
 012's G16); their layout and barge-in scenarios go to the lead's smoke, which has a layout engine
@@ -85,6 +87,7 @@ FIRST: Final = "lab-k3m9x2pq"
 SECOND: Final = "lab-7tq2w8zd"
 REFERENCE: Final = "made-up-reference-0001"
 MARKUP: Final = "<b>bold</b><script>alert(1)</script>"
+WATCH_SECRET: Final = "made-up-watch-secret.0123"
 
 
 def _menu() -> dict[str, Any]:
@@ -164,6 +167,16 @@ def refused(code: Code, *problems: tuple[str, str]) -> list[Any]:
     return [status, body.model_dump(mode="json")]
 
 
+def watched(*lines: list[dict[str, Any]]) -> dict[str, Any]:
+    """The watch's answers: a secret, then each claim taken, then each of `lines` in turn as a
+    running call's, and last the call ended with no more."""
+    polls = [[200, {"events": each, "ended": False}] for each in lines]
+    return {
+        "POST watch": {"sequence": [[200, {"secret": WATCH_SECRET}], [204, None]]},
+        "GET events": {"sequence": [*polls, [200, {"events": [], "ended": True}]]},
+    }
+
+
 def answers(*rows: StoredAgent) -> dict[str, Any]:
     """The routes' answers, by "METHOD last-segment" as the fake browser reads them, with `rows`
     saved, each readable by its id."""
@@ -175,6 +188,7 @@ def answers(*rows: StoredAgent) -> dict[str, Any]:
         "POST choices": [204, None],
         "POST prepare": [200, {"state": "ready"}],
         "POST check": checked(copied("clinic")),
+        **watched(),
     }
     for slug in ("helper", "clinic", "order-desk"):
         found = example(slug)

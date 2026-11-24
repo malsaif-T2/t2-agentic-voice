@@ -269,3 +269,22 @@ button {
 .log .said { display: block; }
 .log .said .cut { color: var(--muted); }
 .log .cut-note { margin-block-start: 4px; }
+
+/* A tool call's folded row: its summary on one line, what it was given and what came back each
+   in a bounded box that scrolls inside itself. */
+.log .tool { padding-block: 6px; }
+.log .tool summary { color: var(--muted); font-size: 0.9rem; cursor: pointer; }
+.log .tool-fold { display: flex; flex-direction: column; gap: 4px; margin-block-start: 6px; }
+.log .tool-label { color: var(--muted); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
+
+.log .tool pre {
+  max-block-size: 12rem;
+  padding: 8px 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 6px;
+  background: var(--panel);
+  font: 0.85rem/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

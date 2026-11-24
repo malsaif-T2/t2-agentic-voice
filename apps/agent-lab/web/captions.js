@@ -4,12 +4,18 @@
 // agent's reply by its clauses in their order, and "cut short" on a reply cut off as it played;
 // the caption code is the flight page's `caption()` (apps/flight-voice-agent/web/app.js), copied
 // with its reasons: a caller's turn and an agent's reply each one line, by their ids, each clause
-// in its place as it comes. The log follows the newest line while the reader is at its end, and
-// stops while they scroll up to read older lines; its scroll waits for the next frame where
-// requestAnimationFrame is there, and runs at once where it is not. Every text is set as text.
+// in its place as it comes. Each tool call is one folded row (`tool`, from the server's watch,
+// watch.js), after its caller's line and that turn's earlier rows, else at the end: its summary
+// the tool's name, its outcome (the server's, worked out there) and its time, its fold what it
+// was given and what came back (or its error), each pretty when it is JSON, with a mark where
+// the server cut it; a row still running when the call's lines end says no result was reported
+// (`settle`: a tool cut off with its call reports none). The log follows the newest line while
+// the reader is at its end, and stops while they scroll up to read older lines; its scroll waits
+// for the next frame where requestAnimationFrame is there, and runs at once where it is not. Every
+// text is set as text.
 
 import { el } from "./form.js";
-import { WORDS } from "./texts.js";
+import { WORDS, fill } from "./texts.js";
 
 const MAX_LINES = 200;
 
@@ -59,6 +65,69 @@ export class Captions {
     this.#follow();
   }
 
+  // One tool call's line from the watch, started or finished, in its row.
+  tool(e) {
+    if (typeof e?.tool_call_id !== "string" || typeof e.tool !== "string") return;
+    const key = `tool ${e.tool_call_id}`;
+    if (!this.#shown.has(key)) {
+      const summary = el("summary", { dir: "auto" });
+      const fold = el("div", { className: "tool-fold" });
+      const item = el("li", { className: "tool", "data-turn": e.turn_id }, el("details", {}, summary, fold));
+      this.#place(item, e.turn_id);
+      this.#shown.set(key, { item, summary, fold, tool: e.tool, running: true });
+      this.#bound();
+    }
+    const shown = this.#shown.get(key);
+    if (!shown.running) return; // its finish is drawn: a late start changes nothing
+    const finished = e.kind === "finished";
+    shown.running = !finished;
+    const outcome = finished ? WORDS.toolOutcomes[e.outcome] ?? WORDS.toolOutcomes.failed : WORDS.toolRunning;
+    const timed = finished && Number.isFinite(e.ms) ? [fill(WORDS.toolMs, { ms: Math.round(e.ms) })] : [];
+    shown.summary.textContent = [shown.tool, outcome, ...timed].join(" · ");
+    const parts = this.#shownText(WORDS.toolArguments, e.arguments, e.arguments_cut);
+    if (finished) {
+      const worked = e.outcome === "worked";
+      const error = worked ? null : errorOf(e.result); // the words the model was told
+      const label = worked ? WORDS.toolResult : WORDS.toolError;
+      parts.push(...this.#shownText(label, error ?? e.result, error === null && e.result_cut));
+    }
+    shown.fold.replaceChildren(...parts);
+    this.#follow();
+  }
+
+  // Each row still running when the call's lines ended, said to have no result reported.
+  settle() {
+    for (const shown of this.#shown.values()) {
+      if (shown.running !== true) continue;
+      shown.running = false;
+      shown.summary.textContent = `${shown.tool} · ${WORDS.toolNoResult}`;
+    }
+  }
+
+  // A labelled text of a row's fold, pretty when it is JSON, its cut marked.
+  #shownText(label, text, cut) {
+    const said = typeof text === "string" ? text : "";
+    return [
+      el("p", { className: "tool-label", text: label }),
+      el("pre", { dir: "auto", text: cut === true ? said : pretty(said) }),
+      ...(cut === true ? [el("p", { className: "cut-note", text: WORDS.toolCut })] : []),
+    ];
+  }
+
+  // `item` after the caller's line of turn `turn` and that turn's rows, else at the end.
+  #place(item, turn) {
+    const lines = [...this.log.children];
+    const caller = this.#shown.get(`caller ${turn}`)?.item;
+    let at = caller ? lines.indexOf(caller) : -1;
+    if (at < 0) {
+      this.log.append(item);
+      return;
+    }
+    while (lines[at + 1]?.classList.contains("tool") && lines[at + 1].getAttribute("data-turn") === String(turn)) at += 1;
+    lines.splice(at + 1, 0, item);
+    this.log.replaceChildren(...lines);
+  }
+
   // The log kept to its last MAX_LINES lines.
   #bound() {
     const lines = [...this.log.children];
@@ -83,5 +152,24 @@ export class Captions {
     if (log.scrollHeight - log.scrollTop - log.clientHeight < 40) this.#following = true;
     else if (log.scrollTop < this.#lastScroll - 1) this.#following = false;
     this.#lastScroll = log.scrollTop;
+  }
+}
+
+// `text` pretty-printed when it is JSON, else as it is.
+function pretty(text) {
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return text;
+  }
+}
+
+// The error a result told the model (`{"error": "..."}`), or null.
+function errorOf(text) {
+  try {
+    const told = JSON.parse(text);
+    return typeof told?.error === "string" ? told.error : null;
+  } catch {
+    return null;
   }
 }
