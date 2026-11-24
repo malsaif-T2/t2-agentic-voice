@@ -2,7 +2,9 @@
 `load`): each setting the flight line proved set unless the environment sets it, its values the
 flight app's own (its `turned_on.py`, `voice_settings.py`, `app_voice.py` and
 `caller_register.py`, read here so a change on either line fails until the other follows,
-TD-167), the runtime's folder nested once, and what Agent Lab leaves as the library has it."""
+TD-167); the switch note (`llm.switch_note`) set too, a lead's ruling on G12's switched turns
+that the flight line does not take; the runtime's folder nested once; and what Agent Lab leaves
+as the library has it."""
 
 from __future__ import annotations
 
@@ -36,6 +38,8 @@ def test_each_setting_of_the_profile_is_set() -> None:
     assert lab.turns.smart_turn_threads == 2 and lab.turns.early_at_stop
     assert lab.session.progress_beat_ms == 100 and lab.session.early_over_reply
     assert lab.llm.reply_line_always and lab.words.hold_reply_language and lab.tts.voice_by_script
+    # A lead's ruling on G12's switched turns, the owner's to reverse (GP-18).
+    assert lab.llm.switch_note and not VoiceSettings(env="test").llm.switch_note
     guard = lab.guard
     assert guard.plain_speech and guard.drop_stage_notes and guard.question_stop_drops_calls
     assert guard.retry_ids and guard.retry_claims and guard.retries_per_turn == 2
@@ -80,7 +84,7 @@ def test_the_values_are_the_flight_apps_own() -> None:
     assert lab.guard == flight.guard.model_copy(
         update={"day_month_apart": False, "min_id_digits": 5}
     )
-    assert lab.llm == flight.llm
+    assert lab.llm == flight.llm.model_copy(update={"switch_note": True})
     assert (lab.words.saudi_first, lab.words.dialect) == (
         flight.words.saudi_first,
         flight.words.dialect,
@@ -104,6 +108,7 @@ def test_each_set_in_the_environment_is_kept(dev: pytest.MonkeyPatch) -> None:
         "T2V_GUARD__RETRY_IDS": "false",
         "T2V_GUARD__RETRIES_PER_TURN": "1",
         "T2V_LLM__MAX_REQUESTS_PER_TURN": "3",
+        "T2V_LLM__SWITCH_NOTE": "false",
         "T2V_INTERRUPTIONS__ANSWER_YES_OVER_QUESTION": "false",
         "T2V_WORDS__SAUDI_FIRST": "false",
         "T2V_TTS__SPOKEN_NUMBERS": "as_written",
@@ -117,6 +122,7 @@ def test_each_set_in_the_environment_is_kept(dev: pytest.MonkeyPatch) -> None:
     assert not voice.guard.retry_ids and voice.guard.retries_per_turn == 1
     assert voice.guard.retry_claims
     assert voice.llm.max_requests_per_turn == 3 and voice.llm.retry_rejected
+    assert not voice.llm.switch_note and voice.llm.reply_line_always
     assert not voice.interruptions.answer_yes_over_question
     assert not voice.words.saudi_first and voice.words.dialect == DIALECT
     assert voice.tts.spoken_numbers == "as_written" and voice.tts.provider == "groq"

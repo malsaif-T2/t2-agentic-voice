@@ -3,7 +3,8 @@
 evidence, each language from its preset with its greeting and the three `working` wordings, the
 user's instructions then the Najdi line for Saudi Arabic then the tools line, then for an agent
 of one language its one-language line, its register from its one Arabic, with no IO; an English
-caller's turn after an Arabic read asked for English by the library's section and end line; a
+caller's turn after an Arabic read asked for English by the library's section, its end line and
+the switch note in the caller's message; a
 library refusal named by its field and never its value; and the starter in all three languages
 with the owner's kept line, under which every saved agent is put."""
 
@@ -116,9 +117,11 @@ async def _no_wait(seconds: float) -> None:
     """A mock tool's delay, not waited."""
 
 
-async def _english_after_an_arabic_read(agent: VoiceAgent, settings: VoiceSettings) -> ChatRequest:
-    """The request of an English caller's turn after an Arabic turn that used find_slots, as
-    G12's replay of 2026-11-23 played the clinic."""
+async def _english_after_an_arabic_read(
+    agent: VoiceAgent, settings: VoiceSettings
+) -> list[ChatRequest]:
+    """The requests of an Arabic turn that used find_slots and of an English caller's turn after
+    it, as G12's replay of 2026-11-23 played the clinic."""
     llm = ScriptedLLM(
         [
             ScriptedLLM.call_tool("find_slots", day="الأحد"),
@@ -130,26 +133,37 @@ async def _english_after_an_arabic_read(agent: VoiceAgent, settings: VoiceSettin
         await call.user("هلا، عندكم مواعيد فاضية يوم الأحد؟")  # any free times on Sunday?
         turn = await call.user("Okay, which one is the earliest?")
         turn.expect.language("en")
-    return llm.requests[-1]
+    return list(llm.requests)
+
+
+def _caller(request: ChatRequest) -> str:
+    """The request's last user message: the turn's own."""
+    return [m.content for m in request.messages if m.role == "user"][-1]
 
 
 def test_an_english_turn_of_an_agent_held_in_saudi_is_asked_for_english() -> None:
     """The request of the shape G12's replay of 2026-11-23 played (the clinic held "saudi", an
     English follow-up to an Arabic read): the English prompt, with no Najdi line, the library's
-    English section last and its English end line, as the library intends. The replay still had
-    the model answer most such turns in Arabic; that miss is the plan's to rule on."""
+    English section last and its English end line, and the switch note at the end of the
+    caller's own message (`llm.switch_note`), which the lead's probe of those requests found the
+    model weighs most: 0 of 10 answered in Arabic with it, against 5 of 5 with the end line
+    alone. The Arabic turn after the Arabic greeting carries none."""
     definition = upgraded(example_draft("clinic"))
     agent = compose(definition, agent_id="lab-k3m9x2pq", revision=1, sleep=_no_wait)
     lab = for_the_lab(VoiceSettings(env="test"))
     words = lab.words.model_copy(update={"fixed_register": register_of(definition)})
-    request = asyncio.run(
+    requests = asyncio.run(
         _english_after_an_arabic_read(agent, lab.model_copy(update={"words": words}))
     )
+    request = requests[-1]
     system = request.messages[0].content
     line = "Your one tool is find_slots; you have no others."
     assert f"{definition.instructions}\n\n{line}\n\n" in system
     assert NAJDI not in system and system.endswith(LANGUAGE_SECTIONS["en"])
     assert request.messages[-1] == ChatMessage.system(LANGUAGE_LINES["en"])
+    note = "[The caller speaks English: reply in English.]"
+    assert _caller(request) == f"Okay, which one is the earliest? {note}"
+    assert _caller(requests[0]) == "هلا، عندكم مواعيد فاضية يوم الأحد؟"
 
 
 def test_the_tools_line() -> None:

@@ -14,7 +14,12 @@ Arabic register alone is set per agent, when it is put (compose.py's `register_o
 - **Each reply in the caller's language** (D-139): the language line at the end of every request
   (`llm.reply_line_always`), a short turn kept in the language of the caller's last plain turn
   (`words.hold_reply_language`), and an Arabic clause of an English reply said in the Arabic
-  voice (`tts.voice_by_script`).
+  voice (`tts.voice_by_script`). And a switched turn's note (`llm.switch_note`, `LLM_SET`), which
+  the flight line leaves off: G12's examples replay of plan 012 answered the clinic's and the
+  order desk's English follow-ups to an Arabic call in Arabic 3 of 3 in every run, the end line
+  there; sent 5 times each, the clinic's request was answered in Arabic 5 of 5 as built and the
+  two 0 of 10 with the note at the end of the caller's own message. A lead's ruling under GP-18,
+  which the owner may reverse.
 - **The output guard** (`GUARD_ON`, `GUARD_SET`): junk clauses, leaked reasoning and calls after a
   question stop dropped (D-111, D-131); a number the model made up or a claim before its tool's
   result asked again, twice a turn, before the error notice (D-136, D-124); `guard.min_id_digits`
@@ -85,6 +90,7 @@ LLM_SET: Final[Mapping[str, object]] = {
     "max_requests_per_turn": 4,
     "retry_rejected": True,
     "reply_line_always": True,
+    "switch_note": True,
 }
 INTERRUPTIONS_SET: Final[Mapping[str, object]] = {"answer_yes_over_question": True}
 # The Saudi forms the flight app adds to the library's list, each a word or a phrase heard as its
