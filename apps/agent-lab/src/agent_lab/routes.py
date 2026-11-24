@@ -1,7 +1,8 @@
 """Agent Lab's own routes (D-142), beside the token route and the library's router (server.py),
 each answering JSON in the one error shape (answers.py), never cached:
 
-- `GET /api/agents`: the saved agents, `{"agents": [...]}`, each as views.py's `summary`.
+- `GET /api/agents`: the saved agents, `{"agents": [...]}`, newest first (the store keeps the order
+  each was made, so a save again keeps its place), each as views.py's `summary`.
 - `POST /api/agents` (`MAX_DEFINITION_BYTES`): a new agent from a definition, an imported file
   or a picked example, read as a save reads it (check.py's `read_draft`); 400 with its problems;
   409 `full` past `max_agents`; 201 with the new agent's summary, its id and revision the
@@ -130,7 +131,7 @@ def lab_router(
     async def agents_listed(request: Request) -> Response:
         held = lab()
         stored = await held.store.agents()
-        return json_answer({"agents": [summary(each, held.registry) for each in stored]})
+        return json_answer({"agents": [summary(each, held.registry) for each in reversed(stored)]})
 
     async def agent_created(request: Request) -> Response:
         held = lab()
