@@ -7,8 +7,9 @@ wrapper).
   under its `StreamableHTTPSessionManager`, whose `run()` is entered in the app's lifespan; never
   `MCPServer`, whose constructor calls `logging.basicConfig` on the root logger, and never
   `mcp.server.fastmcp`, which raises on import in 2.x. DNS-rebinding protection is on, for
-  `ALLOWED_HOSTS`. `mcp` is imported when the app is made, never at the module's top, so `--help`
-  stays fast.
+  `ALLOWED_HOSTS`: 127.0.0.1 and localhost on any port (2.3's `host:*`), so `--port` and the tests'
+  servers on a port the system picks are answered, and a host by any other name is refused 421.
+  `mcp` is imported when the app is made, never at the module's top, so `--help` stays fast.
 - **Its tools** (`TOOLS`), with their annotations: `list_notes` and `read_note` read;
   `slow_lookup` reads and answers after `SLOW_S`, so a try hears the silence after the working
   line; `add_note` and `delete_note` change things.
@@ -47,7 +48,7 @@ HOST: Final = "127.0.0.1"
 PORT: Final = 7864
 PATH: Final = "/mcp"
 ADDRESS: Final = f"http://{HOST}:{PORT}{PATH}"
-ALLOWED_HOSTS: Final = (f"{HOST}:{PORT}", f"localhost:{PORT}")
+ALLOWED_HOSTS: Final = (f"{HOST}:*", "localhost:*")
 TOOLS: Final = ("list_notes", "read_note", "slow_lookup", "add_note", "delete_note")
 SLOW_S: Final = 8.0
 # Where the notes are kept unless `--notes-file` names a file, under the working folder.

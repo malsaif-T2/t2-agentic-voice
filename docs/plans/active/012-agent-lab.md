@@ -795,7 +795,9 @@ repository"), adapted to Python 3.12, our harness and the house style:
   `logging.basicConfig` on the root logger (`mcp/server/mcpserver/utilities/logging.py:39`), and
   never `mcp.server.fastmcp`, which raises `ModuleNotFoundError` on import in 2.x; 2.3 reads no
   `.env` (a grep of its server, client and shared code). DNS-rebinding protection is on, for
-  `127.0.0.1:7864` and `localhost:7864`. Its tools, with their annotations: `list_notes` and
+  `127.0.0.1:*` and `localhost:*`: any port, so `--port` and the tests' servers on port 0 are
+  answered, and a host by another name is refused 421. Its tools, with their annotations:
+  `list_notes` and
   `read_note` (read-only), `slow_lookup` (read-only, answers after about 8 s, so try 2 lets the
   owner hear the silence after the working line), `add_note` and `delete_note` (changes); its notes
   kept in a small JSON file (`--notes-file`), read at start and written whole with `os.replace`,

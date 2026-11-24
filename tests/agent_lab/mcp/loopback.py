@@ -13,7 +13,8 @@ pinned by test_loopback.py.
   start on the same port is the restart.
 - **`elsewhere()`** is another origin that records alone, to show that nothing reached it.
 - **`minimal()`** is a minimal 2.3 app: one tool, `echo`, answering its text, each run kept by
-  its call's request id (`Minimal.ran`).
+  its call's request id (`Minimal.ran`); DNS-rebinding protection on for `allowed_hosts` when
+  they are given, as 2.3 checks a Host header (exactly, or `host:*` for any port).
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ import socket
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -161,11 +162,12 @@ class Minimal:
     ran: list[object]
 
 
-def minimal() -> Minimal:
+def minimal(*, allowed_hosts: Sequence[str] = ()) -> Minimal:
     """A new minimal app; 2.3's session manager runs once, so a restart takes a new one."""
     import mcp.types as types
     from mcp.server.lowlevel.server import Server
     from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+    from mcp.server.transport_security import TransportSecuritySettings
 
     ran: list[object] = []
     echo = types.Tool(
@@ -182,8 +184,10 @@ def minimal() -> Minimal:
         text = str((params.arguments or {}).get("text", ""))
         return types.CallToolResult(content=[types.TextContent(type="text", text=text)])
 
+    guarded = TransportSecuritySettings(allowed_hosts=list(allowed_hosts))
     manager = StreamableHTTPSessionManager(
-        app=Server("loopback", on_list_tools=list_tools, on_call_tool=call_tool)
+        app=Server("loopback", on_list_tools=list_tools, on_call_tool=call_tool),
+        security_settings=guarded if allowed_hosts else None,
     )
 
     async def app(scope: Scope, receive: Receive, send: Send) -> None:

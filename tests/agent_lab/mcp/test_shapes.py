@@ -5,7 +5,8 @@ timeout half a second under, the runner's one second over); the lost-session rul
 carried `mcp-session-id`, answered 404, whatever its body); the backoff of failed connects; the
 SDK's codes Agent Lab restates, tied to its own (GP-20); the outcomes' kinds and words, which
 hold nothing a server sent; a link's key never showing its token; the servers a saved agent
-names; the demo server's command parsing `--help`; and each part not built yet saying so."""
+names; the demo server's command parsing `--help`, and its hosts, the loopback's on any port, as
+2.3 checks them; and each part not built yet saying so."""
 
 from __future__ import annotations
 
@@ -18,6 +19,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, get_args
 
+import httpx2
 import mcp.types
 import pytest
 from agent_lab import demo_mcp
@@ -35,8 +37,11 @@ from agent_lab.mcp.protocol import (
     bounds,
     lost_session,
 )
+from mcp import Client
+from mcp.client.streamable_http import streamable_http_client
 
 from tests.agent_lab.drafts import base, mock
+from tests.agent_lab.mcp.loopback import minimal, running
 from tests.agent_lab.mcp_drafts import TOKEN, remote, server
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -166,6 +171,45 @@ def test_the_demo_servers_command_prints_its_help(capsys: pytest.CaptureFixture[
     printed = capsys.readouterr().out
     assert "--notes-file" in printed and "--token-file" in printed and "--port" in printed
     assert demo_mcp.ADDRESS == "http://127.0.0.1:7864/mcp"
+
+
+async def _echoed(url: str) -> str:
+    """`echo`'s answer on `url`'s MCP endpoint, on the SDK's own client, as a link opens it."""
+    http = httpx2.AsyncClient(trust_env=False, timeout=httpx2.Timeout(10.0, connect=5.0))
+    transport = streamable_http_client(f"{url}/mcp", http_client=http, terminate_on_close=False)
+    async with asyncio.timeout(20.0), http, Client(transport, mode="legacy", cache=None) as client:
+        block: Any = (await client.call_tool("echo", {"text": "hi"})).content[0]
+        return str(block.text)
+
+
+def _refused(url: str, host: str) -> bool:
+    """Whether a POST to `url`'s MCP endpoint sent with `host` as its Host is answered 421."""
+    sent = {
+        "host": host,
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+    }
+    with httpx2.Client(trust_env=False, timeout=5.0) as http:
+        ping = http.post(
+            f"{url}/mcp", headers=sent, content=b'{"jsonrpc":"2.0","id":1,"method":"ping"}'
+        )
+    return ping.status_code == 421
+
+
+def test_the_demo_servers_hosts_are_the_loopbacks_on_any_port() -> None:
+    """As the tests serve the demo app, on a port the system picks: its own client answered, and
+    a host by another name refused (DNS rebinding), whatever its port."""
+    with running(minimal(allowed_hosts=demo_mcp.ALLOWED_HOSTS).app) as served:
+        assert asyncio.run(_echoed(served.url)) == "hi"
+        hosts = ("127.0.0.1", "localhost", "evil.example", "127.0.0.1.evil.example", "localhost.x")
+        refused = {name: _refused(served.url, f"{name}:{served.port}") for name in hosts}
+    assert refused == {
+        "127.0.0.1": False,
+        "localhost": False,
+        "evil.example": True,
+        "127.0.0.1.evil.example": True,
+        "localhost.x": True,
+    }
 
 
 class _NoTokens:
