@@ -290,7 +290,7 @@ def test_the_test_consoles_link_shows_where_the_server_serves_it(tmp_path: Path)
 
 def test_a_button_off_at_its_most_stays_off_after_a_call(tmp_path: Path) -> None:
     draft = copied("clinic")
-    (tool,) = draft["tools"]
+    tool = draft["tools"][0]
     eight = [tool["parameters"][0] | {"name": f"day_{n}"} for n in range(8)]
     full = stored(FIRST, draft | {"tools": [tool | {"parameters": eight}]})
     steps = [OPEN, whole(), *CALL, receive(wire(Ended(reason="hangup"))), whole()]

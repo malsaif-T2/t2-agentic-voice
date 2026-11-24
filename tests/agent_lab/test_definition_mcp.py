@@ -45,7 +45,7 @@ def test_the_mcp_limits_are_the_plans() -> None:
     assert (LIMITS.remote_name_characters, LIMITS.token_characters) == (128, 4096)
 
 
-@pytest.mark.parametrize("raw", [base(), *(example_draft(s) for s in ("helper", "clinic"))])
+@pytest.mark.parametrize("raw", [base(), *(example_draft(s) for s in ("helper", "order-desk"))])
 def test_a_definition_saved_before_parses_and_dumps_unchanged(raw: dict[str, Any]) -> None:
     made = upgraded(raw)
     assert made.format == FORMAT == 1 and made.mcp_servers == ()

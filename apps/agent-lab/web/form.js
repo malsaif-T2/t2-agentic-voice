@@ -135,6 +135,7 @@ export function canonical(given) {
       })),
       reply: tool.reply ?? "",
       delay_s: tool.delay_s ?? 0,
+      ...(tool.changes_things ? { changes_things: true } : {}), // a mock write keeps its mark
     })),
   };
 }

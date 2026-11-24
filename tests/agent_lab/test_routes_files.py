@@ -91,7 +91,7 @@ def test_the_examples_are_listed_and_read_and_never_saved(tmp_path: Path) -> Non
     with serving(tmp_path) as lab:
         listed = lab.client.get("/api/examples").json()["examples"]
         assert [each["slug"] for each in listed] == list(SLUGS)
-        assert [each["tools"] for each in listed] == [0, 1, 1]
+        assert [each["tools"] for each in listed] == [0, 2, 1]
         assert all(each["languages"] == ["ar-SA", "en"] and each["title"] for each in listed)
         for _ in range(10):  # picks with no save
             for slug in SLUGS:

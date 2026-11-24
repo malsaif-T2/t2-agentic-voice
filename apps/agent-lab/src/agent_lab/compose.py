@@ -18,16 +18,20 @@ saved agent is rebuilt at start whatever its tools' servers are doing.
   pays a lookup; then the instructions as the user wrote them, then, for a Saudi Arabic reply,
   the flight app's Najdi line (`NAJDI`, copied from its alpha's instructions, TD-167), then one
   line of Agent Lab's (`tools_line`): the tools it has, by name, and that it has no others, since
-  a model told of a tool it lacks writes a call the provider refuses; for an agent of one
+  a model told of a tool it lacks writes a call the provider refuses; with any tool that changes
+  things, the write line naming them (writes.py's `write_line`); for an agent of one
   language, last, its one-language line (`ONE_LANGUAGE`): it answers in that language whatever
   the caller speaks, as the page's note says ("Pick one language for an agent that always
   answers in it."). G12's replay of 2026-11-23 had an English-only agent write Arabic to an
   Arabic caller on 3 of 15 turns (one-ar-SA: 0 of 15), so the rule added this line (plan 012's
   G12).
-- **Its tools**: each mock tool made a library `Tool` (mock_tools.py), one that changes things
-  as any other for now; an MCP tool stays in the definition, its snapshot kept, and is not built
-  here until the MCP pool attaches it (agent_lab/mcp/), so the tools line names the tools the
-  agent has.
+- **Its tools**, in the definition's order, each wired as `Wiring` says: a mock tool that reads
+  made a library `Tool` (mock_tools.py); an MCP tool that reads, from its snapshot, calling its
+  server through the pool (mcp/tools.py's `read_tool`); and a tool of either kind that changes
+  things, a write tool behind the rail (writes.py). Building one does no IO: an MCP tool's server
+  is called only when the model calls the tool, so a server that is down stops no build. An
+  agent built with no pool given (the check route's preview, the scenario checks) is wired to
+  `UNLINKED`, whose every call says its server is not reachable, nothing sent.
 
 `register_of` gives the Arabic its calls are held in, whatever the caller speaks (the owner's
 answer of 2026-11-23: one Arabic an agent): Saudi Najdi for `ar-SA`, MSA for `ar`. A definition
@@ -38,24 +42,33 @@ definition (""), never a value.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass, field
 from datetime import timedelta
-from typing import Final, Literal
+from typing import Final, Literal, Protocol
 
-from pydantic import ValidationError
+from pydantic import JsonValue, ValidationError
 from t2_agentic_voice import ConfigurationError, Language, Tool, VoiceAgent
 
 from agent_lab.dated import dated
-from agent_lab.definition import Definition, MockTool, Tag
+from agent_lab.definition import Definition, McpTool, MockTool, Tag, ToolEntry
+from agent_lab.mcp.discover import Discovered, DiscoveryError
+from agent_lab.mcp.protocol import LinkDownError, LinkState, Pool, ServerRef
+from agent_lab.mcp.tools import read_tool, server_refs
 from agent_lab.mock_tools import WORKING, Sleep, mock_tool
+from agent_lab.writes import Writes, mcp_write, mock_write, write_line
 
 __all__ = [
     "NAJDI",
     "ONE_LANGUAGE",
     "TIME_ZONE",
+    "UNLINKED",
     "WORKING_WORDINGS",
     "ComposeError",
+    "ReadTools",
     "Register",
+    "Unlinked",
+    "Wiring",
     "compose",
     "register_of",
     "tools_line",
@@ -96,6 +109,60 @@ _PRESETS: Final[Mapping[Tag, Callable[..., Language]]] = {
 _NOT_BUILT: Final = "The library cannot build an agent from this: change it and check again."
 
 
+class ReadTools(Protocol):
+    """How an MCP tool that reads is made a library `Tool` (mcp/tools.py's `read_tool`)."""
+
+    def __call__(self, entry: McpTool, *, server: ServerRef, pool: Pool) -> Tool: ...
+
+
+class Unlinked:
+    """The pool of an agent built to be shown, never called (the module's docstring): no link
+    is ever open, so every call is a `LinkDownError` and every discovery a `DiscoveryError`,
+    nothing sent."""
+
+    async def keep(self, servers: Collection[ServerRef]) -> None:
+        """Nothing to close."""
+
+    async def connect(self, server: ServerRef) -> LinkState:
+        """Never reached."""
+        return "not_reachable"
+
+    async def call(
+        self, server: ServerRef, name: str, arguments: Mapping[str, JsonValue], *, bound_s: float
+    ) -> JsonValue:
+        """Nothing sent."""
+        raise LinkDownError("not_reachable")
+
+    async def discover(
+        self,
+        address: str,
+        *,
+        token: str | None = None,
+        saved: tuple[str, str] | None = None,
+        taken: Collection[str] = (),
+    ) -> Discovered:
+        """Nothing asked."""
+        raise DiscoveryError("not_reachable")
+
+    async def aclose(self) -> None:
+        """Nothing to close."""
+
+
+UNLINKED: Final = Unlinked()
+
+
+@dataclass(frozen=True)
+class Wiring:
+    """What an agent's MCP tools and write tools are wired to (the module's docstring): the
+    `pool` its MCP tools call, the `writes` its write tools run behind (one for every agent of a
+    server, its rail observing the calls), and how an MCP tool that reads is made (`reads`;
+    mcp/tools.py's `read_tool`, as this module names it when it is built, when None)."""
+
+    pool: Pool = UNLINKED
+    writes: Writes = field(default_factory=Writes)
+    reads: ReadTools | None = None
+
+
 class ComposeError(Exception):
     """A definition the library refuses: the `field` at fault (`tools[i]`, or "" for the whole
     definition), and our words for it (`message`), which never hold a value."""
@@ -121,20 +188,28 @@ def tools_line(names: Sequence[str]) -> str:
 
 
 def compose(
-    definition: Definition, *, agent_id: str, revision: int, sleep: Sleep = asyncio.sleep
+    definition: Definition,
+    *,
+    agent_id: str,
+    revision: int,
+    sleep: Sleep = asyncio.sleep,
+    wiring: Wiring | None = None,
 ) -> VoiceAgent:
     """The agent `definition` declares, saved as `agent_id` at `revision` (the module's
-    docstring), its mock tools' delays waited by `sleep`; a ComposeError naming the field the
-    library refuses."""
+    docstring), its mock tools' delays waited by `sleep`, its other tools wired by `wiring`
+    (`UNLINKED` and writes of their own when None); a ComposeError naming the field the library
+    refuses."""
+    wired = Wiring() if wiring is None else wiring
+    servers = server_refs(definition, agent_id)
     tools: list[Tool] = []
-    for index, mock in enumerate(definition.tools):
-        if not isinstance(mock, MockTool):
-            continue  # an MCP tool (the module's docstring)
+    for index, entry in enumerate(definition.tools):
         try:
-            tools.append(mock_tool(mock, sleep=sleep))
+            tools.append(_tool(entry, servers, wired, sleep))
         except (ConfigurationError, ValidationError):
             raise ComposeError(f"tools[{index}]") from None
-    line = tools_line([tool.name for tool in tools])
+    writing = [t.name for t, e in zip(tools, definition.tools, strict=True) if e.changes_things]
+    said = (tools_line([tool.name for tool in tools]), write_line(writing))
+    line = "\n\n".join(each for each in said if each)
     try:
         return VoiceAgent(
             name=agent_id,
@@ -151,6 +226,19 @@ def compose(
         raise ComposeError("") from None
 
 
+def _tool(entry: ToolEntry, servers: Mapping[str, ServerRef], wiring: Wiring, sleep: Sleep) -> Tool:
+    """`entry` made a library `Tool`, wired as the module's docstring says."""
+    if isinstance(entry, MockTool):
+        if entry.changes_things:
+            return mock_write(entry, writes=wiring.writes, sleep=sleep)
+        return mock_tool(entry, sleep=sleep)
+    server = servers[entry.server]
+    if entry.changes_things:
+        return mcp_write(entry, server=server, pool=wiring.pool, writes=wiring.writes)
+    reads = read_tool if wiring.reads is None else wiring.reads
+    return reads(entry, server=server, pool=wiring.pool)
+
+
 def _language(definition: Definition, tag: Tag) -> Language:
     """`tag`'s preset, with the agent's greeting and the progress line's wordings."""
     progress = {WORKING: WORKING_WORDINGS[tag]}
@@ -159,8 +247,8 @@ def _language(definition: Definition, tag: Tag) -> Language:
 
 def _told(definition: Definition, tag: Tag, line: str) -> str:
     """The instructions of a reply in `tag`, after the day's calendar (dated.py): the user's, the
-    Najdi line for Saudi Arabic, the tools line, then for an agent of one language its
-    one-language line."""
+    Najdi line for Saudi Arabic, the tools line and the write line (`line`), then for an agent of
+    one language its one-language line."""
     najdi = [NAJDI] if tag == "ar-SA" else []
     alone = [ONE_LANGUAGE[tag]] if len(definition.languages) == 1 else []
     return "\n\n".join([definition.instructions.rstrip(), *najdi, line, *alone])

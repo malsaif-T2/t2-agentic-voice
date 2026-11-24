@@ -5,7 +5,8 @@ drafts"):
 
 - `helper`, a plain helper with no tools;
 - `clinic`, a family clinic with the mock read `find_slots`, whose reply gives three open times
-  after a second;
+  after a second, and the mock write `book_slot`, which books the time the caller chose behind
+  the write rail (writes.py), so the agent books through it rather than saying it did;
 - `order-desk`, an order desk whose mock read `check_order` answers a text that fills
   `{order_id}` from its argument.
 

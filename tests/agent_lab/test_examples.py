@@ -62,15 +62,20 @@ def test_the_three_examples_in_the_kept_wordings() -> None:
         assert definition.voice is None
     assert [(e.slug, e.title, e.tools) for e in listed()] == [
         ("helper", "Helper", 0),
-        ("clinic", "Family clinic", 1),
+        ("clinic", "Family clinic", 2),
         ("order-desk", "Order desk", 1),
     ]
 
 
 def test_the_clinics_and_the_order_desks_mock_reads() -> None:
-    (slots,) = examples()[1].definition.tools
+    slots, booking = examples()[1].definition.tools
     assert isinstance(slots, MockTool) and (slots.name, slots.delay_s) == ("find_slots", 1.0)
     assert json.loads(slots.reply) == {"open_times": ["09:30", "11:00", "16:15"]}
+    assert not slots.changes_things
+    assert isinstance(booking, MockTool) and booking.changes_things
+    assert booking.name == "book_slot" and booking.delay_s == 1
+    assert [each.name for each in booking.parameters] == ["day", "time"]
+    assert booking.reply == "Booked at {time} on {day}."
     (order,) = examples()[2].definition.tools
     assert isinstance(order, MockTool) and order.name == "check_order" and order.delay_s == 0
     assert order.reply == (
