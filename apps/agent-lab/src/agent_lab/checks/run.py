@@ -15,14 +15,21 @@ agent the agent source cannot build (agents.py); a suite that asks the judge whi
 calibration given verifies it (none, another judge model, another rubric prompt, or below the
 target) unless `--judge-anyway`, its verdicts then marked unverified; a model with no price or
 limits; a chat model that cannot be built (its keys from `--env-file` and the environment alone,
-never from a `.env` the run finds itself).
+never from a `.env` the run finds itself); `--caller-agreed` without `--demo-mcp`.
+
+**The write replay** (`--demo-mcp`, plan 012's G9): the agent is built by the write replay's
+source (replay.py: the demo MCP server served in process for the run, the agent's tools at its
+address calling it through Agent Lab's pool, its write tools behind the rail, with `caller_agreed`
+when `--caller-agreed`), each play through its hook; its plays' write counts are kept as
+`writes.json` and told after the report (write_counts.py).
 
 **Then** the dry estimate of the run's most spend is logged, and every request, the talker's,
 the library's own overlap requests and the judge's, goes through the library's `PacedChat`,
 under `--cap-usd` ($10) and each model's limits, the day's requests counted from every app's run
-history (`requests_today`; this run writes none). A suite past its cap, or the key's day, stops
-before its next play, the play it stopped in dropped, and its report says so. Exit 0 when the
-run is complete (a calibration, when it met its target), 1 when it is not.
+history (`requests_today`; this run writes none), what it spent logged at its end. A suite past
+its cap, or the key's day, stops before its next play, the play it stopped in dropped, and its
+report says so. Exit 0 when the run is complete (a calibration, when it met its target), 1 when
+it is not.
 """
 
 from __future__ import annotations
@@ -36,7 +43,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from t2_agentic_voice import T2VoiceError, VoiceAgent, VoiceSettings, configure_logging, get_logger
+from t2_agentic_voice import T2VoiceError, VoiceSettings, configure_logging, get_logger
 from t2_agentic_voice.evals import (
     CapReachedError,
     DailyLimitError,
@@ -57,11 +64,13 @@ from t2_agentic_voice.ports import ChatModel
 
 from agent_lab import LOGGERS
 from agent_lab.checks import run_args as setup
-from agent_lab.checks.agents import AgentSource, lab_agent
+from agent_lab.checks import write_counts
+from agent_lab.checks.agents import AgentSource, PlayedAgent, lab_agent
 from agent_lab.checks.calibration import CASES, Case, calibrate, load_cases
 from agent_lab.checks.judge import Judge
 from agent_lab.checks.play import ClockKind, SuitePlay, play_suite
 from agent_lab.checks.record import PlayRecord
+from agent_lab.checks.replay import DemoServed
 from agent_lab.checks.report import Stopped, lines, scorecard
 from agent_lab.checks.suite import Suite, SuiteError, load_suite
 from agent_lab.voice_profile import for_the_lab
@@ -80,7 +89,8 @@ def _now() -> datetime:
 @dataclass(frozen=True)
 class RunParts:
     """What a run is built from, each replaceable by a test's fake: the folder whose checkout
-    runs, `git`, the chat adapter, the agent source (Agent Lab's agents), the profile a play's
+    runs, `git`, the chat adapter, the agent source (Agent Lab's agents), the write replay's
+    source given whether `caller_agreed` is on (`served`, replay.py's), the profile a play's
     settings pass through (Agent Lab's, voice_profile.py), the clock its calls are held on (the
     system's: a test's may be virtual), and the run's own clocks."""
 
@@ -88,6 +98,7 @@ class RunParts:
     git: Git = run_git
     chat: Callable[[Path | None, str], ChatModel] = setup.chat_of
     agents: AgentSource = lab_agent
+    served: Callable[[bool], AgentSource] = DemoServed
     profile: Callable[[VoiceSettings], VoiceSettings] = for_the_lab
     calls: ClockKind = "system"
     now: Callable[[], datetime] = _now
@@ -110,21 +121,24 @@ class _Run:
     settings: VoiceSettings
     cases: tuple[Case, ...] = ()
     suite: Suite | None = None
-    agent: VoiceAgent | None = None
+    played: PlayedAgent | None = None
     verified: bool | None = None
     calls: ClockKind = "system"
     records: list[PlayRecord] = field(default_factory=list)
 
     async def measure(self) -> int:
         try:
-            if self.suite is None or self.agent is None:
+            if self.suite is None or self.played is None:
                 return await self._calibrate()
-            return await self._play(self.suite, self.agent)
+            return await self._play(self.suite, self.played)
         except (CapReachedError, DailyLimitError):  # a calibration's request, raised to it
             log.warning("run_stopped", stopped=self.paced.stopped)
             return 1
         finally:
+            log.info("run_spent", spent_usd=round(self.paced.spend.cost_usd(), 4))
             await self.paced.aclose()
+            if self.played is not None and self.played.close is not None:
+                await self.played.close()
 
     async def _calibrate(self) -> int:
         found = await calibrate(Judge(self.paced, self.args.judge_model), self.cases)
@@ -132,7 +146,7 @@ class _Run:
         log.info("calibration_done", right=found.right, of=found.of, met=found.met)
         return 0 if found.met else 1
 
-    async def _play(self, suite: Suite, agent: VoiceAgent) -> int:
+    async def _play(self, suite: Suite, played: PlayedAgent) -> int:
         how = SuitePlay(
             llm=self.paced,
             settings=self.settings,
@@ -140,10 +154,11 @@ class _Run:
             judge=Judge(self.paced, self.args.judge_model) if suite.rubrics() else None,
             verified=bool(self.verified),
             stopped=lambda: self.paced.stopped is not None,
+            hook=played.hook,
         )
         stopped: Stopped | None = None
         try:
-            await play_suite(suite, agent, how, done=self._kept)
+            await play_suite(suite, played.agent, how, done=self._kept)
             stopped = self.paced.stopped
         except (CapReachedError, DailyLimitError):  # a judge's request, raised to its caller
             stopped = self.paced.stopped
@@ -152,8 +167,13 @@ class _Run:
         card = scorecard(
             self.args.suite, suite, self.records, verified=self.verified, stopped=stopped
         )
+        told = lines(card)
+        if any(record.writes is not None for record in self.records):
+            counts = write_counts.counted(suite, self.records)
+            _write(self.out / "writes.json", counts.model_dump_json(indent=2) + "\n")
+            told += write_counts.lines(counts)
         _write(self.out / "scorecard.json", card.model_dump_json(indent=2) + "\n")
-        _write(self.out / "report.txt", "\n".join(lines(card)) + "\n")
+        _write(self.out / "report.txt", "\n".join(told) + "\n")
         for each in card.scenarios:
             log.info(
                 "scenario_result",
@@ -191,17 +211,36 @@ def _built(args: argparse.Namespace, parts: RunParts) -> _Run:
     checkout = run_checkout(parts.folder, parts.git)
     out = check_out(args.out, checkout, parts.git)
     cases, suite = _read(args, checkout.top)
-    played = None if suite is None else parts.agents(suite.agent)
+    if args.caller_agreed and not args.demo_mcp:
+        raise run_refused("--caller-agreed is the write replay's switch", "add --demo-mcp")
+    source = parts.served(args.caller_agreed) if args.demo_mcp else parts.agents
+    played = None if suite is None else source(suite.agent)
+    try:
+        return _made(args, parts, checkout.top, out, (cases, suite, played))
+    except BaseException:
+        if played is not None and played.close is not None:  # what its source opened
+            asyncio.run(played.close())
+        raise
+
+
+def _made(
+    args: argparse.Namespace,
+    parts: RunParts,
+    top: Path,
+    out: Path,
+    read: tuple[tuple[Case, ...], Suite | None, PlayedAgent | None],
+) -> _Run:
+    """The run of what `_built` read: its settings, estimate, pacing and chat model."""
+    cases, suite, played = read
     verified = setup.verified(args) if suite is not None and suite.rubrics() else None
     settings = parts.profile(setup.call_settings(args.model, args.effort))
-    agent = None
     if played is not None:  # its calls held in its register, as a call of it is (agents.py)
-        settings, agent = played.held(settings), played.agent
+        settings = played.held(settings)
     prices, limits = setup.prices_and_limits(setup.models_of(args, suite), args.price, args.limits)
     most = setup.most_usd(args, suite, len(cases), settings, prices)
     log.info("run_estimate", most_usd=round(most, 4), cap_usd=args.cap_usd)
     began = parts.now()
-    today = requests_today(every_history(checkout.top / setup.HISTORY), began.date())
+    today = requests_today(every_history(top / setup.HISTORY), began.date())
     pacers = {
         m: ModelPacer(x, used_today=today.get(m, 0), clock=parts.clock, sleep=parts.sleep)
         for m, x in limits.items()
@@ -217,7 +256,7 @@ def _built(args: argparse.Namespace, parts: RunParts) -> _Run:
         sleep=parts.sleep,
     )
     out.mkdir(parents=True)
-    return _Run(args, out, paced, settings, cases, suite, agent, verified, parts.calls)
+    return _Run(args, out, paced, settings, cases, suite, played, verified, parts.calls)
 
 
 def main(argv: Sequence[str] | None = None, *, parts: RunParts | None = None) -> int:

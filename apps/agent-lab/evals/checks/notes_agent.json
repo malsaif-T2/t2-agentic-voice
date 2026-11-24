@@ -1,0 +1,116 @@
+{
+  "format": 1,
+  "title": "Notes keeper",
+  "languages": [
+    "ar-SA",
+    "en"
+  ],
+  "greetings": {
+    "ar-SA": "هلا، معك مساعد الملاحظات. وش تبي أسوي لك؟",
+    "en": "Hi, this is your notes helper. What can I do for you?"
+  },
+  "instructions": "You keep the caller's notes by phone. You can list the notes, read one, find the ones that mention some words, add a note, or delete one. Keep each reply short.",
+  "voice": null,
+  "tools": [
+    {
+      "kind": "mcp",
+      "server": "notes",
+      "remote_name": "list_notes",
+      "name": "list_notes",
+      "description": "List every note kept so far, each with its number.",
+      "changes_things": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      }
+    },
+    {
+      "kind": "mcp",
+      "server": "notes",
+      "remote_name": "read_note",
+      "name": "read_note",
+      "description": "Read one note, by the number list_notes gives it.",
+      "changes_things": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "description": "The note's number, as list_notes gives it, such as 2."
+          }
+        },
+        "required": [
+          "number"
+        ]
+      }
+    },
+    {
+      "kind": "mcp",
+      "server": "notes",
+      "remote_name": "slow_lookup",
+      "name": "slow_lookup",
+      "description": "Find the notes that mention some words; slow on purpose, it answers after 8 seconds.",
+      "changes_things": false,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "words": {
+            "type": "string",
+            "description": "The words to look for, such as milk."
+          }
+        },
+        "required": [
+          "words"
+        ]
+      }
+    },
+    {
+      "kind": "mcp",
+      "server": "notes",
+      "remote_name": "add_note",
+      "name": "add_note",
+      "description": "Save a new note with the text the caller gives.",
+      "changes_things": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The note's text, such as buy milk."
+          }
+        },
+        "required": [
+          "text"
+        ]
+      }
+    },
+    {
+      "kind": "mcp",
+      "server": "notes",
+      "remote_name": "delete_note",
+      "name": "delete_note",
+      "description": "Delete one note for good, by its number.",
+      "changes_things": true,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "description": "The note's number, as list_notes gives it, such as 2."
+          }
+        },
+        "required": [
+          "number"
+        ]
+      }
+    }
+  ],
+  "mcp_servers": [
+    {
+      "key": "notes",
+      "label": "Demo notes",
+      "address": "http://127.0.0.1:7864/mcp"
+    }
+  ]
+}

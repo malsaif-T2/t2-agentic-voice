@@ -197,7 +197,7 @@ help = "Serve Agent Lab's demo MCP server, notes tools to try an MCP tool, a tok
 cmd = "python -m agent_lab.demo_mcp"
 
 [tool.poe.tasks.lab-check]
-help = "Play a suite of Agent Lab's scenario checks (`--suite NAME`, under apps/agent-lab/evals/checks/), each scenario three times, checked in code on what the caller heard and by a calibrated judge, or calibrate that judge (`--judge-check`) (spends: model, judge, cap and `--env-file` on its command line; --out under the main checkout's var/runs)"
+help = "Play a suite of Agent Lab's scenario checks (`--suite NAME`, under apps/agent-lab/evals/checks/), each scenario three times, checked in code on what the caller heard and by a calibrated judge, or calibrate that judge (`--judge-check`), or the write replay (`--suite writes --demo-mcp`, `--caller-agreed` its switch) (spends: model, judge, cap and `--env-file` on its command line; --out under the main checkout's var/runs)"
 cmd = "python -m agent_lab.checks.run"
 
 [tool.poe.tasks.smoke-flights]
