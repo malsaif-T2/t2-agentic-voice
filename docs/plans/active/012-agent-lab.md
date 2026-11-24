@@ -304,7 +304,8 @@ and its page: `VoiceClient.start({ ..., choice: { agent: "lab-k3m9x2pq", voice: 
    offline probe of `check_ids` with no evidence blocked "Call us on 920012345.", "It costs 250
    riyals.", "Bake it at 180 degrees" and "Constantinople fell in 1453."). `VoiceAgent` gains
    `instructions_as_evidence: bool = False`: on, the agent's text instructions (one text, or each
-   language's; never a `Dated` callable's, which is not fixed) join rule B's evidence for every
+   language's; a `Dated` callable's as it writes them for the call's day, as amended on
+   2026-11-24 by G12's fixes) join rule B's evidence for every
    reply, since they are the team's own words. Off by default (GP-18), so the flight, Ole5 and
    minimal agents' guard does not move; Agent Lab turns it on for every agent. A number from the
    model's own knowledge (a year, an oven's heat) stays blocked: Track L's replay counts those
@@ -353,7 +354,8 @@ part of day said once when the text writes it in either spelling or register (it
 `voice/test_call_setup_of.py` (the chosen agent and its language in `CallSetup`);
 `agent/test_prompt_framing.py` ("general" replaces the first sentence alone; "support" renders as
 before); `agent/test_instructions_evidence.py` (a number in an agent's text instructions passes
-rule B with the field on and is blocked with it off; a `Dated` agent's guard is unchanged);
+rule B with the field on and is blocked with it off; a `Dated` agent's, as written for the
+call's day, too, since 2026-11-24);
 `api/test_access_code.py` (`tokens_per_day=None` mints past any count and keeps every other
 refusal); and the Block 0 baselines (flight's lean and scripted prompts in each language, Ole5's,
 minimal's; flight's `GET /voice/choices` JSON), byte for byte. Adversarial: a body over 1024 bytes
@@ -564,7 +566,9 @@ each, rotated: "One moment.", "Let me check.", "Just a second."; «لحظة من
 the user wrote them followed by one line Agent Lab writes: the tools it has by name and that it
 has no others (a model told of a tool it lacks writes a call Groq refuses, as Ole5 found), and,
 with any write tool, the write line (below); no capabilities block as the friend's prompt has,
-and no line about the reply language unless G12's one-language check calls for one.
+and no line about the reply language unless G12's one-language check calls for one (it did:
+an agent of one language ends with its one-language line; and since 2026-11-24 the
+instructions open with the day's calendar, dated.py, and a switched turn carries D-144's note).
 The agent's Arabic gives its register for `put` (`ar-SA` `"saudi"`, `ar` `"msa"`). Built with no IO, so every
 saved agent is rebuilt at start even with its MCP servers down. A definition the library still
 refuses (a
@@ -1531,7 +1535,7 @@ part with no measured gain, and "not taken" a part skipped with nothing of ours 
 | The agents list and its inline delete confirm (`web/src/features/agents/AgentsPage.tsx:36-108`, `web/src/features/builder/SetupPanel.tsx:474-490`) | already planned | `agents.js`, `texts.js` (Track A) | The revision, the saved time, the 409, ruling 5's line and the export hint | None registered |
 | Page tests (`web/e2e/builder.spec.ts:19-213`, `tools.spec.ts`, `layout.spec.ts`, `talk.spec.ts`, `barge-in.spec.ts`, `microphone.ts`) | rebuild | `tests/agent_lab/test_page_*.py` on `tests/browser.py` (Tracks A, W and P); the lead's smoke | Their scenarios on our fake browser; layout and audio in the lead's smoke, which has a layout engine and the fake microphone | 100% of the page scenarios in `poe check` (theirs: 0 of 30 in CI), a counterpart for each of their builder, tools and talk scenarios that applies, 0 failures in 10 repeats (G16) |
 | "Hear this voice" (`web/src/features/builder/SlotCard.tsx:217-310`, `src/voice_agent/server/options.py:103-161`) | skip | Future improvement 17 | Theirs builds a provider from free settings, which D-140 forbids; ours would play an agent's prepared greeting by offer id, with no text from the page and a bound on presses (TD-161) | Not taken |
-| Template variables (`web/src/features/builder/SetupPanel.tsx:194-201`, `web/src/features/builder/promptFill.ts`, `src/voice_agent/core/prompt.py:7-46`) | skip | The decision log | The library already writes "Today is"; a template would make the instructions a `Dated` callable, outside rule B's evidence, and braces in pasted text errors | Not taken |
+| Template variables (`web/src/features/builder/SetupPanel.tsx:194-201`, `web/src/features/builder/promptFill.ts`, `src/voice_agent/core/prompt.py:7-46`) | skip | The decision log | The library already writes "Today is", and since 2026-11-24 Agent Lab's instructions open with a calendar of the day; braces in pasted text errors (the first reason, that a `Dated` callable was outside rule B's evidence, holds no more since D-141's amendment) | Not taken |
 | Parts with no place here (`web/src/features/settings/` and its keys, `GoogleAccountCard.tsx`, `VoicePicker.tsx`, `web/src/features/support/SupportPanel.tsx`, `SlotCard.tsx`'s provider fields, the speech-to-speech, judge, brain, memory, dialect and spoken-forms fields, the typed input, the device pickers, `web/src/session/SessionClient.ts`, `web/src/audio/AudioEngine.ts` and its worklets, `web/src/stores/sessionStore.ts`, `web/src/api/generated.ts`) | skip | The decision log | Each is against a ruling or outside this plan | Not taken |
 
 ### Saved agents and files
@@ -2669,6 +2673,40 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   line's D-135 fault). No example is due a rewording by the rule. All three are being fixed on
   `plan-012-g12fix`, the switch's cause found first in the requests themselves, then replayed
   once, before the lead's smoke and try 1.
+- 2026-11-24: G12's fixes on `plan-012-g12fix`, merged into the integration branch (bd2b753f;
+  each live run's spend printed in its log under `p012/g12fix/`, each under $0.03).
+  - **The switched turns' cause:** no library bug. Every request was built as intended (the
+    English prompt, its section and the end line, the record's reply language English), and
+    gpt-oss-120b followed the Arabic history. A manner line for English (7cae764c) moved
+    nothing (9 of 18) and was reverted; a stronger end line naming the switch gave 6 of 18.
+    Sent 5 times each (the lead's `switch_exp/sw_direct.py`), the clinic's English follow-up
+    was answered in Arabic 5 of 5 as built, 4 of 5 with no tool offered, the clinic's and the
+    order desk's 4 of 5 each with "Do not reply in Arabic." added, 2 of 5 each with a
+    stronger section, and 0 of 10 with a note in the caller's own message.
+  - **The switch note** (D-144, `llm.switch_note`, off by default, on in Agent Lab): G12's
+    examples arm had 0 of 18 switched turns wrong in two replays (38c4115f, bfcdb6c2; target
+    at most 1), every other target met. The first clause against 43b7009f: p50 389 to 378 ms
+    overall, p95 1816 to 1969 ms, the rise from tool rounds the model chose on clinic/en's
+    Arabic follow-up (3 of 3 plays, 1 of 3 before); the switched turns answered in one
+    request, p95 575 to 495 ms. A thanks turn after the switch went back to Arabic in 1 of
+    54 turns in each replay (not a switched turn, so no note by design).
+  - **The one-language line** (f27cc738, G12's rule): 0 of 30 turns wrong in three replays,
+    against 3 of 30, with no rise (at bfcdb6c2, p50 -1 ms and p95 -186 ms): kept. An agent of
+    one language gets no switch note (the review's finding, 5a8c2351).
+  - **The calendar** (2c2a3d43, dated.py, D-135's kind): a weekday probe of 12 one-turn calls
+    gave 8 of 12 dates right with no calendar ("this Friday" and "Monday" wrong in both
+    plays) and 11 of 12 with it (one "Monday" sent as a Friday, its reply naming no day).
+    "Next Thursday" was read as the coming Thursday in all four plays, which the probe took
+    as a reading a caller may mean.
+  - **Dated instructions as evidence** (43b7009f, D-141 amended): the calendar made Agent
+    Lab's instructions a `Dated` function, which rule B never read, so a number the user
+    wrote was blocked again (an offline probe: "Call us on 920012345." told with the error
+    notice); `instruction_evidence(agent, today)` reads its texts for the call's day.
+  - The gate at bfcdb6c2, `.mypy_cache` removed: 11,747 passed, 2 skipped, coverage 98.74%.
+    Seen in the replies and not counted by a target: thanks replies of the clinic offer or
+    claim a booking it has no tool for ("I've noted the 09:30 slot for you"), the order desk
+    pairs a past tense with "tomorrow" («ووصل لك بكرة»), and the Arabic-only agent once
+    took «الأحد» for "anyone". Next: the lead's smoke (G17), then try 1.
 
 ## Decision log
 
@@ -2746,8 +2784,8 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   lacks), and so is their React and Vite page as a whole (a build step, Tailwind on its own reset,
   Google Fonts that our CSP refuses): only its framework-free logic, CSS rules and copy are ported,
   on the flight page's vanilla pattern. Also set aside: template variables in the instructions
-  (they would make the instructions a `Dated` callable, outside rule B's evidence, and braces in
-  pasted text errors), prefixing tool names by server (the 64-character budget, the `_2` suffix and
+  (the calendar gives each date a caller names, and braces in pasted text errors; the first reason,
+  that a `Dated` callable was outside rule B's evidence, holds no more since D-141's amendment), prefixing tool names by server (the 64-character budget, the `_2` suffix and
   the user's rename suffice; their gpt-oss note blames one prefix alone), YAML files (pyyaml to
   declare, alias expansion on an open import route, YAML 1.1's implicit types), one YAML file per
   agent as the store, their parts with no place here (settings and keys, Google, voice-to-voice,
@@ -2841,3 +2879,12 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   caller" (each caller read, Saudi first) as a choice; both Arabic tags in one agent (with a held
   register, a second Arabic would never be used); notices worded through `wording()` (an MSA-held
   agent speaks `ar`, whose preset's notices are MSA already).
+- 2026-11-24 (D-144, the lead's ruling under GP-18; D-141 amended): a switched turn names the
+  reply's language in the caller's own message (`llm.switch_note`), on in Agent Lab and off for
+  the flight, Ole5 and minimal agents, none for an agent of one language; and a `Dated`
+  function's instructions are rule B evidence as written for the call's day. Set aside: a
+  manner line for English (9 of 18), a stronger end line (6 of 18), a stronger section (2 of
+  5 each), no tools offered on a switched turn (4 of 5, and a caller may ask for a lookup in
+  the new language), and a language tag kept on each heard clause in place of the heard
+  words' script (a change to the conversation's types, the session's history, the speaker
+  and the testing kit).

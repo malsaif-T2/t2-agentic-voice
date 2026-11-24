@@ -4808,6 +4808,14 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   word or PM said in the morning ("4:30 مساءً" at dawn, 6 of 72 replies), a bug of D-107's
   rule fixed before the merge (`domain/text/day_marks.py`: the written mark decides the hour,
   the part of the day said once, a voweled «م» or «ص» a word's first letter).
+- **Amended at plan 012's G12 fixes** (43b7009f, merged bd2b753f, 2026-11-24): item 8's
+  evidence also reads a `Dated` function's instructions, as it writes them for the call's day
+  in the agent's time zone in each of its languages (`instruction_evidence(agent, today)`, the
+  talker's clock read when it is built; TextCall's own rule B check the same), since Agent
+  Lab's instructions became `Dated` to open with a calendar (D-142) and a number its users
+  wrote was blocked again (an offline probe: "Call us on 920012345." told with the error
+  notice). Only an agent with `instructions_as_evidence` on reads it, so the flight, Ole5 and
+  minimal agents' guard does not move.
 
 ## D-142 · Agent Lab: an app to build and try any voice agent from a page (instructions, mock and MCP tools, the three menus), on the owner's rulings of 2026-11-23 · 2026-11-23 · Accepted (the owner's rulings and "Approve the plan", 2026-11-23, plan 012; a departure from SECURITY's invariants 1 and 6 for Agent Lab's tools alone, by ruling 4; written at the approval, completed by the lead at the merges of Tracks A and W)
 
@@ -4853,6 +4861,14 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   2026-11-23); `guard.min_id_digits` 5 (open question 6); the page in English, Save and talk;
   `poe lab-check`, the scenario checks over Agent Lab's agents, its judge calibrated on 12 cases
   before any verdict counts.
+- **As built at G12's fixes** (bd2b753f, 2026-11-24): each agent's instructions open with the
+  day's calendar in the reply's language (dated.py: today and each day to the end of next week
+  with its weekday, and the Saudi week's two ranges, written once a day; D-135's kind), since
+  the model counted weekdays wrong from "Today is" alone (a probe of 12 date-tool calls: 8
+  right without it, 11 with it). An agent of one language ends them with its one-language line
+  (`ONE_LANGUAGE`, G12's rule: 3 of 30 turns in the other language before, 0 of 30 in three
+  replays after). The profile turns on `llm.switch_note` (D-144): G12's switched turns 0 of 18
+  in two replays, from 6 to 9 of 18 in every run before.
 
 ## D-143 · Telnyx Ultra's voices over REST at 24 kHz, beside Bayan on its socket (`TelnyxModel` gains `Telnyx.Ultra`) · 2026-11-23 · Accepted (the owner, on plan 012's G20 sheet: "Keep every candidate, with a quick note about their estimated latency for users when picking"; off for every agent that names no Ultra voice, GP-18; written when the work started, completed by the lead from the builder's notes at its merge)
 
@@ -4877,3 +4893,44 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   through the adapter, 2026-11-23: Huda's first audio p50 0.30 s, 5 of 5 MSA takes heard back
   exactly. Not built: the REST answer's rate-limit header on the first chunk, and whether
   Telnyx's cache serves REST takes (unknown); `T2V_TTS__PROVIDER`'s text still names Bayan.
+
+## D-144 · A switched turn names the reply's language in the caller's own message (`llm.switch_note`) · 2026-11-24 · Accepted (the lead's ruling under GP-18, for plan 012's G12 target the owner approved, "Approve the plan", 2026-11-23; a library setting, off by default, which Agent Lab turns on; the owner may reverse it)
+
+- **Context:** G12's replay of Agent Lab's examples (plan 012) answered an English follow-up
+  to an Arabic call in Arabic in every play of the clinic and the order desk, 6 to 9 of 18
+  switched turns wrong in four runs, against a target of at most 1. Each request was built as
+  D-139 means it: the English prompt and section, the record's reply language English, and
+  "Reply in English, the caller's language." at its end. The lead's probe sent those two
+  requests 5 times per variant to gpt-oss-120b at medium: Arabic 5 of 5 (the clinic's) as
+  built, 4 of 5 with no tool offered, 4 of 5 each with "Do not reply in Arabic." added to the
+  end line, 2 of 5 each with a stronger section, and 0 of 10 with "[The caller speaks English:
+  reply in English.]" after the caller's words, never echoed. The model weighs a trailing
+  system line little against an Arabic history, and the caller's own message most. The
+  flight line met D-139's measure with the end line alone, on a prompt about four times as
+  long and all its own.
+- **Decision:** a new setting `llm.switch_note` (default off). On, a turn whose reply language
+  is not the language of the agent's last reply the caller heard (the last reply with a played
+  or cut clause whose words say a language by their script) ends its message with a note in
+  the bracket style of the history's other notes, naming the reply's language in the register
+  `reply_line` names: "[The caller speaks English: reply in English.]", "[The caller speaks
+  Arabic: reply in Arabic, in the Saudi dialect.]", the MSA one, or Arabic alone for an `ar`
+  reply not held. None for an agent of one language (Saudi and MSA are one), none on a turn in
+  the last reply's language, none before any reply was heard; the greeting counts as a reply,
+  so an English first turn after an Arabic greeting gets one, as the caller switched from it.
+  The note is the request's own: a later turn's history holds each past turn's words alone. A
+  reply the `switch_language` tool moved makes it anew, for the language moved to.
+- **Consequences:** off, every request is as before, byte for byte (the flight, Ole5 and
+  minimal Block 0 baselines pass unchanged). On, a switched turn's message is a few words
+  longer; G12's examples arm had 0 of 18 switched turns wrong in two replays, its other targets
+  met, the first clause's p50 389 to 378 ms overall against the run before. Set aside: a manner
+  line for English, a stronger end line or section, no tools on a switched turn, and a
+  language tag kept on each heard clause (a change to the conversation's types, the session's
+  history, the speaker and the testing kit) in place of the heard words' script. Whether the
+  flight app turns it on is open: its calls pass D-139's measure without it.
+- **Evidence:** tests/t2_agentic_voice/agent/test_switch_note.py (the English note after an
+  Arabic reply; the Saudi, MSA, held and `ar` notes; none before any reply heard, on a matching
+  language, for an agent of one language or with the setting off; which reply counts; the note
+  after the history's other notes; a later turn's request holding none; the tool's move making
+  it anew), tests/agent_lab/test_voice_profile.py and test_compose.py (the clinic's switched
+  turn), the Block 0 baselines; plan 012's progress log of 2026-11-24 (G12's replays
+  g12-20261124T003929Z and g12-20261124T011030Z, the lead's probe sw_direct).
