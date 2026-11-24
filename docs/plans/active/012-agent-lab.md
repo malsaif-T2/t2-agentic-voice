@@ -1466,6 +1466,16 @@ app's).
   (`guard.min_id_digits`, set to 5 by the lead); "Leave for later" (the wider spoken forms).
 - 2026-11-23, the laptop's load: "Increase the number of allowed builders. I have about of 2gb of
   ram to be utilized". Four builders at once from then on (the progress log).
+- 2026-11-24, try 1: "Ok, I did my testing, it was good, my notes are: New agents should be on top of the list
+  instead of the bottom. It would be better to have a better and bigger view of the
+  conversation (maybe add tools called and what they returned too, under a hidden). I noticed
+  I can pick the voice in two places "Default voice" and "Speak (voice)". The voice
+  experience was good, I think what's left is real MCP tools. Also i think the UI needs more
+  work, hide the components (STT, model and TTS) (or bring them in the builder section in the
+  middle) to make more space on the right for the conversation (it is now awkward to inspect).
+  Also to make the agents more presentable make a separate polished page with good UI and voice
+  oriented (similar to the flight agent) as way to test these custom agents"
+  The page's changes are proposed to the owner before any is built (WORKING-RULES).
 - 2026-11-24, open questions 7 and 8, at Block 2's start: "15 s read, 20 s write"; "Demo server
   only for now"; on the write tools' "done" phrases, "We should be more loose on this matter,
   we don't know how different tools might report their completion. So I think we should leave
@@ -2757,6 +2767,34 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   - **Export and Import**: one press each (and the file chosen); the export 38,486 B with no
     id or revision, imported back as a new agent whose definition equals it field for field.
   Next: try 1, the owner's, on these servers (each voice already opened in this folder).
+- 2026-11-24: **try 1**, the owner's, 10:01 to 11:25 (07:01 to 08:25 UTC) under both locks, on
+  G17's servers and folder (Agent Lab at f2ba22ca's code, `T2V_ENV=dev`, `var/g17` of the
+  integration worktree), while Block 2's builders edited (their tests waited). The owner: "it was
+  good", "The voice experience was good"; their notes on the page are in the owner's decisions.
+  - **The calls**: 15, every one ended by Hang up, none failed or refused before its greeting.
+    Three agents, all on Scribe and gpt-oss-120b: a copy of Helper with a mock tool the owner
+    added, on ElevenLabs v4 Turbo (7 calls); a copy of the clinic on Orpheus Saudi (1 call, 8
+    turns, `find_slots`); the owner's own order desk ("Order desk (Hungerstation)"), Orpheus
+    Saudi and English (7 calls, one hung up at 0.7 s before a turn). The greeting's first audio
+    after the connection 134 to 716 ms; the connection 126 to 570 ms.
+  - **Time to first audio** (G18, `tests/agent_lab/first_audio_report.py` over each call's
+    saved console lines, `p012/try1/`): 46 turns, mean 2,700 ms, median 2,154, worst 7,713;
+    the 14 calls' means 1,718 to 4,228 ms, their mean 2,688. No-tool turns 29, mean 2,118,
+    median 1,820, worst 5,294; tool turns 17, mean 3,692, median 2,916, worst 7,713 (two of the
+    owner's mock tools answered after 2.0 and 4.0 s, as set). By voice: ElevenLabs v4 Turbo 13
+    turns, mean 2,904, median 2,618; Orpheus 33 turns, mean 2,619, median 2,034. Step medians:
+    end of turn 959 ms, speech-to-text 729, the model's first token 1,283, the voice's first
+    audio 336. The slowest call's mean (4,184 ms) is its speech-to-text's (median 3,611 ms in
+    that call alone). Fast-tool turns (the slowest tool under 500 ms): 12, and 12 got the working
+    line, since the two model requests around a tool pass its 1.5 s (TD-168's neighbour).
+  - **Two calls at once**: Helper's call (17 s, one tool turn) ran inside the clinic's. Helper's
+    turn 2,714 ms against the same agent's six calls alone, mean 2,920 ms (-206 ms); the
+    clinic's turn heard while Helper's was live 1,872 ms against its other seven turns' mean
+    2,226 ms. One turn each: nothing slowed that one turn shows, and no more than that.
+  - **Not written down**: each Getting ready and each press's wait, which the page alone saw
+    (the owner reported none as slow).
+  Next: the owner's notes as a proposal (the page's layout, one place for the voice, the
+  conversation with its tools, a page to present an agent); Block 2 goes on meanwhile.
 
 ## Decision log
 
