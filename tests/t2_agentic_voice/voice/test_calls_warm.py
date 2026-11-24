@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
+import time
 from collections.abc import Awaitable, Callable
 
 import pytest
@@ -116,17 +117,22 @@ def test_at_start_the_offer_modules_are_imported_off_the_loop_and_the_detectors_
 
 
 def test_a_spare_hands_over_what_it_holds_and_makes_the_next_in_the_background() -> None:
+    """The background make is held only once its thread has returned and the loop resumed it, a
+    while after `make` counted it: the test waits for the spare to hold it (a wait on the count
+    alone took in that gap under a loaded gate, 2026-11-24, and got a third one made)."""
     made: list[int] = []
 
     def make() -> int:
         made.append(len(made))
+        time.sleep(0.05)  # counted before it is handed back, as a loaded machine can leave it
         return made[-1]
 
     async def run() -> None:
         spare = Spare(make)
         await spare.fill()
         assert await spare.take() == 0  # the one filled
-        await until(lambda: len(made) == 2)
+        await until(lambda: spare._held is not None)
+        assert len(made) == 2
         assert await spare.take() == 1  # the one made in the background
         await spare.aclose()
 
