@@ -11,12 +11,16 @@ servers (servers.py) and the loopback (loopback.py).
   given only for the address it was saved for.
 - **`owners()`**: the tasks named as a link's owner (protocol.py's `TASK_NAME`).
 - **`eventually(ready)`**: until `ready()`, within a few real seconds.
+- **`sdk_levels()`**: the SDK's loggers (`SDK_LOGGERS`, which pool.py's `import_sdk` silences)
+  at NOTSET within the block, their levels given back after it, so no test leaves them silenced.
 """
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+import contextlib
+import logging
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Final
 
@@ -24,11 +28,23 @@ import httpx2
 from agent_lab.mcp.pool import lab_client
 from agent_lab.mcp.protocol import TASK_NAME
 
-__all__ = ["OWNED", "WITHIN_S", "Paced", "Recorded", "Saved", "eventually", "owners"]
+__all__ = [
+    "OWNED",
+    "SDK_LOGGERS",
+    "WITHIN_S",
+    "Paced",
+    "Recorded",
+    "Saved",
+    "eventually",
+    "owners",
+    "sdk_levels",
+]
 
 # What every link's owner task's name starts with, and the real seconds a test waits at most.
 OWNED: Final = TASK_NAME.split("{", 1)[0]
 WITHIN_S: Final = 10.0
+# The SDK's loggers and its HTTP clients'.
+SDK_LOGGERS: Final = ("mcp", "httpx2", "httpcore2", "httpx", "httpcore")
 
 
 class _Gate(httpx2.AsyncBaseTransport):
@@ -116,3 +132,17 @@ async def eventually(ready: Callable[[], bool], *, within_s: float = WITHIN_S) -
     async with asyncio.timeout(within_s):
         while not ready():
             await asyncio.sleep(0.01)
+
+
+@contextlib.contextmanager
+def sdk_levels() -> Iterator[None]:
+    """The SDK's loggers at NOTSET within the block, their levels given back after it."""
+    loggers = [logging.getLogger(name) for name in SDK_LOGGERS]
+    kept = [each.level for each in loggers]
+    for each in loggers:
+        each.setLevel(logging.NOTSET)
+    try:
+        yield
+    finally:
+        for each, level in zip(loggers, kept, strict=True):
+            each.setLevel(level)

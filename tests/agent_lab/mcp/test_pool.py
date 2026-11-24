@@ -26,7 +26,7 @@ from agent_lab.mcp.protocol import (
     ServerRef,
 )
 
-from tests.agent_lab.mcp.pooling import Paced, Recorded, Saved, eventually, owners
+from tests.agent_lab.mcp.pooling import Paced, Recorded, Saved, eventually, owners, sdk_levels
 from tests.agent_lab.mcp.servers import Notebook, serving
 from tests.agent_lab.mcp_drafts import TOKEN
 
@@ -87,7 +87,8 @@ def test_the_sdk_is_imported_off_the_loop(monkeypatch: pytest.MonkeyPatch) -> No
         imported.append((name, threading.current_thread() is threading.main_thread()))
 
     monkeypatch.setattr(pool, "importlib", SimpleNamespace(import_module=recorded))
-    asyncio.run(pool.import_sdk())
+    with sdk_levels():
+        asyncio.run(pool.import_sdk())
     assert imported == [("mcp", False), ("mcp.client.streamable_http", False)]
 
 

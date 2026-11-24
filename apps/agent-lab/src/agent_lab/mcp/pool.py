@@ -23,7 +23,9 @@ names check at a source's start, 291-305); one link is link.py's `Link`, given h
   the environment, takes protocol.py's timeouts, and marks a lost session by its response hook
   (protocol.py's `lost_session`); `transport` is a test's (a connect refused at once).
 - **The SDK** is imported once in the app's lifespan, off the loop (`import_sdk`), so no join
-  or call pays for it and `--help` stays fast (GP-17).
+  or call pays for it and `--help` stays fast (GP-17). Its loggers and its HTTP clients' write
+  nothing unless `logging.content` is on (dev only): their lines name an address, a redirect's
+  location and a server's text, and would reach stderr through Python's last-resort handler.
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import importlib
+import logging
 import time
 from collections.abc import Callable, Collection, Mapping
 from typing import TYPE_CHECKING, Final
@@ -69,6 +72,8 @@ log = get_logger(__name__)
 
 # What `import_sdk` imports: the client and its streamable HTTP transport.
 _SDK: Final = ("mcp", "mcp.client.streamable_http")
+# The loggers `import_sdk` silences off dev, since their lines name an address or a server's text.
+_SDK_LOGGERS: Final = ("mcp", "httpx2", "httpcore2", "httpx", "httpcore")
 
 
 def lab_client(
@@ -95,9 +100,13 @@ def lab_client(
     )
 
 
-async def import_sdk() -> None:
-    """`mcp`'s client imported once, off the loop, in the app's lifespan."""
+async def import_sdk(*, content: bool = False) -> None:
+    """`mcp`'s client imported once, off the loop, in the app's lifespan; the SDK's loggers
+    silenced unless `content` (the settings' `logging.content`, dev only)."""
     await asyncio.to_thread(_imported)
+    if not content:
+        for name in _SDK_LOGGERS:
+            logging.getLogger(name).setLevel(logging.CRITICAL + 1)
 
 
 def _imported() -> None:
