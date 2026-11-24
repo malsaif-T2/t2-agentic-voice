@@ -2,8 +2,10 @@
 command line's own: each shipped example by its slug, and an exported agent's file, built as a
 saved agent is under `CHECK_ID` at revision 0 and held in its Arabic register; the order desk
 played by `poe lab-check`'s own parts on `ScriptedLLM` and the virtual clock, its mock tool
-called and its reply heard (its tool waits 0 s, so nothing waits on the system's clock); an MSA
-agent's play held in MSA, as its calls are; and an entry naming nothing, a file that is no
+called and its reply heard (its tool waits 0 s, so nothing waits on the system's clock); the
+clinic's write `book_slot`, asked and agreed in each of two plays, made in each, its rail reading
+each play's own call; an MSA agent's play held in MSA, as its calls are; and an entry naming
+nothing, a file that is no
 definition and a definition the library refuses each refused before anything is sent (exit 2,
 no chat model built, no folder made), in our words, holding no value."""
 
@@ -56,6 +58,22 @@ says = "Where is my order 4417?"
 [scenarios.turns.expect]
 calls = [{ tool = "check_order", with = { order_id = "4417" } }]
 contains = ["tomorrow"]
+"""
+CLINIC = """agent = "clinic.agent.json"
+repeats = 2
+
+[[scenarios]]
+id = "booked"
+language = "en"
+
+[[scenarios.turns]]
+says = "Book me on Monday at 09:30, please."
+
+[[scenarios.turns]]
+says = "Yes, please."
+
+[scenarios.turns.expect]
+calls = [{ tool = "book_slot", with = { day = "Monday", time = "09:30" } }]
 """
 HELD = """\
 agent = "msa.agent.json"
@@ -141,6 +159,27 @@ def test_a_shipped_example_plays_on_the_virtual_clock_its_tool_called(tmp_path: 
     ]
     assert "arrives tomorrow" in " ".join(clause["text"] for clause in turn["heard"])
     assert talker.built == [run_args.MODEL]
+
+
+def test_a_write_asked_and_agreed_is_made_in_each_play(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The clinic's tools waiting 0 s: its write passes the rail in each play, as in a call."""
+    clinic = example_draft("clinic")
+    tools = [tool | {"delay_s": 0} for tool in clinic["tools"]]
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "clinic.agent.json").write_text(json.dumps(clinic | {"tools": tools}), "utf-8")
+    tree = Tree(tmp_path)
+    tree.put(run_args.SUITES / "clinic.toml", CLINIC)
+    book = ScriptedLLM.call_tools(("book_slot", {"day": "Monday", "time": "09:30"}), usage=USED)
+    asked = ScriptedLLM.reply("Shall I book you on Monday at 09:30?", usage=USED)
+    play = (asked, book, ScriptedLLM.reply("You're booked for Monday at 09:30.", usage=USED))
+    assert _run(tree, Talker(*play, *play), "clinic") == 0
+    made = [
+        [(c["tool"], c["outcome"]) for t in r["turns"] for c in t["tools"]] for r in _plays(tree)
+    ]
+    assert made == [[("book_slot", "ok")]] * 2
+    assert all(record["failures"] == [] for record in _plays(tree))
 
 
 def test_an_msa_agents_file_plays_held_in_msa_as_its_calls_are(

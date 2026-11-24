@@ -16,8 +16,10 @@ The friend's suites gave their stand-in tools in the suite file; here an agent's
   `CallAgents.put(agent, register=...)` holds every call of a saved agent (D-141), so a play's
   settings hold it too (`words.fixed_register`, `PlayedAgent.held`): Saudi Najdi for `ar-SA`, MSA
   for `ar`, whatever the caller speaks.
-- **Its hook** (play.py's `PlayHook`) and what closes what it opened (`close`): none for
-  `lab_agent`; the write replay's source (replay.py) gives both.
+- **Its hook** (play.py's `PlayHook`) and what closes what it opened (`close`): `lab_agent`'s
+  write tools run behind a rail of their own (writes.py's `Writes`), which its hook (`RailFed`)
+  points at each play's own call, as a call's rail reads its events, and it opens nothing; the
+  write replay's source (replay.py) gives both.
 - **Refused before anything is sent** (`run_refused`, exit 2): an entry that names no example and
   no file that can be read, a file that is not a definition (its `FormatError`, or pydantic's
   ValidationError by the paths at fault, check.py's `problems`), and a definition the library
@@ -36,16 +38,19 @@ from typing import Any, Final, Protocol
 
 from pydantic import ValidationError
 from t2_agentic_voice import VoiceAgent, VoiceSettings
-from t2_agentic_voice.evals import run_refused
+from t2_agentic_voice.evals import TextCall, run_refused
+from t2_agentic_voice.ports import ChatModel
 
 from agent_lab.check import problems
 from agent_lab.checks.play import PlayHook
-from agent_lab.compose import ComposeError, Register, compose, register_of
+from agent_lab.checks.record import PlayRecord
+from agent_lab.compose import ComposeError, Register, Wiring, compose, register_of
 from agent_lab.definition import Definition
 from agent_lab.definition_format import FormatError, upgraded_text
 from agent_lab.examples import SLUGS, example
+from agent_lab.writes import Writes
 
-__all__ = ["CHECK_ID", "AgentSource", "PlayedAgent", "definition_of", "lab_agent"]
+__all__ = ["CHECK_ID", "AgentSource", "PlayedAgent", "RailFed", "definition_of", "lab_agent"]
 
 # The id a played agent is built under: an agent name, as a saved agent's id is (store.py's ID).
 CHECK_ID: Final = "lab-check000"
@@ -72,6 +77,23 @@ class PlayedAgent:
         return settings.model_copy(update={"words": words})
 
 
+@dataclass(frozen=True)
+class RailFed:
+    """Each play's hook for an agent whose write tools run behind `writes`: its rail reads the
+    play's own call, keeping nothing of the last play's (rail.py's `read_from`)."""
+
+    writes: Writes
+
+    def model(self, llm: ChatModel) -> ChatModel:
+        return llm
+
+    async def began(self, call: TextCall) -> None:
+        self.writes.rail.read_from(lambda: call.emitted)
+
+    def ended(self, record: PlayRecord, call: TextCall) -> PlayRecord:
+        return record
+
+
 class AgentSource(Protocol):
     """Builds the agent a suite's `agent` entry names, with no IO but reading its definition;
     raises a T2VoiceError (an `InvalidRequestError` from `run_refused`) for one it cannot
@@ -85,8 +107,10 @@ def lab_agent(entry: str) -> PlayedAgent:
     exported file's; refused, by `run_refused`, when it cannot be built. Each refusal is raised
     once the error it reads is handled, so it carries none (nor the value that error holds)."""
     found = definition_of(entry)
+    writes = Writes()
     try:
-        return PlayedAgent(compose(found, agent_id=CHECK_ID, revision=0), register_of(found))
+        agent = compose(found, agent_id=CHECK_ID, revision=0, wiring=Wiring(writes=writes))
+        return PlayedAgent(agent, register_of(found), hook=RailFed(writes))
     except ComposeError as error:
         at = _at(error.field)
     raise run_refused(f"the library cannot build the suite's agent{at}", _FIX_FILE)
