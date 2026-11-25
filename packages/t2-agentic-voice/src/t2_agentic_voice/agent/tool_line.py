@@ -7,8 +7,10 @@ robotic. The session says the line at the tool's progress time (voice/session/ta
   (`Tool.progress`) is shown to the model with one more argument, `LINE` (`LINE_TOLD`, required,
   last, so the model writes it after the tool's own arguments and can say what it looks for),
   unless the tool's own parameters already hold that name: such a tool is shown as it is and gets
-  no line. An action, which is read back rather than run, and a tool with no progress line are
-  shown as they are.
+  no line. An action, which is read back rather than run, a tool with no progress line and a tool
+  that says it takes none (`Tool.model_line` False, as a tool that changes things does: its line
+  is said while the change may not be agreed yet, as G22 heard "Saving your note" while the write
+  was held) are shown as they are.
 - **Taken off** (`ToolLines.taken`): before a call of a tool offered the line runs, the argument
   is taken out of the call's JSON arguments, so no tool ever sees it: the tool's start
   (`ToolBegan`), its trace and its run read the arguments without it, while the model's own
@@ -122,9 +124,9 @@ def _takes_line(schema: ToolSchema) -> bool:
 
 class ToolLines:
     """The model's own progress lines of one reply (the module's docstring): offered on each of
-    `runner`'s tools with a progress line, and checked by the reply's `guard` settings, the call's
-    `year`, the call's `evidence` so far (rule B's) and the agent's tool and action `names` (the
-    tags a stage note may write)."""
+    `runner`'s tools with a progress line that takes one, and checked by the reply's `guard`
+    settings, the call's `year`, the call's `evidence` so far (rule B's) and the agent's tool and
+    action `names` (the tags a stage note may write)."""
 
     def __init__(
         self,
@@ -141,6 +143,7 @@ class ToolLines:
             for schema in runner.schemas()
             if (tool := runner.tool(schema.name)) is not None
             and tool.progress is not None
+            and tool.model_line
             and _takes_line(schema)
         )
         yes = {rule_form(word) for words in PRESET_CONSENT.values() for word in words.yes} - {_ANY}

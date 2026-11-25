@@ -1,6 +1,7 @@
 """The talker with the model's own progress line (agent/turn.py, agent/tool_calls.py,
 agent/tool_line.py; `session.model_progress_line`). Off: the tools offered, the calls run and the
-progress line given exactly as before. On: each tool with a progress line offered the line; the
+progress line given exactly as before. On: each tool with a progress line offered the line, but
+one that says it takes none (a tool that changes things), whose stock line is given; the
 line taken off before every kind of tool runs (a function's, a strict parameters model's, the
 knowledge tool), so the tool and its start never see it, while the model's next request holds its
 call as it wrote it; the line the guard passes given with the progress line, the soonest tool's
@@ -66,6 +67,7 @@ STRICT = Tool(
     function=_add,
     progress="searching",
 )
+WRITE = STRICT.model_copy(update={"name": "save_note", "model_line": False})
 
 
 def _call(name: str, call_id: str = "c-1", **arguments: Any) -> ToolCallRequest:
@@ -102,6 +104,17 @@ def test_on_each_tool_with_a_progress_line_is_offered_the_line() -> None:
     reply(talker(model, notes, settings=ON), TURN)
     (schema,) = model.requests[0].tools
     assert schema.parameters["required"] == ["query", LINE]
+
+
+def test_on_a_tool_that_takes_no_line_is_offered_as_it_is_and_keeps_its_stock_line() -> None:
+    model = FakeChat(calls(_call("save_note", title="milk")), said("Saved."))
+    events = reply(talker(model, notes, WRITE, settings=ON), TURN)
+    shown = {schema.name: schema for schema in model.requests[0].tools}
+    assert shown["save_note"] == WRITE.tool_schema()
+    assert shown["notes"].parameters["required"] == ["query", LINE]
+    assert _progress(events) == [
+        ProgressDue(tool="save_note", key="searching", language="en", after_s=2.6)
+    ]
 
 
 @pytest.mark.parametrize("kind", ["function", "strict", "knowledge"])

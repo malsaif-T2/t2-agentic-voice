@@ -728,7 +728,7 @@ The settings keys (section 7) are public too. Renaming or removing one follows t
 | Type | Role | Notes |
 | --- | --- | --- |
 | `VoiceAgent[Deps]` | The use case: frozen, no IO | `@final`. `render_prompt(lang)`, with `register=` the prompt of a call held in it. `framing` ("support" or "general") and `instructions_as_evidence` (D-141). `card()` returns the schemas, templates and a fingerprint |
-| `Tool` / `@tool` / `Tool.from_function` | A read-only capability | Async or sync. `bind=`, `reports_on=`, `claims=`, `timeout_s`, `on_interrupt`, `progress`. There is no global registry |
+| `Tool` / `@tool` / `Tool.from_function` | A read-only capability | Async or sync. `bind=`, `reports_on=`, `claims=`, `timeout_s`, `on_interrupt`, `progress`, `model_line` (False keeps the stock progress line under `session.model_progress_line`, for a tool that changes things). There is no global registry |
 | `Action` / `@action` | One side effect after consent | `.lookup` decorator (section 6.4) |
 | `CallContext[Deps]` | What a tool sees | `caller`, `deps`, `language`, `call_id`, `turn_id`, `record` (read-only), `show(card)`, `span(name)` |
 | `ActionContext[Deps]` | What an action sees | Everything in `CallContext`, plus `request_id` and `consent` (the heard words, their source and time; read-only, for audit) |

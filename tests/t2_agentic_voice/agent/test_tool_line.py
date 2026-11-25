@@ -1,6 +1,7 @@
 """The model's own progress line on each tool (agent/tool_line.py, `session.model_progress_line`):
 the argument added, required and last, to each tool with a progress line and to no other (an
-action, a tool with none, a tool whose own parameter holds the name); taken off a call's JSON
+action, a tool with none, a tool that says it takes none, as a tool that changes things does, a
+tool whose own parameter holds the name); taken off a call's JSON
 before its tool runs, left as it came when there is none to take; and the guard's verdict on a
 line, which passes plain short lines in the reply's language and refuses each kind of fault by
 its reason. A talker's reply with the lines: test_talker_tool_line.py."""
@@ -29,6 +30,11 @@ async def quick() -> str:
     return "done"
 
 
+@tool(description="Add a note.", progress="working", model_line=False)
+async def add_note(text: str) -> str:
+    return text
+
+
 class _Own(BaseModel):
     line_for_caller: str
 
@@ -50,8 +56,8 @@ def _lines(*tools: Tool, evidence: tuple[str, ...] = (), stage_notes: bool = Tru
 
 
 def test_each_tool_with_a_progress_line_takes_the_line_required_and_last() -> None:
-    runner = ToolRunner([search, quick, OWN])
-    lines = _lines(search, quick, OWN)
+    runner = ToolRunner([search, quick, OWN, add_note])
+    lines = _lines(search, quick, OWN, add_note)
     assert lines.offered == frozenset({"search"})
     shown = {schema.name: schema for schema in lines.schemas(runner.schemas())}
     own = dict(search.tool_schema().parameters)
@@ -61,6 +67,15 @@ def test_each_tool_with_a_progress_line_takes_the_line_required_and_last() -> No
     assert parameters["required"] == ["query", LINE]
     assert own == dict(search.tool_schema().parameters)  # the tool's own schema untouched
     assert shown["quick"] == quick.tool_schema() and shown["own"] == OWN.tool_schema()
+
+
+def test_a_tool_that_says_it_takes_no_line_keeps_its_own_schema() -> None:
+    """A tool that changes things (`model_line=False`): its line is said before the change is
+    agreed, so it is shown as it is and its stock line is said."""
+    assert add_note.model_line is False and search.model_line is True
+    (shown,) = _lines(add_note).schemas([add_note.tool_schema()])
+    assert shown == add_note.tool_schema()
+    assert LINE not in shown.parameters["properties"]  # type: ignore[operator]
 
 
 def test_the_line_is_said_in_words_that_name_no_screen() -> None:
