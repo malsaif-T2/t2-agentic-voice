@@ -167,6 +167,26 @@ class PhraseAudio(Protocol):
         cache (invariant 8)."""
 
 
+@dataclass(frozen=True)
+class SpeechTake:
+    """A text's whole take in one language's voice, made ahead of its time: its `audio`, and
+    whether the clause cache held it (`held`: no request went)."""
+
+    audio: AudioChunk
+    held: bool = False
+
+
+class LineSpeech(Protocol):
+    """How the session makes a line's take ahead of its time, the model's own progress line
+    (`session.model_progress_line`; voice/session/own_line.py's `TakesOf` over the call's
+    text-to-speech, a text call's own in testing/text_side.py)."""
+
+    async def take(self, text: str, *, language: LanguageTag) -> SpeechTake | None:
+        """`text`, as the provider is sent it, said whole in `language`'s voice: the take the
+        clause cache holds, else one request's; None when none came (the request failed or gave
+        no audio). It stops at once when its task is cancelled."""
+
+
 class Session(Protocol):
     """One call's session as the Pipecat side drives it (voice/session/call.py's `CallSession`):
     each event of the call's stream through `handle`, then `aclose`, once, when it ends."""
@@ -208,8 +228,10 @@ class CallSetup:
     (D-069) and judges an answer to a read-back that the yes rule's lists leave unplaced
     (D-082), each only for an agent that asks, None for a call that asks none; and the part that
     carries out a confirmed action (plan 007; the `ActionJobs` port), None for an agent with
-    none; and the model its turns are heard by, as the composition root names it (None:
-    `stt.model`, as a test's or a text call's setup leaves it; `heard_model` reads either)."""
+    none; the model its turns are heard by, as the composition root names it (None:
+    `stt.model`, as a test's or a text call's setup leaves it; `heard_model` reads either); and
+    how a line's take is made ahead of its time (`speech`, the call's text-to-speech's; None: no
+    line is, and every progress line is the stock one)."""
 
     call_id: CallId
     caller: Caller
@@ -226,6 +248,7 @@ class CallSetup:
     overlap_model: ChatModel | None = None
     action_jobs: ActionJobs | None = None
     stt_model: str | None = None
+    speech: LineSpeech | None = None
     now: CallLanguage = field(init=False, compare=False, repr=False)
 
     def __post_init__(self) -> None:

@@ -8,6 +8,8 @@ the session under test is the real one (testing/text_call.py).
 - **`TextPhrases`**: the phrase audio of the agent's fixed phrases and its tools' progress lines,
   each declared at the start as the phrase cache declares them, silence of no length (a text call
   plays no audio); LookupError for any other text, as the cache refuses one.
+- **`TextTakes`**: a line's take made ahead of its time (the model's own progress line,
+  `session.model_progress_line`), silence of no length at once, as the phrases are.
 - **`TextSide`**: where the session's commands go (`Commands`), and the stream of events it is
   handed, one at a time and in order, by a task of its own, so no command waits on the session
   (TD-068). A `Speak` is the fake text-to-speech's: its request reported as it goes (none for a
@@ -52,7 +54,7 @@ from t2_agentic_voice.voice.session.commands import (
     Speak,
     StopSpeaking,
 )
-from t2_agentic_voice.voice.session.io import Clock, Session
+from t2_agentic_voice.voice.session.io import Clock, Session, SpeechTake
 from t2_agentic_voice.voice.session.session_events import (
     ClauseFailed,
     ClausePlayed,
@@ -144,6 +146,13 @@ class TextPhrases:
         if (text, language) not in self.declared:
             raise LookupError("not a phrase declared at the start")
         return AudioChunk(pcm16=b"", sample_rate=_RATE)
+
+
+class TextTakes:
+    """A text call's takes made ahead (the module's docstring)."""
+
+    async def take(self, text: str, *, language: LanguageTag) -> SpeechTake:
+        return SpeechTake(audio=AudioChunk(pcm16=b"", sample_rate=_RATE))
 
 
 class TextSide:

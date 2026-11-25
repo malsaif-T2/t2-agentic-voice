@@ -11,7 +11,10 @@ before any clause played is marked (`rolled_back`), so the agent-led mode (D-050
 back. A confirmed action's job is handed the call so far from it, line by line (`lines`).
 
 The session writes it: its turns (turn_book.py) and its replies (speaker.py), a talker's reply
-clause by clause as it is written (`added`).
+clause by clause as it is written (`added`), each progress line marked. Under
+`session.model_progress_line` (`progress_heard` false) the talker's context leaves the progress
+lines out, so the model never reads a line said while a tool ran as words of its answer; every
+other reader keeps them, as the caller heard them.
 """
 
 from __future__ import annotations
@@ -37,12 +40,14 @@ from t2_agentic_voice.voice.protocol import ClauseIndex, ReplyId
 
 @dataclass(frozen=True, kw_only=True)
 class HeardClause:
-    """One clause of a reply as the caller heard it: its text, what became of it, and the share
-    of its audio that played (1 played, 0 unplayed, the share for a cut one)."""
+    """One clause of a reply as the caller heard it: its text, what became of it, the share of
+    its audio that played (1 played, 0 unplayed, the share for a cut one), and whether it was a
+    progress line."""
 
     text: str
     fate: ClauseFate
     played_fraction: float
+    progress: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -85,9 +90,11 @@ class HeardTurn:
 
 
 class HeardHistory:
-    """One call's heard history: each turn and each reply, as the module says, in order."""
+    """One call's heard history: each turn and each reply, as the module says, in order; with
+    `progress_heard` false, the talker's context leaves the progress lines out."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, progress_heard: bool = True) -> None:
+        self._progress_heard = progress_heard
         self._turns: dict[TurnId, HeardTurn] = {}
         self._replies: dict[ReplyId, HeardReply] = {}
 
@@ -111,12 +118,12 @@ class HeardHistory:
         clauses = tuple(HeardClause(text=t, fate="unplayed", played_fraction=0.0) for t in texts)
         self._replies[reply_id] = HeardReply(reply_id=reply_id, turn_id=turn_id, clauses=clauses)
 
-    def added(self, reply_id: ReplyId, text: str) -> None:
+    def added(self, reply_id: ReplyId, text: str, *, progress: bool = False) -> None:
         """The session asked for the next clause of reply `reply_id`, still being written,
-        `unplayed` until it plays."""
+        `unplayed` until it plays; a `progress` line marked so."""
         reply = self._replies.get(reply_id)
         if reply is not None:
-            clause = HeardClause(text=text, fate="unplayed", played_fraction=0.0)
+            clause = HeardClause(text=text, fate="unplayed", played_fraction=0.0, progress=progress)
             self._replies[reply_id] = replace(reply, clauses=(*reply.clauses, clause))
 
     def played(self, reply_id: ReplyId, clause: ClauseIndex) -> None:
@@ -143,7 +150,8 @@ class HeardHistory:
 
     def conversation(self, *, before: TurnId) -> Conversation:
         """The call as the talker reads it before the caller's turn `before`: every turn before
-        it and every reply so far, each clause as the caller heard it."""
+        it and every reply so far, each clause as the caller heard it, but a progress line
+        without `progress_heard`."""
         turns = tuple(
             PastTurn(turn_id=t.turn_id, words=t.words, fate=t.fate, reply_id=t.reply_id)
             for t in self.turns()
@@ -156,6 +164,7 @@ class HeardHistory:
                 clauses=tuple(
                     SaidClause(text=c.text, fate=c.fate, played_fraction=c.played_fraction)
                     for c in reply.clauses
+                    if self._progress_heard or not c.progress
                 ),
             )
             for reply in self.replies()

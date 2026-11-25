@@ -186,7 +186,17 @@ list in place of its text (`progress={"checking": ["Let me check.", "Checking no
 last, so a caller who searches twice does not hear the same line twice running. A tool whose
 answer almost always takes longer than its line (a search) can say it as it starts: give it a
 small `progress_after_s` (`@tool(..., progress_after_s=0.1)`), kept short so the answer is not
-held up behind it. The guide's sample agent, from
+held up behind it.
+
+With `session.model_progress_line` on (off by default), the model writes the line itself: each
+tool with a progress line takes one more argument, `line_for_caller`, a few words for the caller
+in the reply's language ("Let me look up your notes."), which the talker takes off before the tool
+runs, so your tool never sees it. A line the output guard passes (plain speech, no number, no
+question, no yes or no, nothing said done, the reply's language) has its sound made as the call
+lands and is said at the tool's usual time in place of your line; one missing, refused, or whose
+sound is not ready within `session.model_progress_grace_ms` (400 ms) of that time leaves your
+line. Every progress line is then marked on the agent's captions (`progress`) and kept out of
+the model's history. The guide's sample agent, from
 [test_guide_samples.py](../../tests/minimal_example/test_guide_samples.py):
 
 ```python

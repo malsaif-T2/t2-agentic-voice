@@ -33,7 +33,8 @@
         "turn_id": "integer | null",
         "reply_id": "integer | null",
         "clause": "integer | null",
-        "cut": "boolean"
+        "cut": "boolean",
+        "progress": "boolean"
       },
       "card": {
         "title": "string",

@@ -85,6 +85,7 @@ class Speaker:
         self._tag = setup.language.tag
         self._voice = setup.settings.tts.languages[self._tag]
         self._two_step = setup.settings.interruptions.mode == "two_step"
+        self._marked = setup.settings.session.model_progress_line  # progress captions marked
         self._state: CallState | None = None
         self._scopes: dict[int, CancelScope] = {}
         self._share = CutShare()  # of the clause playing, should a stop cut it
@@ -188,11 +189,13 @@ class Speaker:
         progress: bool = False,
         part: ReadBackPart | None = None,
         talker: bool = False,
+        made: bool = False,
     ) -> ClauseIndex | None:
         """Ask for the next clause of the open reply `reply_id`: `text` in `language`'s voice
-        (or `audio`, a fixed phrase's, with no request), captioned `caption`, the read-back's
-        `part` it says, if any, `talker` when the talker wrote it; its index, None when it was
-        not asked for (once the reply has ended or was closed)."""
+        (or `audio`, a fixed phrase's, with no request, or with `made` a take requested ahead,
+        counted as it came and said again as its text is), captioned `caption`, the
+        read-back's `part` it says, if any, `talker` when the talker wrote it; its index, None
+        when it was not asked for (once the reply has ended or was closed)."""
         reply = self.playback.reply(reply_id)
         if reply is None or reply.ended_at is not None or not reply.open:
             return None
@@ -206,9 +209,10 @@ class Speaker:
             talker=talker,
         )
         line = Line(speak=speak, caption=caption)
-        self.playback.add(reply, line, progress=progress, part=part)
-        self._history.added(reply_id, caption)
-        if audio is not None:
+        clause = self.playback.add(reply, line, progress=progress, part=part)
+        clause.cached = clause.cached and not made
+        self._history.added(reply_id, caption, progress=progress)
+        if audio is not None and not made:
             self._usage.cached(language)
         self._recorder.asked(at, speak, caption)
         await self._commands.run(speak)
@@ -357,6 +361,7 @@ class Speaker:
             reply_id=reply.reply_id,
             clause=index,
             cut=cut,
+            progress=clause.progress and self._marked,
         )
 
     async def _end(self, reply: Reply) -> None:

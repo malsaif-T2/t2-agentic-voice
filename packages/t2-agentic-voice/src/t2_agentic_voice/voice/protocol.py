@@ -163,7 +163,10 @@ class Caption(_SessionMessage):
     clause by clause as each one plays (named by its `reply_id` and `clause`, with the caller's
     `turn_id` it answers; none for the greeting or a spoken notice). `final` is false for words
     that may still change; `cut` is true for an agent's clause a stop cut while it played, sent
-    again with the mark, which the client shows as cut (a caller's caption is never cut)."""
+    again with the mark, which the client shows as cut (a caller's caption is never cut).
+    `progress` is true for an agent's progress line, said while a tool ran, which a page may
+    show apart from the reply's words: sent under `session.model_progress_line`, and only when
+    true, so every other caption is as it was."""
 
     type: Literal["caption"] = "caption"
     speaker: Literal["caller", "agent"]
@@ -173,6 +176,7 @@ class Caption(_SessionMessage):
     reply_id: ReplyId | None = None
     clause: ClauseIndex | None = None
     cut: bool = False
+    progress: bool = Field(default=False, exclude_if=lambda marked: not marked)
 
     @model_validator(mode="after")
     def _keyed_by_its_speaker(self) -> Caption:
@@ -183,6 +187,8 @@ class Caption(_SessionMessage):
             raise ValueError("a caller's caption names its turn")
         if not agent and self.cut:
             raise ValueError("only an agent's caption is cut")
+        if not agent and self.progress:
+            raise ValueError("only an agent's caption is a progress line")
         return self
 
 
