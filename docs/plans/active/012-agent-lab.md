@@ -138,6 +138,22 @@ named; the tests named prove the rest offline.
   (G1 to G21, "The measurement, registered before any result"), or takes the fallback its rule
   names; each result is in the progress log with its commit. The owner hears the ones a try
   names: the voices picked by ear and an agent held in formal Arabic, its fixed lines and numbers in MSA (try 1); the restart's next turn, the notes read back and a cut-in over `slow_lookup` (try 2).
+- [ ] **The flight agent in the lab** (try 4; Block 4, D-146). Saad, the flight app's lean
+  agent, is listed in the lab's agents as a built-in agent: called from the page and from its talk
+  page, its tool calls in the watch, its flight cards on the talk page, real flights only (no
+  booking in the lab), at effort medium, its own; the builder shows it and cannot edit, export or
+  delete it. With no SerpApi key it runs on the flight app's recorded real data, so the lab and its
+  tests run with no key.
+- [ ] **A working line in the call's own words** (try 4; Block 5). With the library's new setting on
+  (off by default), each tool call carries the agent's own short line for the caller, said as the
+  progress line at its usual time, in the reply's language; the stock line when the agent's line
+  is missing, refused by the guard or not ready in time. The line is its own small message on the
+  lab's two pages and stays out of the model's history. G22 holds.
+- [ ] **The owner's Google on an agent** (try 4, if Google lets a personal account in; Block 6). An
+  agent on Google's own Gmail and Calendar MCP servers, signed in once from the page with the
+  owner's personal Google account: it finds and reads mail, drafts a reply (Google's Gmail server
+  only drafts), lists and adds events, each write after the caller's yes; the sign-in's tokens
+  never shown. Kept to the lab on 127.0.0.1 until the hosting plan settles who may call it.
 - [ ] `uv run poe check` passes, and the docs this plan touched are updated.
 
 ## Plan
@@ -1403,6 +1419,51 @@ its own panel. The block's last gate is followed by `poe quality`, agent_lab's c
 acceptance; the plan then closes (the integration branch fast-forwarded into main, the roadmap's row
 done).
 
+**After try 3** (the owner's notes and their approval of the lead's proposal, 2026-11-25: "I
+approve everything else. Start implementing", with Google's own MCP servers and their personal
+Gmail for the Google item). Blocks 4 and 5 are built side by side, then Block 6 once the owner's
+Google setup has passed a probe, then Block 3, which closes the plan.
+
+**Block 4 · The flight agent in the lab (Track F, D-146).** Agent Lab may import the flight app,
+never the reverse: a `may_import` list on its `[[apps]]` entry, honoured by ARCH-PUBLIC, the
+workspace dependency declared, ARCHITECTURE.md and D-146 saying why (the showcase; the copies of
+TD-167 stay as they are). The lab puts the flight app's lean agent (Saad) beside its saved agents:
+on the real network when the server holds the SerpApi key, else on the flight app's recorded real
+data, never the mock (lab callers carry no traveler, so nothing books); its own tools, prompts,
+vocabulary, pronunciations and progress lines, and the flight app's observers for its calls. The
+agents' list marks it built in; the builder shows its title, languages, greetings and tools and
+cannot edit, export, duplicate or delete it. The lab's menu gains gpt-oss-120b at medium, which the
+page and its talk page send for Saad (its own effort; the lab's agents stay at high, D-145). The
+talk page shows the flight cards (the flight page's cards, copied in TD-167's way), so "the link to
+book it is ready" points at something. Known differences, recorded and not fixed: the lab's guard
+holds numbers from 5 digits (the flight line from 3), no call log, no daily cap (the lab stays on
+127.0.0.1).
+
+**Block 5 · A working line in the call's own words (Track N).** A library setting (off by default,
+GP-18) that, on: gives every tool the model sees one more parameter, a short line for the caller
+while it runs, which the talker takes off before the tool runs; passes it through the guard
+(plain speech, no number, no result, no yes, no claim that something is done, a few words, the
+reply's language and script); says it through the progress path at the line's usual time, made
+when the call lands (the clause cache serves a repeat), and the agent's stock line when the line is
+missing, refused, or its sound not ready a short grace after it is due; marks every progress clause
+on the agent's captions (`progress`), so a page can show it apart; and keeps progress lines out of
+the model's heard history. Agent Lab turns it on; its page and talk page show a progress caption as
+its own small, muted message. The flight and Ole5 lines keep it off until a measure of their own.
+G22 registers the measure.
+
+**Block 6 · The owner's Google (Track G, after the probe).** The owner makes a personal-mode Google
+Cloud project with a desktop OAuth client marked for an AI agent, the Gmail and Calendar APIs and
+MCP services enabled; the lead's probe signs in once and lists both servers' tools. If Google
+refuses a personal account (its preview program asks for a Workspace account), the lead brings the
+owner the fallbacks (our own small Google server, which can also send) before anything is built.
+If the probe passes: Agent Lab's MCP servers gain a second kind of sign-in, OAuth with a
+pre-registered client (PKCE, the lab's own callback on its loopback address, the refresh token in
+the lab's store, the access token refreshed in memory, the link no longer keyed by the token), with
+its own token handling where the `mcp` package's provider rejects Google's metadata (its issuer
+check fails on a trailing slash); a Google example agent on Gmail and Calendar within the lab's 8
+tools, its writes (drafts, events) behind the rail; the sign-in started from the page, never by a
+call.
+
 ## Tracks
 
 | Track | Block | Goal | Owns | Reads | Tests |
@@ -1420,6 +1481,9 @@ done).
 | P | 3 | The page's call panel | `agent_lab/watch.py`, its routes, `web/call.js` | Everything merged | A claim by another page refused; events dropped after 10 minutes; nothing written to disk or logged; a call's content only to the page that claimed it; a rail refusal drawn as "not run"; the panel's report on one recorded event stream against the lead's script, every turn's three times shown and its mean and worst within 1 ms (G18) |
 | H | 3 | Ready to host | `apps/agent-lab/HOSTING.md`, ARCHITECTURE.md, `docs/design/agent-lab.md`, the roadmap, tech-debt | Everything merged | A staging boot test (no test console, the open token route, no daily count); every URL in the page's files relative |
 | S | 3, only if taken; in H's slot | The wider spoken forms (open question 6), ported from the friend's spoken-form finders | New `domain/text` modules (with `from __future__ import annotations`), an opt-in setting such as `tts.spoken_forms_wide` (off by default, GP-18), their tests, `docs/generated/settings.md` and `.env.example` | The library | Each form in Saudi, MSA and English from our register tables; a year told from a count by rule; off, every text byte for byte as before; 0 unread forms on G19's 60-form list and at most 1 ms added a clause at p95, offline (G19) |
+| F | 4 | The flight agent built into the lab (D-146) | `harness.toml`'s `[[apps]]` entry and its reader (`scripts/harness_arch.py`, `scripts/arch_public.py`, their tests), ARCHITECTURE.md, `apps/agent-lab/pyproject.toml`, `uv.lock`, a new `agent_lab` module for the built-in agent, `server.py`, `lifespan.py`, `routes.py`, `choices.py`, the agents' list, the builder's view and `talk.*` in `web/` (not `captions.js`), their tests | The flight app (read only), the library's `CallAgents` | Built-in listing, read-only view, calls by page and talk page, cards, the arch rule's cases |
+| N | 5 | The agent's own working line (G22) | The library's settings, `agent/tool_calls.py`, `agent/tools*.py`, the guard's line check, `voice/session/` (the progress path, `speaker.py`'s caption, the heard history), `voice/protocol.py`, `api/static/t2v-client.js` if needed, `docs/generated/settings.md`, `.env.example`; Agent Lab's `voice_profile.py` and `web/captions.js`, their tests | The flight and Ole5 baselines (must not move with the setting off) | The setting off byte for byte; on: the line, its guard, its timing and fallback, the caption flag, the history; G22's replay |
+| G | 6 | OAuth for MCP servers and the Google example (after the probe) | `agent_lab/mcp/` (the pool, the link, its auth), the store's tokens, `routes.py`'s sign-in, the builder's server unit in `web/`, a Google example | Google's pages, the probe's notes | The sign-in's flow on a fake Google, tokens never shown, refresh, the example's tools |
 
 The lead owns `docs/design/decisions.md` (D-141 and D-142, written at the merges from the tracks'
 notes), Block 2's shared-shapes commit and the first-audio script (G18), committed under
@@ -2363,6 +2427,23 @@ The entries, MCP and writes first, then the checks, the page and the voice:
   before the rule changes. *When:* after try 2, by the lead, in one commit before Block 3; the
   tests under the test lock. *Cost:* one to two hours and one extra request to the owner's server;
   nothing if no real server is tried.
+- **G22 · The agent's own working line** (Block 5, registered 2026-11-25 before any result).
+  *Better:* the line the caller hears while a tool runs says what the agent is doing, in the call's
+  words, where the stock lines rotate three wordings. *Metric:* over the writes suite with its six
+  adversarial dialogues and the seventh (39 plays) and the shipped examples' tool turns, the
+  setting on against off, both at the lab's profile: the self-answers (a reply heard past its own
+  question, a write called in the request that asked), writes made, missing, after a no and
+  duplicated (write_counts' tally), tool calls lost or refused by the provider, the share of tool
+  turns whose heard line is the agent's own, the lines the guard refused, each line's language
+  against the reply's, and the first sound's time on tool turns (the progress line counted, as the
+  call report's `progress_ms`). *Baseline:* the off pass, run interleaved with the on pass in one
+  sitting. *Target:* no more self-answers and no write after a no or duplicate than off; writes
+  missing at most one more than off in 39 plays; at least 7 in 10 tool turns heard with the agent's
+  own line; no line in the wrong language; the first sound on tool turns within 0.4 s of off at the
+  median. *Design:* two passes each way, alternated, the real model on the system clock, under the
+  run lock; the lines read by the lead for a claim, a number or a yes. *Rule:* a target missed
+  goes to the owner with the numbers before the setting is kept on in the lab; the owner's ear in
+  try 4 decides the rest. *When:* before Track N merges. *Cost:* about 40 minutes, under $1.
 
 **The run budget** (the spending and timed runs above; the lead's estimates where not measured):
 
@@ -2377,6 +2458,7 @@ The entries, MCP and writes first, then the checks, the page and the voice:
 | G9 · The write replay, three passes | Before Track W merges | Run | 54 plays | The planned replay plus about 10 minutes | Under $1 |
 | G21 · The real server's lost-session answer | After try 2, only if a real server is tried | None | 1 | One to two hours of the lead | None |
 | G18 · Each try's times by the script | Tries 1 to 3 | Both (the tries) | None | 15 minutes a try | None |
+| G22 · The working line, on against off | Before Track N merges | Run | About 600 | About 40 minutes | Under $1 |
 
 ## Open questions (each asked when the work needs it, with its explanation)
 
@@ -3125,6 +3207,17 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
     test_audio_call_clauses.py's second-call cache test under the load of the audit, which passes
     5 of 5 alone (a race seen, not fixed).
   Next: the lab restarted on the merged code for try 3, where the owner judges high's wait.
+- 2026-11-25: **try 3** (the owner's, on the lab restarted at 700a76d1): "It was good", so effort
+  high stays (D-145). Their notes: the working lines ("Let me check", "One moment", «ثواني بس»)
+  made in the context of the tool, the conversation or the model's reasoning, and the line not
+  merged into the next reply's caption; their Google account on an agent, to read and write mail;
+  the flight agent as one of the lab's agents, to try and to present; and what is left of the plan.
+  Four readers (each checked: p012/try3/), then the lead's proposal. The owner: Google's own MCP
+  servers ("the most reliable without the need to host anything more ourselves") with their
+  personal Gmail, and "I approve everything else. Start implementing": Blocks 4 to 6 (the Plan),
+  G22, the criteria for try 4. Google's pages list the Workspace Developer Preview as a
+  prerequisite and its form asks for a Workspace account, so Block 6 waits on a probe of the
+  owner's setup.
 
 ## Decision log
 
@@ -3357,3 +3450,11 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   The room is the lead's: at the library's 1,024, 18 of 475 recorded requests at high wrote
   nothing. `poe lab-check` plays gpt-oss-120b at high unless `--effort` says otherwise, another
   model at the library's effort.
+- 2026-11-25 (the owner's approval after try 3): the working line is the agent's own, carried on
+  each tool call and said through the progress path at its usual time (not the model's free text
+  before a call, where the made-up yes appeared and a fast tool would open with it; not a side
+  model, which adds about 0.4 to 0.7 s live or a request every turn; not lines typed per tool,
+  which stay canned); the flight agent built in under a rule change (not a link to its own page,
+  which keeps everything but is not in the lab); Google's own MCP servers with OAuth added to the
+  lab (the owner's pick over our own server and the community one), after a probe of the owner's
+  setup.

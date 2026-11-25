@@ -5031,3 +5031,30 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   flight line's at medium, the menu's default); [self-answers.md](self-answers.md) and the branch's
   `parked/self-answers/` (the ablation's `out/final.txt`, the recorded streams); plan 012's progress
   log of 2026-11-25 and self-answers.md (the suite replayed at high: its counts and times).
+
+## D-146 · Agent Lab may import the flight app, never the reverse, to put the flight agent in the lab as a built-in agent · 2026-11-25 · Accepted (the owner, after try 3: "I want our flight agent as one of the agents in the agent-lab, to be tried and presented. It works as a great example of what our package can do."; approving the lead's proposal, "I approve everything else. Start implementing", 2026-11-25; plan 012's Block 4; written at the approval from the plan's design, completed at the merge)
+
+- **Context:** each app uses only the library's public API and imports no other app (ARCH-PUBLIC,
+  ARCHITECTURE.md), which is why Agent Lab copies the flight line's profile and rail (TD-167). The
+  owner wants the flight agent (Saad, the lean agent) tried and shown from Agent Lab's page. The
+  library already lets an app put a chosen agent of its own (D-141's `CallAgents`), and the lean
+  agent passes its checks (no Action; its languages within the runtime's). The other ways were set
+  aside: a link to the flight app's own page (everything kept, but not in the lab, and a second
+  voice server on the laptop), its tools as an MCP server with a lab definition (its per-call trip
+  state, its heard words and its cards lost, its prompts over the lab's 6,000 characters), a shared
+  hub app or a library move (a plan of their own), a copy (about 7,000 lines to keep in step).
+- **Decision:** an `[[apps]]` entry may name the apps it may import (`may_import`); Agent Lab's
+  names the flight app alone, ARCH-PUBLIC honours it, the dependency is declared in Agent Lab's
+  `pyproject.toml`, and no app may import Agent Lab. Agent Lab builds the lean agent from the
+  flight app's own composition (its data source, its observers for the call), real flights only
+  (the real network with the SerpApi key, else the recorded real data; never the mock, since lab
+  callers carry no traveler), and lists it as built in: callable from the page and its talk page,
+  shown and never edited, exported or deleted, at gpt-oss-120b medium, its own, through a medium
+  offer in the lab's menu (the lab's own agents stay at high, D-145); the talk page shows its
+  cards.
+- **Consequences:** a change in the flight app can now break Agent Lab's start or tests, which its
+  tests then show; TD-167's copies stay as they are. Inside the lab Saad runs on the lab's settings
+  except the model's effort: its guard holds numbers from 5 digits (the flight line's from 3), and
+  it has no call log and no daily cap (the lab stays on 127.0.0.1 until the hosting plan).
+- **Evidence:** written at the approval; the merge adds the tests (the arch rule's cases, the
+  built-in listing and read-only view, its calls and cards).
