@@ -1,8 +1,10 @@
 """Agent Lab's own routes (D-142), beside the token route and the library's router (server.py),
 each answering JSON in the one error shape (answers.py), never cached:
 
-- `GET /api/agents`: the saved agents, `{"agents": [...]}`, newest first (the store keeps the order
-  each was made, so a save again keeps its place), each as views.py's `summary`.
+- `GET /api/agents`: the built-in agents first (built_in.py's `summary`, marked built in, with the
+  model offer their calls use), then the saved agents, `{"agents": [...]}`, newest first (the
+  store keeps the order each was made, so a save again keeps its place), each as views.py's
+  `summary`.
 - `POST /api/agents` (`MAX_DEFINITION_BYTES`): a new agent from a definition, an imported file
   or a picked example, read as a save reads it (check.py's `read_draft`); 400 with its problems;
   409 `full` past `max_agents`; 201 with the new agent's summary, its id and revision the
@@ -11,13 +13,15 @@ each answering JSON in the one error shape (answers.py), never cached:
   saved, check.py's `{ok, problems, hints, counts, told}`, 200 whatever its problems.
 - `GET /api/agents/{id}`: one saved agent with its definition and, beside it, whether each of
   its MCP servers holds a saved token (views.py's `detail`, `has_token`); no route reads a token.
+  A built-in agent's is its read-only view (built_in.py's `view`), with no definition.
 - `PUT /api/agents/{id}?revision=N` (`MAX_DEFINITION_BYTES`): the definition saved as the next
   revision over revision N, the one the page edited: 409 `edited_meanwhile` when another was
   saved since, 409 `newer` for an agent a newer Agent Lab saved (never rewritten), 404 when
   there is none; 200 with its summary, then put and prepared as a new one is. A create's and a
   save's token changes are made in their own transaction (store_tokens.py).
 - `DELETE /api/agents/{id}`: its row and its tokens deleted and the agent removed from the
-  registry; 204, or 404.
+  registry; 204, or 404. A save or a delete of a built-in agent is 409 `built_in`, before its
+  body is read.
 - `POST /api/agents/{id}/prepare` (`MAX_PREPARE_BYTES`): `{"voice": <an offer's id, or null for
   the server's own>}`; the agent's fixed phrases made on that voice (registry.py's `prepare`)
   and, meanwhile, each of its MCP servers' link opened (`Pool.connect`, within
@@ -25,7 +29,8 @@ each answering JSON in the one error shape (answers.py), never cached:
   `not_reachable` or `needs_token`), which never refuses it: 200 `{"state": "ready", "servers":
   {...}}`, or 202 `{"state": "preparing", "servers": {...}}` once `PREPARE_ANSWER_S` have passed
   while it goes on, which the page asks again; 409 `needs_fix` for an agent not registered, 400
-  for a voice this server cannot use, 503 `voice_unavailable` when its phrases cannot be made.
+  for a voice this server cannot use, 503 `voice_unavailable` when its phrases cannot be made. A
+  built-in agent is prepared as a saved one is, with no MCP server.
 - `POST /api/mcp/tools` (discovery.py's `MAX_DISCOVERY_BYTES`): the tools of the MCP server at an
   address (discovery.py), nothing saved; 400 naming the field to fix when it fails.
 - `GET /api/examples`, `GET /api/examples/{slug}`: the shipped examples, and one's definition;
@@ -33,10 +38,10 @@ each answering JSON in the one error shape (answers.py), never cached:
 - `GET /api/defaults`: the format number, the default greetings, every limit, each voice's
   note and the demo MCP server's address the app was given (`demo`, under `env` dev alone).
 
-An agent's id and an example's slug are matched against their patterns before any lookup (404
-otherwise), and every body is read as answers.py's `read_json` reads it: 415 before a byte is
-read, 413 before it is parsed. A route that needs the saved agents answers 503 `not_started`
-until the app's lifespan has opened them.
+An agent's id (a saved one's pattern, or a built-in agent's own) and an example's slug are
+matched against their patterns before any lookup (404 otherwise), and every body is read as
+answers.py's `read_json` reads it: 415 before a byte is read, 413 before it is parsed. A route
+that needs the saved agents answers 503 `not_started` until the app's lifespan has opened them.
 """
 
 from __future__ import annotations
@@ -44,8 +49,8 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from typing import Annotated, Final
 
 from fastapi import APIRouter, Request, Response
@@ -53,6 +58,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationErr
 from t2_agentic_voice import ConfigurationError, ProviderError
 
 from agent_lab.answers import NO_STORE, RefusedError, answered, json_answer, read_json
+from agent_lab.built_in import BuiltIn
 from agent_lab.check import FieldProblem, check, problems, read_draft
 from agent_lab.choices import VOICE_IDS
 from agent_lab.definition import OFFER_ID, Definition, FieldError
@@ -90,11 +96,13 @@ _NO_EXAMPLE: Final = "There is no such example."
 
 @dataclass(frozen=True)
 class Lab:
-    """What the routes read while the app runs: the saved agents, the registry and the pool."""
+    """What the routes read while the app runs: the saved agents, the registry, the pool and the
+    built-in agents put, by id."""
 
     store: AgentStore
     registry: Registry
     pool: Pool
+    built_in: Mapping[str, BuiltIn] = field(default_factory=dict)
 
 
 def _offered(voice: str) -> str:
@@ -131,7 +139,9 @@ def lab_router(
     async def agents_listed(request: Request) -> Response:
         held = lab()
         stored = await held.store.agents()
-        return json_answer({"agents": [summary(each, held.registry) for each in reversed(stored)]})
+        listed = [each.summary() for each in held.built_in.values()]
+        listed += [summary(each, held.registry) for each in reversed(stored)]
+        return json_answer({"agents": listed})
 
     async def agent_created(request: Request) -> Response:
         held = lab()
@@ -148,14 +158,18 @@ def lab_router(
         return json_answer(check(raw).model_dump(mode="json"))
 
     async def agent_read(request: Request) -> Response:
-        held, agent_id = lab(), _agent_id(request)
+        held = lab()
+        agent_id = _agent_id(request, held)
+        if agent_id in held.built_in:
+            return json_answer(held.built_in[agent_id].view())
         stored = await held.store.get(agent_id)
         if stored is None:
             raise RefusedError("not_found")
         return json_answer(detail(stored, held.registry, await held.store.tokens_held(agent_id)))
 
     async def agent_saved(request: Request) -> Response:
-        held, agent_id = lab(), _agent_id(request)
+        held = lab()
+        agent_id = _changed(request, held)
         raw = await read_json(request, MAX_DEFINITION_BYTES)
         revision = _REVISION.fullmatch(request.query_params.get("revision", ""))
         draft = read_draft(raw)
@@ -177,16 +191,18 @@ def lab_router(
         return json_answer(summary(stored, held.registry))
 
     async def agent_deleted(request: Request) -> Response:
-        held, agent_id = lab(), _agent_id(request)
+        held = lab()
+        agent_id = _changed(request, held)
         if not await held.store.delete(agent_id):
             raise RefusedError("not_found")
         await held.registry.removed(agent_id)
         return Response(status_code=204, headers=NO_STORE)
 
     async def agent_prepared(request: Request) -> Response:
-        held, agent_id = lab(), _agent_id(request)
+        held = lab()
+        agent_id = _agent_id(request, held)
         voice = _voice(await read_json(request, MAX_PREPARE_BYTES))
-        if not held.registry.registered(agent_id):
+        if agent_id not in held.built_in and not held.registry.registered(agent_id):
             stored = await held.store.get(agent_id)
             if stored is None:
                 raise RefusedError("not_found")
@@ -244,11 +260,20 @@ def lab_router(
     return router
 
 
-def _agent_id(request: Request) -> str:
-    """The path's agent id, matched against its pattern before any lookup (404 otherwise)."""
+def _agent_id(request: Request, held: Lab) -> str:
+    """The path's agent id, a saved agent's pattern or a built-in agent's own, matched before
+    any lookup (404 otherwise)."""
     agent_id = str(request.path_params["agent_id"])
-    if not ID.fullmatch(agent_id):
+    if not ID.fullmatch(agent_id) and agent_id not in held.built_in:
         raise RefusedError("not_found")
+    return agent_id
+
+
+def _changed(request: Request, held: Lab) -> str:
+    """The path's agent id for a save or a delete: 409 `built_in` for a built-in agent."""
+    agent_id = _agent_id(request, held)
+    if agent_id in held.built_in:
+        raise RefusedError("built_in")
     return agent_id
 
 

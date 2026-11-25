@@ -52,6 +52,7 @@ Code = Literal[
     "full",
     "newer",
     "needs_fix",
+    "built_in",
     "watched",
     "too_large",
     "unsupported_media_type",
@@ -72,6 +73,11 @@ CODES: Final[dict[Code, tuple[int, str]]] = {
     "needs_fix": (
         409,
         "This agent needs a fix before it can be called: open it, fix what is marked and save it.",
+    ),
+    "built_in": (
+        409,
+        "This agent is built into Agent Lab: call it as it is; it is never changed, exported or "
+        "deleted.",
     ),
     "watched": (409, "Another page follows this call."),
     "too_large": (413, "The request's body is too large."),
