@@ -275,3 +275,9 @@ button, .button-link { min-block-size: 38px; padding-block: 6px; padding-inline:
 .log .tool-fold { display: flex; flex-direction: column; gap: 4px; margin-block-start: 8px; }
 .log .tool-label { color: var(--muted); font-size: 0.75rem; font-weight: 600; }
 .log .tool pre { max-block-size: 12rem; padding: 8px 10px; overflow: auto; overscroll-behavior: contain; border-radius: 8px; background: var(--code); font: 0.8125rem/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* The built-in agent (D-146): its "Built in" mark with no dot, its read-only view in the builder. */
+.mark[data-built-in]::before { content: none; }
+.built-in-view { display: grid; gap: 4px; margin: 0; }
+.built-in-view dt { margin-block-start: 8px; font-weight: 600; }
+.built-in-view dd { margin: 0; }

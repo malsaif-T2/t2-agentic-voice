@@ -20,18 +20,15 @@ from agent_lab.built_in import its_own
 from agent_lab.choices import GPT_OSS_MEDIUM
 from agent_lab.flight_agent import RECORDED_DAY, REGISTER, flight_agent, real_fields
 from agent_lab.settings import Settings
-from agent_lab.voice_profile import for_the_lab
 from flight_voice.caller_register import REGISTER_WORDS
 from flight_voice.flight_data.settings import Source, refused_source
 from flight_voice.lean.agent import NAME, OBSERVED
 from flight_voice.settings import load_flight_data
 from pydantic import SecretStr
-from t2_agentic_voice import VoiceSettings
-from t2_agentic_voice.evals import ScriptedLLM, TextCall
 from t2_agentic_voice.events import CallEnded, CallStarted, Event, UserTurnEnded
 from t2_agentic_voice.server import CallChoice
 
-from tests.agent_lab.built_in_support import SAAD, built, flight_settings
+from tests.agent_lab.built_in_support import SAAD, built, flight_settings, jeddah_turn
 from tests.agent_lab.lab_support import lab_settings
 from tests.leaks import shown
 
@@ -99,25 +96,8 @@ def test_the_values_it_restates_are_the_flight_apps() -> None:
 
 
 def test_a_call_that_names_it_runs_its_tools_on_the_recorded_flights(tmp_path: Path) -> None:
-    llm = ScriptedLLM(
-        [
-            ScriptedLLM.call_tool("find_flights", destination="Jeddah", depart="2026-11-26"),
-            ScriptedLLM.reply("I found the flights to Jeddah for that day."),
-        ]
-    )
-
-    async def scene(saad: Any) -> Any:
-        lab = for_the_lab(VoiceSettings(env="test"))
-        async with TextCall(
-            saad.agent, llm=llm, settings=lab, language="en", today=RECORDED_DAY
-        ) as call:
-            turn = await call.user("I want to fly from Riyadh to Jeddah on the 26th.")
-            await call.advance(5.0)
-            return turn
-
-    with built(tmp_path) as saad:
-        turn = asyncio.run(scene(saad))
-    ((found),) = turn.tool_calls
+    turn = jeddah_turn(tmp_path)
+    (found,) = turn.tool_calls
     assert (found.tool, found.outcome) == ("find_flights", "ok")
     (card,) = turn.cards
     assert card.slot == "outbound" and card.rows

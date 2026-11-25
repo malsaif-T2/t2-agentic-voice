@@ -9,8 +9,9 @@
 // revision is loaded when the draft is unchanged, and the draft kept when it is not, so its save
 // meets the 409. A save sends each MCP server's token change once: after it the draft holds no
 // token, and the builder shows which servers hold one (`has_token`, beside a saved agent's
-// definition; servers.js' `heldAfter` after a save). Nothing is kept in storage, a cookie or the
-// address.
+// definition; servers.js' `heldAfter` after a save). A built-in agent (D-146) opens read only
+// (builder.js' `builtIn`), Think on the model offer its calls use while it is in hand (choices.js'
+// `ownModel`). Nothing is kept in storage, a cookie or the address.
 
 import { Agents } from "./agents.js";
 import { Builder } from "./builder.js";
@@ -35,11 +36,13 @@ function changed() {
 async function open(id, note = "") {
   try {
     const detail = await request(`api/agents/${encodeURIComponent(id)}`);
-    if (detail.definition === null) builder.unavailable(detail);
+    if (detail.built_in === true) builder.builtIn(detail);
+    else if (detail.definition === null) builder.unavailable(detail);
     else builder.load(detail.definition, savedOf(detail), note);
   } catch (error) {
     $("agents-note").textContent = said(error);
   }
+  choices.ownModel(builder.saved?.model ?? null);
   agents.render();
   call.prepare();
 }
@@ -47,6 +50,7 @@ async function open(id, note = "") {
 // An unsaved draft of `definition` (null: a blank one) in the builder.
 function draft(definition) {
   builder.load(definition ?? blankDraft(builder.defaults));
+  choices.ownModel(null);
   agents.render();
   call.prepare();
 }
@@ -93,6 +97,7 @@ function savedOf(detail) {
 function deleted(id) {
   if (builder.saved?.id !== id) return;
   builder.unavailable(null);
+  choices.ownModel(null);
   call.prepare();
 }
 
