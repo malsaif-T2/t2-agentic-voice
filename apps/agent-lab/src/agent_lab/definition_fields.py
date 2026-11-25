@@ -57,7 +57,7 @@ class Limits(BaseModel):
     instructions_characters: int = 6000
     tools: int = 8
     tools_warned_past: int = 5
-    tool_characters: int = 16000
+    tool_characters: int = 24000
     tool_description_characters: int = 400
     parameters: int = 8
     reply_characters: int = 2000

@@ -78,9 +78,9 @@ __all__ = [
     "lab_router",
 ]
 
-# A definition's own limits with room: 6,000 + 16,000 + 8 x 2,000 + 3 x 200 characters, about
-# 77 KB of UTF-8 in Arabic and up to about 230 KB in a file escaped as \uXXXX.
-MAX_DEFINITION_BYTES: Final = 256 * 1024
+# A definition's own limits with room: 6,000 + 24,000 + 8 x 2,000 + 3 x 200 characters, about
+# 100 KB of UTF-8 in Arabic and up to about 280 KB in a file escaped as \uXXXX.
+MAX_DEFINITION_BYTES: Final = 320 * 1024
 MAX_PREPARE_BYTES: Final = 256
 PREPARE_ANSWER_S: Final = 20.0
 _REVISION: Final = re.compile(r"[1-9][0-9]{0,9}")

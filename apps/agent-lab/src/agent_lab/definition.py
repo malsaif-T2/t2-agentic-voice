@@ -9,7 +9,8 @@ which the page shows beside each field):
 - `instructions`: 1 to 6,000 characters (about 1,500 tokens);
 - `voice`: optional, a voice's offer id, the agent's default voice (choices.py);
 - `tools`: at most 8 in all, mock and MCP tools, names unique, their descriptions and schemas
-  together at most 16,000 characters;
+  together at most 24,000 characters (16,000 until the owner's ruling of 2026-11-25: real MCP
+  servers' schemas are long);
 - a mock tool: a name (the library's rule, not one of its own tools'), a description of 1 to 400
   characters, up to 8 parameters (a name, a type: string, number, integer or boolean, whether
   required, a description), a reply of up to 2,000 characters (JSON or text), a delay of 0 to

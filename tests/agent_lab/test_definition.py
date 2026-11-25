@@ -34,7 +34,7 @@ def test_the_limits_are_the_plans() -> None:
         "instructions_characters": 6000,
         "tools": 8,
         "tools_warned_past": 5,
-        "tool_characters": 16000,
+        "tool_characters": 24000,
         "tool_description_characters": 400,
         "parameters": 8,
         "reply_characters": 2000,

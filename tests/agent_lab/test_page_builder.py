@@ -92,7 +92,7 @@ def test_each_field_shows_its_limit_and_the_counts(tmp_path: Path) -> None:
     assert "Up to 200 characters, on one line: said as it is written." in greetings
     assert text(at(seen, "instructions-count")) == "35 of 6,000 characters, about 9 tokens."
     assert text(at(seen, "tools-count")) == (
-        "0 of 8 tools; their descriptions and schemas take 0 of 16,000 characters."
+        "0 of 8 tools; their descriptions and schemas take 0 of 24,000 characters."
     )
 
 

@@ -246,7 +246,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         log.error("server_not_started", reason=error.message)
         return 2
     logs = settings.voice.logging
-    configure_logging(logs.level, logs.format, loggers=(*LOGGERS, "uvicorn"), content=logs.content)
+    # The built-in flight agent's own lines (its data source, its tools) under the flight app's.
+    named = (*LOGGERS, "flight_voice", "uvicorn")
+    configure_logging(logs.level, logs.format, loggers=named, content=logs.content)
     try:
         app = make_app(settings)
     except ConfigurationError as error:

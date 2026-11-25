@@ -169,7 +169,7 @@ def test_the_tools_characters_count_mcp_schemas_too() -> None:
     padded = remote(input_schema=schema(text={"description": "x" * 7900}))
     tools = [remote(f"t{n}", input_schema=padded["input_schema"]) for n in range(3)]
     message = _refused(base(tools=tools, mcp_servers=[server()]), "tools")
-    assert "16,000" in message
+    assert "24,000" in message
 
 
 @pytest.mark.parametrize(

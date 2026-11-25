@@ -1,7 +1,7 @@
 """Agent Lab's routes for saved agents (agent_lab/routes.py, answers.py; plan 012's G13 and G15),
 on the test's own folder and the fake registry: a create, a read, a save and a delete, the
 registry kept in step; a stale revision 409 with the row unchanged, no row 404, past
-`max_agents` 409; a body of 256 KB and one byte 413 before it is parsed on every route that takes
+`max_agents` 409; a body of 320 KB and one byte 413 before it is parsed on every route that takes
 a definition, one not sent as JSON 415 before a byte is read, one that is not JSON 400; each of
 the 40 seeded faults refused by a save with the check route's own problems, naming no value sent
 (tests/leaks.py); an id matched against its pattern before any lookup; the one error shape on
@@ -128,7 +128,7 @@ def test_past_max_agents_a_create_is_409(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(("method", "path"), [*DEFINITION_ROUTES, ("PUT", "/api/agents/{id}")])
-def test_a_body_of_256_kb_and_one_byte_is_413_before_it_is_parsed(
+def test_a_body_of_320_kb_and_one_byte_is_413_before_it_is_parsed(
     tmp_path: Path, method: str, path: str
 ) -> None:
     with serving(tmp_path) as lab:
