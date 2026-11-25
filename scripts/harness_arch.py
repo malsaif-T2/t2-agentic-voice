@@ -75,10 +75,12 @@ class SubpackageRule:
 @dataclass(frozen=True)
 class AppRule:
     """A package built on the library (ARCH-PUBLIC): it imports only the library's public
-    modules and no other app, and the library never imports it."""
+    modules and no other app but those of `may_import` (D-146), and the library never imports
+    it."""
 
     name: str
     root: str  # the folder that holds it, from the repository root: "apps/x/src"
+    may_import: frozenset[str] = frozenset()  # the other apps it may import: "flight_voice"
 
     @property
     def dir(self) -> str:
@@ -248,7 +250,8 @@ def _check_facade(
 
 
 def _apps(groups: list[Table], package: str) -> tuple[AppRule, ...]:
-    """The [[apps]] tables: each a package name, distinct from the library's and each other's."""
+    """The [[apps]] tables: each a package name, distinct from the library's and each other's,
+    and an optional `may_import` naming other entries."""
     found: list[AppRule] = []
     for table in groups:
         before = len(table.problems)
@@ -256,8 +259,21 @@ def _apps(groups: list[Table], package: str) -> tuple[AppRule, ...]:
         valid = len(table.problems) == before  # a name that is no package name is not a clash
         if valid and name in {package, *(a.name for a in found)}:
             table.problem("name", f"'{name}' is already the library's or another app's name")
-        found.append(AppRule(name, table.string("root")))
+        may_import = frozenset(table.strings("may_import")) if "may_import" in table.data else ()
+        found.append(AppRule(name, table.string("root"), frozenset(may_import)))
         table.finish()
+    names = {app.name for app in found}
+    for table, app in zip(groups, found, strict=True):
+        for other in sorted(app.may_import - (names - {app.name})):
+            what = "itself" if other == app.name else f"'{other}', which is no [[apps]] entry"
+            line = table.lines.of("apps", "may_import", table.index)
+            fix = (
+                "Name in `may_import` only the other [[apps]] entries this app imports, each "
+                "with its decision (D-146), or remove the name."
+            )
+            table.problems.append(
+                Violation(CONFIG_FILE, line, RULE, f"app '{app.name}' may_import names {what}", fix)
+            )
     return tuple(found)
 
 

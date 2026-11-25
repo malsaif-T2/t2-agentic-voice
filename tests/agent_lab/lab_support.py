@@ -1,9 +1,10 @@
 """What Agent Lab's route tests share: settings built in code on the test's own folder, with a
 made-up join key; a minter that keeps each caller it minted for; the app as `build_app` builds it
 over a router of the test's, the page's files from a folder of the test's, the fake registry
-(fakes.py) and a fake pool of MCP links over the test's servers (fake_pool.py), served with its
-lifespan run (`serving`); a body posted as JSON; and the one error shape read back (`refusal`), its
-message checked to hold none of the values given."""
+(fakes.py), a fake pool of MCP links over the test's servers (fake_pool.py) and the built-in
+agents given (none unless given), served with its lifespan run (`serving`); a body posted as
+JSON; and the one error shape read back (`refusal`), its message checked to hold none of the
+values given."""
 
 from __future__ import annotations
 
@@ -11,13 +12,14 @@ import contextlib
 import json
 import re
 import sqlite3
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
 import httpx2
 from agent_lab.answers import ErrorBody
+from agent_lab.built_in import BuiltIn
 from agent_lab.server import FILES, build_app
 from agent_lab.settings import AppSettings, Settings
 from agent_lab.starter import STARTER
@@ -108,11 +110,13 @@ def serving(
     writes: Writes | None = None,
     env: Environment = "dev",
     content: bool = False,
+    built_in: Sequence[BuiltIn] = (),
     **app: object,
 ) -> Iterator[Lab]:
     """The app on `var_dir` with its lifespan run under `env` (content logged when `content`),
-    over `agents` (a new fake by default) and a fake pool of `servers` by address, its write
-    tools behind `writes`; the SDK's loggers, which the lifespan sets, given back after it."""
+    over `agents` (a new fake by default), a fake pool of `servers` by address and the
+    `built_in` agents, its write tools behind `writes`; the SDK's loggers, which the lifespan
+    sets, given back after it."""
     held = FakeCallAgents(STARTER) if agents is None else agents
     minter, pools = Minter(), Pools(servers)
     writing = Writes() if writes is None else writes
@@ -125,6 +129,7 @@ def serving(
         writes=writing,
         web=web_folder(var_dir / "web"),
         prepare_answer_s=prepare_answer_s,
+        built_in=built_in,
     )
     with sdk_levels(), TestClient(built, client=LOOPBACK, base_url=LOCAL) as client:
         yield Lab(client=client, agents=held, minter=minter, pools=pools, writes=writing)

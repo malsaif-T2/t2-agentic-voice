@@ -7,7 +7,9 @@ settings from the environment and the file given (settings.py). The runtime's ow
 starter.py's `STARTER`, which answers only a call that chose no agent; every saved agent is put
 in the runtime's registry of call agents (`runtime.call_agents`, D-141) by registry.py, so each
 call chooses its agent by id, beside its speech-to-text, model and voice among choices.py's
-`CALL_OPTIONS`.
+`CALL_OPTIONS`. Beside them the flight app's agent, Saad, is built in (flight_agent.py, D-146):
+built here, its observers on the runtime for its own calls alone, put and closed by the lifespan;
+the lab starts without it when it cannot be built.
 
 - **The lifespan** (lifespan.py) opens the saved agents, imports `mcp` off the loop, then opens
   the pool of MCP links (`pool`: `lab_pool`'s by default), puts each agent that builds, then
@@ -65,8 +67,10 @@ from t2_agentic_voice.identity import SignedJoinTokens
 from t2_agentic_voice.server import AccessCodeGuard, TokenMinter, access_code_router, page_headers
 
 from agent_lab import LOGGERS
+from agent_lab.built_in import BuiltIn, its_own
 from agent_lab.choices import CALL_OPTIONS
 from agent_lab.demo_mcp import ADDRESS as DEMO_ADDRESS
+from agent_lab.flight_agent import flight_agent
 from agent_lab.lifespan import PoolMaker, Running, Tools, lab_lifespan, lab_pool
 from agent_lab.rail import OBSERVED
 from agent_lab.registry import CallAgents
@@ -101,6 +105,7 @@ FILES: Final = {
     "/form.js": ("form.js", _JS),
     "/agents.js": ("agents.js", _JS),
     "/builder.js": ("builder.js", _JS),
+    "/builtin.js": ("builtin.js", _JS),
     "/tools.js": ("tools.js", _JS),
     "/servers.js": ("servers.js", _JS),
     "/found.js": ("found.js", _JS),
@@ -116,6 +121,7 @@ FILES: Final = {
     "/talk.css": ("talk.css", "text/css; charset=utf-8"),
     "/talk.js": ("talk.js", _JS),
     "/talk_texts.js": ("talk_texts.js", _JS),
+    "/cards.js": ("cards.js", _JS),
     "/orb.js": ("orb.js", _JS),
 }
 # The page's files are asked again each load (an ETag answers 304 when unchanged).
@@ -143,12 +149,13 @@ def build_app(
     clock: Callable[[], float] = time.monotonic,
     web: Path = WEB,
     prepare_answer_s: float = PREPARE_ANSWER_S,
+    built_in: Sequence[BuiltIn] = (),
 ) -> FastAPI:
     """The app: the page's files from `web`, the token route minting with `minter` (its guard
-    on `clock`), Agent Lab's routes over the saved agents kept in `agents`, their MCP tools on
-    the pool `pool` makes and their write tools behind `writes` (writes of its own when None),
-    the routes of `watch` (one of its own when None), and the library's `router` under
-    VOICE_PREFIX, inside the lifespan (the module's docstring)."""
+    on `clock`), Agent Lab's routes over the saved agents kept in `agents` and the `built_in`
+    ones put beside them, their MCP tools on the pool `pool` makes and their write tools behind
+    `writes` (writes of its own when None), the routes of `watch` (one of its own when None), and
+    the library's `router` under VOICE_PREFIX, inside the lifespan (the module's docstring)."""
     app = FastAPI(telemetry=TELEMETRY_OFF, openapi_url=None)
     app.add_middleware(
         CORSMiddleware,
@@ -168,7 +175,7 @@ def build_app(
     # The router's lifespan, merged into the app's as it was included, runs inside the lab's.
     tools = Tools(pool, Writes() if writes is None else writes)
     app.router.lifespan_context = lab_lifespan(
-        app.router.lifespan_context, running, settings, agents, tools
+        app.router.lifespan_context, running, settings, agents, tools, built_in
     )
     headers = page_headers(None)
     for path, (name, media_type) in FILES.items():
@@ -180,9 +187,10 @@ def build_app(
 def make_app(settings: Settings, *, pool: PoolMaker = lab_pool) -> FastAPI:
     """The app as it serves Agent Lab's calls: callers verified by the signed join tokens the
     token route mints (the key `join.current_kid` names), each call's agent chosen among the
-    saved agents, put in the runtime's `call_agents`, its choices among `CALL_OPTIONS`, its MCP
-    tools on the pool `pool` makes (`lab_pool`'s by default) and its write tools behind one rail,
-    which observes the runtime's calls, as the watch does."""
+    saved agents and the built-in flight agent, put in the runtime's `call_agents`, its choices
+    among `CALL_OPTIONS`, its MCP tools on the pool `pool` makes (`lab_pool`'s by default) and
+    its write tools behind one rail, which observes the runtime's calls, as the watch does; the
+    flight agent's own observers see its calls alone."""
     voice = settings.voice
     tokens = SignedJoinTokens.from_settings(voice.join, prefix=voice.prefix)
     runtime = VoiceRuntime(STARTER, settings=voice, identity=tokens, call_options=CALL_OPTIONS)
@@ -191,6 +199,10 @@ def make_app(settings: Settings, *, pool: PoolMaker = lab_pool) -> FastAPI:
         runtime.on(kind)(writes.rail.observed)
     for kind in WATCHED:
         runtime.on(kind)(watch.observed)
+    built_in = tuple(each for each in (flight_agent(settings),) if each is not None)
+    for each in built_in:
+        for kind, observer in each.observers:
+            runtime.on(kind)(its_own(observer, each.id, runtime.call_choice))
     agents = runtime.call_agents
     router = runtime.router()
     return build_app(
@@ -201,6 +213,7 @@ def make_app(settings: Settings, *, pool: PoolMaker = lab_pool) -> FastAPI:
         pool=pool,
         writes=writes,
         watch=watch,
+        built_in=built_in,
     )
 
 

@@ -1,5 +1,6 @@
 """ARCH-PUBLIC for the apps, for the architecture check (scripts/check_architecture.py): an app in
-[[apps]] imports the library only through [package] public, and no other app. An app's module
+[[apps]] imports the library only through [package] public, and no other app but those its entry's
+`may_import` names (D-146: Agent Lab and the flight app; never the reverse). An app's module
 never mentions a [[restricted]] name either (ARCH-CONSTRUCT, scripts/arch_names.py), whatever
 path into the library it might take to reach it.
 
@@ -23,11 +24,12 @@ from scripts.module_rules import parse_module
 
 class _AppChecker(ast.NodeVisitor):
     """An app's import statements: the library only through its public modules, and no other
-    app."""
+    app but those of its `may_import`."""
 
-    def __init__(self, arch: ArchConfig, *, app: str, display: str) -> None:
+    def __init__(self, arch: ArchConfig, *, app: AppRule, display: str) -> None:
         self.arch = arch
-        self.app = app
+        self.app = app.name
+        self.may_import = app.may_import
         self.display = display
         self.modules = arch.layers.keys() | arch.facade_names
         self.violations: list[Violation] = []
@@ -51,9 +53,14 @@ class _AppChecker(ast.NodeVisitor):
 
     def _check(self, parts: list[str], line: int) -> None:
         module = ".".join(parts)
-        if parts[0] in self.arch.app_names and parts[0] != self.app:
+        others = self.arch.app_names - {self.app} - self.may_import
+        if parts[0] in others:
             problem = f"app '{self.app}' imports the app '{parts[0]}' ({module})"
-            fix = "Apps share code only through the library: move it into its public API."
+            fix = (
+                "Apps share code only through the library: move it into its public API (an "
+                "app imports another only when its [[apps]] entry's `may_import` names it, with "
+                "a decision, D-146)."
+            )
         elif parts[0] == self.arch.package and not self.arch.is_public(module):
             allowed = ", ".join(sorted(self.arch.public)) or "nothing"
             problem = f"'{module}' is not public; an app may import only: {allowed}"
@@ -82,7 +89,7 @@ def check_app(root: Path, app: AppRule, arch: ArchConfig) -> tuple[list[Violatio
         source = path.read_text(encoding="utf-8")
         tree, found = parse_module(display, source, arch.max_module_lines)
         if tree is not None:
-            checker = _AppChecker(arch, app=app.name, display=display)
+            checker = _AppChecker(arch, app=app, display=display)
             checker.visit(tree)
             found += checker.violations + referred(
                 arch, source, tree, display, layer=app.name, rel=None

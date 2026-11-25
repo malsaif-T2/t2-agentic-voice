@@ -49,7 +49,10 @@ re-exports one area's names and holds nothing else (ARCH-FACADE);
 the facades among them. An app imports nothing else from the library and no other app, and the
 library never imports an app (ARCH-PUBLIC). So the Ole5 app and the flight-booking agent use the
 library exactly as a teammate's app would, and the minimal example breaks if the library starts
-to depend on Ole5.
+to depend on Ole5. The one exception is named in harness.toml: an `[[apps]]` entry's
+`may_import` lists the other apps it may import, and only Agent Lab's has one, the flight app, so
+the lab can build the flight agent and show it beside its own agents (D-146); no app imports
+Agent Lab, and the flight app, Ole5 and the minimal example still import no app.
 Inside the library, a layer imports from the layer that defines a name, never from the package
 root or a facade. The library's `src/` never names an app (ARCH-WORDS).
 
@@ -218,8 +221,9 @@ The rules live in [harness.toml](harness.toml), the source of truth;
   a layer (a listed facade excepted), a subpackage's narrower rules (`[[subpackages]]`) hold,
   and no layer imports from the package root or a facade;
 - ARCH-PUBLIC: an app in `[[apps]]` imports the library only through `[package] public`, and
-  no other app; the library never imports an app (an app's modules also follow the module
-  rules below; the layer and owner rules are the library's)
+  no other app but those its entry's `may_import` names (Agent Lab's: the flight app, D-146); the
+  library never imports an app (an app's modules also follow the module rules below; the layer
+  and owner rules are the library's)
   ([scripts/arch_public.py](scripts/arch_public.py));
 - ARCH-FACADE: a public facade (`[package] facades`) holds only its docstring, its imports and
   `__all__`, so every public name lives in the layer that owns it

@@ -10,20 +10,24 @@ lifespan (the library's router's), for server.py's app:
   fake of it.
 - **The registry** (registry.py): every saved agent that builds put, its MCP tools on that pool
   and its write tools behind the app's one rail (writes.py), and the pool told their servers.
-- Then the runtime starts (`inner`), and the routes read all three through `Running` meanwhile;
+- **The built-in agents** (built_in.py, D-146): each put beside them, with its register; one the
+  library refuses is logged by its id and the field at fault and left out.
+- Then the runtime starts (`inner`), and the routes read them all through `Running` meanwhile;
   as it ends, the registry's tasks are cancelled, the runtime stops, every link is closed in its
-  owner task (`Pool.aclose`) and the store is closed. The join never awaits the pool.
+  owner task (`Pool.aclose`), what each built-in agent holds open is closed (its flight source),
+  and the store is closed. The join never awaits the pool.
 """
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from typing import Any
 
 from t2_agentic_voice import ConfigurationError, get_logger
 
+from agent_lab.built_in import BuiltIn
 from agent_lab.compose import Wiring
 from agent_lab.mcp.pool import Links, import_sdk
 from agent_lab.mcp.protocol import Pool, Tokens
@@ -65,11 +69,16 @@ async def lab_pool(tokens: Tokens) -> Pool:
 
 
 def lab_lifespan(
-    inner: Lifespan, running: Running, settings: Settings, agents: CallAgents, tools: Tools
+    inner: Lifespan,
+    running: Running,
+    settings: Settings,
+    agents: CallAgents,
+    tools: Tools,
+    built_in: Sequence[BuiltIn] = (),
 ) -> Lifespan:
-    """A lifespan that opens the saved agents and the pool and puts each agent in `agents`, then
-    runs `inner` (the runtime's), the routes reading them through `running` meanwhile (the
-    module's docstring)."""
+    """A lifespan that opens the saved agents and the pool and puts each agent in `agents`, and
+    each of `built_in`, then runs `inner` (the runtime's), the routes reading them through
+    `running` meanwhile (the module's docstring)."""
 
     @asynccontextmanager
     async def lifespan(app: Any) -> AsyncIterator[Any]:
@@ -85,8 +94,9 @@ def lab_lifespan(
             registry = Registry(agents, Wiring(pool=pool, writes=tools.writes))
             try:
                 await registry.start(await store.agents())
+                kept = _put(agents, built_in)
                 async with inner(app) as state:
-                    running.lab = Lab(store=store, registry=registry, pool=pool)
+                    running.lab = Lab(store=store, registry=registry, pool=pool, built_in=kept)
                     try:
                         yield state
                     finally:
@@ -96,5 +106,23 @@ def lab_lifespan(
                 await pool.aclose()
         finally:
             await store.close()
+            for each in built_in:
+                for resource in each.closing:
+                    await resource.aclose()
 
     return lifespan
+
+
+def _put(agents: CallAgents, built_in: Sequence[BuiltIn]) -> dict[str, BuiltIn]:
+    """Each of `built_in` put in `agents`, by its id; one the library refuses, logged and left
+    out."""
+    put: dict[str, BuiltIn] = {}
+    for each in built_in:
+        try:
+            agents.put(each.agent, register=each.register)
+        except ConfigurationError as error:
+            field = error.details.get("field") or error.details.get("setting") or "agent"
+            log.warning("built_in_not_registered", agent_id=each.id, field=str(field))
+            continue
+        put[each.id] = each
+    return put

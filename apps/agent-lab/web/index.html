@@ -4,7 +4,7 @@
      In English (the owner's answer of 2026-11-23). Three parts on one page: the saved agents
      (agents.js), the builder of the agent in hand in titled sections, Save at its foot
      (builder.js, its mock tools tools.js, its MCP servers servers.js and their tools found.js,
-     what the model is told told.js), and the call (call.js, its menus choices.js, the agent's
+     what the model is told told.js; a built-in agent read only, builtin.js), and the call (call.js, its menus choices.js, the agent's
      own voice among them, its readiness ready.js, its lights lights.js, its captions captions.js),
      the conversation filling it above the dock, which holds Call and the button to the agent's
      talk page (talk.html); wired by app.js; every text the scripts set is texts.js' or the
@@ -123,6 +123,10 @@
         <p class="actions"><button type="button" id="save" class="primary" disabled>Save</button></p>
         <p id="save-note" class="note" role="status"></p>
       </div>
+    </div>
+    <div id="built-in" class="form built-in" hidden>
+      <p class="note">Built into Agent Lab: shown as it is, never changed, exported or deleted. Call it here or on its talk page.</p>
+      <dl id="built-in-view" class="built-in-view"></dl>
     </div>
   </section>
 

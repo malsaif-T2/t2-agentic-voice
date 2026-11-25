@@ -8,8 +8,10 @@
 // voice is the agent's own, its select the third under Options (`showVoice`, shown with an agent
 // in hand alone) and its pick the draft's, saved with the agent (builder.js), never a group: every
 // call of the agent speaks it, sent when the menu offers it and it is not the server's own
-// (`voiceFor`). Options' summary names the three picks in short words and follows them. The
-// agent, the saved one in the builder, is always sent. A server that offers no choice (the
+// (`voiceFor`). A built-in agent's own model offer (D-146) is Think's pick while it is in hand
+// (`ownModel`), Think back on the server's own after it, so a call of it sends it unless another
+// is picked (`modelFor`). Options' summary names the three picks in short words and follows
+// them. The agent, the saved one in the builder, is always sent. A server that offers no choice (the
 // route's 404, or anything but the menu) leaves Options hidden, and no group is ever sent. Each
 // voice shows its note beside its name, about how soon it starts speaking (Agent Lab's own,
 // `voice_notes` in `GET api/defaults`; never sent with a choice). The choice lives in the selects
@@ -61,9 +63,18 @@ export function voiceFor(menu, voice) {
   return offered && voice !== menu.default.voice ? voice : null;
 }
 
+// The model a call sends for `model` (an offer's id, a built-in agent's own, or null): the id when
+// `menu` offers it and it is not the menu's default model, else null, the server's own.
+export function modelFor(menu, model) {
+  if (!menu) return null;
+  const offered = menu.model.some((offer) => offer.id === model);
+  return offered && model !== menu.default.model ? model : null;
+}
+
 export class Choices {
   #menu = null;
   #notes = {}; // each voice's note, by its offer's id
+  #own = null; // the agent in hand's own model offer (a built-in agent's), or null
 
   // `$` finds an element by id; `words` gives the page's texts.
   constructor($, words) {
@@ -85,6 +96,25 @@ export class Choices {
     }
     this.#menu = menu;
     this.render();
+    this.#follow(null);
+  }
+
+  // The agent in hand's own model (`model`: a built-in agent's offer, or null), which Think
+  // follows (the module's comment).
+  ownModel(model) {
+    const was = this.#own;
+    this.#own = model ?? null;
+    if (was !== this.#own) this.#follow(was);
+  }
+
+  // Think on the agent's own model when the menu offers it, else back on the server's own when
+  // the agent before (`was`) had one of its own.
+  #follow(was) {
+    if (this.#menu === null) return;
+    const own = modelFor(this.#menu, this.#own);
+    if (own !== null) this.$("choice-model").value = own;
+    else if (was !== null) this.$("choice-model").value = this.#menu.default.model ?? "";
+    this.#summary();
   }
 
   // The voices' notes from the defaults' `notes`, the menus drawn again once loaded.

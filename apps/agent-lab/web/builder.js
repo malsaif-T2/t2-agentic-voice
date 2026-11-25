@@ -10,9 +10,10 @@
 // answer winning (an AbortController and a sequence number); each problem shows at its field,
 // the rest of them above Save; hints show beside their tool and never block. Save is off while the draft has
 // problems, while it is unchanged, while it saves (app.js's `save`) and during a call. A check
-// is sent the draft without its servers' tokens, which go with a save alone. Every text is set
-// as text.
+// is sent the draft without its servers' tokens, which go with a save alone. A built-in agent
+// (D-146) is shown read only, as text in the form's place (builtin.js). Every text is set as text.
 
+import { draftOf, panel, savedOf, showBuiltIn } from "./builtin.js";
 import { canonical, el, place, request, said, same } from "./form.js";
 import { Servers, withoutTokens } from "./servers.js";
 import { LANGUAGES, WORDS, fill } from "./texts.js";
@@ -69,8 +70,7 @@ export class Builder {
     this.saved = saved && { ...saved, definition: structuredClone(this.draft) };
     this.checked = null;
     this.#spare = {};
-    this.$("builder-empty").hidden = true;
-    this.$("form").hidden = false;
+    panel(this.$, "form");
     this.$("save-note").textContent = note;
     this.#render();
     this.check();
@@ -85,8 +85,17 @@ export class Builder {
     const fields = (detail?.problems ?? []).map((p) => p.path || WORDS.wholeAgent).join(", ");
     this.$("builder-empty").textContent = detail === null ? WORDS.builderEmpty
       : detail.state === "newer" ? WORDS.builderNewer : fill(WORDS.builderNeedsFix, { fields });
-    this.$("builder-empty").hidden = false;
-    this.$("form").hidden = true;
+    panel(this.$, "builder-empty");
+    this.choices.showVoice(null);
+    this.hooks.changed();
+  }
+
+  // A built-in agent's read-only `view` (builtin.js): kept as a saved agent with no unsaved
+  // change, so the call takes it; nothing of it is edited, checked or saved.
+  builtIn(view) {
+    Object.assign(this, { draft: draftOf(view), checked: null });
+    this.saved = savedOf(view, this.draft);
+    showBuiltIn(this.$, view, (id) => this.choices.name(id));
     this.choices.showVoice(null);
     this.hooks.changed();
   }

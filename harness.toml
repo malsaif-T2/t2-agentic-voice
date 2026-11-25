@@ -381,8 +381,10 @@ fix = "An app builds on the library's public API, never on Pipecat or aiortc (th
 
 # Packages built on the library, as a teammate's app would be (ARCH-PUBLIC, D-013): each imports
 # the library only through [package] public and no other app, and the library never imports
-# one. The module rules (size, fmt: skip, parse) apply to them too; the layer and owner rules do
-# not, since an app has no layers of its own.
+# one. An entry's optional `may_import` names the only other apps it may import, never the
+# reverse (D-146: Agent Lab builds the flight agent, to show it beside its own agents). The
+# module rules (size, fmt: skip, parse) apply to them too; the layer and owner rules do not,
+# since an app has no layers of its own.
 [[apps]]
 name = "ole5_voice"
 root = "apps/ole5-voice-agent/src"
@@ -398,6 +400,7 @@ root = "apps/flight-voice-agent/src"
 [[apps]]
 name = "agent_lab"
 root = "apps/agent-lab/src"
+may_import = ["flight_voice"]
 
 # Narrower import rules for a subpackage inside a layer (ARCH-LAYER). Example:
 #

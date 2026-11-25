@@ -1,6 +1,8 @@
 """What a call on Agent Lab's page may choose (agent_lab/choices.py, D-140's menus as they are):
 the flight line's speech-to-text and models, gpt-oss-120b at effort high where the flight line
-has medium (D-145), OpenAI's three listed by the owner's answer of 2026-11-23, every candidate
+has medium (D-145), and beside it the flight line's own offer at medium under an id of its own,
+which the built-in flight agent's calls use (D-146), OpenAI's three listed by the owner's answer
+of 2026-11-23, every candidate
 voice, nine (the owner's ruling on plan 012's G20 sheet), Huda's over Telnyx Ultra (D-143); each
 offer held by the library's own checks on Agent Lab's profile; listed by the keys the server
 holds, the Groq ones always; each group's default the server's own (Scribe, gpt-oss-120b at high,
@@ -11,7 +13,15 @@ from __future__ import annotations
 
 import pytest
 from agent_lab import server
-from agent_lab.choices import BAYAN, CALL_OPTIONS, DEFAULT, ULTRA, VOICE_IDS, VOICE_NOTES
+from agent_lab.choices import (
+    BAYAN,
+    CALL_OPTIONS,
+    DEFAULT,
+    GPT_OSS_MEDIUM,
+    ULTRA,
+    VOICE_IDS,
+    VOICE_NOTES,
+)
 from agent_lab.compose import Register, compose, register_of
 from agent_lab.examples import SLUGS, example
 from agent_lab.settings import load
@@ -52,11 +62,13 @@ def environment(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
 def test_the_speech_to_text_and_models_are_the_flight_lines_gpt_oss_at_high() -> None:
     assert CALL_OPTIONS.stt == FLIGHT.stt
     flights = [o.model_copy(update={"reasoning_effort": "high"}) for o in FLIGHT.models[:1]]
-    assert CALL_OPTIONS.models == (*flights, *FLIGHT.models[1:])  # D-145
+    medium = FLIGHT.models[0].model_copy(update={"id": GPT_OSS_MEDIUM})  # D-146: its own id
+    assert CALL_OPTIONS.models == (*flights, medium, *FLIGHT.models[1:])  # D-145
     assert FLIGHT.models[0].reasoning_effort == "medium"
     models = [(o.id, o.provider, o.reasoning_effort) for o in CALL_OPTIONS.models]
     assert models == [
         ("gpt-oss-120b", "groq", "high"),
+        ("gpt-oss-120b-medium", "groq", "medium"),
         ("gpt-5.5", "openai", "none"),
         ("gpt-6-luna", "openai", "none"),
         ("gpt-5.4-mini", "openai", "none"),
@@ -104,7 +116,7 @@ def test_the_menu_lists_by_the_keys_held_the_servers_own_its_default(
 ) -> None:
     bare = menu_of(load().voice, CALL_OPTIONS)
     assert [o.id for o in bare.stt] == ["whisper", "scribe"]  # Scribe is the settings' own
-    assert [o.id for o in bare.models] == ["gpt-oss-120b"]
+    assert [o.id for o in bare.models] == ["gpt-oss-120b", "gpt-oss-120b-medium"]  # both Groq's
     assert [o.id for o in bare.voices] == ["orpheus", "orpheus-f"]
     assert bare.default == DEFAULT
     for name in ("ELEVENLABS", "OPENAI", "TELNYX"):

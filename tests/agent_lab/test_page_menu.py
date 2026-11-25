@@ -1,9 +1,10 @@
 """The call's menu as each page that calls a saved agent reads it (apps/agent-lab/web/choices.js'
-`menuOf` and `voiceFor`), run in the fake browser (tests/browser.py) on a probe module that
-imports them: the server's menu read into its three lists, the voices among them whatever selects
-a page shows; the voice a call sends, the agent's when offered and not the server's own, else
-none; and the page's names of the offers (texts.js: each one's own, and the short one Options'
-summary gives), tied to Agent Lab's offers by their ids (GP-20)."""
+`menuOf`, `voiceFor` and `modelFor`), run in the fake browser (tests/browser.py) on a probe module
+that imports them: the server's menu read into its three lists, the voices among them whatever
+selects a page shows; the voice a call sends, the agent's when offered and not the server's own,
+else none, and the model a built-in agent's call sends the same way (D-146); and the page's
+names of the offers (texts.js: each one's own, and the short one Options' summary gives), tied to
+Agent Lab's offers by their ids (GP-20)."""
 
 from __future__ import annotations
 
@@ -18,7 +19,7 @@ from tests.agent_lab.page_support import LOCATION, MENU
 from tests.browser import browse, text
 
 # A module that shows what `menuOf` and `voiceFor` give, as JSON in one element's text.
-PROBE = """import { menuOf, voiceFor } from "./choices.js";
+PROBE = """import { menuOf, modelFor, voiceFor } from "./choices.js";
 
 const menu = menuOf(%s);
 const shown = document.createElement("p");
@@ -27,6 +28,8 @@ shown.textContent = JSON.stringify({
   menu,
   none: [menuOf(null), menuOf("a menu"), voiceFor(null, "orpheus-f")],
   voices: ["orpheus-f", "orpheus", "not-offered", null].map((voice) => voiceFor(menu, voice)),
+  models: ["gpt-oss-120b-medium", "gpt-oss-120b", "nope", null].map((m) => modelFor(menu, m)),
+  noModel: modelFor(null, "gpt-oss-120b-medium"),
 });
 document.documentElement.append(shown);
 """
@@ -78,6 +81,15 @@ def test_the_voice_sent_is_the_agents_when_offered_and_not_the_servers_own(
     assert MENU["default"]["voice"] == "orpheus"
     found = _probed(tmp_path, MENU)
     assert found["voices"] == ["orpheus-f", None, None, None]
+
+
+def test_the_model_sent_is_the_built_in_agents_when_offered_and_not_the_servers_own(
+    tmp_path: Path,
+) -> None:
+    assert MENU["default"]["model"] == "gpt-oss-120b"
+    found = _probed(tmp_path, MENU)
+    assert found["models"] == ["gpt-oss-120b-medium", None, None, None]
+    assert found["noModel"] is None
 
 
 def test_every_offer_has_its_name_and_a_short_one_and_no_other_id_has(tmp_path: Path) -> None:

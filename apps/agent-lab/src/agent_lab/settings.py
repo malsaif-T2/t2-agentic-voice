@@ -3,7 +3,14 @@ from the environment and, only when one is given, a `.env` file; the environment
 file. This is the only module of the app that reads the environment.
 
 The app's own (`AppSettings`, each field's description says what it does): the most agents saved
-at once (`max_agents`, 100).
+at once (`max_agents`, 100) and whether the flight app's agent is built in (`flight_agent`, on;
+flight_agent.py, D-146).
+
+The flight agent's flights' settings (`Settings.flight`), when it is on: read as the flight app
+reads them, under its own names (`FLIGHT_VOICE_...`) and from the same file given (its
+`load_flight_data`). Ones that cannot load never stop the lab: `flight` is then None and
+`flight_refused` says why (the flight app's error, naming each setting, never its value), and the
+lab starts without the flight agent.
 
 The library's settings as Agent Lab runs every agent: voice_profile.py's `for_the_lab`, which
 `load` applies: it nests the runtime's folder under `<storage.var_dir>/agent-lab` (`APP_FOLDER`),
@@ -24,6 +31,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+from flight_voice.flight_data.settings import FlightDataFields
+from flight_voice.settings import load_flight_data
 from pydantic import Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from t2_agentic_voice import ConfigurationError, VoiceSettings
@@ -50,14 +59,23 @@ class AppSettings(BaseSettings):
     )
 
     max_agents: int = Field(default=MAX_AGENTS, ge=1, description="The most agents saved at once.")
+    flight_agent: bool = Field(
+        default=True,
+        description="Whether the flight app's agent, Saad, is built in beside the saved agents, on "
+        "real flights: SerpApi's with FLIGHT_VOICE_SERPAPI_KEY, else the flight app's recorded "
+        "ones (D-146).",
+    )
 
 
 @dataclass(frozen=True)
 class Settings:
-    """What the app runs with: its own settings, and the library's."""
+    """What the app runs with: its own settings, the library's, and the flight agent's flights'
+    (None while it is off or when they cannot load, `flight_refused` then saying why)."""
 
     app: AppSettings
     voice: VoiceSettings
+    flight: FlightDataFields | None = None
+    flight_refused: str | None = None
 
 
 def load(env_file: Path | None = None) -> Settings:
@@ -79,7 +97,14 @@ def load(env_file: Path | None = None) -> Settings:
             f"FIX: set it to the ID of a key in {voice.env_name('join', 'keys')}.",
             details={"settings": [name]},
         )
-    return Settings(app=app, voice=for_the_lab(voice))
+    flight, flight_refused = None, None
+    if app.flight_agent:
+        try:
+            flight = load_flight_data(env_file)
+        except ConfigurationError as error:
+            flight_refused = error.message
+    voiced = for_the_lab(voice)
+    return Settings(app=app, voice=voiced, flight=flight, flight_refused=flight_refused)
 
 
 def _cannot_load(error: ValidationError) -> ConfigurationError:

@@ -9,7 +9,9 @@
 // shape, never its id, revision or a token), duplicated (exported and imported in one press) or
 // deleted, only after the question that names it is answered "Delete it"; Import posts a chosen
 // file (at most 256 KB) as a new agent. The button to a saved agent's talk page is the call's
-// (call.js), beside Call. Every text is set as text.
+// (call.js), beside Call. A built-in agent (D-146) is listed first, marked "Built in" in place of
+// its time saved, and is never offered as a copy, exported, duplicated or deleted: its actions
+// stay hidden while it is in the builder. Every text is set as text.
 
 import { el, problemsOf, request, said } from "./form.js";
 import { SHORT_LANGUAGES, WORDS, fill } from "./texts.js";
@@ -77,10 +79,10 @@ export class Agents {
     pick.value = this.list.some((agent) => agent.id === current?.id) ? current.id : "";
     this.$("examples").replaceChildren(...this.examples.map((example) =>
       this.#pick("pick-example", example, () => this.#fromExample(example.slug))));
-    const copies = this.list.filter((agent) => agent.state === "saved");
+    const copies = this.list.filter((agent) => agent.state === "saved" && !agent.built_in);
     this.$("copies").replaceChildren(...copies.map((agent) => this.#pick("pick-copy", agent, () => this.#copy(agent.id))));
     if (copies.length === 0) this.$("copies").append(el("li", { className: "muted", text: WORDS.noCopies }));
-    this.$("agent-actions").hidden = !current;
+    this.$("agent-actions").hidden = !current || current.builtIn === true;
     if (current?.id !== this.#asked) this.#closeAsk();
     for (const id of CONTROLS) this.$(id).disabled = this.#locked;
   }
@@ -93,12 +95,13 @@ export class Agents {
 
   #item(agent, current) {
     const fields = (agent.problems ?? []).map((p) => p.path || WORDS.wholeAgent).join(", ");
-    const mark = agent.state === "needs_fix" ? el("span", { className: "mark", "data-light": "fault", text: fill(WORDS.needsFix, { fields }) })
+    const mark = agent.built_in ? el("span", { className: "mark", "data-built-in": "", text: WORDS.builtInMark })
+      : agent.state === "needs_fix" ? el("span", { className: "mark", "data-light": "fault", text: fill(WORDS.needsFix, { fields }) })
       : agent.state === "newer" ? el("span", { className: "mark", "data-light": "wait", text: WORDS.newerMark }) : null;
     const meta = [
       (agent.languages ?? []).map((tag) => SHORT_LANGUAGES[tag] ?? tag).join(", "),
       agent.tools === 1 ? WORDS.oneTool : fill(WORDS.tools, { n: agent.tools ?? 0 }),
-      fill(WORDS.savedAt, { time: when(agent.saved_at) }),
+      agent.built_in ? "" : fill(WORDS.savedAt, { time: when(agent.saved_at) }),
     ].filter(Boolean).join(" · ");
     const button = el("button", { type: "button", className: "agent-open", "aria-current": agent.id === current?.id ? "true" : null, disabled: this.#locked },
       el("span", { className: "agent-title", dir: "auto", text: agent.title ?? agent.id }),

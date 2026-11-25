@@ -5,10 +5,12 @@ fourth choice of the library's (D-141).
 
 - **Speech-to-text** and **model**: the flight line's offers of 2026-11-22, copied (TD-167):
   Groq's Whisper or ElevenLabs' Scribe; `openai/gpt-oss-120b` on Groq, at effort high where the
-  flight line has medium (D-145, voice_profile.py's `EFFORT`), or OpenAI's gpt-5.5, gpt-6-luna
-  and gpt-5.4-mini at effort none (OpenAI's Chat Completions take the talker's function tools
-  with no other effort). OpenAI's are listed although their credit was spent on 2026-11-22, by
-  the owner's answer of 2026-11-23 ("Flight's, OpenAI listed").
+  flight line has medium (D-145, voice_profile.py's `EFFORT`), and beside it at the flight line's
+  medium as an offer of its own (`GPT_OSS_MEDIUM`), which the built-in flight agent's calls use
+  (D-146, flight_agent.py); or OpenAI's gpt-5.5, gpt-6-luna and gpt-5.4-mini at effort none
+  (OpenAI's Chat Completions take the talker's function tools with no other effort). OpenAI's
+  are listed although their credit was spent on 2026-11-22, by the owner's answer of 2026-11-23
+  ("Flight's, OpenAI listed").
 - **Voice**: the flight line's Orpheus, ElevenLabs v4 Turbo and v4 and Telnyx's Bayan, and beside
   them the friend's documented speakers, ported from their `src/voice_agent/providers/voices.py`,
   so an agent can sound like its persona: Orpheus in a woman's voice, Bayan's Reem, and Bayan's
@@ -39,8 +41,18 @@ from t2_agentic_voice.server import CallChoice, CallOptions, ModelOffer, SttOffe
 from agent_lab.definition import Tag
 from agent_lab.voice_profile import EFFORT, GPT_OSS
 
-__all__ = ["BAYAN", "CALL_OPTIONS", "DEFAULT", "ULTRA", "VOICE_IDS", "VOICE_NOTES"]
+__all__ = [
+    "BAYAN",
+    "CALL_OPTIONS",
+    "DEFAULT",
+    "GPT_OSS_MEDIUM",
+    "ULTRA",
+    "VOICE_IDS",
+    "VOICE_NOTES",
+]
 
+# gpt-oss-120b at the flight line's effort, medium: the built-in flight agent's offer (D-146).
+GPT_OSS_MEDIUM: Final = "gpt-oss-120b-medium"
 # Telnyx's voice family the Bayan voices belong to.
 BAYAN: Final = "Telnyx.Bayan"
 # Telnyx's voice family spoken over REST (D-143), and its Huda, named by Telnyx's ID.
@@ -65,6 +77,7 @@ CALL_OPTIONS: Final = CallOptions(
     ),
     models=(  # OpenAI's take function tools only with effort none (the module's docstring)
         ModelOffer(id="gpt-oss-120b", model=GPT_OSS, reasoning_effort=EFFORT),  # D-145
+        ModelOffer(id=GPT_OSS_MEDIUM, model=GPT_OSS, reasoning_effort="medium"),  # D-146
         ModelOffer(id="gpt-5.5", model="gpt-5.5", reasoning_effort="none"),
         ModelOffer(id="gpt-6-luna", model="gpt-6-luna", reasoning_effort="none"),
         ModelOffer(id="gpt-5.4-mini", model="gpt-5.4-mini", reasoning_effort="none"),

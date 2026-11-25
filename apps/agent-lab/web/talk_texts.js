@@ -19,4 +19,6 @@ export const TALK = {
   needsFix: "This agent needs a fix in Agent Lab before it can be called.",
   newer: "A newer Agent Lab saved this agent: call it there.",
   unread: "This agent could not be read just now: {why}",
+  // A card's row marks (cards.js), as the flight page words them in English.
+  marks: { best: "Lowest fare", chosen: "Your pick", unavailable: "Not available" },
 };

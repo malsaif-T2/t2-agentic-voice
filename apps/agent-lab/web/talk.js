@@ -1,12 +1,15 @@
 // A saved agent's talk page (talk.html), on the library's reference client, loaded at the first
 // call from where the server serves it (`./voice/client/1/t2v-client.js`, relative, as every URL
 // of the page): one agent, named by the id in the page's address (`talk?agent=<id>`, the
-// store's pattern), called on its saved voice with the server's own speech-to-text and model, in
-// the flight page's look (talk.css, orb.js). The agent is read (`GET api/agents/{id}`) beside
-// the server's menu (`GET voice/choices`, choices.js' `menuOf`); its voice is sent only when the
-// menu offers it and it is not the server's own (`voiceFor`). It is then made ready on that
-// voice (ready.js' `prepared`): Call stays off, saying so, until it is, and a refusal leaves Call
-// on to try again. An MCP server of the agent's that is not connected is told in one line that
+// store's pattern or a built-in agent's own), called on its saved voice with the server's own
+// speech-to-text and model, a built-in agent on the model offer its calls use (D-146), in the
+// flight page's look (talk.css, orb.js). The agent is read (`GET api/agents/{id}`) beside
+// the server's menu (`GET voice/choices`, choices.js' `menuOf`); its voice and a built-in agent's
+// model are sent only when the menu offers them and they are not the server's own (`voiceFor`,
+// `modelFor`). It is then made ready on that voice (ready.js' `prepared`): Call stays off, saying
+// so, until it is, and a refusal leaves Call on to try again. The cards a call shows (the flight
+// agent's flights and their links to book) stand under the call, each in its segment (cards.js,
+// copied from the flight page's), cleared as a call starts. An MCP server of the agent's that is not connected is told in one line that
 // names none: the call still starts. A two-language agent gets a button for each language, the
 // one picked the call's language to start in. Call is one round button that then ends the call,
 // Mute beside it while the call runs; the orb and the state line follow the call's state, the
@@ -17,7 +20,8 @@
 // text is set as text.
 
 import { Captions } from "./captions.js";
-import { menuOf, voiceFor } from "./choices.js";
+import { Cards } from "./cards.js";
+import { menuOf, modelFor, voiceFor } from "./choices.js";
 import { ApiError, el, request, said } from "./form.js";
 import { Orb } from "./orb.js";
 import { TokenError, prepared, token } from "./ready.js";
@@ -25,13 +29,15 @@ import { TALK } from "./talk_texts.js";
 import { SHORT_LANGUAGES, WORDS, fill } from "./texts.js";
 
 const CLIENT = "./voice/client/1/t2v-client.js";
-// A saved agent's id, as the store makes it (agent_lab/store.py's ID).
-const AGENT_ID = /^lab-[a-z0-9]{8}$/;
+// A saved agent's id, as the store makes it (agent_lab/store.py's ID, `lab-` and eight letters or
+// digits), or a built-in agent's own (its agent's name): both the library's rule for the name of
+// an agent a call chooses (api/call_agents.py's CHOSEN_NAME); the server answers any other 404.
+const AGENT_ID = /^[a-z][a-z0-9-]{0,39}$/;
 
 const $ = (id) => document.getElementById(id);
 
 class TalkPage {
-  #agent = null; // {id, title, languages, voice}, once read
+  #agent = null; // {id, title, languages, voice, model}, once read
   #language = ""; // the call's language to start in
   #ready = "idle"; // then preparing, ready or refused
   #asked = 0; // the newest prepare's number
@@ -43,6 +49,7 @@ class TalkPage {
   constructor() {
     this.orb = new Orb($("orb"));
     this.captions = new Captions($("captions"));
+    this.cards = new Cards($("cards"), $("cards-section"), () => TALK.marks);
     $("call-button").addEventListener("click", () => this.press());
     $("mute").addEventListener("click", () => this.#mute(!this.#muted));
   }
@@ -54,8 +61,9 @@ class TalkPage {
     this.#state(TALK.reading, "");
     const [read, menu] = await Promise.all([this.#read(id), this.#menu()]);
     if (typeof read === "string") return this.#gone(read);
-    const { title, languages, voice } = read.definition;
-    this.#agent = { id, title, languages, voice: voiceFor(menu, voice ?? null) };
+    const { title, languages, voice } = read.built_in ? read : read.definition;
+    const model = modelFor(menu, read.built_in ? read.model ?? null : null);
+    this.#agent = { id, title, languages, voice: voiceFor(menu, voice ?? null), model };
     document.title = fill(TALK.pageTitle, { title });
     $("agent-title").textContent = title;
     this.#languages();
@@ -71,6 +79,7 @@ class TalkPage {
       return error instanceof ApiError && error.status === 404 ? TALK.unknown : fill(TALK.unread, { why: said(error) });
     }
     if (saved?.state === "newer") return TALK.newer;
+    if (saved?.built_in === true && saved.state === "saved") return saved;
     return saved?.state === "saved" && saved.definition ? saved : TALK.needsFix;
   }
 
@@ -145,12 +154,13 @@ class TalkPage {
       this.#message(WORDS.callFailed);
       return;
     }
-    const { id, title, voice } = this.#agent;
+    const { id, title, voice, model } = this.#agent;
     this.captions.clear(title);
+    this.cards.clear();
     this.#state(WORDS.connecting, "connecting");
     try {
       const call = await client.VoiceClient.start({
-        choice: voice === null ? { agent: id } : { agent: id, voice },
+        choice: { agent: id, ...(model === null ? {} : { model }), ...(voice === null ? {} : { voice }) },
         base: "voice",
         language: this.#language || undefined,
         getToken: token,
@@ -158,6 +168,7 @@ class TalkPage {
         on: {
           state: (s) => this.#state(WORDS.states[s.state] ?? "", s.state),
           caption: (c) => this.captions.add(c),
+          card: (c) => this.cards.add(c),
           notice: (n) => this.#message(n.text),
           ended: (e) => this.#ended(e),
         },
