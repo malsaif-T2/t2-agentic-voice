@@ -3,10 +3,12 @@ is sent: the suite by its name, or `--judge-check` for the judge's calibration; 
 the talker's model and effort, the judge's model, the cap ($10, the owner's), the keys' `.env`
 (`--env-file`, the only file the keys are read from: `chat_of`), a calibration to verify the
 judge with (`verified`), or `--judge-anyway`; other models' prices and limits, the input budget
-and the sends of a request turned away; a play's settings (`call_settings`); and the dry
-estimate of the run's most spend (`most_usd`). The default model's price and limits are the
-owner's key's, copied from the flight app's run (an app imports no other app), as are its parsers
-of a count, an amount, a price and limits, and its call settings.
+and the sends of a request turned away; a play's settings (`call_settings`), the model's own
+progress line on as the lab runs it unless `--model-progress-line off` (the stock lines alone,
+the other arm of plan 012's G22); and the dry estimate of the run's most spend (`most_usd`). The
+default model's price and limits are the owner's key's, copied from the flight app's run (an app
+imports no other app), as are its parsers of a count, an amount, a price and limits, and its call
+settings.
 """
 
 from __future__ import annotations
@@ -112,6 +114,12 @@ def parser() -> argparse.ArgumentParser:
     add("--max-attempts", type=count, default=4, help="sends of a request turned away")
     add("--demo-mcp", action="store_true", help="the write replay: the demo MCP server in process")
     add("--caller-agreed", action="store_true", help="its write tools take caller_agreed (off)")
+    add(
+        "--model-progress-line",
+        choices=("on", "off"),
+        default="on",
+        help="the model's own progress line, as the lab runs it (on), or the stock lines (off)",
+    )
     return made
 
 
@@ -155,14 +163,18 @@ def chat_of(env_file: Path | None, model: str) -> ChatModel:
     return Providers.chat_model(keys.model_copy(update={"llm": llm}))
 
 
-def call_settings(model: str, effort: str | None) -> VoiceSettings:
+def call_settings(model: str, effort: str | None, *, model_lines: bool = True) -> VoiceSettings:
     """A play's settings: the library's defaults, the talker's model the run's, its effort the
     run's or, unless given, as Agent Lab runs it (high on gpt-oss-120b, D-145, else the library's),
-    and a call that ends `IDLE_S` after the caller's last turn."""
+    a call that ends `IDLE_S` after the caller's last turn, and, without `model_lines`, the
+    model's own progress line set off, which the lab's profile then keeps (voice_profile.py)."""
     llm: dict[str, object] = {"provider": LlmSettings.provider_of(model), "model": model}
     if effort is not None or model == GPT_OSS:
         llm["reasoning_effort"] = effort or EFFORT
-    return VoiceSettings.model_validate({"env": "test", "llm": llm, "limits": {"idle_s": IDLE_S}})
+    values: dict[str, object] = {"env": "test", "llm": llm, "limits": {"idle_s": IDLE_S}}
+    if not model_lines:
+        values["session"] = {"model_progress_line": False}
+    return VoiceSettings.model_validate(values)
 
 
 def verified(args: argparse.Namespace) -> bool:

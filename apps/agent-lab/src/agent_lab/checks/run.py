@@ -2,7 +2,8 @@
 a shipped example or an exported agent's file built as a saved agent is and held in its Arabic
 register (agents.py), on Agent Lab's voice profile (voice_profile.py) under `env` test, each
 scenario its repeats on the system clock with the real talker (`--model`, gpt-oss-120b at
-`--effort` high unless given, as the lab runs it, D-145), checked in code and by the judge, kept
+`--effort` high unless given, as the lab runs it, D-145; the model's own progress line on unless
+`--model-progress-line off`), checked in code and by the judge, kept
 in `--out` (one JSON line a play, `plays.jsonl`; `scorecard.json` and `report.txt`, report.py);
 or, with `--judge-check`, the
 judge's calibration on judge_cases.toml (calibration.py), kept as `calibration.json`, which a
@@ -234,7 +235,8 @@ def _made(
     """The run of what `_built` read: its settings, estimate, pacing and chat model."""
     cases, suite, played = read
     verified = setup.verified(args) if suite is not None and suite.rubrics() else None
-    settings = parts.profile(setup.call_settings(args.model, args.effort))
+    lines = args.model_progress_line == "on"
+    settings = parts.profile(setup.call_settings(args.model, args.effort, model_lines=lines))
     if played is not None:  # its calls held in its register, as a call of it is (agents.py)
         settings = played.held(settings)
     prices, limits = setup.prices_and_limits(setup.models_of(args, suite), args.price, args.limits)
