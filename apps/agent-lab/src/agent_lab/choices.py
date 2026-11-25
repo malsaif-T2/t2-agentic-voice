@@ -4,10 +4,11 @@ voice_profile.py turns on): D-140's menus used as they are, the agent a call tal
 fourth choice of the library's (D-141).
 
 - **Speech-to-text** and **model**: the flight line's offers of 2026-11-22, copied (TD-167):
-  Groq's Whisper or ElevenLabs' Scribe; `openai/gpt-oss-120b` on Groq at effort medium, or
-  OpenAI's gpt-5.5, gpt-6-luna and gpt-5.4-mini at effort none (OpenAI's Chat Completions take
-  the talker's function tools with no other effort). OpenAI's are listed although their credit
-  was spent on 2026-11-22, by the owner's answer of 2026-11-23 ("Flight's, OpenAI listed").
+  Groq's Whisper or ElevenLabs' Scribe; `openai/gpt-oss-120b` on Groq, at effort high where the
+  flight line has medium (D-145, voice_profile.py's `EFFORT`), or OpenAI's gpt-5.5, gpt-6-luna
+  and gpt-5.4-mini at effort none (OpenAI's Chat Completions take the talker's function tools
+  with no other effort). OpenAI's are listed although their credit was spent on 2026-11-22, by
+  the owner's answer of 2026-11-23 ("Flight's, OpenAI listed").
 - **Voice**: the flight line's Orpheus, ElevenLabs v4 Turbo and v4 and Telnyx's Bayan, and beside
   them the friend's documented speakers, ported from their `src/voice_agent/providers/voices.py`,
   so an agent can sound like its persona: Orpheus in a woman's voice, Bayan's Reem, and Bayan's
@@ -23,7 +24,7 @@ fourth choice of the library's (D-141).
 
 The library's menu lists only the offers whose provider's key the server holds, and each group's
 default is the offer the settings run on: on Agent Lab's profile `DEFAULT`, the flight line's
-(Scribe, gpt-oss-120b at medium, Orpheus).
+(Scribe, gpt-oss-120b, Orpheus), gpt-oss-120b at high.
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from t2_agentic_voice import TtsSettings, TtsVoice
 from t2_agentic_voice.server import CallChoice, CallOptions, ModelOffer, SttOffer, VoiceOffer
 
 from agent_lab.definition import Tag
+from agent_lab.voice_profile import EFFORT, GPT_OSS
 
 __all__ = ["BAYAN", "CALL_OPTIONS", "DEFAULT", "ULTRA", "VOICE_IDS", "VOICE_NOTES"]
 
@@ -62,7 +64,7 @@ CALL_OPTIONS: Final = CallOptions(
         SttOffer(id="scribe", provider="elevenlabs", model="scribe_v3"),
     ),
     models=(  # OpenAI's take function tools only with effort none (the module's docstring)
-        ModelOffer(id="gpt-oss-120b", model="openai/gpt-oss-120b", reasoning_effort="medium"),
+        ModelOffer(id="gpt-oss-120b", model=GPT_OSS, reasoning_effort=EFFORT),  # D-145
         ModelOffer(id="gpt-5.5", model="gpt-5.5", reasoning_effort="none"),
         ModelOffer(id="gpt-6-luna", model="gpt-6-luna", reasoning_effort="none"),
         ModelOffer(id="gpt-5.4-mini", model="gpt-5.4-mini", reasoning_effort="none"),

@@ -2,8 +2,9 @@
 a shipped example or an exported agent's file built as a saved agent is and held in its Arabic
 register (agents.py), on Agent Lab's voice profile (voice_profile.py) under `env` test, each
 scenario its repeats on the system clock with the real talker (`--model`, gpt-oss-120b at
-`--effort` medium), checked in code and by the judge, kept in `--out` (one JSON line a play,
-`plays.jsonl`; `scorecard.json` and `report.txt`, report.py); or, with `--judge-check`, the
+`--effort` high unless given, as the lab runs it, D-145), checked in code and by the judge, kept
+in `--out` (one JSON line a play, `plays.jsonl`; `scorecard.json` and `report.txt`, report.py);
+or, with `--judge-check`, the
 judge's calibration on judge_cases.toml (calibration.py), kept as `calibration.json`, which a
 later suite run is given (`--calibration`) to verify its rubric verdicts. Its command line, and
 what a run checks before it sends anything, are run_args.py's.

@@ -3,8 +3,9 @@
 flight app's own (its `turned_on.py`, `voice_settings.py`, `app_voice.py` and
 `caller_register.py`, read here so a change on either line fails until the other follows,
 TD-167); the switch note (`llm.switch_note`) set too, a lead's ruling on G12's switched turns
-that the flight line does not take; the runtime's folder nested once; and what Agent Lab leaves
-as the library has it."""
+that the flight line does not take; gpt-oss-120b at effort high, the most a request writes
+raised to 2,048 tokens (D-145, the owner's ruling), the effort left to a model the environment
+names; the runtime's folder nested once; and what Agent Lab leaves as the library has it."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from agent_lab import voice_profile
+from agent_lab.checks.run_args import call_settings
 from agent_lab.settings import load
 from agent_lab.voice_profile import APP_FOLDER, DIALECT, TURNED_ON, for_the_lab
 from flight_voice import app_voice, caller_register, turned_on
@@ -46,6 +48,11 @@ def test_each_setting_of_the_profile_is_set() -> None:
     # Raised from the library's 3 (the owner's answer to open question 6, 2026-11-23).
     assert guard.min_id_digits == 5 > VoiceSettings(env="test").guard.min_id_digits
     assert lab.llm.retry_rejected and lab.llm.max_requests_per_turn == 4
+    # The owner's ruling of 2026-11-25 (D-145): high, not the library's medium, its reasoning room.
+    library = VoiceSettings(env="test").llm
+    assert (library.reasoning_effort, library.max_output_tokens) == ("medium", 1024)
+    assert (lab.llm.reasoning_effort, lab.llm.max_output_tokens) == ("high", 2048)
+    assert lab.llm.max_output_tokens / 350 < lab.llm.timeout_s  # Groq's slowest tenth, in time
     assert lab.interruptions.answer_yes_over_question
     assert lab.words.send == VoiceSettings(env="test").words.send  # the library's, no send words
     assert lab.tts.spoken_numbers == "by_register" and lab.tts.provider == "groq"
@@ -84,7 +91,9 @@ def test_the_values_are_the_flight_apps_own() -> None:
     assert lab.guard == flight.guard.model_copy(
         update={"day_month_apart": False, "min_id_digits": 5}
     )
-    assert lab.llm == flight.llm.model_copy(update={"switch_note": True})
+    assert lab.llm == flight.llm.model_copy(
+        update={"switch_note": True, "reasoning_effort": "high", "max_output_tokens": 2048}
+    )
     assert (lab.words.saudi_first, lab.words.dialect) == (
         flight.words.saudi_first,
         flight.words.dialect,
@@ -135,6 +144,24 @@ def test_a_provider_set_keeps_its_own_voices(dev: pytest.MonkeyPatch) -> None:
     assert tts.provider == "elevenlabs"
     assert tts.languages == TtsSettings(provider="elevenlabs").languages
     assert tts.voice_by_script and tts.spoken_numbers == "by_register"
+
+
+def test_an_effort_or_a_model_the_environment_sets_is_kept(dev: pytest.MonkeyPatch) -> None:
+    dev.setenv("T2V_LLM__REASONING_EFFORT", "medium")
+    assert load().voice.llm.reasoning_effort == "medium"
+    # Another gpt-oss model, its effort unset, keeps the library's: high is gpt-oss-120b's alone.
+    other = for_the_lab(
+        VoiceSettings.model_validate({"env": "test", "llm": {"model": "openai/gpt-oss-20b"}})
+    ).llm
+    assert (other.reasoning_effort, other.max_output_tokens) == ("medium", 2048)
+    # The checks play as the lab runs: high on gpt-oss-120b unless given, the library's else.
+    assert call_settings("openai/gpt-oss-120b", None).llm.reasoning_effort == "high"
+    assert call_settings("openai/gpt-oss-120b", "low").llm.reasoning_effort == "low"
+    assert call_settings("openai/gpt-oss-20b", None).llm.reasoning_effort == "medium"
+    # A model that takes no high keeps its own effort; the larger room is set all the same.
+    openai = {"provider": "openai", "model": "gpt-5.5", "reasoning_effort": "none"}
+    llm = for_the_lab(VoiceSettings.model_validate({"env": "test", "llm": openai})).llm
+    assert (llm.model, llm.reasoning_effort, llm.max_output_tokens) == ("gpt-5.5", "none", 2048)
 
 
 def test_a_group_the_environment_sets_whole_is_left_as_it_is() -> None:

@@ -4997,3 +4997,37 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   it anew), tests/agent_lab/test_voice_profile.py and test_compose.py (the clinic's switched
   turn), the Block 0 baselines; plan 012's progress log of 2026-11-24 (G12's replays
   g12-20261124T003929Z and g12-20261124T011030Z, the lead's probe sw_direct).
+
+## D-145 · Agent Lab's gpt-oss-120b at reasoning effort high, room for 2,048 tokens a request; the hold, the self-answers' root fix, parked · 2026-11-25 · Accepted (the owner: "The solution seems like we are molding the lab to one specific model. Based on what I have understood higher reasoning should fix it without the overcomplications of the overfitted fix, I am aware it is slower but the fix has its delays too. So adjust the reasoning to high and lets move on, if I experience the latency and find it bad, we might get back to the root solution so save it somewhere.", 2026-11-25; Agent Lab's profile and menu alone, the library's default and the flight line unchanged)
+
+- **Context:** try 2 heard an agent answer its own question and make the write (plan 012,
+  2026-11-24). The root-cause investigation ([self-answers.md](self-answers.md)) found gpt-oss-120b
+  at medium, offered tools, carrying on past its own question and writing the caller's yes, 18 of
+  225 recorded asks sent again (0 at high, 0 on three other models, 1 of 179 with no tools); and
+  Agent Lab's design letting that become a write (the asking reply judges the yes, the write is
+  callable in it, the rail is not tied to the change asked about). The lead proposed the hold, a
+  write held as a proposal until the caller answers it, with a second key; the owner chose the
+  effort instead, as the hold fits the lab to one model's habit at its own cost in time.
+- **Decision:** Agent Lab's profile (voice_profile.py) sets `llm.reasoning_effort` high while the
+  model is gpt-oss-120b (`EFFORT`; a model the environment names keeps its effort) and
+  `llm.max_output_tokens` 2,048 for every model, each only where the environment does not set it;
+  the menu's gpt-oss-120b offer is at high, so the profile's default stays an offer; `poe
+  lab-check` plays at high by default. The hold is parked on the local branch
+  `plan-012-hold-prototype` (6138a615: its prototype on c4294952 and every script and result), to
+  come back to if the owner finds high's wait bad, a model the lab offers shows the habit at its
+  effort, or the lab's writes move into the library.
+- **Consequences:** a request's first words or call about 1 s later on the captured asks (median
+  1.66 s against 0.69 s); the reasoning, seven times longer, needs the room: at 1,024 tokens 18 of
+  475 requests at high wrote nothing, and Groq writes 2,048 tokens in 5.8 s at its slowest tenth,
+  under the 8 s timeout. The lab's suite replayed at high: no self-answer and no wrong write; one
+  clear yes asked again (1 of 39 plays); a "yes, but…" written at once more often (3 of 3 against 1
+  of 3; the ablation's bed A 15 of 30 against 6); over a call, the mean first clause 590 to 1,291
+  ms, and a progress line now opening nearly every tool turn (39 of 41), so the first sound 588 to
+  1,087 ms. The habit is avoided, not designed out: the flight line stays at medium, its trip
+  changes on the model's own answer (run F, a live call) unmet; line (d) and the stage-note drop
+  stay. The lab now differs from the flight line's offer (TD-167's copies), which its tests say.
+- **Evidence:** tests/agent_lab/test_voice_profile.py (high and 2,048 on the profile, an effort
+  or a model the environment sets kept), tests/agent_lab/test_choices.py (the offer at high, the
+  flight line's at medium, the menu's default); [self-answers.md](self-answers.md) and the branch's
+  `parked/self-answers/` (the ablation's `out/final.txt`, the recorded streams); plan 012's progress
+  log of 2026-11-25 and self-answers.md (the suite replayed at high: its counts and times).

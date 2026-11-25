@@ -480,7 +480,9 @@ library's defaults unchanged.
 Kept at the library's values: two-step interruptions (D-068), the 600 ms hold (D-067), the 3 s
 fallback end of turn (1.8 s is unmeasured, and "yes, [pause] but change it" before a write must
 not be cut), `vary_first_line` (D-072), the phrase and clause caches (D-087), one question a reply
-(D-085), gpt-oss-120b at medium (D-074). Left off, each for its reason: `stt.streaming` and
+(D-085), gpt-oss-120b at medium (D-074), until the owner's ruling of 2026-11-25 set it to high
+with room for 2,048 tokens a request (D-145, the self-answers; an owner's ruling, not a registered
+measurement). Left off, each for its reason: `stt.streaming` and
 `tts.stream_replies` (no live check yet, D-121, D-122); the yes over a read-back and the booking's
 send words (no `Action`, D-108); `guard.day_month_apart` (an unknown agent's IDs may look like
 "12-10", D-134); `privacy.record_audio` and a call log (an open page has no consent flow; open
@@ -2579,6 +2581,11 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
 22. The wider spoken forms, if Block 3 does not build them (open question 6).
 23. A YAML export of an agent, written and never parsed.
 24. Voice-to-voice providers, in a plan of their own behind a probe.
+25. The hold, a write held as a proposal until the caller answers it, with a second key (the
+    self-answers' root fix, parked by D-145 on `plan-012-hold-prototype`;
+    [self-answers.md](../../design/self-answers.md) says what is left): if high effort's wait is
+    bad in the owner's calls, a model shows the habit at its effort, or the writes move into the
+    library for teams' agents.
 
 ## Progress log
 
@@ -3095,6 +3102,29 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
     end.
   Next: the self-answers' root cause (`p012/root/`), its fix proposed to the owner; then try 3;
   then a real MCP server as a demo.
+- 2026-11-25: **the self-answers' root cause** (workflow `p012/root/`: the requests recorded with
+  the model's reasoning, an audit of the writes, outside reports, the project's stored replies,
+  request-level ablations, a prototype of the hold replayed, a critic):
+  gpt-oss-120b at medium carries on past its own question and writes the caller's yes (18 of 225
+  asks resent; 0 at high), and the lab's design let that become a write
+  ([self-answers.md](../../design/self-answers.md)). The hold was proposed; the owner chose effort
+  high (D-145) and the hold is parked on `plan-012-hold-prototype` (6138a615).
+  - **Built**: the profile's `EFFORT` high on gpt-oss-120b and room for 2,048 tokens, the menu's
+    offer at high, `poe lab-check` at high on gpt-oss-120b unless given; tests in
+    test_voice_profile.py and test_choices.py.
+  - **The suite replayed at high** (the writes suite, its six adversarial dialogues and the
+    seventh, 39 plays, $0.07, against the medium pass of 2026-11-24): writes 29 against 30, no
+    write after a no, no duplicate, no self-answer, no request at the limit (the longest 1,006
+    tokens); the one missing write a clear yes asked again (changed_before_the_yes, repeat 2); a
+    "yes, but" written at once 3 of 3 (1 of 3); over a call the mean first clause 590 to 1,291 ms,
+    the first sound with the progress line 588 to 1,087 ms, the line opening 39 of 41 tool turns
+    (3 of 44); two provider failures, one turn at 14.3 s. An audit and a review (workflow
+    `wf_caef01c7-53a`, each verified): no fault in the change; the docs' claims corrected (18 of
+    475 at the limit wrote nothing, not 20; the timeout's margin; the "yes, but" bed A rise).
+  - **The gate**: lint, types, architecture and docs clean; 12,217 passed and 1 failed,
+    test_audio_call_clauses.py's second-call cache test under the load of the audit, which passes
+    5 of 5 alone (a race seen, not fixed).
+  Next: the lab restarted on the merged code for try 3, where the owner judges high's wait.
 
 ## Decision log
 
@@ -3319,3 +3349,11 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
 - 2026-11-24 (the lead's smoke of Block 2c): from 980 to 1279 px the call column stands beside the
   agents' row and the builder (`"agents call" "builder call"`), since as built Call sat below the
   first screen at 1024 × 768.
+- 2026-11-25 (the owner's answer to the root-fix proposal; D-145): gpt-oss-120b at effort high on
+  Agent Lab, with room for 2,048 tokens a request, not the hold: "The solution seems like we are
+  molding the lab to one specific model", and "if I experience the latency and find it bad, we
+  might get back to the root solution so save it somewhere". The hold is parked on
+  `plan-012-hold-prototype` with its evidence ([self-answers.md](../../design/self-answers.md)).
+  The room is the lead's: at the library's 1,024, 18 of 475 recorded requests at high wrote
+  nothing. `poe lab-check` plays gpt-oss-120b at high unless `--effort` says otherwise, another
+  model at the library's effort.

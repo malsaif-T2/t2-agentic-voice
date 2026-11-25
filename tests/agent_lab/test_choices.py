@@ -1,10 +1,11 @@
 """What a call on Agent Lab's page may choose (agent_lab/choices.py, D-140's menus as they are):
-the flight line's speech-to-text and models, OpenAI's three listed by the owner's answer of
-2026-11-23, every candidate voice, nine (the owner's ruling on plan 012's G20 sheet), Huda's over
-Telnyx Ultra (D-143); each offer held by the library's own checks on Agent Lab's profile; listed
-by the keys the server holds, the Groq ones always; each group's default the server's own
-(Scribe, gpt-oss-120b at medium, Orpheus); and each voice's note, the table's words, served with
-the defaults and never in anything a call says."""
+the flight line's speech-to-text and models, gpt-oss-120b at effort high where the flight line
+has medium (D-145), OpenAI's three listed by the owner's answer of 2026-11-23, every candidate
+voice, nine (the owner's ruling on plan 012's G20 sheet), Huda's over Telnyx Ultra (D-143); each
+offer held by the library's own checks on Agent Lab's profile; listed by the keys the server
+holds, the Groq ones always; each group's default the server's own (Scribe, gpt-oss-120b at high,
+Orpheus); and each voice's note, the table's words, served with the defaults and never in anything
+a call says."""
 
 from __future__ import annotations
 
@@ -48,12 +49,14 @@ def environment(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
     return monkeypatch
 
 
-def test_the_speech_to_text_and_models_are_the_flight_lines() -> None:
+def test_the_speech_to_text_and_models_are_the_flight_lines_gpt_oss_at_high() -> None:
     assert CALL_OPTIONS.stt == FLIGHT.stt
-    assert CALL_OPTIONS.models == FLIGHT.models
+    flights = [o.model_copy(update={"reasoning_effort": "high"}) for o in FLIGHT.models[:1]]
+    assert CALL_OPTIONS.models == (*flights, *FLIGHT.models[1:])  # D-145
+    assert FLIGHT.models[0].reasoning_effort == "medium"
     models = [(o.id, o.provider, o.reasoning_effort) for o in CALL_OPTIONS.models]
     assert models == [
-        ("gpt-oss-120b", "groq", "medium"),
+        ("gpt-oss-120b", "groq", "high"),
         ("gpt-5.5", "openai", "none"),
         ("gpt-6-luna", "openai", "none"),
         ("gpt-5.4-mini", "openai", "none"),

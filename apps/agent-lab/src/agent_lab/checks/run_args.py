@@ -24,6 +24,7 @@ from t2_agentic_voice.ports import ChatModel
 from agent_lab.checks.calibration import REPEATS, Calibration
 from agent_lab.checks.judge import ASKS, JUDGE_MODEL, MAX_OUTPUT_TOKENS
 from agent_lab.checks.suite import Suite
+from agent_lab.voice_profile import EFFORT, GPT_OSS
 
 log = get_logger(__name__)
 OVERLAP: Final = uncertain_overlap_request("-", "-")  # the library's own request over a reply
@@ -99,7 +100,7 @@ def parser() -> argparse.ArgumentParser:
     add("--out", type=Path, required=True, help="a new folder, under the main checkout's var/")
     add("--repeats", type=count, help="plays a scenario (the suite's own, 3 unless it says)")
     add("--model", choices=MODELS, default=MODEL, help=f"the talker's ({MODEL})")
-    add("--effort", choices=EFFORTS, default="medium", help="its reasoning effort (medium)")
+    add("--effort", choices=EFFORTS, help=f"its reasoning effort ({EFFORT} on {GPT_OSS})")
     add("--judge-model", choices=MODELS, default=JUDGE_MODEL, help=f"the judge's ({JUDGE_MODEL})")
     add("--calibration", type=Path, help="a --judge-check's calibration.json, for the rubrics")
     add("--judge-anyway", action="store_true", help="grade the rubrics unverified")
@@ -154,10 +155,13 @@ def chat_of(env_file: Path | None, model: str) -> ChatModel:
     return Providers.chat_model(keys.model_copy(update={"llm": llm}))
 
 
-def call_settings(model: str, effort: str) -> VoiceSettings:
-    """A play's settings: the library's defaults, the talker's model and effort the run's, and
-    a call that ends `IDLE_S` after the caller's last turn."""
-    llm = {"provider": LlmSettings.provider_of(model), "model": model, "reasoning_effort": effort}
+def call_settings(model: str, effort: str | None) -> VoiceSettings:
+    """A play's settings: the library's defaults, the talker's model the run's, its effort the
+    run's or, unless given, as Agent Lab runs it (high on gpt-oss-120b, D-145, else the library's),
+    and a call that ends `IDLE_S` after the caller's last turn."""
+    llm: dict[str, object] = {"provider": LlmSettings.provider_of(model), "model": model}
+    if effort is not None or model == GPT_OSS:
+        llm["reasoning_effort"] = effort or EFFORT
     return VoiceSettings.model_validate({"env": "test", "llm": llm, "limits": {"idle_s": IDLE_S}})
 
 

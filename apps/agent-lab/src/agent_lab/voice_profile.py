@@ -28,7 +28,16 @@ Arabic register alone is set per agent, when it is put (compose.py's `register_o
   owner's answer to plan 012's open question 6, 2026-11-23); `guard.day_month_apart` left off
   (an unknown agent's IDs may look like "12-10", D-134).
 - **The model** (`LLM_SET`): a malformed tool call the provider refused sent once more (D-132);
-  4 requests a turn, so a read can be followed by another within the turn.
+  4 requests a turn, so a read can be followed by another within the turn. And gpt-oss-120b at
+  effort high, not the library's medium (`EFFORT`, D-145, the owner's ruling of 2026-11-25): at
+  medium it wrote the caller's yes after its own question and acted on it in the same request
+  (18 of 225 resent requests), at high 0 of 225, for about 0.5 s more to the first words of an
+  ask and 1 s on a write's turn (the lab's suite replayed). Its reasoning counts toward the most
+  a request may write, so that is raised from 1,024 tokens to 2,048 (at 1,024, 18 of 475
+  recorded requests at high wrote nothing); Groq writes 2,048 tokens in 5.8 s at its slowest
+  tenth, about 350 a second, under the library's 8 s timeout, though a slow request's other
+  waits can take it past. Set only while the model is gpt-oss-120b: another model keeps the
+  library's effort.
 - **A yes said over the end of a question** answered as the caller's turn (D-116), with the
   library's yes words and no send words (`interruptions.answer_yes_over_question`).
 - **A Saudi caller** read as Saudi first, the flight app's nine forms added (`words.saudi_first`,
@@ -41,7 +50,7 @@ Arabic register alone is set per agent, when it is put (compose.py's `register_o
   console (`server.dev_page`), which the library refuses off dev.
 
 Left as the library has them: the two-step interruptions, the 600 ms hold and the 3 s fallback
-end of turn, `vary_first_line`, the phrase and clause caches, gpt-oss-120b at medium; and off:
+end of turn, `vary_first_line`, the phrase and clause caches, the model, gpt-oss-120b; and off:
 streaming speech-to-text and replies, the yes over a read-back, recording audio, the actions a
 day (Agent Lab's agents declare none).
 """
@@ -57,6 +66,7 @@ from t2_agentic_voice import StorageSettings, TtsSettings, VoiceSettings
 __all__ = [
     "APP_FOLDER",
     "DIALECT",
+    "EFFORT",
     "GUARD_ON",
     "GUARD_SET",
     "INTERRUPTIONS_SET",
@@ -91,7 +101,11 @@ LLM_SET: Final[Mapping[str, object]] = {
     "retry_rejected": True,
     "reply_line_always": True,
     "switch_note": True,
+    "max_output_tokens": 2048,
 }
+# gpt-oss-120b's effort on the profile (D-145), set only while the model is that one.
+GPT_OSS: Final = "openai/gpt-oss-120b"
+EFFORT: Final = "high"
 INTERRUPTIONS_SET: Final[Mapping[str, object]] = {"answer_yes_over_question": True}
 # The Saudi forms the flight app adds to the library's list, each a word or a phrase heard as its
 # words in a row.
@@ -126,7 +140,7 @@ def for_the_lab(voice: VoiceSettings) -> VoiceSettings:
     wanted: dict[str, Mapping[str, object]] = {
         **TURNED_ON,
         "guard": {**dict.fromkeys(GUARD_ON, True), **GUARD_SET},
-        "llm": LLM_SET,
+        "llm": _llm(voice),
         "interruptions": INTERRUPTIONS_SET,
         "words": WORDS_SET,
         "server": _server(voice),
@@ -137,6 +151,12 @@ def for_the_lab(voice: VoiceSettings) -> VoiceSettings:
             update[name] = group
     update["tts"] = _tts(voice.tts)
     return voice.model_copy(update=update)
+
+
+def _llm(voice: VoiceSettings) -> Mapping[str, object]:
+    """The model's settings of the profile: `LLM_SET`, and effort high while the model is
+    gpt-oss-120b (a model the environment names keeps its own effort, as it may take no high)."""
+    return {**LLM_SET, "reasoning_effort": EFFORT} if voice.llm.model == GPT_OSS else LLM_SET
 
 
 def _server(voice: VoiceSettings) -> Mapping[str, object]:
