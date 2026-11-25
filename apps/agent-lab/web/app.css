@@ -275,3 +275,7 @@ button, .button-link { min-block-size: 38px; padding-block: 6px; padding-inline:
 .log .tool-fold { display: flex; flex-direction: column; gap: 4px; margin-block-start: 8px; }
 .log .tool-label { color: var(--muted); font-size: 0.75rem; font-weight: 600; }
 .log .tool pre { max-block-size: 12rem; padding: 8px 10px; overflow: auto; overscroll-behavior: contain; border-radius: 8px; background: var(--code); font: 0.8125rem/1.45 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* The working line: a progress line the agent said while a tool ran, its own small, muted line
+   before the reply's words (captions.js). */
+.log .progress { padding-block: 2px; color: var(--muted); font-size: 0.8125rem; font-style: italic; }

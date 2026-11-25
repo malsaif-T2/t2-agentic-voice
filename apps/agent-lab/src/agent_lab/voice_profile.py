@@ -38,6 +38,15 @@ Arabic register alone is set per agent, when it is put (compose.py's `register_o
   tenth, about 350 a second, under the library's 8 s timeout, though a slow request's other
   waits can take it past. Set only while the model is gpt-oss-120b: another model keeps the
   library's effort.
+- **The model's own progress line** (`session.model_progress_line`, `SESSION_SET`), which the
+  flight line leaves off: each tool call carries a few words of the agent's own for the caller
+  while it runs, said in place of the stock «لحظة من فضلك.» or "One moment." when the guard passes
+  them and their sound is ready in time, and every progress line shown as its own small message
+  on the lab's pages (captions.js) and kept out of the model's history. The owner's notes after
+  their calls of 2026-11-25 asked for lines made with the context of the tool or the
+  conversation, and for the line not merged into the reply's caption; plan 012's G22 measures it
+  against the stock lines on the lab's suite, and a target it misses goes to the owner before
+  the lab keeps it on.
 - **A yes said over the end of a question** answered as the caller's turn (D-116), with the
   library's yes words and no send words (`interruptions.answer_yes_over_question`).
 - **A Saudi caller** read as Saudi first, the flight app's nine forms added (`words.saudi_first`,
@@ -71,6 +80,7 @@ __all__ = [
     "GUARD_SET",
     "INTERRUPTIONS_SET",
     "LLM_SET",
+    "SESSION_SET",
     "SPOKEN_NUMBERS",
     "TTS_PROVIDER",
     "TURNED_ON",
@@ -87,6 +97,8 @@ TURNED_ON: Final[Mapping[str, Mapping[str, object]]] = {
     "turns": {"smart_turn_threads": 2, "early_at_stop": True},
     "session": {"progress_beat_ms": 100, "early_over_reply": True},
 }
+# The session's settings the flight line leaves as the library has them (the module's docstring).
+SESSION_SET: Final[Mapping[str, object]] = {"model_progress_line": True}
 # The guard's settings turned on, and its other values set.
 GUARD_ON: Final = (
     "question_stop_drops_calls",
@@ -139,6 +151,7 @@ def for_the_lab(voice: VoiceSettings) -> VoiceSettings:
     update: dict[str, object] = {"storage": storage}
     wanted: dict[str, Mapping[str, object]] = {
         **TURNED_ON,
+        "session": {**TURNED_ON["session"], **SESSION_SET},
         "guard": {**dict.fromkeys(GUARD_ON, True), **GUARD_SET},
         "llm": _llm(voice),
         "interruptions": INTERRUPTIONS_SET,
