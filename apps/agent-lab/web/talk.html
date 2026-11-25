@@ -4,7 +4,8 @@
      relative, so it serves under a sub-path too. In English. The flight page's call in its look
      (apps/flight-voice-agent/web/index.html; talk.css): the agent's title, the orb, the state
      line, one round button that calls and then ends the call, Mute beside it during a call, a
-     line for what went wrong, one quiet line for tools that cannot be reached, and the
+     line for what went wrong, one quiet line for tools that cannot be reached, the cards a
+     call shows (the built-in flight agent's flights and their links to book, cards.js), and the
      conversation folded below it; the bar holds the link back to the lab and, for an agent of two
      languages, a button for each. Where there is no agent to call, one sentence and the link back
      stand in for the call. Every text that changes is set by talk.js with textContent. The empty
@@ -45,6 +46,11 @@
       <p id="servers" class="servers" hidden></p>
     </div>
     <p id="gone" class="gone" hidden><span id="gone-why"></span> <a href="./">Back to Agent Lab</a></p>
+  </section>
+
+  <section id="cards-section" class="cards" aria-labelledby="cards-title" hidden>
+    <h2 id="cards-title">Your trip, step by step</h2>
+    <ol id="cards" class="card-list"></ol>
   </section>
 
   <details id="fold" class="fold glass">

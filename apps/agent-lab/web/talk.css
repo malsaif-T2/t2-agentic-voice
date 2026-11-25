@@ -6,7 +6,8 @@
    scroll. The orb follows the call's state (talk.js sets data-state) and its sound: orb.js sets
    data-level, 0 to 10, and the rules below turn each step into `--level`, 0 to 1, which the
    orb's own transitions smooth. It stays still, and every transition goes, for a caller who asks
-   for less motion. Left out of the copy: the cards, the trips, the bookings and the access code. */
+   for less motion. Left out of the copy: the trips, the bookings and the access code; the cards
+   come in their own block at the end. */
 
 :root {
   color-scheme: dark;
@@ -206,3 +207,39 @@ h1:empty { display: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .orb-core, .orb-glow { transform: none; }
 }
+
+/* The built-in agent's cards (D-146; talk.js, cards.js), copied from the flight page's
+   (apps/flight-voice-agent/web/app.css) and trimmed: each card a glass panel in its segment, a
+   flight's row its airline, its times, its facts and its price, marked best, chosen or not
+   available, its link to book quiet at its end and the trip's links the loud ones. */
+.cards { display: grid; gap: 12px; }
+.cards h2 { margin: 0; margin-inline-start: 6px; color: var(--muted); font-size: 1rem; font-weight: 600; }
+.card-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.card { padding: 16px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--glass); box-shadow: var(--shadow); }
+.card h3 { margin-block: 0 10px; font-size: 1.05rem; }
+.card h3::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-end: 8px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.card ul { margin: 0; padding-inline-start: 1.2em; }
+.card ul.rows { display: grid; gap: 8px; padding-inline-start: 0; list-style: none; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding-block: 12px; padding-inline: 14px; border: 1px solid var(--edge-soft); border-radius: 16px; background: rgb(255 255 255 / 0.03); }
+.row-title { grid-column: 1; grid-row: 1; font-weight: 600; }
+.row-flight { display: grid; justify-items: start; gap: 4px; }
+.row-airline { padding-block: 1px; padding-inline: 10px; border: 1px solid rgb(165 180 252 / 0.35); border-radius: 999px; background: rgb(124 58 237 / 0.18); color: #ddd6fe; font-size: 0.82rem; }
+.row-sep { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.row-times { font-size: 1.15rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.row-value { grid-column: 2; grid-row: 1; justify-self: end; font-size: 1.05rem; font-weight: 700; white-space: nowrap; }
+.row-detail { grid-column: 1; grid-row: 2; color: var(--faint); font-size: 0.86rem; }
+.row-mark { grid-column: 2; grid-row: 2; justify-self: end; padding-block: 1px; padding-inline: 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 600; white-space: nowrap; }
+.row[data-mark="best"] .row-mark { border: 1px solid rgb(94 234 212 / 0.45); color: #5eead4; }
+.row[data-mark="chosen"] { border-color: rgb(165 180 252 / 0.55); background: rgb(124 58 237 / 0.16); }
+.row[data-mark="chosen"] .row-mark { background: var(--accent); color: var(--accent-ink); }
+.row[data-mark="unavailable"] { opacity: 0.6; }
+.row[data-mark="unavailable"] :is(.row-times, .row-value) { text-decoration: line-through; }
+.card-status { margin-block: 12px 0; color: var(--link); font-weight: 600; }
+.card-links { display: flex; flex-wrap: wrap; gap: 8px; margin-block-start: 14px; }
+.card-link, .row-link { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; font-weight: 600; text-decoration: none; }
+.card-link { min-height: 44px; padding-block: 8px; padding-inline: 18px; background: var(--accent); color: var(--accent-ink); box-shadow: 0 8px 24px rgb(79 70 229 / 0.4); }
+.row-link { grid-column: 2; grid-row: 3; justify-self: end; min-height: 32px; padding-block: 2px; padding-inline: 12px; border: 1px solid rgb(165 180 252 / 0.35); background: rgb(124 58 237 / 0.12); color: var(--link); font-size: 0.8rem; }
+.card-link::after, .row-link::after { content: "\2197" / ""; }
+[dir="rtl"] :is(.card-link, .row-link)::after { content: "\2196" / ""; }
+.card-link:hover { filter: brightness(1.12); text-decoration: underline; }
+.row-link:hover { background: rgb(124 58 237 / 0.26); color: var(--ink); }
