@@ -8,7 +8,11 @@ replies (`Memory`).
   stream would have given it, told to the reply's scope (`ReplyScope.outlived`).
 - **Progress.** The first call in a reply of a tool with a progress line gives that line
   (`ProgressDue`, with the soonest `progress_after_s` of the request's tools), for the session
-  to say if the wait runs long: one line a reply, however many tools.
+  to say if the wait runs long: one line a reply, however many tools. Under
+  `session.model_progress_line` (`lines`, agent/tool_line.py), each call's own line is taken off
+  its arguments before it runs, and the first a call of the request gives (the soonest tool's
+  call's first) goes with the line once the guard passed it, a refusal logged by its reason
+  alone (`talker_progress_line_refused`).
 - **Results.** Each result, as it comes: `ToolEnded`, its data and evidence kept as the output
   guard's evidence for the rest of the call, and its card shown once the guard passed its text.
   A result that succeeded, of a tool whose `reports_on` names actions, is kept as the evidence
@@ -30,8 +34,9 @@ from __future__ import annotations
 
 import asyncio
 import json
-from collections.abc import AsyncGenerator, Callable, Iterable, Sequence
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from t2_agentic_voice.actions.action_runner import ActionRunner
 from t2_agentic_voice.actions.runner import ToolRunner, failed_result
@@ -48,10 +53,15 @@ from t2_agentic_voice.agent.language import Register, wording
 from t2_agentic_voice.agent.prompt import DATA_TAG
 from t2_agentic_voice.core.clock import Clock
 from t2_agentic_voice.core.events import TurnId
+from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.domain.action_lines import ReadBackPlan
 from t2_agentic_voice.domain.cards import Card
 from t2_agentic_voice.domain.ports.chat_model import ChatMessage, ToolCallRequest
 
+if TYPE_CHECKING:
+    from t2_agentic_voice.agent.tool_line import ToolLines
+
+_log = get_logger(__name__)
 # The past turns whose tool calls and results the talker keeps for the model.
 KEPT_TURNS = 4
 # What the model reads of an action call whose read-back goes to the caller, and of a second
@@ -126,7 +136,8 @@ class ToolCalls:
     """The tool calls of one reply, request by request (the module's docstring): `shown` says
     whether the output guard passes a card, by its tool's name; `actions`, the agent's action
     runner, when it declares any; `register`, the caller's over the call, which an action's
-    lines are read in; `plan`, the read-back an action call gave in this reply."""
+    lines are read in; `lines`, the model's own progress lines, under
+    `session.model_progress_line`; `plan`, the read-back an action call gave in this reply."""
 
     def __init__(
         self,
@@ -140,10 +151,12 @@ class ToolCalls:
         shown: Callable[[Card, str], bool],
         actions: ActionRunner | None = None,
         register: Register = "saudi",
+        lines: ToolLines | None = None,
     ) -> None:
         self.runner, self.ctx, self.clock, self.scope = runner, ctx, clock, scope
         self.memory, self.turn_id, self.shown = memory, turn_id, shown
         self.actions, self.wording = actions, wording(ctx.language, register)
+        self.lines = lines
         self.progress_said = False
         self.plan: ReadBackPlan | None = None
 
@@ -159,20 +172,21 @@ class ToolCalls:
         tasks: dict[asyncio.Future[ToolResult], ToolCallRequest] = {}
         finished: set[asyncio.Future[ToolResult]] = set()
         proposed = False
+        taken = [self._taken(call) for call in calls]  # each as its tool runs it, and its line
         try:
-            for call in calls:
+            for call, (ran, _) in zip(calls, taken, strict=True):
                 actions = self.actions
                 if actions is None or actions.action(call.name) is None:
-                    tasks[self._started(call)] = call
+                    tasks[self._started(ran)] = call
                     continue
                 if proposed or self.plan is not None:
                     work = _given(failed_result(ONE_AT_A_TIME, "one_at_a_time"))
                 else:
                     work, proposed = self._proposed(actions, call), True
                 tasks[self.scope.start(work, name=f"action-{call.name}")] = call
-            for call in calls:
-                yield ToolBegan(call_id=call.id, tool=call.name, arguments=call.arguments)
-            line = self._line(calls)
+            for ran, _ in taken:
+                yield ToolBegan(call_id=ran.id, tool=ran.name, arguments=ran.arguments)
+            line = self._line(calls, {ran.id: said for ran, said in taken if said is not None})
             if line is not None:
                 yield line
             while len(finished) < len(tasks):
@@ -225,9 +239,17 @@ class ToolCalls:
         claimed = None if tool.claims is None else name
         self.memory.took(result, reports_on=tool.reports_on, claimed=claimed)
 
-    def _line(self, calls: Iterable[ToolCallRequest]) -> ProgressDue | None:
-        """The reply's progress line, the soonest of `calls`' tools': None once given, or when
-        none has one."""
+    def _taken(self, call: ToolCallRequest) -> tuple[ToolCallRequest, str | None]:
+        """`call` as its tool runs it and the model's own line it held (agent/tool_line.py's
+        `ToolLines.taken`); as it came, with none, when the model writes no lines."""
+        return (call, None) if self.lines is None else self.lines.taken(call)
+
+    def _line(
+        self, calls: Sequence[ToolCallRequest], said: Mapping[str, str]
+    ) -> ProgressDue | None:
+        """The reply's progress line, the soonest of `calls`' tools', with the model's own line
+        from `said`, by call id, when the guard passes it: None once given, or when no tool has
+        one."""
         tools = [self.runner.tool(call.name) for call in calls]
         lined = [
             (t.progress_after_s, t.name, t.progress)
@@ -238,7 +260,26 @@ class ToolCalls:
             return None
         self.progress_said = True
         after_s, name, key = min(lined)
-        return ProgressDue(tool=name, key=key, language=self.ctx.language, after_s=after_s)
+        own = self._own(name, calls, said)
+        return ProgressDue(
+            tool=name, key=key, language=self.ctx.language, after_s=after_s, line=own
+        )
+
+    def _own(
+        self, tool: str, calls: Sequence[ToolCallRequest], said: Mapping[str, str]
+    ) -> str | None:
+        """The model's own line for the progress line of `tool`: the first `said` by a call
+        of `tool`, else by any of `calls`, when the guard passes it; a refusal is logged by its
+        reason alone, never the line's words."""
+        ordered = sorted(calls, key=lambda call: call.name != tool)  # stable: `tool`'s first
+        given = next((said[call.id] for call in ordered if call.id in said), None)
+        if self.lines is None or given is None:
+            return None
+        verdict = self.lines.check(given, self.ctx.language)
+        if verdict.refused is not None:
+            ids = {"call_id": self.ctx.call_id, "turn_id": self.turn_id}
+            _log.info("talker_progress_line_refused", **ids, tool=tool, reason=verdict.refused)
+        return verdict.text
 
     def _ended(self, call: ToolCallRequest, result: ToolResult, began: float) -> ToolEnded:
         """`call`'s end, which gave `result`, its request's calls begun at `began`."""

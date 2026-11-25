@@ -38,7 +38,9 @@ turn and the call as it was heard to the events the session plays, within the re
   scope, and runs through the runner; of those with a progress line, the soonest gives it, for the
   session to say if the wait runs long (one a reply); each result goes back to the model framed as
   data, a result's card is shown once the guard passed its text, and the calls and results are kept
-  for the call's next `KEPT_TURNS` turns, which the heard history does not hold. Once the library's
+  for the call's next `KEPT_TURNS` turns, which the heard history does not hold; under
+  `session.model_progress_line` each tool with a progress line is offered the model's own line
+  for it, taken off before the tool runs (agent/tool_line.py). Once the library's
   `switch_language` tool (actions/language_tool.py) moved the reply into another of the agent's
   languages, the rest of the turn is in it: the system prompt, the turn's switch note, the line
   after the results, the clauses' tag, the leak check and the tools' context. Each switch the tool
@@ -110,6 +112,7 @@ from t2_agentic_voice.agent.speech_guard import claimants
 from t2_agentic_voice.agent.stray_script import StrayScript
 from t2_agentic_voice.agent.switch_note import said_now
 from t2_agentic_voice.agent.tool_calls import Memory, ToolCalls, exchange
+from t2_agentic_voice.agent.tool_line import ToolLines
 from t2_agentic_voice.agent.turn_answer import Answer, requested
 from t2_agentic_voice.agent.turn_request import request_of
 from t2_agentic_voice.core.clock import Clock
@@ -119,7 +122,7 @@ from t2_agentic_voice.core.identity import Caller
 from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.core.settings.tts import LanguageTag
 from t2_agentic_voice.domain.declaration import VoiceAgent
-from t2_agentic_voice.domain.ports.chat_model import ChatMessage, ChatModel
+from t2_agentic_voice.domain.ports.chat_model import ChatMessage, ChatModel, ToolSchema
 
 _log = get_logger(__name__)
 
@@ -175,6 +178,14 @@ class Turn:
         names = [schema.name for schema in tool_definitions(runner, actions)] if notes else []
         arabic = self.language != "en"
         self.leak = LeakedReasoning(arabic=arabic, stage_notes=notes, names=names)  # D-089
+        guard = self.gate.guard
+        self.lines = (
+            ToolLines(
+                runner, guard=settings.guard, year=guard.year, evidence=guard.evidence, names=names
+            )
+            if settings.session.model_progress_line
+            else None
+        )
         self.tools = ToolCalls(
             runner=runner,
             ctx=self.ctx,
@@ -185,7 +196,14 @@ class Turn:
             shown=self.gate.shown,
             actions=actions,
             register=self.register,
+            lines=self.lines,
         )
+
+    def offered(self) -> tuple[ToolSchema, ...]:
+        """The tools a request offers (agent/prompt.py's `tool_definitions`), each with a
+        progress line offered the model's own line under `session.model_progress_line`."""
+        tools = tool_definitions(self.runner, self.actions)
+        return tools if self.lines is None else self.lines.schemas(tools)
 
     async def events(self) -> AsyncGenerator[TalkerEvent, None]:
         """The reply's events, in order, ending with `ReplyDone` unless cancelled."""
@@ -214,7 +232,7 @@ class Turn:
         most = llm.max_requests_per_turn  # one more for each clause held back (clause_gate.py)
         while requests < most:
             last = requests == most - 1
-            tools = () if last else tool_definitions(self.runner, self.actions)
+            tools = () if last else self.offered()
             build = partial(
                 request_of,
                 self.settings,
