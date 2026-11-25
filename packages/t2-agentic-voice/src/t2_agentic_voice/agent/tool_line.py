@@ -4,13 +4,17 @@ check" or «ثواني بس» made with the context of the tool or the conversat
 robotic. The session says the line at the tool's progress time (voice/session/talker_progress.py).
 
 - **Offered** (`ToolLines.schemas`): each of the agent's tools that has a progress line
-  (`Tool.progress`) is shown to the model with one more argument, `LINE` (`LINE_TOLD`, required,
-  last, so the model writes it after the tool's own arguments and can say what it looks for),
-  unless the tool's own parameters already hold that name: such a tool is shown as it is and gets
-  no line. An action, which is read back rather than run, a tool with no progress line and a tool
-  that says it takes none (`Tool.model_line` False, as a tool that changes things does: its line
-  is said while the change may not be agreed yet, as G22 heard "Saving your note" while the write
-  was held) are shown as they are.
+  (`Tool.progress`) is shown to the model with one more argument, `LINE` (required, last, so the
+  model writes it after the tool's own arguments and can say what it looks for), unless the
+  tool's own parameters already hold that name: such a tool is shown as it is and gets no line.
+  Its description (`line_told`) asks for one short, natural sentence a person says while doing
+  it, never a clipped label (G22's line read: 19 of 77 lines were "Adding note" and the like),
+  in the reply's language and register as the reply-language line names them (agent/prompt.py's
+  `reply_in`: a Saudi reply's line in the Saudi dialect, an MSA reply's in MSA; 4 of G22's 6
+  Arabic lines were formal Arabic in a Saudi call). An action, which is read back rather than
+  run, a tool with no progress line and a tool that says it takes none (`Tool.model_line` False,
+  as a tool that changes things does: its line is said while the change may not be agreed yet,
+  as G22 heard "Saving your note" while the write was held) are shown as they are.
 - **Taken off** (`ToolLines.taken`): before a call of a tool offered the line runs, the argument
   is taken out of the call's JSON arguments, so no tool ever sees it: the tool's start
   (`ToolBegan`), its trace and its run read the arguments without it, while the model's own
@@ -35,9 +39,10 @@ from dataclasses import dataclass
 from typing import Final, Literal
 
 from t2_agentic_voice.actions.runner import ToolRunner
-from t2_agentic_voice.agent.language import script_words
+from t2_agentic_voice.agent.language import Register, script_words
 from t2_agentic_voice.agent.leaked_reasoning import LeakedReasoning
 from t2_agentic_voice.agent.plain_speech import is_speech, spoken
+from t2_agentic_voice.agent.prompt import reply_in
 from t2_agentic_voice.core.settings.guard import GuardSettings
 from t2_agentic_voice.core.settings.tts import LanguageTag
 from t2_agentic_voice.core.settings.words import primary_code
@@ -49,14 +54,18 @@ from t2_agentic_voice.domain.text.words import phrase_tokens
 from t2_agentic_voice.domain.words import rule_form
 from t2_agentic_voice.domain.yes_words import PRESET_CONSENT
 
-# The argument each tool offered the line takes, and what the model reads of it.
+# The argument each tool offered the line takes, and what the model reads of it (`line_told`):
+# two sentences of the kind it asks for, then the reply's language and register (`reply_in`).
 LINE: Final = "line_for_caller"
+EXAMPLES: Final = ("Let me check your notes.", "One moment, I'm looking that up.")
 LINE_TOLD: Final = (
-    "A few words said to the caller while this runs, in the language of your reply: what you "
-    "are doing now. Never a result, a number, a yes or a no, and never that it is done."
+    "What you say to the caller while this runs: one short, natural sentence a person would say "
+    'while doing it, in your own words, such as "{0}" or "{1}"; a few words, never a clipped '
+    "label. Say it {reply_in}, as your reply is. Never a result, a number, a yes or a no, and "
+    "never that it is done."
 )
-# The most words a line may have.
-MAX_WORDS: Final = 10
+# The most words a line may have: a short sentence of about four to twelve.
+MAX_WORDS: Final = 12
 # Why a line was refused (the module's docstring).
 Refusal = Literal["not_speech", "leak", "long", "number", "question", "yes_no", "done", "language"]
 # The no words a line may not hold, as the rule reads them: no, nope, nah; la, laa', kalla (no).
@@ -103,13 +112,19 @@ class LineVerdict:
     refused: Refusal | None = None
 
 
-def with_line(schema: ToolSchema) -> ToolSchema:
-    """`schema` with the line's argument added, required, after its own (the module's
-    docstring)."""
+def line_told(language: LanguageTag, register: Register = "saudi", *, held: bool = False) -> str:
+    """The line's description for a reply in `language` to a caller whose Arabic is in
+    `register`, `held` for the whole call or not (the module's docstring)."""
+    return LINE_TOLD.format(*EXAMPLES, reply_in=reply_in(language, register, held=held))
+
+
+def with_line(schema: ToolSchema, told: str) -> ToolSchema:
+    """`schema` with the line's argument, described by `told`, added, required, after its own
+    (the module's docstring)."""
     parameters = dict(schema.parameters)
     given = parameters.get("properties")
     properties = dict(given) if isinstance(given, Mapping) else {}
-    properties[LINE] = {"type": "string", "description": LINE_TOLD}
+    properties[LINE] = {"type": "string", "description": told}
     required = parameters.get("required")
     parameters["properties"] = properties
     parameters["required"] = [*(required if isinstance(required, list) else ()), LINE]
@@ -124,9 +139,10 @@ def _takes_line(schema: ToolSchema) -> bool:
 
 class ToolLines:
     """The model's own progress lines of one reply (the module's docstring): offered on each of
-    `runner`'s tools with a progress line that takes one, and checked by the reply's `guard`
-    settings, the call's `year`, the call's `evidence` so far (rule B's) and the agent's tool and
-    action `names` (the tags a stage note may write)."""
+    `runner`'s tools with a progress line that takes one, described for the caller's `register`,
+    `held` for the call or not, and checked by the reply's `guard` settings, the call's `year`,
+    the call's `evidence` so far (rule B's) and the agent's tool and action `names` (the tags a
+    stage note may write)."""
 
     def __init__(
         self,
@@ -136,8 +152,11 @@ class ToolLines:
         year: int,
         evidence: Callable[[], Sequence[str]],
         names: Sequence[str] = (),
+        register: Register = "saudi",
+        held: bool = False,
     ) -> None:
         self._guard, self._year, self._evidence, self._names = guard, year, evidence, tuple(names)
+        self._register, self._held = register, held
         self.offered = frozenset(
             schema.name
             for schema in runner.schemas()
@@ -152,9 +171,13 @@ class ToolLines:
         self._done = frozenset(rule_form(word) for word in (*DONE, *claims)) - {""}
         self._phrases = self._yes_no | self._done
 
-    def schemas(self, schemas: Sequence[ToolSchema]) -> tuple[ToolSchema, ...]:
-        """`schemas`, the tools a request offers, each offered the line with its argument."""
-        return tuple(with_line(each) if each.name in self.offered else each for each in schemas)
+    def schemas(
+        self, schemas: Sequence[ToolSchema], language: LanguageTag
+    ) -> tuple[ToolSchema, ...]:
+        """`schemas`, the tools a request of a reply in `language` offers, each offered the line
+        with its argument."""
+        told = line_told(language, self._register, held=self._held)
+        return tuple(with_line(e, told) if e.name in self.offered else e for e in schemas)
 
     def taken(self, call: ToolCallRequest) -> tuple[ToolCallRequest, str | None]:
         """`call` as its tool runs it, the line's argument taken out, and the line it held: a

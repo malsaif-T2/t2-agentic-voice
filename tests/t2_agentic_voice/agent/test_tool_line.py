@@ -1,10 +1,12 @@
 """The model's own progress line on each tool (agent/tool_line.py, `session.model_progress_line`):
 the argument added, required and last, to each tool with a progress line and to no other (an
 action, a tool with none, a tool that says it takes none, as a tool that changes things does, a
-tool whose own parameter holds the name); taken off a call's JSON
+tool whose own parameter holds the name), described as one natural sentence in the reply's
+language and register, named as the reply-language line names them; taken off a call's JSON
 before its tool runs, left as it came when there is none to take; and the guard's verdict on a
-line, which passes plain short lines in the reply's language and refuses each kind of fault by
-its reason. A talker's reply with the lines: test_talker_tool_line.py."""
+line, which passes plain short sentences in the reply's language (the description's own examples
+and one of 12 words among them) and refuses each kind of fault by its reason. A talker's reply
+with the lines: test_talker_tool_line.py."""
 
 from __future__ import annotations
 
@@ -15,7 +17,8 @@ import pytest
 from pydantic import BaseModel
 from t2_agentic_voice.actions.runner import ToolRunner
 from t2_agentic_voice.actions.tools import Tool, tool
-from t2_agentic_voice.agent.tool_line import LINE, LINE_TOLD, ToolLines
+from t2_agentic_voice.agent.prompt import reply_in
+from t2_agentic_voice.agent.tool_line import EXAMPLES, LINE, LINE_TOLD, ToolLines, line_told
 from t2_agentic_voice.core.settings.guard import GuardSettings
 from t2_agentic_voice.domain.ports.chat_model import ToolCallRequest
 
@@ -48,6 +51,10 @@ OWN = Tool(
 )
 
 
+# A natural sentence of 12 words, the most a line may have.
+TWELVE = "One moment, I am just pulling up the notes you asked for."
+
+
 def _lines(*tools: Tool, evidence: tuple[str, ...] = (), stage_notes: bool = True) -> ToolLines:
     guard = GuardSettings(drop_stage_notes=stage_notes)
     return ToolLines(
@@ -59,11 +66,11 @@ def test_each_tool_with_a_progress_line_takes_the_line_required_and_last() -> No
     runner = ToolRunner([search, quick, OWN, add_note])
     lines = _lines(search, quick, OWN, add_note)
     assert lines.offered == frozenset({"search"})
-    shown = {schema.name: schema for schema in lines.schemas(runner.schemas())}
+    shown = {schema.name: schema for schema in lines.schemas(runner.schemas(), "en")}
     own = dict(search.tool_schema().parameters)
     parameters: dict[str, Any] = dict(shown["search"].parameters)
     assert list(parameters["properties"]) == ["query", LINE]
-    assert parameters["properties"][LINE] == {"type": "string", "description": LINE_TOLD}
+    assert parameters["properties"][LINE] == {"type": "string", "description": line_told("en")}
     assert parameters["required"] == ["query", LINE]
     assert own == dict(search.tool_schema().parameters)  # the tool's own schema untouched
     assert shown["quick"] == quick.tool_schema() and shown["own"] == OWN.tool_schema()
@@ -73,13 +80,40 @@ def test_a_tool_that_says_it_takes_no_line_keeps_its_own_schema() -> None:
     """A tool that changes things (`model_line=False`): its line is said before the change is
     agreed, so it is shown as it is and its stock line is said."""
     assert add_note.model_line is False and search.model_line is True
-    (shown,) = _lines(add_note).schemas([add_note.tool_schema()])
+    (shown,) = _lines(add_note).schemas([add_note.tool_schema()], "en")
     assert shown == add_note.tool_schema()
     assert LINE not in shown.parameters["properties"]  # type: ignore[operator]
 
 
+@pytest.mark.parametrize(
+    ("language", "register", "held", "said"),
+    [
+        ("en", "saudi", False, "in English"),
+        ("ar-SA", "saudi", False, "in Arabic, in the Saudi dialect"),
+        ("ar-SA", "msa", False, "in Modern Standard Arabic"),
+        ("ar", "saudi", False, "in Arabic"),
+        ("ar", "saudi", True, "in Arabic, in the Saudi dialect"),
+        ("ar", "msa", True, "in Modern Standard Arabic"),
+    ],
+)
+def test_the_line_is_asked_for_in_the_replys_language_and_register(
+    language: str, register: str, held: bool, said: str
+) -> None:
+    told = line_told(language, register, held=held)  # type: ignore[arg-type]
+    assert reply_in(language, register, held=held) == said  # type: ignore[arg-type]
+    assert f"Say it {said}, as your reply is." in told
+
+
+def test_the_line_is_asked_for_as_one_natural_sentence_never_a_label() -> None:
+    told = line_told("en")
+    assert "one short, natural sentence a person would say" in told
+    assert "never a clipped label" in told
+    assert all(f'"{example}"' in told for example in EXAMPLES)
+    assert "{" not in told and "}" not in told
+
+
 def test_the_line_is_said_in_words_that_name_no_screen() -> None:
-    told = LINE_TOLD.casefold()
+    told = (LINE_TOLD + line_told("ar-SA")).casefold()
     assert not any(word in told for word in ("screen", "display", "click", "see"))
 
 
@@ -117,6 +151,9 @@ def test_a_line_that_is_not_text_is_taken_off_and_is_none() -> None:
     ("line", "language", "said"),
     [
         ("Let me look up your notes.", "en", "Let me look up your notes."),
+        *((example, "en", example) for example in EXAMPLES),
+        ("Let me check that.", "en", "Let me check that."),
+        (TWELVE, "en", TWELVE),
         ("  Checking   the *slots*  now. ", "en", "Checking the slots now."),
         ("خلني أشوف ملاحظاتك", "ar-SA", "خلني أشوف ملاحظاتك"),
         ("لحظة، أبحث عن أي موعد متاح لك.", "ar", "لحظة، أبحث عن أي موعد متاح لك."),
@@ -143,6 +180,7 @@ def test_a_line_that_says_nothing_is_none(line: str) -> None:
         ("(Waiting for the tool)", "en", "leak"),
         ("User: check notes", "en", "leak"),
         ("Let me look through every one of your saved notes for the right one now", "en", "long"),
+        (TWELVE.replace("the notes", "all the notes"), "en", "long"),  # 13 words
         ("Checking note 3 for you.", "en", "number"),
         ("أشيك على الموعد ٣", "ar-SA", "number"),
         ("Checking booking 48213 now.", "en", "number"),

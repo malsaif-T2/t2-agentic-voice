@@ -17,7 +17,8 @@ progress starts no talker early (TD-117), as before, until a measurement keeps i
 
 `model_progress_line` is off by default (GP-18): every request, tool, spoken line, caption and
 heard history stays as it was until a measurement keeps it (plan 012's G22). On, each tool with a
-progress line carries the model's own short line for the caller (agent/tool_line.py), said as
+progress line that takes one (`Tool.model_line`, which a tool that changes things sets false)
+carries the model's own short sentence for the caller (agent/tool_line.py), said as
 that tool's progress line when its sound is ready in time, the stock line otherwise
 (voice/session/own_line.py); `model_progress_grace_ms` is how long past its time it may wait for
 its sound.
@@ -72,13 +73,14 @@ class SessionSettings(Group):
     model_progress_line: bool = Field(
         default=False,
         description=(
-            "Whether each tool with a progress line takes one more argument, a few words the "
-            "model writes for the caller while it runs, taken off before the tool runs. A line "
-            "the output guard passes is said in place of the tool's stock progress line, at its "
-            "time, once its sound is ready; one missing, refused or not ready in time leaves the "
-            "stock line. Every progress line is marked on the agent's captions (progress) and "
-            "kept out of the model's history. Off: the tools, the lines, the captions and the "
-            "history as before."
+            "Whether each tool with a progress line (but one whose model_line is false, as a "
+            "tool that changes things sets it) takes one more argument, one short, natural "
+            "sentence the model writes for the caller while it runs, in the reply's language "
+            "and register, taken off before the tool runs. A line the output guard passes is "
+            "said in place of the tool's stock progress line, at its time, once its sound is "
+            "ready; one missing, refused or not ready in time leaves the stock line. Every "
+            "progress line is marked on the agent's captions (progress) and kept out of the "
+            "model's history. Off: the tools, the lines, the captions and the history as before."
         ),
     )
     model_progress_grace_ms: int = Field(

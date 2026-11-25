@@ -1,7 +1,9 @@
 """The talker with the model's own progress line (agent/turn.py, agent/tool_calls.py,
 agent/tool_line.py; `session.model_progress_line`). Off: the tools offered, the calls run and the
 progress line given exactly as before. On: each tool with a progress line offered the line, but
-one that says it takes none (a tool that changes things), whose stock line is given; the
+one that says it takes none (a tool that changes things), whose stock line is given; the line
+asked for in the reply's language and register (a Saudi turn's in the Saudi dialect, an MSA
+turn's in MSA, a call held in MSA's in MSA, an English one's in English); the
 line taken off before every kind of tool runs (a function's, a strict parameters model's, the
 knowledge tool), so the tool and its start never see it, while the model's next request holds its
 call as it wrote it; the line the guard passes given with the progress line, the soonest tool's
@@ -21,7 +23,7 @@ from t2_agentic_voice.actions.runner import ToolRunner
 from t2_agentic_voice.actions.tools import Tool, tool
 from t2_agentic_voice.agent.prompt import tool_definitions
 from t2_agentic_voice.agent.talker import ProgressDue, TalkerEvent, ToolBegan
-from t2_agentic_voice.agent.tool_line import LINE
+from t2_agentic_voice.agent.tool_line import LINE, line_told
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.conversation import TalkerTurn
 from t2_agentic_voice.domain.ports.chat_model import ToolCallRequest
@@ -115,6 +117,29 @@ def test_on_a_tool_that_takes_no_line_is_offered_as_it_is_and_keeps_its_stock_li
     assert _progress(events) == [
         ProgressDue(tool="save_note", key="searching", language="en", after_s=2.6)
     ]
+
+
+@pytest.mark.parametrize(
+    ("words", "language", "held", "told"),
+    [
+        (TURN.words, "en", None, line_told("en")),
+        ("وش عندي من ملاحظات؟", "ar-SA", None, line_told("ar-SA", "saudi")),
+        ("هل لدي ملاحظة عن الطبيب؟", "ar-SA", None, line_told("ar-SA", "msa")),
+        ("وش عندي من ملاحظات؟", "ar-SA", "msa", line_told("ar-SA", "msa", held=True)),
+    ],
+)
+def test_on_the_line_is_asked_for_in_the_replys_language_and_register(
+    words: str, language: str, held: str | None, told: str
+) -> None:
+    session, register = {"model_progress_line": True}, {"fixed_register": held}
+    settings = VoiceSettings.model_validate({"env": "test", "session": session, "words": register})
+    turn = TalkerTurn(turn_id=1, words=words, language=language[:2])
+    model = FakeChat(said("Hello."))
+    reply(talker(model, notes, settings=settings, language=language), turn)  # type: ignore[arg-type]
+    (schema,) = model.requests[0].tools
+    properties = schema.parameters["properties"]
+    assert isinstance(properties, dict) and isinstance(line := properties[LINE], dict)
+    assert line["description"] == told
 
 
 @pytest.mark.parametrize("kind", ["function", "strict", "knowledge"])
