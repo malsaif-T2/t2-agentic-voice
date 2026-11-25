@@ -8,8 +8,10 @@ the server. Each call picks its agent, which speaks in its own voice, and its sp
 model from two menus, so two people talk to two different agents at the same time, with no
 restart (D-141: a call's agent is chosen among the agents the app registers while it runs).
 Every agent runs on the library's public API with the voice settings the flight agent proved, so
-the page is a test bench of the package as much as a playground. It imports no other app. Why it is built so is D-142, in
-[decisions.md](../../docs/design/decisions.md); it is built by plan 012.
+the page is a test bench of the package as much as a playground. Beside the saved agents it shows
+the flight app's own agent, Saad, built in (D-146): the one app it imports, and no app imports it.
+Why it is built so is D-142, in [decisions.md](../../docs/design/decisions.md); it is built by
+plan 012.
 
 ## What is here
 
@@ -20,7 +22,8 @@ the page is a test bench of the package as much as a playground. It imports no o
 | `src/agent_lab/compose.py`, `dated.py`, `mock_tools.py`, `bridge.py`, `starter.py` | The library's `VoiceAgent` built from a definition, with no IO: its instructions written for the day, opened by a short calendar (today and each day to the end of next week, each with its weekday, in the reply's language, D-135), its tools line, its Arabic register, its mock tools (each waits its delay, then answers its reply, `{name}` filled from the arguments); and the runtime's own agent, which answers only a call that chose none. |
 | `src/agent_lab/store.py`, `registry.py` | The saved agents, in one SQLite file (`agent-lab/agents.sqlite3` under `T2V_STORAGE__VAR_DIR`, its MCP tokens in a table of their own), each save carrying the revision it edited (409 when someone saved since); the runtime's registry kept in step, each saved agent put at start and on a save, prepared in the background, removed on a delete. |
 | `src/agent_lab/examples.py`, `examples/` | The three shipped examples (a helper, a family clinic, an order desk), each in Saudi Arabic and English; never saved, listed or edited: a pick fills an unsaved draft. |
-| `src/agent_lab/choices.py`, `voice_profile.py`, `settings.py` | The menus' offers (the flight line's speech-to-text and models, gpt-oss-120b at effort high where the flight line has medium (D-145), OpenAI's listed, and the candidate voices), the voice profile every agent shares, and the settings (`AGENT_LAB_MAX_AGENTS`, 100, beside the library's `T2V_*`). |
+| `src/agent_lab/choices.py`, `voice_profile.py`, `settings.py` | The menus' offers (the flight line's speech-to-text and models, gpt-oss-120b at effort high where the flight line has medium (D-145) and beside it at medium, `gpt-oss-120b-medium`, the built-in flight agent's, OpenAI's listed, and the candidate voices), the voice profile every agent shares, and the settings (`AGENT_LAB_MAX_AGENTS`, 100, and `AGENT_LAB_FLIGHT_AGENT`, on, beside the library's `T2V_*`; the flight agent's flight settings read under the flight app's own names, `FLIGHT_VOICE_*`). |
+| `src/agent_lab/built_in.py`, `flight_agent.py` | The agents built in (D-146): the flight app's lean agent, Saad, built from the flight app's own composition (its flights' deps, its agent, its prompts, vocabulary, pronunciations and progress lines, and the observers its calls need, given its own calls alone), on real flights only: SerpApi live when the server holds `FLIGHT_VOICE_SERPAPI_KEY`, else the flight app's recorded answers on the day they were recorded for (18 November 2026), offline; never the mock, so nothing books. Its calls are held in Saudi Arabic at gpt-oss-120b medium, on the lab's settings otherwise (its guard holds numbers from 5 digits where the flight line's holds them from 3; no call log, no daily cap). Listed first, marked "Built in", shown read only, never saved, exported, copied or deleted; `AGENT_LAB_FLIGHT_AGENT=false` leaves it out, and the lab starts without it, saying why in its log, when its recorded flights are missing or its settings cannot load. |
 | `src/agent_lab/routes.py`, `answers.py`, `views.py`, `server.py` | The routes (`/api/agents`, newest first, its check, prepare, the examples and the defaults), JSON alone, each body under its cap, one error shape; the open token route (no access code, no daily count); the library's router under `/voice`; the page's files with the library's page headers. |
 | `src/agent_lab/watch.py`, `watch_routes.py` | The watch: each call's tool lines (what each tool call was given and what came back, cut at 2,000 characters, and whether it worked, was not run, is not confirmed or failed), kept in memory for the last 20 calls, each 10 minutes after it ended, and given only to the page that claimed the call with a watch secret, in a header (`/api/watch`, `/api/calls/{call_id}/watch`, `/api/calls/{call_id}/events`, a poll held up to 20 s); never logged or written. |
 | `src/agent_lab/mcp/`, `demo_mcp.py`, `demo_notes.py` | MCP tools: the pool of links (one per address and token, shared by the agents that name it, opened at prepare or the first call, never by a join; a lost session reopened at once, a failed connect tried again after 1, 2, 4, then every 5 s; closed after 10 minutes unused), a call's bounds (15 s a read, 20 s a write) and outcomes, a server's tools discovered with their hints and the names the model sees, results as the model reads them, cleared of the token; and the demo notes server (`uv run poe lab-mcp`, on 127.0.0.1:7864), its notes kept in a file. |
@@ -59,7 +62,10 @@ saved and no call runs:
 look copied (the orb moving with the sound, one round button to call and end, Mute, the
 conversation folded). It calls that agent on its saved voice and the server's own speech-to-text
 and model, in its languages, and shows nothing of the builder; an address with no agent, or one
-that cannot be called, says so in one sentence and links back to the lab.
+that cannot be called, says so in one sentence and links back to the lab. The built-in flight
+agent's is `talk?agent=flight-lean`: it calls him at his medium offer and shows the cards his
+calls send (his flights, each with its link to book, and the trip's), `web/cards.js`, copied from
+the flight page's; the lab page's own call column shows no cards.
 
 ## Not built yet
 
