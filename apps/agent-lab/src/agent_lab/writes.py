@@ -28,7 +28,10 @@ service had refused it.
   failed (`ToolFailedError`) is told in the pool's words, and a result the server marked an
   error comes back as its `ToolError`.
 - **A barge-in never cuts one** (`on_interrupt="finish"`), and the reply to the cut-in does not
-  wait for it. Its progress line is the mock tools' `working` at 1.5 s.
+  wait for it. Its progress line is the mock tools' `working` at 1.5 s, the stock line always,
+  never the model's own (`model_line=False`, under the lab's `session.model_progress_line`): the
+  line is said while the rail may still hold the write, and plan 012's G22 heard "Saving your
+  note" so, the write held and its question after it.
 - **Its bounds**: an MCP write is called within `bounds(changes_things=True)`'s 20 s, its runner's
   own timeout a second over it, so the pool's outcome always answers first and a write past its
   bound is told (c) with the tool locked, never the runner's generic failure; a mock write's
@@ -182,6 +185,7 @@ class Writes:
             timeout_s=timeout_s,
             progress=WORKING,
             progress_after_s=WORKING_AFTER_S,
+            model_line=False,
             on_interrupt="finish",
         )
 

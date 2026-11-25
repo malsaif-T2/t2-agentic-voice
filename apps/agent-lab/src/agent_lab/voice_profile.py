@@ -39,14 +39,15 @@ Arabic register alone is set per agent, when it is put (compose.py's `register_o
   waits can take it past. Set only while the model is gpt-oss-120b: another model keeps the
   library's effort.
 - **The model's own progress line** (`session.model_progress_line`, `SESSION_SET`), which the
-  flight line leaves off: each tool call carries a few words of the agent's own for the caller
-  while it runs, said in place of the stock «لحظة من فضلك.» or "One moment." when the guard passes
-  them and their sound is ready in time, and every progress line shown as its own small message
-  on the lab's pages (captions.js) and kept out of the model's history. The owner's notes after
-  their calls of 2026-11-25 asked for lines made with the context of the tool or the
-  conversation, and for the line not merged into the reply's caption; plan 012's G22 measures it
-  against the stock lines on the lab's suite, and a target it misses goes to the owner before
-  the lab keeps it on.
+  flight line leaves off: each call of a tool that reads carries one short sentence of the
+  agent's own for the caller while it runs, in the reply's language and register (a write tool
+  keeps the stock line: writes.py), said in place of the stock «لحظة من فضلك.» or "One moment."
+  when the guard passes them and their sound is ready in time, and every progress line shown as
+  its own small message on the lab's pages (captions.js) and kept out of the model's history.
+  The owner's notes after their calls of 2026-11-25 asked for lines made with the context of the
+  tool or the conversation, and for the line not merged into the reply's caption; plan 012's G22
+  measures it against the stock lines on the lab's suite, and a target it misses goes to the
+  owner before the lab keeps it on.
 - **A yes said over the end of a question** answered as the caller's turn (D-116), with the
   library's yes words and no send words (`interruptions.answer_yes_over_question`).
 - **A Saudi caller** read as Saudi first, the flight app's nine forms added (`words.saudi_first`,
