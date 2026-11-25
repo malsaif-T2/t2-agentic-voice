@@ -28,6 +28,7 @@ version = "0.1.0"
 source = { editable = "apps/agent-lab" }
 dependencies = [
     { name = "fastapi" },
+    { name = "flight-voice-agent" },
     { name = "httpx2" },
     { name = "mcp" },
     { name = "pydantic" },
@@ -39,6 +40,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.162.0" },
+    { name = "flight-voice-agent", editable = "apps/flight-voice-agent" },
     { name = "httpx2", specifier = ">=2.16,<3" },
     { name = "mcp", specifier = ">=2.3,<3" },
     { name = "pydantic", specifier = ">=2.13.5" },
