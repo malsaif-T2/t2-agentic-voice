@@ -3,7 +3,10 @@
 flight app's own (its `turned_on.py`, `voice_settings.py`, `app_voice.py` and
 `caller_register.py`, read here so a change on either line fails until the other follows,
 TD-167); the switch note (`llm.switch_note`) set too, a lead's ruling on G12's switched turns
-that the flight line does not take; gpt-oss-120b at effort high, the most a request writes
+that the flight line does not take, and the model's own progress line
+(`session.model_progress_line`), the owner's notes after their calls of 2026-11-25, which the
+flight line leaves off too, its stock lines kept by `lab-check --model-progress-line off`;
+gpt-oss-120b at effort high, the most a request writes
 raised to 2,048 tokens (D-145, the owner's ruling), the effort left to a model the environment
 names; the runtime's folder nested once; and what Agent Lab leaves as the library has it."""
 
@@ -15,7 +18,14 @@ import pytest
 from agent_lab import voice_profile
 from agent_lab.checks.run_args import call_settings
 from agent_lab.settings import load
-from agent_lab.voice_profile import APP_FOLDER, DIALECT, TURNED_ON, for_the_lab
+from agent_lab.voice_profile import (
+    APP_FOLDER,
+    DIALECT,
+    GPT_OSS,
+    SESSION_SET,
+    TURNED_ON,
+    for_the_lab,
+)
 from flight_voice import app_voice, caller_register, turned_on
 from flight_voice.voice_settings import GUARD_ON, REQUESTS_PER_TURN, for_the_app
 from t2_agentic_voice import TtsSettings, VoiceSettings
@@ -42,6 +52,10 @@ def test_each_setting_of_the_profile_is_set() -> None:
     assert lab.llm.reply_line_always and lab.words.hold_reply_language and lab.tts.voice_by_script
     # A lead's ruling on G12's switched turns, the owner's to reverse (GP-18).
     assert lab.llm.switch_note and not VoiceSettings(env="test").llm.switch_note
+    # The owner's notes after their calls of 2026-11-25; plan 012's G22 measures it.
+    assert lab.session.model_progress_line
+    assert not VoiceSettings(env="test").session.model_progress_line
+    assert lab.session.model_progress_grace_ms == 400
     guard = lab.guard
     assert guard.plain_speech and guard.drop_stage_notes and guard.question_stop_drops_calls
     assert guard.retry_ids and guard.retry_claims and guard.retries_per_turn == 2
@@ -85,8 +99,10 @@ def test_the_values_are_the_flight_apps_own() -> None:
     assert set(voice_profile.GUARD_ON) == set(GUARD_ON) - {"day_month_apart"}
     assert voice_profile.LLM_SET["max_requests_per_turn"] == REQUESTS_PER_TURN
     flight, lab = for_the_app(VoiceSettings(env="test"), agent="lean"), _lab()
-    for group in ("warmup", "session"):
-        assert getattr(lab, group) == getattr(flight, group)
+    assert lab.warmup == flight.warmup
+    # The model's own progress line is the lab's alone (`SESSION_SET`), the flight line's off.
+    assert lab.session == flight.session.model_copy(update=dict(SESSION_SET))
+    assert not flight.session.model_progress_line
     assert lab.turns == flight.turns
     assert lab.guard == flight.guard.model_copy(
         update={"day_month_apart": False, "min_id_digits": 5}
@@ -114,6 +130,7 @@ def test_each_set_in_the_environment_is_kept(dev: pytest.MonkeyPatch) -> None:
     for name, value in {
         "T2V_WARMUP__AT_JOIN": "false",
         "T2V_SESSION__PROGRESS_BEAT_MS": "400",
+        "T2V_SESSION__MODEL_PROGRESS_LINE": "false",
         "T2V_GUARD__RETRY_IDS": "false",
         "T2V_GUARD__RETRIES_PER_TURN": "1",
         "T2V_LLM__MAX_REQUESTS_PER_TURN": "3",
@@ -128,6 +145,7 @@ def test_each_set_in_the_environment_is_kept(dev: pytest.MonkeyPatch) -> None:
     voice = load().voice
     assert not voice.warmup.at_join and voice.warmup.at_start and voice.warmup.after_cancel
     assert voice.session.progress_beat_ms == 400 and voice.session.early_over_reply
+    assert not voice.session.model_progress_line
     assert not voice.guard.retry_ids and voice.guard.retries_per_turn == 1
     assert voice.guard.retry_claims
     assert voice.llm.max_requests_per_turn == 3 and voice.llm.retry_rejected
@@ -158,6 +176,11 @@ def test_an_effort_or_a_model_the_environment_sets_is_kept(dev: pytest.MonkeyPat
     assert call_settings("openai/gpt-oss-120b", None).llm.reasoning_effort == "high"
     assert call_settings("openai/gpt-oss-120b", "low").llm.reasoning_effort == "low"
     assert call_settings("openai/gpt-oss-20b", None).llm.reasoning_effort == "medium"
+    # The checks play with the model's own progress line as the lab runs it, or with the stock
+    # lines alone, the other arm of plan 012's G22.
+    assert for_the_lab(call_settings(GPT_OSS, None)).session.model_progress_line
+    stock = for_the_lab(call_settings(GPT_OSS, None, model_lines=False)).session
+    assert not stock.model_progress_line and stock.progress_beat_ms == 100
     # A model that takes no high keeps its own effort; the larger room is set all the same.
     openai = {"provider": "openai", "model": "gpt-5.5", "reasoning_effort": "none"}
     llm = for_the_lab(VoiceSettings.model_validate({"env": "test", "llm": openai})).llm

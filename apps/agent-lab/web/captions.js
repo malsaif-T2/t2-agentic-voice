@@ -4,8 +4,10 @@
 // agent's reply by its clauses in their order, and "cut short" on a reply cut off as it played;
 // the caption code is the flight page's `caption()` (apps/flight-voice-agent/web/app.js), copied
 // with its reasons: a caller's turn and an agent's reply each one line, by their ids, each clause
-// in its place as it comes. Each tool call is one folded row (`tool`, from the server's watch,
-// watch.js), after its caller's line and that turn's earlier rows, else at the end: its summary
+// in its place as it comes; a progress line (a caption marked `progress`, said while a tool ran)
+// is a small line of its own before its reply's words, not one of them. Each tool call is one
+// folded row (`tool`, from the server's watch, watch.js), after its caller's line and that
+// turn's earlier rows, else at the end: its summary
 // the tool's name, its outcome (the server's, worked out there) and its time, its fold what it
 // was given and what came back (or its error), each pretty when it is JSON, with a mark where
 // the server cut it; a row still running when the call's lines end says no result was reported
@@ -39,15 +41,17 @@ export class Captions {
     this.#agent = agent;
   }
 
-  // One caption in its line.
+  // One caption in its line; a progress line in a line of its own.
   add(c) {
     const agent = c.speaker === "agent";
-    const key = agent ? `agent ${c.reply_id}` : `caller ${c.turn_id}`;
+    const aside = agent && c.progress === true;
+    const key = agent ? `${aside ? "progress" : "agent"} ${c.reply_id}` : `caller ${c.turn_id}`;
     if (!this.#shown.has(key)) {
       const spoken = el("span", { className: "said", dir: "auto" });
       const cut = el("span", { className: "cut-note", text: WORDS.cutShort, hidden: true });
       const who = el("span", { className: "who", dir: "auto", text: agent ? this.#agent || WORDS.agent : WORDS.you });
-      const item = el("li", { className: agent ? "agent" : "caller" }, who, spoken, cut);
+      const kind = aside ? "progress" : agent ? "agent" : "caller";
+      const item = el("li", { className: kind }, ...(aside ? [] : [who]), spoken, cut);
       this.log.append(item);
       this.#shown.set(key, { item, spoken, cut, parts: [] });
       this.#bound();

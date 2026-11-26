@@ -17,8 +17,9 @@ voice/session/call.py.
   told as it is let go, and a `finish` tool's end that outlives its reply as it comes:
   talker_play.py), and while the talker or a tool works with nothing left to play the agent is
   `thinking` (playback.py); a progress
-  line is said from the phrase cache in its language (`ProgressDue`, timed apart: **the progress
-  line** below); an action's read-back is said, and the call is confirming (`ReadBackRequested`,
+  line is said from the phrase cache in its language, or the model's own line in its place
+  (`ProgressDue`, timed apart: **the progress line** below); an action's read-back is said, and
+  the call is confirming (`ReadBackRequested`,
   read_back.py); a clause the guard blocked is never said (`ClauseBlocked`): the reply's failure
   line is said in its place, once a reply (the preset's `error` notice when none of the reply was
   said, else `cut_off` after a beat: D-077), but for a claim or a number whose request the
@@ -55,6 +56,8 @@ voice/session/call.py.
   the reply up by then, and is said only if no clause has been asked of the voice by then, the reply
   is not kept and no notice took its place; past that time it is said at once, and once a clause was
   asked for, or kept behind it, never (talker_progress.py). With no `after_s`, said as it comes.
+  Under `session.model_progress_line`, the model's own line is said at that time in its place,
+  its take asked for as the tool call lands, the stock line when the take is late or none came.
 - **An answer to an action's read-back** (plan 007; yes_turns.py). While the call is confirming,
   a turn whose speech began once the read-back's summary played its last clause is the yes
   rule's, never the talker's, and starts no talker early (call.py); the talker answers it only
@@ -117,7 +120,9 @@ class Talking(KeptReplies):
         self._clock, self._confirming = setup.clock, confirming
         self._over_reply = setup.settings.session.early_over_reply  # TD-117's early start
         self._player = TalkPlayer(setup, books.usage, turns, books.trace, confirming)
-        self._progress = ProgressLines(setup, turns, self._player, guarded=guarded, sync=sync)
+        self._progress = ProgressLines(
+            setup, turns, self._player, guarded=guarded, sync=sync, usage=books.usage
+        )
         self._runner = TalkRunner(
             setup,
             books,

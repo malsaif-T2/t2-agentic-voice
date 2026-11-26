@@ -134,13 +134,19 @@ LANGUAGE_SECTIONS: dict[LanguageTag, str] = {
     "ar": _ARABIC,
     "en": "Reply in English. Keep product names as the caller says them.",
 }
+# How the lines below name a reply's language, by its tag, and an MSA reply's (`MSA_IN`): the
+# words a line the model writes for the caller follows too (agent/tool_line.py).
+REPLY_IN: dict[LanguageTag, str] = {
+    "ar-SA": "in Arabic, in the Saudi dialect",
+    "ar": "in Arabic",
+    "en": "in English",
+}
+MSA_IN = "in Modern Standard Arabic"
 # The line that ends a request with no tool result of the turn before it, under
 # `llm.reply_line_always` (agent/turn_request.py), by the reply language's tag: the replay's
 # wording (the module's docstring).
 LANGUAGE_LINES: dict[LanguageTag, str] = {
-    "ar-SA": "Reply in Arabic, in the Saudi dialect, the caller's language.",
-    "ar": "Reply in Arabic, the caller's language.",
-    "en": "Reply in English, the caller's language.",
+    tag: f"Reply {words}, the caller's language." for tag, words in REPLY_IN.items()
 }
 # The line that ends each request after a tool result of the turn (agent/turn.py), by the reply
 # language's tag, so the last thing the model reads is the language to write in: the line above,
@@ -161,7 +167,7 @@ MSA_SECTION = (
     "Reply in Modern Standard Arabic, as the caller speaks it, with no Saudi or Gulf dialect "
     "word. Keep product names as the caller says them."
 )
-MSA_LANGUAGE_LINE = "Reply in Modern Standard Arabic, the caller's register."
+MSA_LANGUAGE_LINE = f"Reply {MSA_IN}, the caller's register."
 MSA_REPLY_LINE = _after_results(MSA_LANGUAGE_LINE)
 # The section of an `ar-SA` reply when the call is held in the Saudi register (D-125).
 HELD_SAUDI_SECTION = (
@@ -188,6 +194,21 @@ def language_section(
     return MSA_SECTION if (language, register) == ("ar-SA", "msa") else LANGUAGE_SECTIONS[language]
 
 
+def _line_of(language: LanguageTag, register: Register, held: bool) -> tuple[LanguageTag, bool]:
+    """The tag whose line a reply in `language` is told (`reply_line`), and whether it is
+    MSA's."""
+    held_arabic = held and language != "en"  # its register's line in either Arabic tag
+    tag: LanguageTag = "ar-SA" if held_arabic else language
+    return tag, (tag, register) == ("ar-SA", "msa")
+
+
+def reply_in(language: LanguageTag, register: Register = "saudi", *, held: bool = False) -> str:
+    """How `reply_line` names the language of a reply in `language` to a caller whose Arabic is
+    in `register`, `held` for the whole call or not: "in Arabic, in the Saudi dialect"."""
+    tag, msa = _line_of(language, register, held)
+    return MSA_IN if msa else REPLY_IN[tag]
+
+
 def reply_line(
     language: LanguageTag,
     register: Register = "saudi",
@@ -200,9 +221,7 @@ def reply_line(
     whose Arabic is in `register`, `held` for the whole call or not (the module's docstring),
     opening with `NO_MORE_TOOLS` for a turn's `last` request; with no tool result before it (not
     `after_results`), the language alone (`LANGUAGE_LINES`, `MSA_LANGUAGE_LINE`)."""
-    held_arabic = held and language != "en"  # its register's line in either Arabic tag
-    tag: LanguageTag = "ar-SA" if held_arabic else language
-    msa = (tag, register) == ("ar-SA", "msa")
+    tag, msa = _line_of(language, register, held)
     if after_results:
         line = MSA_REPLY_LINE if msa else REPLY_LINES[tag]
     else:

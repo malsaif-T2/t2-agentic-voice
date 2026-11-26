@@ -281,3 +281,6 @@ button, .button-link { min-block-size: 38px; padding-block: 6px; padding-inline:
 .built-in-view { display: grid; gap: 4px; margin: 0; }
 .built-in-view dt { margin-block-start: 8px; font-weight: 600; }
 .built-in-view dd { margin: 0; }
+/* The working line: a progress line the agent said while a tool ran, its own small, muted line
+   before the reply's words (captions.js). */
+.log .progress { padding-block: 2px; color: var(--muted); font-size: 0.8125rem; font-style: italic; }

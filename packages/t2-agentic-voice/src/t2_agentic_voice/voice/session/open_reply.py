@@ -6,7 +6,9 @@ The `Speaker` opens it (`open_reply`) before its first clause, so its cancel sco
 open for the talker's work from the start; each clause is added as it comes (`add_clause`),
 asked for at once, keyed on the reply and its next index, and kept in the heard history
 `unplayed` until it plays; a fixed phrase is added from the phrase cache (`add_phrase`: a
-progress line, or the line said in a blocked clause's place); an action's line is added as a
+progress line, or the line said in a blocked clause's place); the model's own progress line is
+added with the take made for it ahead of its time (`add_take`, own_line.py), as a progress line
+is; an action's line is added as a
 clause is, a line of its read-back marked with its part (`add_line`); a card is shown (`card`), as
 `t2v/1`'s `card`; and the reply is closed (`finish`) once its last clause and its work are done.
 It ends, its scope cancelled, only once it is closed and its last clause has played or failed,
@@ -25,7 +27,7 @@ said is never sent.
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from t2_agentic_voice.core.settings.tts import LanguageTag
 from t2_agentic_voice.domain.action_lines import SpokenLine
@@ -42,6 +44,9 @@ from t2_agentic_voice.voice.session.echo import BEAT_S, beat_after, padded, phra
 from t2_agentic_voice.voice.session.io import CallSetup
 from t2_agentic_voice.voice.session.playback import ReadBackPart
 from t2_agentic_voice.voice.session.scope import CancelScope
+
+if TYPE_CHECKING:
+    from t2_agentic_voice.voice.session.own_line import MadeLine
 
 
 class ReplyWriter(Protocol):
@@ -60,9 +65,11 @@ class ReplyWriter(Protocol):
         progress: bool = False,
         part: ReadBackPart | None = None,
         talker: bool = False,
+        made: bool = False,
     ) -> ClauseIndex | None:
-        """Ask for the reply's next clause (`talker` when the talker wrote it); its index,
-        None when it was not asked for."""
+        """Ask for the reply's next clause (`talker` when the talker wrote it; `made` for
+        `audio` a request made ahead of its time, its text said again as a clause's is); its
+        index, None when it was not asked for."""
 
     async def show_card(self, reply_id: ReplyId, card: Card) -> bool:
         """Show `card`, as `t2v/1`'s `card`; whether it was shown."""
@@ -172,11 +179,9 @@ class OpenReply:
         audio = phrase_audio(self._setup, text, language, reply_id=self.reply_id)
         if audio is None:
             return False
-        beat_ms = self._setup.settings.session.progress_beat_ms
-        if progress and beat_ms is not None:
-            audio = beat_after(audio, beat_ms / 1000)
-        after_s = BEAT_S if progress and beat_ms is None else 0.0
-        audio = padded(audio, before_s=BEAT_S if beat_before else 0.0, after_s=after_s)
+        if progress:
+            audio = self._beat(audio)
+        audio = padded(audio, before_s=BEAT_S if beat_before else 0.0)
         asked = await self._writer.write(
             self.reply_id,
             text=text,
@@ -187,6 +192,31 @@ class OpenReply:
             progress=progress,
         )
         return asked is not None
+
+    async def add_take(self, line: MadeLine, *, language: LanguageTag, at: float) -> bool:
+        """Ask for the model's own progress line, `line`, in `language`'s voice, its take made
+        ahead (own_line.py), as the reply's next clause, timed apart and followed by the beat a
+        progress line is (`add_phrase`); whether it was. Said again, its text is sent, which
+        the clause cache holds once its request was made."""
+        asked = await self._writer.write(
+            self.reply_id,
+            text=line.sent,
+            caption=line.caption,
+            language=language,
+            at=at,
+            audio=self._beat(line.take.audio),
+            progress=True,
+            made=not line.take.held,
+        )
+        return asked is not None
+
+    def _beat(self, audio: AudioChunk) -> AudioChunk:
+        """A progress line's `audio` with the beat of silence after it: `session.progress_beat_ms`
+        from the end of its speech when set, else the 400 ms a fixed line is padded with."""
+        beat_ms = self._setup.settings.session.progress_beat_ms
+        if beat_ms is not None:
+            return beat_after(audio, beat_ms / 1000)
+        return padded(audio, after_s=BEAT_S)
 
     async def card(self, card: Card) -> None:
         """Show the caller `card`, as `t2v/1`'s `card`."""

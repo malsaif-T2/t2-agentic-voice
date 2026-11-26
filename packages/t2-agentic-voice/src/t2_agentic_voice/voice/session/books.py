@@ -1,7 +1,8 @@
 """What one call's session keeps as it goes (voice/session/call.py), handed to each of its parts
 (the speaker, the turns, the overlaps) as one: each model's usage (usage.py), the call's traces
 (core/tracing_tts.py), its recorder (recording.py), its public events (report.py) and what the
-caller heard (history.py).
+caller heard (history.py), its progress lines out of the talker's context under
+`session.model_progress_line`.
 """
 
 from __future__ import annotations
@@ -41,5 +42,5 @@ class CallBooks:
             trace=CallTrace(setup.tracing, call_id=setup.call_id, resource=resource),
             recorder=CallRecorder(setup),
             events=CallEvents(setup),
-            history=HeardHistory(),
+            history=HeardHistory(progress_heard=not settings.session.model_progress_line),
         )

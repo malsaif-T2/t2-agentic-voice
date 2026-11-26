@@ -70,12 +70,15 @@ class ToolEnded(_Event):
 class ProgressDue(_Event):
     """A tool with a progress line began: its line `key`, to say in `language` from the phrase
     cache `after_s` after the caller stopped speaking, unless the answer has begun by then; with
-    `after_s` 0, at once."""
+    `after_s` 0, at once. Under `session.model_progress_line`, `line` is the model's own words
+    for it, which the output guard passed (agent/tool_line.py), said in the key's place when
+    their sound is ready in time (voice/session/talker_progress.py); None for the stock line."""
 
     tool: str = Field(min_length=1)
     key: ProgressKey
     language: LanguageTag
     after_s: float = Field(default=0.0, ge=0, allow_inf_nan=False)
+    line: str | None = Field(default=None, min_length=1)
 
 
 class ClauseBlocked(_Event):

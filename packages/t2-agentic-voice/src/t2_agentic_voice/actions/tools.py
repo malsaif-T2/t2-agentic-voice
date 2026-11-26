@@ -8,7 +8,9 @@ to have its result discarded (the design's 3.2).
   sync; its `timeout_s`; its `progress` line's key (`Language.progress`, domain/declaration.py)
   and `progress_after_s`, how long after the caller stopped speaking that line is said if no
   answer has been asked of the voice, whether the tool or the model holds it up (plan 006, Q27);
-  what a barge-in does to
+  whether the model may write that line itself under `session.model_progress_line`
+  (`model_line`, True by default; False keeps the stock line, as a tool that changes things
+  wants, since its line is said while the change may not yet be agreed); what a barge-in does to
   it (`on_interrupt`: `cancel`, the default for a read tool, or `finish`); and `bind`, its
   parameters filled from the session, never shown to the talker (`from_caller`).
 - **`@tool`** makes one of an async or a sync function (a sync one runs in a worker thread),
@@ -88,6 +90,7 @@ _FIXES = {
     "timeout_s": "give timeout_s a number of seconds above 0",
     "progress": 'name the progress line by its key, a lowercase word, as progress="searching"',
     "progress_after_s": "give progress_after_s a number of seconds above 0",
+    "model_line": "give model_line True or False",
     "on_interrupt": 'give on_interrupt "cancel" or "finish"',
     "bind": 'bind each parameter with from_caller("subject") or another field of the caller',
     "reports_on": 'name the actions its results report on, as reports_on=["open_request"]',
@@ -204,6 +207,7 @@ class Tool(_Frozen):
     timeout_s: float = Field(default=TIMEOUT_S, gt=0, allow_inf_nan=False)
     progress: ProgressKey | None = None
     progress_after_s: float = Field(default=PROGRESS_AFTER_S, gt=0, allow_inf_nan=False)
+    model_line: bool = True
     on_interrupt: OnInterrupt = "cancel"
     bind: Annotated[Mapping[str, FromCaller], FROZEN, PLAIN] = Field(
         default_factory=dict, validate_default=True
@@ -234,6 +238,7 @@ class Tool(_Frozen):
         timeout_s: float = TIMEOUT_S,
         progress: str | None = None,
         progress_after_s: float = PROGRESS_AFTER_S,
+        model_line: bool = True,
         on_interrupt: OnInterrupt = "cancel",
         bind: Mapping[str, FromCaller] | None = None,
         reports_on: Sequence[str] = (),
@@ -253,6 +258,7 @@ class Tool(_Frozen):
             "timeout_s": timeout_s,
             "progress": progress,
             "progress_after_s": progress_after_s,
+            "model_line": model_line,
             "on_interrupt": on_interrupt,
             "bind": bound,
             "reports_on": reports_on,
@@ -286,6 +292,7 @@ def tool(
     timeout_s: float = TIMEOUT_S,
     progress: str | None = None,
     progress_after_s: float = PROGRESS_AFTER_S,
+    model_line: bool = True,
     on_interrupt: OnInterrupt = "cancel",
     bind: Mapping[str, FromCaller] | None = None,
     reports_on: Sequence[str] = (),
@@ -302,6 +309,7 @@ def tool(
             timeout_s=timeout_s,
             progress=progress,
             progress_after_s=progress_after_s,
+            model_line=model_line,
             on_interrupt=on_interrupt,
             bind=bind,
             reports_on=reports_on,

@@ -12,7 +12,8 @@ of the talker's as a `Talk` (each reply's run is talk_runner.py's `TalkRunner`).
   went out on a kept-alive connection (`ModelReplied.warm_connection`) is kept on its turn's log,
   for its record in the call's report and its span, and so is each tag a clause of it is said in,
   each once (`spoken_languages`), for its record. A progress line with several wordings
-  (`Language.progress`) is said in one of them, never the one the call said last for its key.
+  (`Language.progress`) is said in one of them, never the one the call said last for its key;
+  the model's own line, in its place (`own`, talker_progress.py), with the take made for it.
 - **Tool calls of a reply let go** (`dropped`, `outlived`): a reply opened, then kept behind a
   newer turn whose words stopped it, still tells the tool calls it kept, begun or ended, in order
   and with its own turn's id, as it is let go; and the end of a tool call that outlived its reply
@@ -49,6 +50,7 @@ from t2_agentic_voice.domain.text.scripts import MAX_LABELS
 from t2_agentic_voice.voice.session.io import CallSetup
 from t2_agentic_voice.voice.session.language_moves import tool_moved
 from t2_agentic_voice.voice.session.open_reply import OpenReply, language_of
+from t2_agentic_voice.voice.session.own_line import MadeLine
 from t2_agentic_voice.voice.session.read_back import Confirming
 from t2_agentic_voice.voice.session.report import TurnLog
 from t2_agentic_voice.voice.session.scope import CancelScope
@@ -172,6 +174,13 @@ class TalkPlayer:
                 if not talk.said:  # an empty answer, or one cut before a word: never silence
                     await self.tell(talk, reply, at)
                 await reply.finish(at)
+
+    async def own(self, talk: Talk, line: MadeLine, tag: LanguageTag, at: float) -> None:
+        """The model's own progress line, `line`, said in `tag`'s voice in `talk`'s reply at
+        `at`, in place of the stock line (talker_progress.py); nothing while its reply is not
+        open."""
+        if talk.reply is not None:
+            await talk.reply.add_take(line, language=tag, at=at)
 
     def dropped(self, talk: Talk) -> None:
         """`talk` let go, its reply opened: the tool calls it kept, begun or ended, told in order

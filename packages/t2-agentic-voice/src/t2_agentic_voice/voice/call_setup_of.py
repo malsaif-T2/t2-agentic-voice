@@ -1,7 +1,8 @@
 """One call's setup, as voice/calls.py's `_pipeline` builds each call's pipeline on it
 (`call_setup_of`): the `CallSetup` the call's session runs on, with the runtime's agent, settings,
 providers and phrases, or each one the call's `ChosenCall` (voice/entry.py) names in their place,
-and the text-to-speech the call speaks through.
+and the text-to-speech the call speaks through, which also makes a progress line's take ahead of
+its time when the model writes its own (`session.model_progress_line`: own_line.py's `TakesOf`).
 
 A call whose choice names an agent (`ChosenCall.agent`, an agent the app registered:
 api/call_agents.py, D-141) runs it in the place of the runtime's: its languages, its interruption
@@ -23,6 +24,7 @@ from t2_agentic_voice.domain.declaration import Language
 from t2_agentic_voice.domain.ports.text_to_speech import TextToSpeech
 from t2_agentic_voice.voice.entry import ChosenCall
 from t2_agentic_voice.voice.session.io import CallSetup
+from t2_agentic_voice.voice.session.own_line import TakesOf
 from t2_agentic_voice.voice.talkers import talker_for
 
 if TYPE_CHECKING:
@@ -70,5 +72,6 @@ def call_setup_of(
         overlap_model=chat if calls._talker is not None else None,
         action_jobs=jobs,
         stt_model=chosen.stt_model if chosen and chosen.stt_model else calls._stt_model,
+        speech=TakesOf(tts),
     )
     return setup, tts

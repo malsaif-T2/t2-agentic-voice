@@ -5,8 +5,9 @@ that cannot be read, an agent the source cannot build (the command line's own so
 Lab's agents, refuses an entry naming none: test_agents.py), and a suite that asks the judge
 while no calibration verifies it, unless `--judge-anyway`, whose verdicts are then unverified;
 the keys are read from `--env-file` alone, never a `.env` in the working folder; a suite past
-its $10 cap stops before its next play, the play it stopped in dropped; and `--judge-check`
-keeps its calibration, which a later run is given to verify its judge."""
+its $10 cap stops before its next play, the play it stopped in dropped; `--judge-check`
+keeps its calibration, which a later run is given to verify its judge; and the model's own
+progress line on, unless `--model-progress-line off`."""
 
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from agent_lab.checks.calibration import CASES
 from agent_lab.checks.judge import JUDGE_MODEL
 from agent_lab.checks.run import RunParts, main
 from t2_agentic_voice import ConfigurationError
+from t2_agentic_voice.agent.tool_line import LINE
 from t2_agentic_voice.evals import FunctionLLM, ScriptedLLM, ScriptStep
 from t2_agentic_voice.ports import ChatModel, ChatRequest, Usage
 
@@ -104,6 +106,20 @@ def test_a_suite_plays_its_repeats_and_keeps_each_play_and_its_report(tree: Tree
     plays = (tree.out() / "plays.jsonl").read_text(encoding="utf-8").splitlines()
     assert [json.loads(line)["repeat"] for line in plays] == [1, 2, 3]
     assert (tree.out() / "report.txt").read_text(encoding="utf-8").startswith("clinic: clinic")
+
+
+@pytest.mark.parametrize(("given", "on"), [((), True), (("--model-progress-line", "off"), False)])
+def test_the_model_writes_its_own_progress_line_unless_the_run_asks_for_the_stock_ones(
+    tree: Tree, given: tuple[str, ...], on: bool
+) -> None:
+    """As the lab runs it, every tool the talker is offered takes the line; with the switch
+    off, none does (plan 012's G22 plays both)."""
+    chats = Chats()
+    assert _run(tree, chats, "--repeats", "1", *given) == 0
+    offered = [tool for request in chats.requests for tool in request.tools]
+    assert offered
+    takes = {LINE in tool.parameters.get("properties", {}) for tool in offered}  # type: ignore[operator]
+    assert takes == {on}
 
 
 @pytest.mark.parametrize("where", ["main", "dirty"])

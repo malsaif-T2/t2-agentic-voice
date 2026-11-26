@@ -1,8 +1,8 @@
 """The parts a text call (testing/text_call.py) is built from: its settings, `env` test alone,
 with a folder of its own (`text_settings`); its clock, on a pinned day when given one
-(`text_clock`); its session, as the runtime builds one, on the
-call's clock and the text side (`text_session`); and a typed turn handed to the session as heard
-words (`hand_typed`)."""
+(`text_clock`); its session, as the runtime builds one, on the call's clock and the text side,
+a progress line's take made at once (`text_session`); and a typed turn handed to the session as
+heard words (`hand_typed`)."""
 
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ from t2_agentic_voice.testing.text_side import (
     TextDriver,
     TextPhrases,
     TextSide,
+    TextTakes,
     VirtualClock,
 )
 from t2_agentic_voice.testing.text_watch import RecordingJobs, WatchedTalker
@@ -117,6 +118,7 @@ def text_session(
         talker=talker,
         overlap_model=llm,
         action_jobs=jobs,
+        speech=TextTakes(),
     )
     return CallSession(setup, side)
 
