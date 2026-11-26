@@ -189,6 +189,7 @@ class Turn:
                 names=names,
                 register=self.register,
                 held=held,
+                actions=() if actions is None else actions.schemas(),
             )
             if settings.session.model_progress_line
             else None

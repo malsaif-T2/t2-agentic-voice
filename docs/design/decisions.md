@@ -5083,7 +5083,9 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   caption is marked (`progress`), and progress lines stay out of the model's heard history. Agent
   Lab turns it on, marks its write tools `model_line=False` (they keep the stock line, so no line
   claims a write the caller has not agreed), and shows a progress caption as its own small, muted
-  line on both pages.
+  line on both pages. A line the model writes on a call never offered one (a write, an action, a
+  tool with no progress line) is taken off too and never said (the owner's try 5: Google Docs'
+  create refused it as an extra argument).
 - **Consequences:** G22 (two pairs of passes at the first build, one pair after the fixes, the
   writes suite at the lab's profile): no self-answer, no write after a no, no duplicate in any
   pass; the agent's own line heard on 77 of 85 tool turns at the first build and on 10 of 12 read

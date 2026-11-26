@@ -119,6 +119,22 @@ def test_on_a_tool_that_takes_no_line_is_offered_as_it_is_and_keeps_its_stock_li
     ]
 
 
+def test_on_a_line_written_on_a_tool_that_takes_none_is_taken_off_and_its_stock_line_kept() -> None:
+    """The owner's try 5 of plan 012: the model, which sees the line on the other tools, wrote
+    one on a write too (Google Docs' create), whose strict model refused it."""
+    ran.clear()
+    written = {"title": "milk", LINE: OWN_LINE}
+    model = FakeChat(calls(_call("save_note", **written)), said("Saved."))
+    events = reply(talker(model, notes, WRITE, settings=ON), TURN)
+    (began,) = [event for event in events if isinstance(event, ToolBegan)]
+    assert json.loads(began.arguments) == {"title": "milk"} and ran == [{"title": "milk"}]
+    tool_message = [m.content for m in model.requests[1].messages if m.role == "tool"]
+    assert "error" not in tool_message[0]
+    assert _progress(events) == [
+        ProgressDue(tool="save_note", key="searching", language="en", after_s=2.6)
+    ]
+
+
 @pytest.mark.parametrize(
     ("words", "language", "held", "told"),
     [

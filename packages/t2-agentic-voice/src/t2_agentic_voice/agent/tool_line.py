@@ -18,8 +18,13 @@ robotic. The session says the line at the tool's progress time (voice/session/ta
 - **Taken off** (`ToolLines.taken`): before a call of a tool offered the line runs, the argument
   is taken out of the call's JSON arguments, so no tool ever sees it: the tool's start
   (`ToolBegan`), its trace and its run read the arguments without it, while the model's own
-  request keeps it in the calls the talker keeps for the next turns, as the model wrote it. A call
-  whose arguments are not a JSON object is left as it came, for the runner to refuse.
+  request keeps it in the calls the talker keeps for the next turns, as the model wrote it. So
+  is a line the model writes on a call it was never offered one (a tool that changes things, a
+  tool with no progress line, an action), as it does once it has seen the argument on the other
+  tools: such a line is taken off too and never said, its stock line kept (the owner's try 5 of
+  plan 012: Google Docs' create, a write, refused the argument it was never offered, three times
+  in one turn). Only a tool or action whose own parameters hold the name keeps it. A call whose
+  arguments are not a JSON object is left as it came, for the runner to refuse.
 - **Checked** (`ToolLines.check`): a line is said only as plain speech (agent/plain_speech.py),
   holding no leak of the model's reasoning, stage note or tag (agent/leaked_reasoning.py, read as
   the reply's own text is) and no ID-shaped number the call's evidence lacks (rule B), and within
@@ -142,7 +147,8 @@ class ToolLines:
     `runner`'s tools with a progress line that takes one, described for the caller's `register`,
     `held` for the call or not, and checked by the reply's `guard` settings, the call's `year`,
     the call's `evidence` so far (rule B's) and the agent's tool and action `names` (the tags a
-    stage note may write)."""
+    stage note may write); `actions`, the schemas of the agent's actions, each of which keeps an
+    argument of the line's name when its own parameters hold one."""
 
     def __init__(
         self,
@@ -154,6 +160,7 @@ class ToolLines:
         names: Sequence[str] = (),
         register: Register = "saudi",
         held: bool = False,
+        actions: Sequence[ToolSchema] = (),
     ) -> None:
         self._guard, self._year, self._evidence, self._names = guard, year, evidence, tuple(names)
         self._register, self._held = register, held
@@ -164,6 +171,9 @@ class ToolLines:
             and tool.progress is not None
             and tool.model_line
             and _takes_line(schema)
+        )
+        self._own = frozenset(
+            schema.name for schema in (*runner.schemas(), *actions) if not _takes_line(schema)
         )
         yes = {rule_form(word) for words in PRESET_CONSENT.values() for word in words.yes} - {_ANY}
         self._yes_no = frozenset(yes | {rule_form(word) for word in _NO})
@@ -181,9 +191,10 @@ class ToolLines:
 
     def taken(self, call: ToolCallRequest) -> tuple[ToolCallRequest, str | None]:
         """`call` as its tool runs it, the line's argument taken out, and the line it held: a
-        text, or None when it held none (a call of a tool not offered the line, or arguments
-        that are not a JSON object, as they came)."""
-        if call.name not in self.offered:
+        text, or None when it held none or was never offered one (a stray line, taken out all
+        the same); as it came, with none, for a tool whose own parameter holds the name, or
+        arguments that are not a JSON object."""
+        if call.name in self._own:
             return call, None
         try:
             given = json.loads(call.arguments)
@@ -193,7 +204,8 @@ class ToolLines:
             return call, None
         line = given.pop(LINE)
         ran = call.model_copy(update={"arguments": json.dumps(given, ensure_ascii=False)})
-        return ran, line if isinstance(line, str) else None
+        said = isinstance(line, str) and call.name in self.offered
+        return ran, line if said else None
 
     def check(self, line: str, language: LanguageTag) -> LineVerdict:
         """`line`, said in a reply in `language`, as the module's docstring checks it."""

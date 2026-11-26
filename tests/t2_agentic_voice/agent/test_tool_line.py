@@ -3,7 +3,9 @@ the argument added, required and last, to each tool with a progress line and to 
 action, a tool with none, a tool that says it takes none, as a tool that changes things does, a
 tool whose own parameter holds the name), described as one natural sentence in the reply's
 language and register, named as the reply-language line names them; taken off a call's JSON
-before its tool runs, left as it came when there is none to take; and the guard's verdict on a
+before its tool runs, and so is a stray line on a call never offered one (a tool with no progress
+line, one that says it takes none, an action), never said; left as it came when there is none
+to take or the tool's or action's own parameter holds the name; and the guard's verdict on a
 line, which passes plain short sentences in the reply's language (the description's own examples
 and one of 12 words among them) and refuses each kind of fault by its reason. A talker's reply
 with the lines: test_talker_tool_line.py."""
@@ -20,7 +22,7 @@ from t2_agentic_voice.actions.tools import Tool, tool
 from t2_agentic_voice.agent.prompt import reply_in
 from t2_agentic_voice.agent.tool_line import EXAMPLES, LINE, LINE_TOLD, ToolLines, line_told
 from t2_agentic_voice.core.settings.guard import GuardSettings
-from t2_agentic_voice.domain.ports.chat_model import ToolCallRequest
+from t2_agentic_voice.domain.ports.chat_model import ToolCallRequest, ToolSchema
 
 
 @tool(description="Search the notes.", progress="working")
@@ -132,13 +134,44 @@ def test_the_line_is_taken_off_before_the_tool_runs() -> None:
         ("search", "not json"),  # left for the runner to refuse
         ("search", '["a list"]'),
         ("search", ""),
-        ("quick", json.dumps({LINE: "One moment."})),  # never offered it
         ("own", json.dumps({LINE: "its own value"})),  # its own parameter
     ],
 )
 def test_a_call_with_no_line_to_take_runs_as_it_came(name: str, arguments: str) -> None:
     call = ToolCallRequest(id="c-1", name=name, arguments=arguments)
     assert _lines(search, quick, OWN).taken(call) == (call, None)
+
+
+@pytest.mark.parametrize("name", ["quick", "add_note", "book"])
+def test_a_stray_line_on_a_call_never_offered_one_is_taken_off_and_never_said(
+    name: str,
+) -> None:
+    """The owner's try 5: a write (Google Docs' create) refused the argument it was never
+    offered; a tool with no progress line and an action (`book`) are never offered it either."""
+    book = ToolSchema(name="book", description="Book.", parameters={"type": "object"})
+    lines = ToolLines(
+        ToolRunner([search, quick, add_note]),
+        guard=GuardSettings(),
+        year=2026,
+        evidence=lambda: (),
+        actions=(book,),
+    )
+    given = json.dumps({"text": "milk", LINE: "One moment, saving it."})
+    ran, line = lines.taken(ToolCallRequest(id="c-1", name=name, arguments=given))
+    assert (json.loads(ran.arguments), line) == ({"text": "milk"}, None)
+
+
+def test_an_action_whose_own_parameter_holds_the_name_keeps_it() -> None:
+    own = ToolSchema(
+        name="note",
+        description="Note.",
+        parameters={"type": "object", "properties": {LINE: {"type": "string"}}},
+    )
+    lines = ToolLines(
+        ToolRunner([search]), guard=GuardSettings(), year=2026, evidence=lambda: (), actions=(own,)
+    )
+    call = ToolCallRequest(id="c-1", name="note", arguments=json.dumps({LINE: "its own"}))
+    assert lines.taken(call) == (call, None)
 
 
 def test_a_line_that_is_not_text_is_taken_off_and_is_none() -> None:

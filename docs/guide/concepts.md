@@ -193,8 +193,10 @@ tool with a progress line takes one more argument, `line_for_caller`, one short,
 for the caller in the reply's language and register ("Let me check your notes."), which the
 talker takes off before the tool runs, so your tool never sees it. A tool that changes things
 should keep your line (`@tool(..., model_line=False)`): the line is said while it runs, before
-its result, so a line such as "Saving your note" could claim a change not yet agreed. A line the
-output guard passes (plain speech, at most 12 words, no number, no question, no yes or no,
+its result, so a line such as "Saving your note" could claim a change not yet agreed. Once the
+model has seen the argument on your other tools it may write one on such a tool anyway: the
+talker takes that off too and never says it, so a strict parameters model never refuses it.
+A line the output guard passes (plain speech, at most 12 words, no number, no question, no yes or no,
 nothing said done, the reply's language) has its sound made as the call lands and is said at the
 tool's usual time in place of your line; one missing, refused, or whose sound is not ready within
 `session.model_progress_grace_ms` (400 ms) of that time leaves your line. Every progress line is

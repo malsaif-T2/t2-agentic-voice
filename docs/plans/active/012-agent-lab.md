@@ -3271,6 +3271,19 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   p012/try3/take_times.py), past the 400 ms grace; G22's text replay made takes at once, so it
   could not show it. The lab's grace raised to 1,000 ms (`model_progress_grace_ms`), a lead's call
   within Block 5's design: the line may come up to about 0.6 s later than the stock line would.
+- 2026-11-26: **try 5** (the owner's, 14 calls, 58 measured turns): "It was good. I have no
+  remarks"; the agent's own lines heard, none late (no `progress_own_line_missed`), 6 refused by
+  the guard (3 long, 2 yes or no, 1 number), the stock line said for each. One bug, the owner's: a
+  Tavily agent's Google Docs create, a tool that changes things and so is never offered the line,
+  got one all the same (the model writes it once it has seen it on the other tools), and the
+  lab's strict arguments refused it ("Extra inputs are not permitted"), three times in one turn,
+  the caller left with no outcome; the owner's workaround, the tool marked a read. Fixed in the
+  library (agent/tool_line.py's `ToolLines.taken`): a stray line on any call never offered one
+  is taken off too and never said, the stock line kept; only a tool or action whose own
+  parameter holds the name keeps it. Read in the try, for the owner: three replies in a row cut
+  at the 2,048 tokens (a request to write a long Google document, its text an argument, with
+  reasoning high), each said as "Something went wrong"; a document's ID and its address read
+  aloud; up to about 15 s of silence after the working line on Zapier's tools (10 to 12 s each).
 
 ## Decision log
 
