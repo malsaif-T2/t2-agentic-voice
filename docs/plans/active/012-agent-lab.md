@@ -3262,6 +3262,16 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   the owner with a shorter, uniform line as the lead's pick; the owner: "Try it as built". Both CSS
   blocks kept at the merge; `poe settings-ref` run again.
 
+- 2026-11-26: **try 4** (the owner's): "It still used the old generic working lines, I haven't
+  noticed a new line at all". The lab's log: 9 of the agent's own lines made and passed by the
+  guard, each `progress_own_line_missed reason=late` (Saad's find_flights; the Google agent's Find
+  Events, Find Email and Find Busy Periods; a weather tool). A live call's tool call lands after
+  the line's time, and the line's whole take (one request, its chunks joined) on Orpheus took 0.45
+  to 0.70 s warm (0.52 s at the median in Saudi Arabic, 0.59 s in English; 2.09 s cold; the lead's
+  p012/try3/take_times.py), past the 400 ms grace; G22's text replay made takes at once, so it
+  could not show it. The lab's grace raised to 1,000 ms (`model_progress_grace_ms`), a lead's call
+  within Block 5's design: the line may come up to about 0.6 s later than the stock line would.
+
 ## Decision log
 
 - 2026-11-23 (proposed, D-141 once approved): the agent is a per-call choice of the library, among

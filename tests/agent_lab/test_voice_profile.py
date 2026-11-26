@@ -55,7 +55,12 @@ def test_each_setting_of_the_profile_is_set() -> None:
     # The owner's notes after their calls of 2026-11-25; plan 012's G22 measures it.
     assert lab.session.model_progress_line
     assert not VoiceSettings(env="test").session.model_progress_line
-    assert lab.session.model_progress_grace_ms == 400
+    # Raised from the library's 400 ms: a whole take on Orpheus is 0.45 to 0.70 s warm (try 4).
+    assert (
+        lab.session.model_progress_grace_ms
+        == 1000
+        > VoiceSettings(env="test").session.model_progress_grace_ms
+    )
     guard = lab.guard
     assert guard.plain_speech and guard.drop_stage_notes and guard.question_stop_drops_calls
     assert guard.retry_ids and guard.retry_claims and guard.retries_per_turn == 2

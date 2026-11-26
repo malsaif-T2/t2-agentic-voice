@@ -47,7 +47,11 @@ Arabic register alone is set per agent, when it is put (compose.py's `register_o
   The owner's notes after their calls of 2026-11-25 asked for lines made with the context of the
   tool or the conversation, and for the line not merged into the reply's caption; plan 012's G22
   measures it against the stock lines on the lab's suite, and a target it misses goes to the
-  owner before the lab keeps it on.
+  owner before the lab keeps it on. Its sound may come up to 1 s past its time
+  (`model_progress_grace_ms`, the library's 400 ms): the owner's try 4 heard only stock lines,
+  each of the 9 own lines late, since a live call's tool call lands after the line is due and a
+  whole take on Orpheus takes 0.45 to 0.70 s warm (0.52 s at the median in Saudi Arabic, 0.59 s
+  in English, 2026-11-26).
 - **A yes said over the end of a question** answered as the caller's turn (D-116), with the
   library's yes words and no send words (`interruptions.answer_yes_over_question`).
 - **A Saudi caller** read as Saudi first, the flight app's nine forms added (`words.saudi_first`,
@@ -99,7 +103,10 @@ TURNED_ON: Final[Mapping[str, Mapping[str, object]]] = {
     "session": {"progress_beat_ms": 100, "early_over_reply": True},
 }
 # The session's settings the flight line leaves as the library has them (the module's docstring).
-SESSION_SET: Final[Mapping[str, object]] = {"model_progress_line": True}
+SESSION_SET: Final[Mapping[str, object]] = {
+    "model_progress_line": True,
+    "model_progress_grace_ms": 1000,
+}
 # The guard's settings turned on, and its other values set.
 GUARD_ON: Final = (
     "question_stop_drops_calls",
