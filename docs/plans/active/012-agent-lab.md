@@ -2293,9 +2293,11 @@ The entries, MCP and writes first, then the checks, the page and the voice:
   pipeline, carried from the flight app, in place of their fixed 600 ms endpoint, "finished?"
   judge and say_as reader; the transcript beside the form, ported from their `Transcript.tsx`;
   each turn's timings on the page's call panel, Track P). *Better:* every Agent Lab call runs on
-  the flight line's tuned timings, with no request added to a turn; each call's mean time to first
-  audio, the owner's headline, is worked out the same way in every try, and from try 3 it is shown
-  on the page; theirs shows only the last reply's total. *Metric:* each call's mean and worst time
+  the flight line's tuned timings, with no request added to a turn (but from try 6, detected
+  speech-to-text, 2026-11-26: a long turn waits for the slower of two requests, so its `stt_ms`
+  is read against run H's detected arm, not the flight line's one request); each call's mean
+  time to first audio, the owner's headline, is worked out the same way in every try, and from
+  try 3 it is shown on the page; theirs shows only the last reply's total. *Metric:* each call's mean and worst time
   to first audio, split by no-tool and tool turns and by voice; the step medians
   (`end_of_turn_ms`, `stt_ms`, `llm_first_token_ms`, `tts_first_audio_ms`, `progress_ms`); the
   fast-tool turns that got the working line; each call's mean while a second call is live; the
@@ -3284,6 +3286,30 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   at the 2,048 tokens (a request to write a long Google document, its text an argument, with
   reasoning high), each said as "Something went wrong"; a document's ID and its address read
   aloud; up to about 15 s of silence after the working line on Zapier's tools (10 to 12 s each).
+- 2026-11-26: **a call's language follows the caller in the lab** (`stt.live_language` detected,
+  D-103, the profile's `STT_SET`; the flight line keeps session). A review of try 5 (four lenses,
+  each finding checked by a second reviewer) found English turns of Arabic calls heard as Arabic
+  words, every request naming the join's language: three in one call, about 28 s of replies to
+  words never said. Of the review's ranked list the owner chose this one alone: "Only do number
+  4 to improve the language switching". Run H's detected arm, the cost: a long turn waits for the
+  slower of two answers (p50 0.80 s, p95 1.46 s, against 0.72 s and 1.10 s for one request); a
+  short Arabic turn in a call already moved to English is named English (run H's 20 misses).
+  - **Checked live**, one call each on a second lab (port 7865, its own folder, the Helper
+    example) with Orpheus clips through the fake microphone: on Scribe and, on the owner's ask
+    ("Make sure it works on whisper too"), on Whisper from the Hear menu, a long English
+    question moved the call to English (`call_language_moved by=detected`), a short "Okay." was
+    heard in English, and an Arabic request moved it back. On Scribe the move turn also called
+    `switch_language`, which the call did not need (one more request, about 2 s; 1 of the 4
+    moves). Both English questions ended on the 3 s fallback (Smart Turn read the clip's end as
+    unfinished), not on detection.
+  - **Reviewed** (three lenses, each finding checked by a second reviewer): a turn begun over a
+    reply, or within 0.3 s after one, still goes naming the call's language alone, as under
+    session (of try 5's three misheard turns in one call, the last began over a reply); text
+    plays (`lab-check`) never detect, so a short turn after a switched follow-up there is
+    answered in the call's first language, while a live call would have moved; the lab's tools
+    line ("you have no others") measured, not changed: 12 of 12 switch requests off the word
+    list called `switch_language`, as built and with a line naming it, 0 of 24 other turns.
+    `lab-check`'s progress-line test now names the library's tool apart.
 
 ## Decision log
 
@@ -3533,3 +3559,8 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   try 4, over a shorter line on every tool first; G22's third target read over the tool turns that
   are offered a line (10 of 12), since the write turns keep the stock line by design; its second
   target missed (2 of 39 writes, against 0 off) and left to the owner's ear and try 4.
+- 2026-11-26 (the owner, on try 5's review): "Only do number 4 to improve the language
+  switching": the lab's speech-to-text language mode detected (D-103). Left as they are, by the
+  same answer: the 2,048-token room (a long document's write cut three times), a document's
+  address and ID read aloud, a failed write's silence, and the web-search agent's own
+  instructions (shorter answers, news only for news).

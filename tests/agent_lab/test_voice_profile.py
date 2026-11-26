@@ -6,6 +6,8 @@ TD-167); the switch note (`llm.switch_note`) set too, a lead's ruling on G12's s
 that the flight line does not take, and the model's own progress line
 (`session.model_progress_line`), the owner's notes after their calls of 2026-11-25, which the
 flight line leaves off too, its stock lines kept by `lab-check --model-progress-line off`;
+speech-to-text's language mode detected (`stt.live_language`, D-103), the owner's pick after
+their try 5, which the flight line leaves at session;
 gpt-oss-120b at effort high, the most a request writes
 raised to 2,048 tokens (D-145, the owner's ruling), the effort left to a model the environment
 names; the runtime's folder nested once; and what Agent Lab leaves as the library has it."""
@@ -23,6 +25,7 @@ from agent_lab.voice_profile import (
     DIALECT,
     GPT_OSS,
     SESSION_SET,
+    STT_SET,
     TURNED_ON,
     for_the_lab,
 )
@@ -61,6 +64,9 @@ def test_each_setting_of_the_profile_is_set() -> None:
         == 1000
         > VoiceSettings(env="test").session.model_progress_grace_ms
     )
+    # The owner's pick after try 5 (2026-11-26): a call's language moves with the caller's.
+    assert lab.stt.live_language == "detected" and lab.stt.language_moves()
+    assert VoiceSettings(env="test").stt.live_language == "session"
     guard = lab.guard
     assert guard.plain_speech and guard.drop_stage_notes and guard.question_stop_drops_calls
     assert guard.retry_ids and guard.retry_claims and guard.retries_per_turn == 2
@@ -109,6 +115,9 @@ def test_the_values_are_the_flight_apps_own() -> None:
     assert lab.session == flight.session.model_copy(update=dict(SESSION_SET))
     assert not flight.session.model_progress_line
     assert lab.turns == flight.turns
+    # Speech-to-text's language mode is the lab's alone (`STT_SET`), the flight line's session.
+    assert lab.stt == flight.stt.model_copy(update=dict(STT_SET))
+    assert flight.stt.live_language == "session"
     assert lab.guard == flight.guard.model_copy(
         update={"day_month_apart": False, "min_id_digits": 5}
     )
@@ -136,6 +145,7 @@ def test_each_set_in_the_environment_is_kept(dev: pytest.MonkeyPatch) -> None:
         "T2V_WARMUP__AT_JOIN": "false",
         "T2V_SESSION__PROGRESS_BEAT_MS": "400",
         "T2V_SESSION__MODEL_PROGRESS_LINE": "false",
+        "T2V_STT__LIVE_LANGUAGE": "session",
         "T2V_GUARD__RETRY_IDS": "false",
         "T2V_GUARD__RETRIES_PER_TURN": "1",
         "T2V_LLM__MAX_REQUESTS_PER_TURN": "3",
@@ -151,6 +161,7 @@ def test_each_set_in_the_environment_is_kept(dev: pytest.MonkeyPatch) -> None:
     assert not voice.warmup.at_join and voice.warmup.at_start and voice.warmup.after_cancel
     assert voice.session.progress_beat_ms == 400 and voice.session.early_over_reply
     assert not voice.session.model_progress_line
+    assert voice.stt.live_language == "session" and not voice.stt.language_moves()
     assert not voice.guard.retry_ids and voice.guard.retries_per_turn == 1
     assert voice.guard.retry_claims
     assert voice.llm.max_requests_per_turn == 3 and voice.llm.retry_rejected

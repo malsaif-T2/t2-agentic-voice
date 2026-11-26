@@ -4932,6 +4932,16 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   reworded (the model told nothing failed and to say it is going through); the rail counting no
   reply cut before any of it was said; the library telling a dropped kept reply's tool calls and a
   finish tool's end after its reply is gone (TD-127, in part).
+- **Amended 2026-11-26, the owner after try 5** ("Only do number 4 to improve the language
+  switching"): the profile sets `stt.live_language` detected (D-103, voice_profile.py's
+  `STT_SET`) unless the environment sets it; the flight app and Ole5 keep session. Try 5 heard
+  English turns of Arabic calls as Arabic words, every request naming the join's language. Live
+  checks of 2026-11-26, one call each on Scribe and on Whisper (the Hear menu): a long English
+  question moved the call to English, a short "Okay." after it was heard in English, an Arabic
+  request moved it back. A turn begun over a reply, or within 0.3 s after one, still goes naming
+  the call's language alone, as under session. The lab's tools line ("you have no others") kept
+  nothing from the library's `switch_language`: 12 of 12 switch requests off the word list
+  called it, 0 of 24 other turns did (text replays, gpt-oss-120b at high).
 
 ## D-143 · Telnyx Ultra's voices over REST at 24 kHz, beside Bayan on its socket (`TelnyxModel` gains `Telnyx.Ultra`) · 2026-11-23 · Accepted (the owner, on plan 012's G20 sheet: "Keep every candidate, with a quick note about their estimated latency for users when picking"; off for every agent that names no Ultra voice, GP-18; written when the work started, completed by the lead from the builder's notes at its merge)
 

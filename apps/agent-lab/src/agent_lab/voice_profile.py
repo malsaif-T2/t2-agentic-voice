@@ -20,6 +20,21 @@ Arabic register alone is set per agent, when it is put (compose.py's `register_o
   there; sent 5 times each, the clinic's request was answered in Arabic 5 of 5 as built and the
   two 0 of 10 with the note at the end of the caller's own message. A lead's ruling under GP-18,
   which the owner may reverse.
+- **A call's language follows the caller** (`stt.live_language` detected, D-103, `STT_SET`),
+  which the flight line leaves at session: each turn of 1.2 s of voiced speech or more is also
+  sent naming no language, and a question or request heard in the agent's other language moves
+  the call, its later turns named in that language (and the library's `switch_language` tool
+  given to an agent of two languages). The owner's pick after their try 5 of 2026-11-26: under
+  session every request named the join's language, and English turns of an Arabic call were
+  heard as Arabic words (3 in one call, about 28 s lost). Run H's detected arm moved a call
+  right 174 times and never wrongly, its 20 misses short Arabic turns in an English call (D-115's
+  amendment); a long turn waits for the slower of its two answers (p50 0.80 s, p95 1.46 s,
+  against 0.72 s and 1.10 s for one request naming none). Checked live on Scribe and Whisper
+  (plan 012, 2026-11-26). A turn begun over a reply, or within 0.3 s after one, still goes
+  naming the call's language alone, as under session; and a text play (`lab-check`) never
+  detects, so there a short turn after a switched follow-up keeps the call's first language.
+  `words.hold_reply_language` holds a short turn's language only in a call that never moves, so
+  it rests unless the environment, or the test console for one call, sets session.
 - **The output guard** (`GUARD_ON`, `GUARD_SET`): junk clauses, leaked reasoning and calls after a
   question stop dropped (D-111, D-131); a number the model made up or a claim before its tool's
   result asked again, twice a turn, before the error notice (D-136, D-124); `guard.min_id_digits`
@@ -87,6 +102,7 @@ __all__ = [
     "LLM_SET",
     "SESSION_SET",
     "SPOKEN_NUMBERS",
+    "STT_SET",
     "TTS_PROVIDER",
     "TURNED_ON",
     "VOICE_BY_SCRIPT",
@@ -127,6 +143,8 @@ LLM_SET: Final[Mapping[str, object]] = {
 GPT_OSS: Final = "openai/gpt-oss-120b"
 EFFORT: Final = "high"
 INTERRUPTIONS_SET: Final[Mapping[str, object]] = {"answer_yes_over_question": True}
+# Speech-to-text's language mode, which the flight line leaves at session (the module's docstring).
+STT_SET: Final[Mapping[str, object]] = {"live_language": "detected"}
 # The Saudi forms the flight app adds to the library's list, each a word or a phrase heard as its
 # words in a row.
 DIALECT: Final = (
@@ -163,6 +181,7 @@ def for_the_lab(voice: VoiceSettings) -> VoiceSettings:
         "guard": {**dict.fromkeys(GUARD_ON, True), **GUARD_SET},
         "llm": _llm(voice),
         "interruptions": INTERRUPTIONS_SET,
+        "stt": STT_SET,
         "words": WORDS_SET,
         "server": _server(voice),
     }

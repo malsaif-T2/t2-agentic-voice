@@ -22,6 +22,7 @@ from agent_lab.checks.calibration import CASES
 from agent_lab.checks.judge import JUDGE_MODEL
 from agent_lab.checks.run import RunParts, main
 from t2_agentic_voice import ConfigurationError
+from t2_agentic_voice.actions.language_tool import NAME as SWITCH
 from t2_agentic_voice.agent.tool_line import LINE
 from t2_agentic_voice.evals import FunctionLLM, ScriptedLLM, ScriptStep
 from t2_agentic_voice.ports import ChatModel, ChatRequest, Usage
@@ -112,14 +113,19 @@ def test_a_suite_plays_its_repeats_and_keeps_each_play_and_its_report(tree: Tree
 def test_the_model_writes_its_own_progress_line_unless_the_run_asks_for_the_stock_ones(
     tree: Tree, given: tuple[str, ...], on: bool
 ) -> None:
-    """As the lab runs it, every tool the talker is offered takes the line; with the switch
-    off, none does (plan 012's G22 plays both)."""
+    """As the lab runs it, every tool of the agent's the talker is offered takes the line; with
+    the switch off, none does (plan 012's G22 plays both). The library's `switch_language`,
+    which the lab's language mode (`stt.live_language` detected) gives an agent of two
+    languages, has no progress line, so it never takes one."""
     chats = Chats()
     assert _run(tree, chats, "--repeats", "1", *given) == 0
     offered = [tool for request in chats.requests for tool in request.tools]
-    assert offered
-    takes = {LINE in tool.parameters.get("properties", {}) for tool in offered}  # type: ignore[operator]
+    own = [tool for tool in offered if tool.name != SWITCH]
+    switches = [tool for tool in offered if tool.name == SWITCH]
+    assert own and switches
+    takes = {LINE in tool.parameters.get("properties", {}) for tool in own}  # type: ignore[operator]
     assert takes == {on}
+    assert not any(LINE in tool.parameters.get("properties", {}) for tool in switches)  # type: ignore[operator]
 
 
 @pytest.mark.parametrize("where", ["main", "dirty"])
