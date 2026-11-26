@@ -5056,5 +5056,49 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   tests then show; TD-167's copies stay as they are. Inside the lab Saad runs on the lab's settings
   except the model's effort: its guard holds numbers from 5 digits (the flight line's from 3), and
   it has no call log and no daily cap (the lab stays on 127.0.0.1 until the hosting plan).
-- **Evidence:** written at the approval; the merge adds the tests (the arch rule's cases, the
-  built-in listing and read-only view, its calls and cards).
+- **Evidence:** tests/harness/test_arch_may_import.py (the listed app allowed, every other
+  app-to-app import and the reverse refused, a bad list a config error); tests/agent_lab/
+  test_flight_agent.py (real or recorded data, never the mock; built off or not built with its
+  reason), test_lab_flight_call.py (a call naming Saad runs his tools on recorded data),
+  test_routes_built_in.py (listed built in, read only, every change refused 409), test_page_built_in.py,
+  test_page_cards.py, test_page_menu.py, test_choices.py (the medium offer); plan 012's progress log
+  of 2026-11-25 (Block 4 merged, b09e0db5; the review found nothing that breaks a call).
+
+## D-147 · The agent's own working line: each tool call carries a short line for the caller, said as the progress line (`session.model_progress_line`, `Tool.model_line`); progress captions marked; progress lines out of the model's history · 2026-11-26 · Accepted (the owner after try 3: "I want sentences like "Let me check", "One moment" or "ثواني بس" to be generated with the context of the tool or the conversation or the model reasoning to invoke it. The idea to be more natural and less robotic. Also the phrase merge into the agent next reply which doesn't look good, maybe hide it or make it as a separate agent message."; approving the lead's proposal, "I approve everything else. Start implementing", 2026-11-25; on G22's results with two targets missed, "Try it as built", 2026-11-26; a library setting, off by default, GP-18; Agent Lab turns it on)
+
+- **Context:** every Agent Lab tool said one of three stock lines 1.5 s after the caller stopped,
+  and the page joined that line to the reply's own words. The ways weighed: the model's free text
+  before a call (the place the made-up yes appeared, D-145, and a fast tool would open with it), a
+  small model writing the line on the side (about 0.4 to 0.7 s more on a live call, or a request
+  every turn), lines typed per tool (still canned), the model's reasoning (private, D-089).
+- **Decision:** `session.model_progress_line` (off by default): on, every tool the model is
+  offered that has a progress line and takes one (`Tool.model_line`, true by default) gains one
+  required parameter, `line_for_caller`, described as one short, natural sentence a person would
+  say while doing it, in the reply's own language and register (the reply-language line's words,
+  `agent/prompt.py`'s `reply_in`); the talker takes it off before the tool runs, passes it through
+  the guard (plain speech, the leak and stage-note checks, no digit, no yes or no word, no
+  question, no claim of done, at most 12 words, the reply's script) and says it through the
+  progress path at the tool's usual time, its sound asked for when the call lands, within
+  `session.model_progress_grace_ms` (400) past that time, else the stock line. Every progress
+  caption is marked (`progress`), and progress lines stay out of the model's heard history. Agent
+  Lab turns it on, marks its write tools `model_line=False` (they keep the stock line, so no line
+  claims a write the caller has not agreed), and shows a progress caption as its own small, muted
+  line on both pages.
+- **Consequences:** G22 (two pairs of passes at the first build, one pair after the fixes, the
+  writes suite at the lab's profile): no self-answer, no write after a no, no duplicate in any
+  pass; the agent's own line heard on 77 of 85 tool turns at the first build and on 10 of 12 read
+  turns after (the write turns now keep the stock line by design, so the registered "7 in 10 tool
+  turns" reads 10 of 41 over all of them); no line in the wrong language; the first sound on tool
+  turns unchanged (1,497 against 1,488 ms at the median); the reply's own words on read turns about
+  0.9 s later at the median, the longer line played before them; after the fixes, 2 of 39 writes
+  missed with the setting on against 0 off, each a yes turn whose reasoning (weighing why some
+  tools take the line and the write does not) ran out of its 2,048 tokens, the caller hearing the
+  error notice (all passes: 2 of 117 plays on, 1 of 117 off). The owner chose to hear it as built
+  in try 4 over a shorter, uniform line first. Lines follow the description's two examples
+  closely. A library app that turns it on alone loses a turn on a call missing the line
+  (`llm.retry_rejected` resends it once; the lab has both on).
+- **Evidence:** tests/t2_agentic_voice/agent/test_tool_line.py, test_talker_tool_line.py,
+  tests/t2_agentic_voice/voice/session/test_own_line_takes.py, test_talker_own_line.py,
+  tests/t2_agentic_voice/testing/test_text_call_own_line.py, tests/agent_lab/test_write_lines.py,
+  test_page_progress.py, test_voice_profile.py, checks/test_run.py (`--model-progress-line off`),
+  the protocol fixture; plan 012's G22 records (p012/try3/g22/) and progress log of 2026-11-26.

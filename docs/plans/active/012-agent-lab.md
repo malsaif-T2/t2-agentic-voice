@@ -149,11 +149,12 @@ named; the tests named prove the rest offline.
   progress line at its usual time, in the reply's language; the stock line when the agent's line
   is missing, refused by the guard or not ready in time. The line is its own small message on the
   lab's two pages and stays out of the model's history. G22 holds.
-- [ ] **The owner's Google on an agent** (try 4, if Google lets a personal account in; Block 6). An
-  agent on Google's own Gmail and Calendar MCP servers, signed in once from the page with the
-  owner's personal Google account: it finds and reads mail, drafts a reply (Google's Gmail server
-  only drafts), lists and adds events, each write after the caller's yes; the sign-in's tokens
-  never shown. Kept to the lab on 127.0.0.1 until the hosting plan settles who may call it.
+- [ ] **The owner's Google on an agent** (try 4; Block 6, amended 2026-11-25 by the owner's pick
+  of Zapier's MCP service). An agent of the owner's own on Zapier's hosted MCP server, in managed
+  mode, with the owner's personal Google connected through Zapier: it finds and reads mail, drafts,
+  sends, finds events and busy times and adds an event, each write after the caller's yes; its
+  token never shown. No lab code; kept to the lab on 127.0.0.1 until the hosting plan settles who
+  may call it.
 - [ ] `uv run poe check` passes, and the docs this plan touched are updated.
 
 ## Plan
@@ -521,7 +522,7 @@ fields refused). Every limit is shown on the page beside its field.
 | `voice` | optional: one of the voice menu's ids | The agent's voice, which the save prepares; until Block 2b also the call panel's starting pick, changed per call; from Block 2b picked in the builder alone and spoken by every call of the agent, in the lab and on its talk page (the owner's notes on try 1); an id no longer offered falls back to the server's own, and the page says so |
 | `greetings` | one per language, 1 to 200 characters, one line, no unseen characters | A fixed phrase, made per voice; prefilled per language on the page |
 | `instructions` | 1 to 6,000 characters (about 1,500 tokens) | Every token is paid on every request; the flight line's real instructions are under 5 KB; the page shows the count; the prompt-size replay before try 1 sets the final limit |
-| `tools` | at most 8 in all, names unique, the page warning past 5; all their descriptions and schemas together at most 16,000 characters, counted on the page | Every tool's schema rides on each request but a turn's last; Groq advises 3 to 5; the same replay times it |
+| `tools` | at most 8 in all, names unique, the page warning past 5; all their descriptions and schemas together at most 24,000 characters (16,000 until the owner's ruling of 2026-11-25), counted on the page | Every tool's schema rides on each request but a turn's last; Groq advises 3 to 5; the same replay times it |
 | a mock tool | name (the library's rule), description 1 to 400 characters, up to 8 parameters (name, type string, number, integer or boolean, required, description), a reply of up to 2,000 characters (JSON or text), a delay of 0 to 10 s (open question 5's answer), and (Block 2) "changes things" | Enough to try tool use and a progress line with no server |
 | an MCP server (Block 2) | at most 3 an agent: a key, a label, an `http` or `https` address of up to 2,000 characters with no user name or password in it, `has_token` (read only) | Ruling 3 (by address, no local commands), ruling 6 |
 | an MCP tool (Block 2) | the remote name, the name the model sees (mapped, editable), its description as the model reads it (prefilled from the server, cut to 400, editable), reads or changes things (a tool left Off is not saved), its schema as discovered (at most 8 KB, `type: object`, at most 20 properties, references only to `#/$defs/` or `#/definitions/`) | The bridge below |
@@ -1231,7 +1232,7 @@ of 2026-11-03: review only what breaks a call or a contract).
 | An MCP server's first call | Connect 5 to 30 ms locally on 2.3 (more over the internet); a refused connect fails after about 2 s on Windows, and a restarted server's lost session is answered 404 at once | Connected at `/prepare`, so no call after it pays a handshake within the idle window (theirs: one a conversation); the join never awaits the pool; `list_tools` once at connect, within its 10 s start bound; a down link fails calls at once while it reconnects after 1, 2, 4 and then every 5 s; a lost session is reconnected at once and the call retried once within its bound (G1) |
 | A slow MCP tool, and silence while it runs | Up to 15 s (read) or 20 s (write); after the line, nothing said for up to about 13.5 s or 18.5 s | The `working` line at 1.5 s (one a reply), three wordings rotated; the 0.1 s beat; a timeout said plainly; the silence after the line is TD-168, heard in try 2 on `slow_lookup` |
 | Long instructions, paid on every request | Up to 6,000 characters | The limit and the page's live count, set from the prompt-size replay before try 1 (G11) |
-| Many tools: every schema on each request | Up to 8 tools, 16,000 characters together | The limits, the page's warning past 5 tools and its count, set from the same replay |
+| Many tools: every schema on each request | Up to 8 tools, 24,000 characters together (16,000 until 2026-11-25) | The limits, the page's warning past 5 tools and its count, set from the same replay |
 | Large results, read again for four turns | Any size from the server | Cut at 4,000 characters, or 2,000 if the same replay's limits arm fails its rule |
 | A chain of reads, then a write | Each round a request | `llm.max_requests_per_turn` 4, the last with no tools |
 | A slow model picked from the menu | gpt-oss-120b at medium about 0.7 s to its first clause; GPT-5.5 about 1.8 s (plan 011's trial) | Offered as the flight line's (gpt-oss-120b at medium, since low raised the errors; OpenAI's at effort none); the console and the panel show each turn's times |
@@ -1451,7 +1452,18 @@ the model's heard history. Agent Lab turns it on; its page and talk page show a 
 its own small, muted message. The flight and Ole5 lines keep it off until a measure of their own.
 G22 registers the measure.
 
-**Block 6 · The owner's Google (Track G, after the probe).** The owner makes a personal-mode Google
+**Block 6 · The owner's Google (amended 2026-11-25: Zapier, no build).** The probe below found
+Google's servers signing the owner in and listing their tools (Gmail 23 on `/mcp/v1`, 21 on
+`/mcp/v1self`, Calendar 9 and 8) but refusing every call until the Cloud project joins the Workspace
+Developer Preview, whose form refuses Gmail addresses; Google announced the servers generally
+available on 2026-11-24, rolling out over about 10 days, so the probe is run again later. Google's
+AI Tools terms of that day say agents must use a Google MCP rather than the REST APIs, so our own
+REST tools were dropped. The owner chose Zapier's MCP service for their own account ("lets go with
+Zapier's MCP service for my personal account only"): set up by the owner, no lab code; seven tools
+fit once the tool characters rose to 24,000. Every user's own Google waits for the hosting plan
+(accounts, each user's tokens, and either each user's own Zapier, Google's servers with a verified
+app and its yearly security assessment, or a provider such as Nango). As first written: the owner
+makes a personal-mode Google
 Cloud project with a desktop OAuth client marked for an AI agent, the Gmail and Calendar APIs and
 MCP services enabled; the lead's probe signs in once and lists both servers' tools. If Google
 refuses a personal account (its preview program asks for a Workspace account), the lead brings the
@@ -3219,6 +3231,37 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   prerequisite and its form asks for a Workspace account, so Block 6 waits on a probe of the
   owner's setup.
 
+- 2026-11-25: **the owner's Google** (Block 6). The owner made a personal-mode Cloud project and a
+  desktop client marked for an agent; the lead's probe (p012/try3/google_probe/) signed in once:
+  Google's Gmail and Calendar MCP servers listed their tools, and refused every call ("requires
+  that your Google Cloud project ... is enrolled in the Google Workspace Developer Preview
+  Program"), on both `/mcp/v1` and `/mcp/v1self`; the plain REST APIs answered with the same token.
+  Two research rounds, each checked (p012/try3/hosted/, peruser/): the preview's form refuses Gmail
+  addresses; Google made the servers generally available on 2026-11-24, up to 10 days to reach an
+  account; its AI Tools terms of the same day require a Google MCP for agents; hosted servers that
+  fit the lab today: Zapier's managed mode first. The owner: Zapier, for their account only. Their
+  setup worked; Find Events would not attach, as the agent's seven tools took 20,433 characters,
+  over the 16,000; the owner: "Raise it".
+- 2026-11-25: **Block 4 merged** (b09e0db5; Track F: 5561c42b to 60acf6c7; its gate 12,257 passed,
+  98.73%; review: no finding): Saad built in, on SerpApi on the owner's lab (`built_in_ready
+  flights=serpapi`). With it a256958c: the tools' 24,000 characters and the body cap 320 KB, the
+  flight app's log lines in the lab's log (the review's note). G11 again at 24,000 (p012/g11g12/
+  g11-20261125T134146Z.json, $0.06): the first clause at the limits 654 ms at the median and 788 ms
+  at p95 against the flight arm's 564 and 847 (+91 and -59 ms; targets 150 and 300), 0 of 10 tool
+  turns rejected or on the wrong tool: it holds. The lab's own tests 1,261 passed, one thread test
+  (checks/test_replay.py) failing once under load and passing 5 of 5 alone.
+- 2026-11-26: **Block 5 merged** (1422e7e1; Track N: to 532b72ff; D-147). Its first gate had two
+  known load races, each 5 of 5 alone; the review found nothing that breaks a call. G22, four
+  passes alternated (p012/try3/g22/, $0.27): every target met (own line 77 of 85 tool turns, first
+  sound 1,493 against 1,491 ms), and the lead's read of the lines found a write's line heard while
+  the rail held it ("Saving your note"), 19 of 77 clipped labels and 4 of 6 Arabic lines formal.
+  Fixed (write tools keep the stock line, `Tool.model_line`; one natural sentence; the reply's
+  register), gate 12,318 passed; one pair of passes after: no self-answer or write after a no; own
+  line on 10 of 12 read turns; first sound +9 ms; the reply's own words on read turns +0.9 s; 2 of
+  39 writes missed (reasoning out of its 2,048 tokens on the yes turn) against 0 off. Brought to
+  the owner with a shorter, uniform line as the lead's pick; the owner: "Try it as built". Both CSS
+  blocks kept at the merge; `poe settings-ref` run again.
+
 ## Decision log
 
 - 2026-11-23 (proposed, D-141 once approved): the agent is a per-call choice of the library, among
@@ -3458,3 +3501,12 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   which keeps everything but is not in the lab); Google's own MCP servers with OAuth added to the
   lab (the owner's pick over our own server and the community one), after a probe of the owner's
   setup.
+- 2026-11-25 (the owner, on Find Events not fitting): the tools' characters raised to 24,000
+  ("Raise it"), the definition's body cap to 320 KB with it; G11 rerun at the new limit holds.
+- 2026-11-25 (the owner, on Block 6): Zapier's MCP service for their own Google account, no lab
+  code; Google's own servers probed again once their rollout reaches the project; every user's own
+  Google belongs to the hosting plan.
+- 2026-11-26 (the owner, on G22 after the fixes): the working line kept on in the lab as built for
+  try 4, over a shorter line on every tool first; G22's third target read over the tool turns that
+  are offered a line (10 of 12), since the write turns keep the stock line by design; its second
+  target missed (2 of 39 writes, against 0 off) and left to the owner's ear and try 4.
