@@ -99,6 +99,7 @@ class StreamedRequests(SttRequests):
         part: TranscriptPart,
         *,
         voiced_s: float | None = None,
+        overlap: bool = False,
         hand: bool = True,
     ) -> asyncio.Task[Transcribed]:
         """A streamed turn's `held` or `turn` request as a commit of the stream; any other as
@@ -106,7 +107,7 @@ class StreamedRequests(SttRequests):
         own = part in ("held", "turn") and bool(audio) and self._processor.is_usable
         commits = self._stream.commit(turn_id) if own else None
         if commits is None:
-            return super().send(turn_id, audio, part, voiced_s=voiced_s, hand=hand)
+            return super().send(turn_id, audio, part, voiced_s=voiced_s, overlap=overlap, hand=hand)
         return self._track(self._streamed(turn_id, audio, part, commits, hand=hand))
 
     async def _streamed(

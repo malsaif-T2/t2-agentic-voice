@@ -1,8 +1,9 @@
 """The call's current language (voice/session/call_language.py, language_moves.py): under
 `stt.live_language = "detected"` a turn the detecting request heard in the agent's other language
 moves the call, its record naming the language, detected, with no `ListenIn` (the bridge moved
-itself); a spoken switch request moves it too, the bridge told, the talker's turn asking for it,
-said over a reply as well;
+itself), a question said over a reply too, its reply in the moved language; a spoken switch
+request moves it too, the bridge told, the talker's turn asking for it, said over a reply as
+well;
 the talker's `switch_language` tool (`LanguageMoved`) moves it, the bridge told after the step;
 the notices and the overlap words follow the moved language. Under `session`, the library's
 default (GP-18), nothing moves; and `CallLanguage`'s own rules."""
@@ -37,6 +38,7 @@ from tests.t2_agentic_voice.voice.session.talker_support import (
     Step,
     answer,
     settle,
+    talked,
     talker_call,
 )
 
@@ -48,6 +50,8 @@ SINGLE = VoiceSettings(env="test", stt=SttSettings(live_language="single"))
 QUESTION = "what time does my flight to Riyadh leave"
 ASK_ENGLISH = "بالانجليزي لو سمحت"  # bil-ingleezi law samaht, in English please
 ASK_OTHER = "ممكن نتكلم بلغة ثانية"  # mumkin nitkallam bi-lugha thanya, can we use another language
+# wesh asawwi itha nseet kalimat al-muroor, what do I do if I forgot my password
+ARABIC_QUESTION = "وش اسوي اذا نسيت كلمة المرور"
 ENGLISH, ARABIC = AGENT.languages[0], AGENT.languages[1]
 
 
@@ -136,6 +140,38 @@ def test_a_switch_request_said_over_a_reply_moves_the_call(text: str, handed: bo
     assert io.commands.of(ListenIn) == [ListenIn(language="ar"), ListenIn(language="en")]
     asked = [turn.asked for turn in talker.turns if turn.turn_id == 1]
     assert asked == (["en"] if handed else [])
+
+
+def test_a_question_said_over_a_reply_and_detected_moves_the_call_and_its_reply() -> None:
+    """The owner after try 5 of plan 012: the bridge detects a turn said over a reply as any
+    turn, its whole overlap and the turn's own reuse of it switched. The rule stops the Arabic
+    reply, the call moves, and the reply to the turn is English, the tag its voice is said in."""
+    io, _, talker = talker_call(two_step(DETECTED), two_clauses, language="ar-SA")
+
+    async def drive() -> None:
+        await greeted(io)
+        await talked(io, 0, ARABIC_QUESTION)
+        await io.synthesizing(1, 0)
+        await io.clause_queued(1, 0)
+        await io.clock.advance(0.2)
+        await io.turn_opened(1)
+        await io.clock.advance(2.0)
+        await io.transcribing(1, audio_s=2.3, part="overlap")
+        await io.clock.advance(0.2)
+        await io.transcribed(1, QUESTION, language="en", part="overlap", switched=True)
+        await io.turn_closed(1)
+        await io.transcribed(1, QUESTION, language="en", switched=True)
+        await settle()
+        await io.ending()
+        await io.close()
+
+    asyncio.run(drive())
+    assert io.setup.now.language == ENGLISH
+    assert io.commands.of(ListenIn) == [ListenIn(language="ar")]  # the bridge moved itself
+    (answered,) = [turn for turn in talker.turns if turn.turn_id == 1]
+    assert answered.language == "en"
+    record = report(io).turns[1]
+    assert (record.language, record.language_by, record.reply_language) == ("en", "detected", "en")
 
 
 def test_the_talkers_switch_tool_moves_the_call_and_tells_the_bridge(

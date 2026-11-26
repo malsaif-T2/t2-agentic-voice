@@ -3310,6 +3310,20 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
     line ("you have no others") measured, not changed: 12 of 12 switch requests off the word
     list called `switch_language`, as built and with a line naming it, 0 of 24 other turns.
     `lab-check`'s progress-line test now names the library's tool apart.
+- 2026-11-26: **a turn said over a reply is detected too** (the library, D-103's amendment). The
+  owner, on the gap the review named: "Fix this. I want a seamless language-switch that switch
+  the voice (when there is a specific voice for a language) and the reply language." Under
+  `detected` an overlap's whole request (and its own, when the caller went on after it) goes
+  twice when its speech holds 1.2 s; its 0.75 s window still goes once; `hinted` and `single`
+  keep D-117's rule. The reply's voice already follows its language tag (each of the lab's voices
+  has an Arabic and an English speaker), so no voice code changed; a session test pins that a
+  question detected over a reply moves the call and its reply is tagged English.
+  - **Checked live** on the second lab (port 7865, Scribe, the Helper example, Orpheus clips
+    through the fake microphone): an English question said 1.5 s into the Arabic reply stopped
+    it (`new_words`), moved the call (`by=detected`) and was answered in English by Orpheus'
+    English speaker; an Arabic question said 1.5 s into that reply moved it back, answered by the
+    Saudi speaker. Its first word, «طيب», ended a turn of its own on the clip's pause: heard in
+    English, too short to move anything, and the reply went on (the overlap model's `go_on`).
 
 ## Decision log
 
@@ -3564,3 +3578,8 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
   same answer: the 2,048-token room (a long document's write cut three times), a document's
   address and ID read aloud, a failed write's silence, and the web-search agent's own
   instructions (shorter answers, news only for news).
+- 2026-11-26 (the owner, on the overlap gap): "Fix this. I want a seamless language-switch that
+  switch the voice (when there is a specific voice for a language) and the reply language." A
+  turn begun over a reply is detected as any turn under `detected` (D-103's amendment); an
+  overlap's verdict on a long overlap the window did not stop waits for the slower of two
+  answers, the cost told to the owner with the result.

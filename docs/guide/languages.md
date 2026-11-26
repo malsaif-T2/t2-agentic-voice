@@ -72,7 +72,10 @@ two words or more, and not only short replies ("yes", "okay", "thanks", «ايه
 in either script). Then the turn's heard words are that request's, its reply, voice and search
 follow them, and every later request names the new language, so the next short "yes" is heard in
 it. Otherwise the transcript in the current language stands and nothing moves. A shorter turn
-never detects. The rule is `domain/language_switch.py`'s; each long turn costs a second Whisper
+never detects. A turn said over a reply is heard the same way (D-103's amendment): its whole
+overlap goes twice when it is long enough, so an English question said over an Arabic reply
+stops it and is answered in English, in the English voice; its first 0.75 s (the window that
+can only stop the reply) goes once, in the call's language. The rule is `domain/language_switch.py`'s; each long turn costs a second Whisper
 request. A provider that reports no language it heard (`speechmatics`, `cohere`, whose model is
 always sent Arabic when no language is named) gets no second request, so on it only a switch
 request or the talker's tool below moves the call.

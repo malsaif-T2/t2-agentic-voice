@@ -30,9 +30,11 @@ Arabic register alone is set per agent, when it is put (compose.py's `register_o
   right 174 times and never wrongly, its 20 misses short Arabic turns in an English call (D-115's
   amendment); a long turn waits for the slower of its two answers (p50 0.80 s, p95 1.46 s,
   against 0.72 s and 1.10 s for one request naming none). Checked live on Scribe and Whisper
-  (plan 012, 2026-11-26). A turn begun over a reply, or within 0.3 s after one, still goes
-  naming the call's language alone, as under session; and a text play (`lab-check`) never
-  detects, so there a short turn after a switched follow-up keeps the call's first language.
+  (plan 012, 2026-11-26). A turn begun over a reply, or within 0.3 s after one, is detected as
+  any turn (D-103's amendment, the owner's next ask: "I want a seamless language-switch"), so an
+  English question said over an Arabic reply stops it and is answered in English, in the voice's
+  English speaker. A text play (`lab-check`) never detects, so there a short turn after a
+  switched follow-up keeps the call's first language.
   `words.hold_reply_language` holds a short turn's language only in a call that never moves, so
   it rests unless the environment, or the test console for one call, sets session.
 - **The output guard** (`GUARD_ON`, `GUARD_SET`): junk clauses, leaked reasoning and calls after a

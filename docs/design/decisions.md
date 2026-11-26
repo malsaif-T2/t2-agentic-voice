@@ -3735,6 +3735,24 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
 - **Evidence:** the owner's words above; tests `tests/t2_agentic_voice/domain/test_language_switch.py`,
   `tests/t2_agentic_voice/voice/test_stt_detect.py`, `tests/t2_agentic_voice/voice/session/test_call_language.py`,
   `tests/t2_agentic_voice/testing/test_audio_switch.py`; run H's numbers are added when it reads.
+- **Amended 2026-11-26, the owner after Agent Lab's try 5** ("Fix this", on a turn said over a
+  reply being heard in the call's language alone; "I want a seamless language-switch that switch
+  the voice (when there is a specific voice for a language) and the reply language"): under
+  `detected` a turn begun over a reply, or within 0.3 s after one, is detected as any turn. Its
+  whole-overlap request, and its own when the caller went on after that one, goes twice at once
+  when its speech holds `stt.detect_from_s`; its window (the first 0.75 s, which can only stop
+  the reply) still goes once. A switched whole overlap is the turn's words, the call moves, and
+  the reply to it is in the new language and that language's voice (the voice of each reply
+  follows its tag, so an agent with a voice for each language changes speaker). Of try 5's three
+  English turns heard as Arabic words in one call, the last began over a reply. The cost: an
+  overlap's verdict on a long overlap the window did not stop waits for the slower of two answers,
+  as a long turn's words do (run H, p95 1.46 s against 1.10 s); a listening sound, under 1.2 s,
+  never waits. `hinted` and `single` keep D-117's rule: no overlap's answer moves the call.
+  Tests: `tests/t2_agentic_voice/voice/test_stt_detect_overlap.py`, and `test_call_language.py`'s
+  question said over a reply. Checked live on Agent Lab (Scribe, the Helper example, Orpheus clips
+  through a fake microphone): an English question said 1.5 s into the Arabic reply stopped it and
+  was answered in English by Orpheus' English speaker, and an Arabic question said over that
+  reply moved the call back, answered by the Saudi speaker.
 
 ## D-104 · The dev console may choose one call's speech-to-text provider, model and language mode · 2026-11-16 · Accepted (the owner's request of 2026-11-16)
 
@@ -4938,8 +4956,9 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   English turns of Arabic calls as Arabic words, every request naming the join's language. Live
   checks of 2026-11-26, one call each on Scribe and on Whisper (the Hear menu): a long English
   question moved the call to English, a short "Okay." after it was heard in English, an Arabic
-  request moved it back. A turn begun over a reply, or within 0.3 s after one, still goes naming
-  the call's language alone, as under session. The lab's tools line ("you have no others") kept
+  request moved it back. A turn begun over a reply, or within 0.3 s after one, at first still
+  went naming the call's language alone; from the owner's next ask that day it is detected as
+  any turn (D-103's amendment of 2026-11-26). The lab's tools line ("you have no others") kept
   nothing from the library's `switch_language`: 12 of 12 switch requests off the word list
   called it, 0 of 24 other turns did (text replays, gpt-oss-120b at high).
 

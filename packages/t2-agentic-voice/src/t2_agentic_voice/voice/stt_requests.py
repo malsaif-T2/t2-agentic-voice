@@ -10,18 +10,21 @@ prompt: the call's `prompts`, built once a call by `call_prompts`, the prompt ru
 measured and kept (plan 006, Q23). A request that names no language, or one whose prompt holds no
 word, carries none, as W1 sent none; with `stt.send_prompt` off, none carries one.
 
-Under `stt.live_language = "detected"` (`detect_rule`), a turn's `held` or `turn` request whose
-turn held at least `stt.detect_from_s` seconds of voiced speech, and is no overlap, goes twice at
-once: as above, and naming no language with no prompt, for Whisper to detect it, its
-`Transcribing` by `detected`, so no time is lost waiting for one before the other; the language
+Under `stt.live_language = "detected"` (`detect_rule`), a turn's `held`, `turn` or `overlap`
+request whose speech held at least `stt.detect_from_s` seconds of voiced speech goes twice at
+once (a turn said over a reply as any other, the owner after try 5 of plan 012, 2026-11-26: "I
+want a seamless language-switch"; an overlap's `window`, the start of its speech, never): as
+above, and naming no language with no prompt, for Whisper to detect it, its `Transcribing` by
+`detected`, so no time is lost waiting for one before the other; the language
 it heard is the transcript's `heard_language` where the provider reports one (D-100), else its
 `language` (Whisper's; an adapter names none for a request naming none unless it heard one, as
 the port says). A provider that reports no language heard (core/settings/stt.py's
 `HEARS_NO_LANGUAGE`: Speechmatics, Cohere, Telnyx, Nabrah) gets no second request. When
 domain/language_switch.py's `switch_to` says the turn moves the call, the turn's `Transcribed`
-is the detecting request's (`switched`), and once it is the turn's own, the call's current
-language moves to it (`TurnLanguages.listen_in`), so every later request names it; otherwise
-the request in the current language stands, its failure the turn's. A failed detecting request
+is the detecting request's (`switched`), and once it is the turn's own (an overlap's whole
+request is when no speech followed it, stt_turn.py's `reused`), the call's current language
+moves to it (`TurnLanguages.listen_in`), so every later request names it; otherwise the request
+in the current language stands, its failure the turn's. A failed detecting request
 is logged by its kind alone and changes nothing.
 
 Under `stt.live_language = "hinted"` (D-115; `detect_rule` gives its `HintRule` where the
@@ -148,21 +151,24 @@ class SttRequests:
         part: TranscriptPart,
         *,
         voiced_s: float | None = None,
+        overlap: bool = False,
         hand: bool = True,
     ) -> asyncio.Task[Transcribed]:
-        """One request of the turn's `part`, on a task of its own (`transcribe`), also sent
-        naming no language when its turn held `voiced_s` seconds of voiced speech enough to
-        detect (None: an overlap's part, never); under a `HintRule`, its answer read for a
-        move when it is a turn's own or held one and no overlap's; under a `SingleRule`, sent
-        naming none instead, its answer read so, when such a turn passes the gate; with `hand`
-        off, its `Transcribed` only returned (a `reuse` of it hands it)."""
-        rule, own = self._detect, part in ("held", "turn")
+        """One request of the turn's `part`, on a task of its own (`transcribe`); `overlap`, the
+        turn is one. Under a `DetectRule`, also sent naming no language when it is a turn's own,
+        held or whole-overlap one whose speech held `voiced_s` seconds of voiced speech enough to
+        detect (None: never); under a `HintRule`, its answer read for a move when it is a turn's
+        own or held one and no overlap's; under a `SingleRule`, sent naming none instead, its
+        answer read so, when such a turn passes the gate; with `hand` off, its `Transcribed`
+        only returned (a `reuse` of it hands it)."""
+        rule, own = self._detect, part in ("held", "turn") and not overlap
         if isinstance(rule, SingleRule):
             alone = own and rule.gate.detects(voiced_s)
             read = rule.hint if alone else None
             asked = self.transcribe(turn_id, audio, part, read=read, alone=alone, hand=hand)
             return self._track(asked)
-        detect = isinstance(rule, DetectRule) and own and rule.detects(voiced_s)
+        heard = part in ("held", "turn", "overlap")  # an overlap's too, its window never
+        detect = isinstance(rule, DetectRule) and heard and rule.detects(voiced_s)
         read = rule if isinstance(rule, HintRule) and own and voiced_s is not None else None
         asked = self.transcribe(turn_id, audio, part, detect=detect, read=read, hand=hand)
         return self._track(asked)

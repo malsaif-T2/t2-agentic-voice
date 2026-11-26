@@ -34,9 +34,12 @@ it, or with `at_stop` (`turns.early_at_stop`) at the detector's stop, kept only 
 then calls the turn complete: stt_held.py's `HeldRequests`.
 
 Every request is stt_requests.py's: each names the language `languages` gives it, with its
-Whisper prompt (`call_prompts`), and under `detect` a turn's own and held ones also go naming
-none, given the turn's voiced speech (`voiced_s`). The bridge tells `languages` of each turn's
-audio, its hold (whatever `early` says), its overlap and its close, and never waits on it.
+Whisper prompt (`call_prompts`), and under `detect` a turn's own, held and whole-overlap ones
+also go naming none, given the turn's voiced speech (`voiced_s`) and whether it is an overlap:
+under `detected` an overlap's as any turn's (the owner after try 5 of plan 012, 2026-11-26), its
+window never; under `hinted` and `single`, no overlap's (D-117). The bridge tells `languages`
+of each turn's audio, its hold (whatever `early` says), its overlap and its close, and never
+waits on it.
 With `streaming` (plan 010's 5.1) and no `detect` or classifier, a provider that streams hears
 the call over one stream (stt_stream.py), committed by a streamed turn's requests (stt_streamed).
 
@@ -270,8 +273,10 @@ class TurnSTTBridge(STTService):
             request = self._requests.reuse(reused, "turn")
         else:
             audio = turn.request(int(TRAIL_S * self.sample_rate) * 2)
-            voiced_s = None if turn.overlap is not None else turn.voiced_s(self.sample_rate)
-            request = self._requests.send(turn.turn_id, audio, "turn", voiced_s=voiced_s)
+            voiced_s, overlap = turn.voiced_s(self.sample_rate), turn.overlap is not None
+            request = self._requests.send(
+                turn.turn_id, audio, "turn", voiced_s=voiced_s, overlap=overlap
+            )
         self._last = (turn.turn_id, request)
         self.stream.closed(turn.turn_id)
 
@@ -282,9 +287,13 @@ class TurnSTTBridge(STTService):
             self._requests.send(turn.turn_id, window, "window")
 
     def _send_overlap(self, turn: HeldTurn, overlap: HeldOverlap) -> None:
-        """The overlap's whole speech, to where the detector last heard it stop."""
+        """The overlap's whole speech, to where the detector last heard it stop, given its voiced
+        speech, as a turn's own request is (the module's)."""
         audio = turn.overlap_part(overlap)
-        overlap.part = self._requests.send(turn.turn_id, audio, "overlap")
+        voiced_s = turn.voiced_s(self.sample_rate)
+        overlap.part = self._requests.send(
+            turn.turn_id, audio, "overlap", voiced_s=voiced_s, overlap=True
+        )
 
     async def drop(self) -> None:
         """The call has ended: drop the audio held, never sending it, and cancel every request

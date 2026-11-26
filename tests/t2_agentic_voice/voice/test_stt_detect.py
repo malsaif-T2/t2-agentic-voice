@@ -7,14 +7,12 @@ moves the call, so the next short turn is sent in English, and so does the langu
 reports it heard (`heard_language`, D-100); a short reply heard as English moves
 nothing; a turn whose voiced speech is short goes once, however long the silence after it (the
 classifier's length gate counted silence: D-086's amendment); the held request detects and the
-turn's own reuse of it moves the call; a failed detecting request changes nothing and logs no
-words; and by default (`session`) a long turn goes once (GP-18)."""
+turn's own reuse of it moves the call (a turn said over a reply: test_stt_detect_overlap.py);
+a failed detecting request changes nothing and logs no words; and by default (`session`) a long
+turn goes once (GP-18)."""
 
 from __future__ import annotations
 
-import asyncio
-from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import pytest
@@ -22,144 +20,26 @@ from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.errors import ProviderError
 from t2_agentic_voice.core.settings.stt import SttSettings
 from t2_agentic_voice.domain.language_switch import DetectRule
-from t2_agentic_voice.domain.ports.speech_to_text import AudioClip, Transcript
-from t2_agentic_voice.voice.pipecat_events import FailureReport
-from t2_agentic_voice.voice.session.io import SYSTEM_CLOCK
 from t2_agentic_voice.voice.session.session_events import Transcribed, Transcribing
-from t2_agentic_voice.voice.session_bridge import EventStream
-from t2_agentic_voice.voice.stt_bridge import TurnSTTBridge
 from t2_agentic_voice.voice.stt_requests import detect_rule
-from t2_agentic_voice.voice.turn_hold import TurnHeldFrame
 
 from tests.leaks import holding, shown
-from tests.t2_agentic_voice.fakes import FAKE_FLOW
 from tests.t2_agentic_voice.session_fakes import AGENT
-from tests.t2_agentic_voice.voice.kit import (
-    START_S,
-    STOP_S,
-    Recorder,
-    audio_frames,
-    run_pipeline,
-    until,
+from tests.t2_agentic_voice.voice.detect_support import (
+    QUESTION,
+    TRANSLATED,
+    YES,
+    Whisper,
 )
+from tests.t2_agentic_voice.voice.detect_support import own as _own
+from tests.t2_agentic_voice.voice.detect_support import run as _run
+from tests.t2_agentic_voice.voice.detect_support import say as _say
+from tests.t2_agentic_voice.voice.detect_support import turn as _turn
 
 if TYPE_CHECKING:
-    from pipecat.frames.frames import Frame
     from pipecat.pipeline.worker import PipelineWorker
 
-RULE = DetectRule(from_s=1.2, codes=("ar", "en"))
-PROMPTS = {"ar": "arabic prompt", "en": "english prompt"}
-QUESTION = "Which flights go to Dubai tomorrow?"
-# The same question, told Arabic: fluent Arabic, wrongly (what Whisper does).
-TRANSLATED = "ما هي الرحلات الى دبي"
-YES = "ايه"  # eh, yes: alef, yeh, heh
-
-
-@dataclass
-class Whisper:
-    """A fake Whisper: told a language, it writes the next of `told`; told none, the next of
-    `detected` (text and the language it heard, or an error), each after `delay_s`, the language
-    heard in `heard_language` with `language` None when `reports_heard` (as ElevenLabs and Soniox
-    give it); it records each request's language and prompt, and the most requests it held at
-    once."""
-
-    told: list[str]
-    detected: list[tuple[str, str | None] | ProviderError] = field(default_factory=list)
-    delay_s: float = 0.1
-    calls: list[tuple[str | None, str | None]] = field(default_factory=list)
-    held: int = 0
-    most: int = 0
-    reports_heard: bool = False
-    name: str = "fake"
-    data_flow = FAKE_FLOW
-
-    async def transcribe(
-        self, clip: AudioClip, *, language: str | None, prompt: str | None
-    ) -> Transcript:
-        self.calls.append((language, prompt))
-        self.held += 1
-        self.most = max(self.most, self.held)
-        try:
-            await asyncio.sleep(self.delay_s)
-        finally:
-            self.held -= 1
-        if language is not None:
-            return Transcript(text=self.told.pop(0), language=language, billed_seconds=10.0)
-        entry = self.detected.pop(0)
-        if isinstance(entry, ProviderError):
-            raise entry
-        if self.reports_heard:
-            return Transcript(text=entry[0], language=None, heard_language=entry[1])
-        return Transcript(text=entry[0], language=entry[1], billed_seconds=10.0)
-
-    async def aclose(self) -> None:
-        return None
-
-
-Body = Callable[[Recorder, "PipelineWorker"], Awaitable[None]]
-
-
-def _run(
-    port: Whisper, body: Body, *, detect: DetectRule | None = RULE, early: bool = False
-) -> Recorder:
-    """The bridge with `port`, the call named Arabic, fed by `body`."""
-    events, session = EventStream(SYSTEM_CLOCK), Recorder()
-    report = FailureReport(call_id="call-1", emit=lambda event: None, clock=SYSTEM_CLOCK)
-    stt = TurnSTTBridge(
-        stt=port,
-        events=events,
-        report=report,
-        start_s=START_S,
-        early=early,
-        prompts=PROMPTS,
-        detect=detect,
-    )
-
-    async def feed(worker: PipelineWorker) -> None:
-        events.start(session)
-        stt.listen_in("ar")
-        await body(session, worker)
-        await asyncio.sleep(0.1)
-        await events.close()
-
-    asyncio.run(run_pipeline([stt], feed))
-    return session
-
-
-def _turn(speech_s: float, *, silence_s: float = 0.2, held: bool = False) -> list[Frame]:
-    """A turn: a pre-roll of silence, `speech_s` of speech, the detector's stop, `silence_s` of
-    silence (the fallback's, when long), then its end; held first when `held`."""
-    from pipecat.frames.frames import (
-        UserStartedSpeakingFrame,
-        UserStoppedSpeakingFrame,
-        VADUserStartedSpeakingFrame,
-        VADUserStoppedSpeakingFrame,
-    )
-
-    return [
-        *audio_frames(1.0, loud=False),
-        *audio_frames(START_S),
-        VADUserStartedSpeakingFrame(start_secs=START_S),
-        UserStartedSpeakingFrame(),
-        *audio_frames(speech_s),
-        *audio_frames(STOP_S, loud=False),
-        VADUserStoppedSpeakingFrame(stop_secs=STOP_S),
-        *([TurnHeldFrame()] if held else []),
-        *audio_frames(silence_s, loud=False),
-        UserStoppedSpeakingFrame(),
-    ]
-
-
-async def _say(session: Recorder, worker: PipelineWorker, frames: Sequence[Frame]) -> None:
-    """Queue a turn's frames and wait for its own transcript."""
-    count = len(_own(session))
-    for frame in frames:
-        await worker.queue_frame(frame)
-    await until(lambda: len(_own(session)) > count)
-
-
-def _own(session: Recorder) -> list[Transcribed]:
-    return [e for e in session.of(Transcribed) if e.part == "turn"]
+    from tests.t2_agentic_voice.voice.kit import Recorder
 
 
 def test_an_english_question_in_an_arabic_call_moves_it_and_the_next_yes_goes_in_english() -> None:
