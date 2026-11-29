@@ -1,7 +1,7 @@
 """The knowledge set's typed reading (agent_lab/knowledge/eval_set.py, plan 013's K1): the
 committed set loads with the counts the plan registers, the recording agent ticks its three
-groups, and a set that breaks a rule a runner relies on is refused, naming the item and never a
-question's text."""
+groups and loads through the lab's definition, and a set that breaks a rule a runner relies on
+is refused, naming the item and never a question's text."""
 
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from agent_lab.check import read_draft
+from agent_lab.definition_fields import DOCUMENTS_TOOL
 from agent_lab.knowledge.eval_set import SET_FOLDER, SetError, load_set
 
 
@@ -38,6 +40,17 @@ def test_the_recording_agent_ticks_the_sets_three_groups_in_order_and_no_tool() 
     groups = [{"id": group.id, "name": group.name} for group in load_set().groups]
     assert agent["document_groups"] == groups
     assert (agent["format"], agent["languages"], agent["tools"]) == (1, ["ar-SA", "en"], [])
+
+
+def test_the_recording_agent_loads_through_the_labs_definition_with_its_three_groups() -> None:
+    """Read as the lab reads an imported file (its `document_groups`, D-149): no tool of its own,
+    the set's three groups in order, and the agent built with the search alone."""
+    draft = read_draft(json.loads((SET_FOLDER / "recording.agent.json").read_bytes()))
+    assert draft.problems == () and draft.definition is not None and draft.agent is not None
+    assert draft.definition.tools == ()
+    groups = [(group.id, group.name) for group in load_set().groups]
+    assert [(group.id, group.name) for group in draft.definition.document_groups] == groups
+    assert [tool.name for tool in draft.agent.tools] == [DOCUMENTS_TOOL]
 
 
 def _copy(folder: Path) -> Path:
