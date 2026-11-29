@@ -1663,6 +1663,11 @@ app's).
   listed although their credit is spent); "Use the drafts" (the wordings under open question 2);
   "English only" (the page's labels); "1.5 s line, 10 s cap" (the working line as proposed, a
   mock tool's delay up to 10 s).
+- 2026-11-29, the close: "Ok, if everything is good and stable. I think it is time to finalize and
+  merge to main." Asked how to close with Block 3 unbuilt, the owner picked "Docs + checks, then
+  merge": Track H's docs and the staging boot by the lead, the whole-plan review fixing only what
+  breaks a call, the full gate, main fast-forwarded; Track P's call panel moved to Future
+  improvements. Asked whether to push main, "Push main too".
 
 ## What we take from the friend's repository
 
@@ -2630,7 +2635,9 @@ It is a milestone, not side work: it adds a capability of the library (an agent 
 and a new app on it, as M10 did, where "Outside the milestones" holds garbage collection. The
 "Planned later" pointer to this plan's future improvements is written when it closes.
 
-## Future improvements (cut from the first version, by expected value)
+## Future improvements
+
+Cut from the first version, by expected value; the call panel (26) moved here at the close.
 
 1. The address guard and the abuse caps (TD-160, TD-161), needed before a public link.
 2. A second working line while a tool still runs (TD-168).
@@ -2682,6 +2689,15 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
     [self-answers.md](../../design/self-answers.md) says what is left): if high effort's wait is
     bad in the owner's calls, a model shows the habit at its effort, or the writes move into the
     library for teams' agents.
+26. The lab page's call panel (Block 3's Track P, moved at the close by the owner's pick of
+    2026-11-29): each turn's words, its three times and its tool calls on the page, the agent,
+    speech-to-text, model and voice the call ran on, and its mean and worst equal to Export JSON's
+    (G18), so a hosted lab, which has no test console, still shows a call's timings. Its test
+    against the lead's script over one recorded event stream, as registered under G18.
+27. What try 5 left by the owner's answer of 2026-11-26 ("Only do number 4"): a long document's
+    write cut by the 2,048-token room (three times, said as "Something went wrong"), a
+    document's address and ID read aloud, a failed write's silence until the idle hang-up, and the
+    web-search example's own instructions (shorter answers, news only for news).
 
 ## Progress log
 
@@ -3324,6 +3340,18 @@ and a new app on it, as M10 did, where "Outside the milestones" holds garbage co
     English speaker; an Arabic question said 1.5 s into that reply moved it back, answered by the
     Saudi speaker. Its first word, «طيب», ended a turn of its own on the clip's pause: heard in
     English, too short to move anything, and the reply went on (the overlap model's `go_on`).
+- 2026-11-29: **the whole-plan review** (Block 3's, at the owner's close: six lenses over
+  `main..HEAD`, the library's default paths for the other apps, its new call paths, the lab's
+  server side, its pages, the harness and staging, each finding checked by a skeptic told to
+  refute it). Five lenses found nothing; one finding stood, fix-before-hosting: an MCP tool
+  schema whose definitions each refer twice to the next (40 levels, about 5,200 characters, so
+  within the 8,192) passed `schema_problem`, saved, and froze the whole server at the agent's
+  first call, the library inlining 2^40 copies on the event loop (measured: 16 levels 1.2 s,
+  doubling per level). Fixed in `definition_mcp.py`: a schema whose references make over 100
+  copies once inlined, counted as the library inlines them and stopped once past, is refused at
+  its field by the save and by discovery alike (63 copies inline in 0.55 ms); a tree that refers
+  to itself is one copy. G13's 14 drafts left as registered; the case is in
+  `test_definition_mcp.py`.
 
 ## Decision log
 

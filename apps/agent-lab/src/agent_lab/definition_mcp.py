@@ -23,7 +23,11 @@ did and the format number stays 1 (definition_format.py).
   does: a tool left Off on the page is not saved at all); and its `input_schema` as discovered,
   a snapshot (`schema_problem`): an object, of at most 20 properties and 8,192 characters as
   compact JSON, whose references stay within it (`#/$defs/` or `#/definitions/`, which the
-  library inlines), so an agent builds at start with no network.
+  library inlines), so an agent builds at start with no network; and whose references, inlined
+  as the library inlines them (a definition copied in at each reference that does not loop back),
+  make at most 100 copies (`_MOST_COPIES`). A chain of definitions that each refer twice to the
+  next doubles at every level: under 4,000 characters, 40 levels never finish inlining, and the
+  first call of such an agent froze the whole server (plan 012's whole-plan review, 2026-11-29).
 """
 
 from __future__ import annotations
@@ -61,6 +65,11 @@ SERVER_KEY: Final = rf"^[a-z0-9][a-z0-9_-]{{0,{LIMITS.server_key_characters - 1}
 REMOTE_NAME: Final = rf"^[A-Za-z0-9._-]{{1,{LIMITS.remote_name_characters}}}$"
 # Where a schema's reference may point: within the schema itself.
 _OWN_REFERENCES: Final = ("#/$defs/", "#/definitions/")
+# The keys a schema keeps its definitions under, as the library reads them.
+_DEFINITIONS: Final = ("$defs", "definitions")
+# The most copies of its definitions a schema's references may make once inlined (the module's
+# docstring): a real server's nested objects make a few; 100 copies inline in milliseconds.
+_MOST_COPIES: Final = 100
 # The visible ASCII characters a token is made of.
 _VISIBLE: Final = frozenset(chr(code) for code in range(0x21, 0x7F))
 
@@ -99,6 +108,51 @@ def schema_problem(schema: Mapping[str, Any]) -> str | None:
         return f"It takes over {LIMITS.schema_properties} parameters."
     if any(not reference.startswith(_OWN_REFERENCES) for reference in _references(schema)):
         return "Its schema refers outside itself: only #/$defs/ and #/definitions/ are read."
+    if _copies(schema) > _MOST_COPIES:
+        return f"Its schema's references repeat its definitions over {_MOST_COPIES} times."
+    return None
+
+
+def _copies(schema: Mapping[str, Any]) -> int:
+    """How many copies of its definitions inlining `schema` makes, as the library's tool schema
+    inlines it (a definition copied in at each reference not already being inlined), counted
+    only until past `_MOST_COPIES`, so a schema that never finishes inlining is counted at once."""
+    defs: dict[str, Any] = {}
+    for key in _DEFINITIONS:
+        held = schema.get(key)
+        if isinstance(held, Mapping):
+            defs |= held
+    count = 0
+
+    def walk(node: object, path: tuple[str, ...]) -> None:
+        nonlocal count
+        if count > _MOST_COPIES:
+            return
+        if isinstance(node, list):
+            for item in node:
+                walk(item, path)
+            return
+        if not isinstance(node, Mapping):
+            return
+        reference = node.get("$ref")
+        name = _defined(reference, defs) if isinstance(reference, str) else None
+        if name is not None and name not in path:
+            count += 1
+            path = (*path, name)
+            walk(defs[name], path)
+        for key, held in node.items():
+            if key != "$ref" and key not in _DEFINITIONS:
+                walk(held, path)
+
+    walk(schema, ())
+    return count
+
+
+def _defined(reference: str, defs: Mapping[str, Any]) -> str | None:
+    """The name of the definition `reference` points to within its schema, None for none."""
+    for prefix in _OWN_REFERENCES:
+        if reference.startswith(prefix) and (name := reference.removeprefix(prefix)) in defs:
+            return name
     return None
 
 

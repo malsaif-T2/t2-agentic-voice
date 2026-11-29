@@ -3,7 +3,8 @@ new field optional, so `format` stays 1 and every agent file and example saved b
 unchanged; at most 3 servers an agent; an address `http` or `https`, at most 2,000 characters,
 naming a host, with no user name, password, space or control character (ruling 3: no local
 command); a server's key unique, a tool's server one of the agent's; a tool's schema an object of
-at most 20 properties and 8,192 characters, its references within itself; names unique across
+at most 20 properties and 8,192 characters, its references within itself and making at most 100
+copies once inlined (a fan-out refused at once); names unique across
 mock and MCP tools, and their characters counted together; "changes things" on every tool, a mock
 tool's off by default; `has_token` the server's own; a token a save sends kept out of every dump;
 each refusal at its field's path in our words, never holding a value; and a round trip through
@@ -12,6 +13,7 @@ the file a page exports."""
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 import pytest
@@ -163,6 +165,33 @@ def test_a_schema_within_the_rules_is_taken_with_its_own_references() -> None:
     made = upgraded(base(tools=[mock(), remote(input_schema=given)], mcp_servers=[server()]))
     attached = made.tools[1]
     assert isinstance(attached, McpTool) and attached.input_schema == given
+
+
+def _chain(depth: int) -> dict[str, Any]:
+    """A schema whose definitions each refer twice to the next, `depth` levels deep: inlined, it
+    holds 2 ** (depth + 1) - 1 copies of them."""
+    defs: dict[str, Any] = {
+        f"d{n}": schema(a={"$ref": f"#/$defs/d{n + 1}"}, b={"$ref": f"#/$defs/d{n + 1}"})
+        for n in range(depth)
+    }
+    defs[f"d{depth}"] = {"type": "string"}
+    return schema(x={"$ref": "#/$defs/d0"}) | {"$defs": defs}
+
+
+def test_a_schema_whose_references_fan_out_is_refused_at_once() -> None:
+    """Plan 012's whole-plan review: 40 levels, within the 8,192 characters, never finish
+    inlining and froze the server at the agent's first call. Refused at its field at once; 5
+    levels (63 copies) are taken and 6 (127) are not; a tree that refers to itself is one copy."""
+    fanned = _chain(40)
+    assert len(json.dumps(fanned, separators=(",", ":"))) < LIMITS.schema_characters
+    started = time.perf_counter()
+    tools = [mock(), remote(input_schema=fanned)]
+    message = _refused(base(tools=tools, mcp_servers=[server()]), "tools[1].input_schema")
+    assert time.perf_counter() - started < 1.0 and "over 100 times" in message
+    assert schema_problem(_chain(5)) is None and schema_problem(_chain(6)) is not None
+    node = schema(children={"type": "array", "items": {"$ref": "#/$defs/node"}})
+    tree = schema(root={"$ref": "#/$defs/node"}) | {"$defs": {"node": node}}
+    assert schema_problem(tree) is None
 
 
 def test_the_tools_characters_count_mcp_schemas_too() -> None:
