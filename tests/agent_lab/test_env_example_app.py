@@ -1,6 +1,7 @@
 """`.env.example` lists Agent Lab's own settings after the library's and the other apps', each
 blank, with its default or "Required." just above it, so one file holds every line a developer's
-`.env` needs. `uv run poe settings-ref` writes it (scripts/settings_ref.py)."""
+`.env` needs, under its prefix, or under its alias when it has one (a general name such as
+`EMBEDDING_BASE_URL`). `uv run poe settings-ref` writes it (scripts/settings_ref.py)."""
 
 from __future__ import annotations
 
@@ -19,10 +20,19 @@ def _rows() -> list[tuple[str, FieldInfo]]:
     return rows
 
 
-def test_every_lab_setting_is_listed_blank_once_under_its_prefix() -> None:
+def _variable(name: str, field: FieldInfo) -> str:
+    """The variable that sets a field: its alias when it has one (a general name with no
+    prefix), else the app's prefix and its name."""
+    alias = field.validation_alias
+    return alias if isinstance(alias, str) else PREFIX + name.upper()
+
+
+def test_every_lab_setting_is_listed_blank_once_under_its_name() -> None:
     lines = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
     rows = _rows()
-    assert [name for name, _ in rows] == [PREFIX + f.upper() for f in AppSettings.model_fields]
+    fields = AppSettings.model_fields
+    assert [name for name, _ in rows] == [_variable(n, f) for n, f in fields.items()]
+    assert "EMBEDDING_BASE_URL" in [name for name, _ in rows]
     for name, field in rows:
         assert lines.count(f"{name}=") == 1, f"FIX: run `uv run poe settings-ref` ({name})"
         above = lines[lines.index(f"{name}=") - 1]

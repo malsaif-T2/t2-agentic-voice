@@ -269,7 +269,9 @@ module = ["num2words", "num2words.*"]
 ignore_missing_imports = true
 
 # onnxruntime 1.31.1 ships no types either (no py.typed in its wheel): Silero's spoken-language
-# classifier opens its session through it (adapters/silero_language.py, D-086).
+# classifier opens its session through it (adapters/silero_language.py, D-086). The override
+# covers Agent Lab's local embedder for its documents' search too (D-149); sentencepiece 0.2.3,
+# that embedder's tokenizer, ships its own types (py.typed and a stub), so it needs none.
 [[tool.mypy.overrides]]
 module = ["onnxruntime", "onnxruntime.*"]
 ignore_missing_imports = true
