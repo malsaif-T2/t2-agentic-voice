@@ -994,6 +994,55 @@ Ordered by expected value; written again at the close.
   saying the lab reads neither setting (it checks both at its start). Gate: 12,415 passed, 2
   skipped. Left to Track P: a fault of its own for text not UTF-8, if the page should say so.
 
+- 2026-11-29 to 30: Block 0's tracks, one builder a track, each reviewed and gated, merged into
+  `plan-013-integration` (a workflow, 11 agents; logs in `p013/`).
+  - The set frozen (2ae3634a): `eval_set.py`, `split.py` (`--check`), `split.json`,
+    `recording.agent.json` and the set's README. An item: the questions linked by a shared span
+    (NFKC, whitespace removed) or a shared fact id, closed transitively, a no-answer question an
+    item of its own; the fact link is the lead's reading of "every question that names the same
+    evidence span", so that no fact is asked on both sides. 98 items (57 single, 10 of them
+    no-answer; 30 pairs; 11 triples; the fact link joins 9 that spans alone would split), 39
+    held out (salt "plan-013-2026-11-29", 4 tenths, Ole5's rounding and ties): 90 dev questions,
+    60 held-out (20 English, 21 MSA, 19 Saudi; 3 no-answer, so pooled into "other" there). An
+    item's stratum is its first question's by id, so most items asked in several languages are
+    stratified English (50 items, MSA 33, Saudi 15); the sides' languages stay balanced.
+  - Track K (c3a59545): D-148's three options; the lab's `search_documents`; `Group`,
+    `Documents`, `NO_DOCUMENTS`; `Wiring.documents`; `document_groups` in the definition. K6:
+    the 16 saved agents' prompts byte for byte the same, the reviewer taking the digests again
+    from e4e39850's sources. Review: no problem.
+  - Track P (21d754a7, review fix 55a8f47a): `for_keywords`, the four readers, PDF lines rebuilt
+    from pypdf's text pieces, and the chunker. K4: Word and Markdown equal the written text for
+    all six documents; the PDFs 100.00 (hr 99.99); no page of the 18 files flagged reversed, a
+    reversed test page flagged; the review added a scanned PDF of image pages, refused.
+  - Merges 08581e15, 9648d0ce and d6751397, then 80d8273c (the recording agent read through
+    `read_draft` with its three groups). Gate: 12,661 passed, 2 skipped.
+  - Track S: part 1 (adfb31df) the embedders and the index (the schema in `index_file.py`, the
+    lists and RRF in `ranking.py`, the held vectors in `vectors.py`); the real model's reference
+    vectors within 1e-5 through the lab's own path (an opt-in test, run once). Part 2a
+    (5f74b801): `base.py`'s `IndexDocuments` over Track K's seam, and `poe lab-knowledge`. Part
+    2b (3fd16052): `--record`, K2's parts (`--only`), K3. Review: nothing blocks; merged
+    c27170f5. Gate: 12,804 passed, 3 skipped; `lab-knowledge --help` and `split --check` pass.
+  - Ruled by Track S, recorded here before any result: a span maps by NFKC, the cell separator
+    " | " read as a space, then whitespace removed (bare NFKC left 17 of 140 unmapped in the
+    Word and Markdown tables); 140 of 140 map, counted in code. Among equal hit@5 the best is the
+    lower p95, then the order L, D-local, H-local, D-T2, H-T2. A question whose query embedding
+    fails after every wait is left out of every arm. K2 times `index.search` with no vector given
+    plus the passages read back; the idle waits give the median and the most; the indexing under
+    a pass is cancelled at the pass's end; a load start's first query is `WARM_TEXT`'s
+    embedding; K3 is measured with no call live. `--queries` is
+    `{"queries": {"<id>": ["<query>", ...]}}` (an empty list: no search) with the recording's
+    model, effort, commit, cost and failures beside it. The recording: one text call a question
+    as agent `lab-check000`, MSA asked in the `ar-SA` call. What is embedded is `chunk.text`
+    alone; Track D's `jobs.py` embeds the same. Held-out runs once: this log holds that, not the
+    runner.
+  - Left for Block 1: the query is not NFKC-folded before its embedding (`index.py:207`; all 150
+    questions already are), Track D folds it; `TOLD` says "the groups below" when none is held;
+    the 500-page cap against the parser's 60 s (the 100-page PDF parsed in 8.1 to 14.9 s, so 500
+    pages could pass 60 s: open question 3); `check.py`'s message for a bad group id; `hints.py`'s
+    budget without the search; `form.js`'s `canonical` keeping `document_groups`; the store's
+    group id tied to `GROUP_ID`; the registry putting agents again when a group changes; the
+    README's row for `evals/knowledge/`. K7 is not built yet.
+
 ## Decision log
 
 - 2026-11-29 (D-149): document groups in the lab's own SQLite file beside
