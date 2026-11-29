@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "title": "Family clinic (copy)",
+  "languages": [
+    "ar-SA",
+    "en"
+  ],
+  "greetings": {
+    "ar-SA": "هلا، معك العيادة. كيف أقدر أخدمك؟",
+    "en": "Good evening, the family clinic here, desk 3. How can I help you today?"
+  },
+  "instructions": "You help callers find an appointment at a family clinic. Ask which day suits them, look up open times with find_slots, and offer at most two.",
+  "voice": null,
+  "tools": [
+    {
+      "kind": "mock",
+      "name": "find_slots",
+      "description": "Find the open appointment times at the clinic on the day the caller wants.",
+      "parameters": [
+        {
+          "name": "day",
+          "type": "string",
+          "required": true,
+          "description": "The day the caller wants, as they said it."
+        }
+      ],
+      "reply": "{\"open_times\": [\"09:30\", \"11:00\", \"16:15\"]}",
+      "delay_s": 1.0
+    }
+  ]
+}

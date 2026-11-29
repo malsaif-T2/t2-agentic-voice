@@ -1,0 +1,78 @@
+{
+  "format": 1,
+  "title": "Weather Agent ",
+  "languages": [
+    "ar-SA",
+    "en"
+  ],
+  "greetings": {
+    "ar-SA": "هلا، كيف أقدر أخدمك؟",
+    "en": "Hi, how can I help you today?"
+  },
+  "instructions": "You are a weather assistant, you can answer questions about weather.",
+  "voice": null,
+  "tools": [
+    {
+      "kind": "mcp",
+      "server": "server1",
+      "remote_name": "get_current_weather_by_ip_address",
+      "name": "get_current_weather_by_ip_address",
+      "description": "Get the current weather condition by IP address",
+      "changes_things": false,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "ipAddress": {
+            "type": "string",
+            "description": "IP Address of a user to translate to geolocation and then calculate weather of a location"
+          },
+          "displayInFahrenheit": {
+            "type": "boolean",
+            "description": "Unit of measurement of weather. True means Imperial (Fahrenheit), False means Metric (Celsius). Defaults to Metric when omitted."
+          }
+        },
+        "required": [
+          "ipAddress"
+        ]
+      }
+    },
+    {
+      "kind": "mcp",
+      "server": "server1",
+      "remote_name": "get_current_weather_by_latitude_and_longitude",
+      "name": "get_current_weather_by_latitude_and_longitude",
+      "description": "Get the current weather condition by latitude and longitude",
+      "changes_things": false,
+      "input_schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": "string",
+            "description": "Latitude of a location in string format"
+          },
+          "longitude": {
+            "type": "string",
+            "description": "Longitude of a location in string format"
+          },
+          "displayInFahrenheit": {
+            "type": "boolean",
+            "description": "Unit of measurement of weather. True means Imperial (Fahrenheit), False means Metric (Celsius). Defaults to Metric when omitted."
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ]
+      }
+    }
+  ],
+  "mcp_servers": [
+    {
+      "key": "server1",
+      "label": "Weather MCP",
+      "address": "https://weather-api.madadipouya.com/mcp"
+    }
+  ]
+}

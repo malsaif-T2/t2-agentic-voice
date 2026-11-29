@@ -1,0 +1,74 @@
+{
+  "format": 1,
+  "title": "Notes helper",
+  "languages": [
+    "en"
+  ],
+  "greetings": {
+    "en": "Hi, this is your notes helper. What should I do?"
+  },
+  "instructions": "You keep short notes for the caller. Add a note when they ask, after reading it back and getting a clear yes. List their notes when asked. Keep replies to one or two short sentences.",
+  "voice": null,
+  "tools": [
+    {
+      "kind": "mcp",
+      "server": "notes",
+      "remote_name": "add_note",
+      "name": "add_note",
+      "description": "Save a new note with the text the caller gives.",
+      "changes_things": true,
+      "input_schema": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The note's text, such as buy milk."
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "kind": "mcp",
+      "server": "notes",
+      "remote_name": "list_notes",
+      "name": "list_notes",
+      "description": "List every note kept so far, each with its number.",
+      "changes_things": false,
+      "input_schema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      }
+    },
+    {
+      "kind": "mcp",
+      "server": "notes",
+      "remote_name": "delete_note",
+      "name": "delete_note",
+      "description": "Delete one note for good, by its number.",
+      "changes_things": true,
+      "input_schema": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "description": "The note's number, as list_notes gives it, such as 2."
+          }
+        },
+        "required": [
+          "number"
+        ],
+        "type": "object"
+      }
+    }
+  ],
+  "mcp_servers": [
+    {
+      "key": "notes",
+      "label": "Demo notes",
+      "address": "http://127.0.0.1:7864/mcp"
+    }
+  ]
+}

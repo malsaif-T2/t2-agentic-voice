@@ -30,14 +30,19 @@ question 10):
   put in front of the model, but `agents.sqlite3` holds it as written, so whoever reads the folder
   or its backups reads every token. The fix: tokens encrypted with a key from a secret setting, or
   the system's keyring.
-- **The owner's Google stays on the laptop.** The owner's own agent on Zapier's hosted MCP server,
-  with their personal Google connected through Zapier, finds, reads, drafts and sends mail and
-  finds and adds calendar events (plan 012's Block 6, no lab code). It stays on the lab on
-  127.0.0.1 until the hosting plan settles who may call it: on an open lab every visitor could
-  call it and use those tools with the owner's token. So the server starts from an empty folder,
-  never a copy of this laptop's `agent-lab` folder; agents move by Export and Import, and an
-  exported file never holds a token (D-142). Every user's own Google waits for that plan too
-  (accounts, each user's tokens, and a provider for them).
+- **The owner's agents, and their Google.** The owner's 16 saved agents are in
+  [saved-agents/](saved-agents/), each as the page's Export writes it, with no token (the owner,
+  2026-11-29: "push everything excepts the private tokens, I will set them up on the host agent
+  lab page once it is up"). On the host they are imported (the page's Import, or each file posted
+  to `/api/agents`), and the owner enters each MCP server's token on the page: Zapier's for
+  "Google Mail and Calendar" and "Web-Search Agent", Tavily's for "Web-Search Agent". The server
+  starts from an empty folder, never a copy of this laptop's `agent-lab` folder, whose
+  `agents.sqlite3` holds the tokens (TD-162). Zapier's token reaches the owner's personal Google:
+  it finds, reads, drafts and sends mail and finds and adds calendar events (plan 012's Block 6,
+  no lab code). On an open lab every visitor could call that agent and use those tools with the
+  owner's token, so it is entered only once the hosting plan settles who may call it. Every
+  user's own Google waits for that plan too (accounts, each user's tokens, and a provider for
+  them). "Notes helper" names the demo server on 127.0.0.1:7864, which a host does not run.
 - **Saad's searches.** With `FLIGHT_VOICE_SERPAPI_KEY` on the server, each flight search a
   visitor asks for spends one on the SerpApi key, and the lab has no daily cap where the flight
   line mints at most 200 join tokens a day (D-146's known differences).
