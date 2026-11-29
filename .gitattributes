@@ -10,6 +10,7 @@
 *.gif binary
 *.ico binary
 *.zip binary
+*.docx binary
 *.db binary
 *.sqlite binary
 # Audio: the golden set's audio stays out of git, and a stray file is still never converted.
