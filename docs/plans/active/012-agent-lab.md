@@ -2614,6 +2614,9 @@ start; 9 at Block 3's start; 10 belongs to the hosting plan.
 
 ## Debt rows this plan adds (written with the plan's commit)
 
+As written at the approval; [tech-debt.md](../tech-debt.md) holds the rows as brought up to date at
+the close (TD-160, TD-163, TD-167 and TD-168 reworded on 2026-11-29).
+
 | ID | Debt | Why it matters | Proposed fix |
 | --- | --- | --- | --- |
 | TD-160 | Agent Lab calls any MCP address a page gives, by the owner's ruling of 2026-11-23 ("any address now") | A hostile page makes the server reach this machine (the test console's and the flight app's loopback-only routes, other local services), the private network, or a cloud's metadata at 169.254.169.254, by name or by a name that resolves there later | Before a public link: resolve each connection's address and pin the one dialled for its request (public addresses only, plus an owner allowlist of hosts and ranges in a setting for the company's private servers; loopback and private allowed under `env` dev on this laptop), checked again at each reconnect, no redirect off the origin |
@@ -2696,8 +2699,10 @@ Cut from the first version, by expected value; the call panel (26) moved here at
     against the lead's script over one recorded event stream, as registered under G18.
 27. What try 5 left by the owner's answer of 2026-11-26 ("Only do number 4"): a long document's
     write cut by the 2,048-token room (three times, said as "Something went wrong"), a
-    document's address and ID read aloud, a failed write's silence until the idle hang-up, and the
-    web-search example's own instructions (shorter answers, news only for news).
+    document's address and ID read aloud (the lab tells its agents nothing against it, where the
+    flight agent's instructions say never to read a link aloud), and a failed write's silence.
+    The owner's own web-search agent's instructions (shorter answers, news only for news) are
+    theirs to edit on the page.
 
 ## Progress log
 
@@ -3352,6 +3357,27 @@ Cut from the first version, by expected value; the call panel (26) moved here at
   its field by the save and by discovery alike (63 copies inline in 0.55 ms); a tree that refers
   to itself is one copy. G13's 14 drafts left as registered; the case is in
   `test_definition_mcp.py`.
+  - **A second round**, three more lenses (main after the merge for the other apps and a
+    developer's settings; one lab running for days for many visitors; what a caller hears when a
+    provider or tool fails). Two found nothing; one finding stood, fix-before-hosting: the watch
+    dropped its oldest call past 20, running or not, so 20 calls started beside a visitor's call
+    took that call's tool rows off its page for the rest of the call (an offline script
+    reproduced it). Fixed in `watch.py`: past 20 the oldest ended call goes first, a running one
+    only when none has ended (`test_watch.py`).
+- 2026-11-29: **the staging boot** (Block 3's try 3, run by the lead at the owner's close):
+  `T2V_ENV=staging`, the test console and `logging.content` off, the lab's own folder
+  (`var/stagingcheck` in this worktree), on 127.0.0.1:7866. It started in about 30 s; the test
+  console's routes answered 404; every URL the pages use is relative. An agent made from the
+  Helper example was saved and called from the page in one press, with a recorded Arabic question
+  through the fake microphone (the clip route added by the rig alone): it greeted, heard the
+  question and replied, the captions showed all three, the call ended on Hang up
+  (`call_ended reason=hangup`), and the log held no caller's words. Nothing listened beyond
+  127.0.0.1. Nothing is deployed.
+- 2026-11-29: **Block 3's Track H, the docs**: `apps/agent-lab/HOSTING.md` (what the hosting plan
+  needs and must settle first), `docs/design/agent-lab.md` (the app as built, linked from D-142),
+  the app's README, ARCHITECTURE.md's layout, and TD-154, TD-160, TD-163, TD-167 and TD-168
+  brought up to date. Four readers then checked every claim against the code (about 800); seven
+  were corrected.
 
 ## Decision log
 

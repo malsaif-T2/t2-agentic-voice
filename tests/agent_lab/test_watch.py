@@ -1,6 +1,7 @@
 """The watch (agent_lab/watch.py; D-142), on a fake clock and in memory: each finish's outcome
 worked out from writes.py's own fixed lines; at most 400 events a call, each text cut at 2,000
-characters with its flag, the last 20 calls; a call dropped 10 minutes after it ended; one finish
+characters with its flag, the last 20 calls, an ended one dropped before a running one; a call
+dropped 10 minutes after it ended; one finish
 kept per tool call through a real `VoiceRuntime`'s `on`, which hands an observer of `ToolStarted`
 its subclass `ToolFinished` too; a claim the first page's, another refused, one before any event
 binding the call; and no argument or result text in a log line."""
@@ -163,6 +164,17 @@ def test_the_last_20_calls_are_kept_and_a_claim_before_any_event_counts_among_th
     assert [line["tool_call_id"] for line in lines(watch, early, "c-0")] == ["t-0"]
     seen(watch, started(call=f"c-{MAX_CALLS}"))  # the oldest made, c-0, is dropped
     assert len(watch) == MAX_CALLS and watch.read("c-0", early, 0) is None
+
+
+def test_past_20_calls_an_ended_one_goes_before_a_running_one() -> None:
+    """Plan 012's whole-plan review: a visitor's running call, claimed first, kept its rows while
+    20 newer calls came; an ended call is dropped in its place."""
+    watch = Watch()
+    running, done = claimed(watch, "c-0"), claimed(watch, "c-1")
+    seen(watch, started(call="c-0"), started(call="c-1"), ended("c-1"))
+    seen(watch, *(started(call=f"c-{n}") for n in range(2, MAX_CALLS + 1)))
+    assert len(watch) == MAX_CALLS and watch.read("c-1", done, 0) is None
+    assert [line["tool_call_id"] for line in lines(watch, running, "c-0")] == ["t-0"]
 
 
 def test_an_ended_call_is_dropped_10_minutes_after_it_ended() -> None:

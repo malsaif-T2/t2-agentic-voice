@@ -7,8 +7,10 @@ tool rows show (watch_routes.py serves them, web/watch.js reads them).
   observing both would keep each finish twice: `observed` tells a finish by `isinstance` first.
 - **What it keeps**, in memory alone, on an injectable clock: each call's tool events in order,
   at most `MAX_EVENTS` (the later ones dropped and counted), each argument and result text cut
-  at `MAX_TEXT` characters with a cut flag; at most `MAX_CALLS` calls, the oldest dropped past
-  it; each call dropped `KEPT_S` after its `CallEnded`. Nothing is written to disk.
+  at `MAX_TEXT` characters with a cut flag; at most `MAX_CALLS` calls, past it the oldest ended
+  call dropped first and the oldest running one only when none has ended, so a running call's rows
+  outlive the calls that come and go beside it (plan 012's whole-plan review); each call dropped
+  `KEPT_S` after its `CallEnded`. Nothing is written to disk.
 - **A finish's outcome** is worked out here, never on the page, from writes.py's fixed lines:
   `worked` when the tool succeeded; `not_run` when its error is `NOT_YET`, `NOT_REACHABLE` or
   `STILL_RUNNING` (nothing was sent); `unknown` for `NOT_CONFIRMED` (its end is not known);
@@ -220,8 +222,9 @@ class Watch:
         held = self._calls.get(call_id)
         if held is None:
             held = self._calls[call_id] = _Call()
-            while len(self._calls) > MAX_CALLS:
-                _, dropped = self._calls.popitem(last=False)
+            while len(self._calls) > MAX_CALLS:  # the oldest ended call first, a running one last
+                ended = next((k for k, c in self._calls.items() if c.ended_at is not None), None)
+                dropped = self._calls.pop(ended) if ended else self._calls.popitem(last=False)[1]
                 dropped.woken()
         return held
 
