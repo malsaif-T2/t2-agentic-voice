@@ -5134,3 +5134,81 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   tests/t2_agentic_voice/testing/test_text_call_own_line.py, tests/agent_lab/test_write_lines.py,
   test_page_progress.py, test_voice_profile.py, checks/test_run.py (`--model-progress-line off`),
   the protocol fixture; plan 012's G22 records (p012/try3/g22/) and progress log of 2026-11-26.
+
+## D-148 · `knowledge_tool` takes an optional `name`, `timeout_s` and `progress_after_s`, each default today's (GP-18) · 2026-11-29 · Accepted (the owner's approval of plan 013, 2026-11-29; written from the plan's design at the approval, completed by the lead at the merges)
+
+- **Context:** Agent Lab's knowledge bases (D-149) give an agent one search tool over the
+  document groups its user ticks, by the owner's answer to plan 013's open question 2 of
+  2026-11-29: "One tool, no narrowing from the agent, the user can pick which groups the tools
+  covers, and the tool also specify which group/document the chunk came from for context for
+  the agent". The library's `knowledge_tool` (`actions/knowledge.py:52-76`) fixes its name as
+  `search_knowledge` (:35) and passes no `timeout_s` or `progress_after_s`, so it takes the
+  library's 5.0 s and 2.6 s (`actions/tools.py:83-85`), not the lab's 1.5 s line for every read
+  (`agent_lab/mock_tools.py:51`).
+- **Decision** (plan 013, "The library (D-148; small, general, off by default, GP-18)" and "The
+  tool (open question 2, answered)"):
+  1. `knowledge_tool` gains optional `name`, `timeout_s` and `progress_after_s`, their defaults
+     today's (`search_knowledge`, 5.0 s, 2.6 s), so Ole5's tool and prompts read byte for byte as
+     before; an app may name its search and time its wait and its line.
+  2. Agent Lab builds its `search_documents` with them (a read with a 3 s timeout, the agent's own
+     working line, D-147, on the lab's 1.5 s, `passage_chars` 2,000), over a `KnowledgeBase` of
+     its own that searches the agent's ticked groups and names each passage's group and document
+     in its title and source (D-149).
+  3. Nothing else: the `KnowledgeBase` port is unchanged, and the hybrid index, the parsers and
+     the embedders stay in the lab until the tries have used them (the plan's future improvement
+     7). Set aside: the answer's shape public as `knowledge_answer`, which that answer does not
+     need; the index in the library now (the tries first, as with plan 012's MCP client); a
+     scope argument on the port, which would change every base, Ole5's included.
+  4. Built in Block 0 by Track K, with the lab's side of the tool, so K1's recorded queries run
+     on the prompt and the tool that ship; the guide's "Knowledge" section names what is built.
+- **Consequences:** an app may name its knowledge tool and time it; with the options left out
+  nothing moves (K6: Ole5's prompts and its knowledge tool's schema byte for byte as before).
+  Narrowing by group lives in the base an app builds, not in the port. Completed at Track K's
+  merge.
+- **Evidence:** plan 013's "What exists" (`actions/knowledge.py:35`, :52-76, :89-115;
+  `actions/tools.py:83-85`) and K6, counts in code run in `poe check`
+  (`tests/t2_agentic_voice/actions/test_knowledge.py`, `tests/ole5_voice/test_baselines.py`).
+
+## D-149 · Agent Lab's knowledge bases: document groups from uploads, searched by one `search_documents` tool over an agent's ticked groups, hybrid (FTS5 and an embedder fused by RRF), with no rerank · 2026-11-29 · Accepted (the owner's approval of plan 013, 2026-11-29; written from the plan's design at the approval, completed by the lead at the merges)
+
+- **Context:** the owner, 2026-11-29: "Alongside the MCP tools in Agent lab I want the custom
+  agents to have access to knowledge-bases, I want the users to be able to upload documents which
+  can be grouped and offered as a tool for the agents. The user can choose which group of
+  documents the agents have access to. Also it is possible to have access to many groups. The
+  idea is to give agents the ability to search uploaded documents. The knowledge-base should
+  balance speed and accuracy."; on rerank, "we can't have a re-reaker"; on the embedder, "Use
+  local embedding search and vector store that can be hosted later in the same project folder.
+  Preferably with no extra processes.", then "we can use
+  EMBEDDING_BASE_URL=https://ds.t2.sa/text_embed/v1"; on the tool, as D-148 quotes it.
+- **Decision** (plan 013, "Groups and documents", "Uploads and parsing", "Chunking", "Search,
+  hybrid and measured", "The embedder", "The tool" and "The definition, Export and Import"):
+  1. Groups (a name, a description the model reads) are shared as agents are (plan 012's
+     "Everyone edits all"), in `knowledge.sqlite3` beside `agents.sqlite3`, in WAL mode so a search
+     never waits on indexing; each original kept by its id alone, to index it again.
+  2. Uploads of PDF, Word, plain text and Markdown, the type read from the content, as a raw body
+     sent as `application/octet-stream`, the name in an `X-Document-Name` header; 415, 411 or 413
+     before a byte is read, the row reserved against every cap first. Set aside:
+     `multipart/form-data` (a plain form on another site posts it), base64 in JSON, the query.
+  3. Parsing in a child process, one document at a time, killed past 60 s, which lives only while
+     it parses, listens on nothing and never embeds; a thread instead is the owner's call.
+  4. Chunks by structure, 1,200 to 2,000 characters, no overlap, each read whole by the tool.
+  5. Hybrid search: FTS5 (BM25, each query word quoted) over text normalized by the library's
+     `normalize_arabic` and three steps of the lab's, beside an embedding searched by brute force
+     in numpy, fused by RRF (1 / (60 + r)), the top 5 kept; the query's embedding waited for 1.0 s
+     at most, then keywords alone. No rerank of any kind, by the owner's ruling.
+  6. `AGENT_LAB_EMBEDDER`: `local`, multilingual-e5-small as ONNX in the lab's process, its files
+     checked by SHA-256 at start; `t2`, T2's bge-m3 at `EMBEDDING_BASE_URL`, paced to share it
+     with Ole5; `none`, keywords alone. Its default the arm K1 keeps among L, D-local, H-local,
+     D-T2 and H-T2 (K2's p95 gate at 400 ms), `t2` until then; nothing goes outside T2.
+  7. One `search_documents` an agent over every ticked group (`document_groups`, at most 10,
+     dropped from the dump when empty), the query its only argument; each passage titled
+     `<group> › <document> › <heading path>`, its source `<group> › <document>`; on D-148's
+     options, its name reserved. Set aside: any narrowing argument, and one tool a group.
+- **Consequences:** with no group ticked every agent reads as before; open groups (TD-170); a
+  document or a description that may steer the model toward a write (TD-171); documents in plain
+  files (TD-172); with `t2` every document's text and query go to T2, with `local` about 0.97 GB
+  committed in the lab's process (the probe; K3). Completed at the merges, with K1's kept arm.
+- **Evidence:** the probes of 2026-11-29 (`p013/dense_probe.py`, 2.1 ms at the median for 10,000
+  chunks of 1,024 dimensions; `p013/t2_embed_probe.py`, 249 and 286 ms at the median and p95;
+  `p013/local_embed/`, 5.7 and 6.2 ms, 11 of 12 questions at rank 1); BM25's recall@100 across
+  languages 18.9 against bge-m3's 71.1 (kb/report3.md); K1 to K7, registered before any result.

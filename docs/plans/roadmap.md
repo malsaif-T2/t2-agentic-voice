@@ -26,6 +26,7 @@ decisions (`D-NNN`), which are permanent. Living docs cite only milestones in th
 | M9 | The voice experience at the level of top-tier voice agents | in progress ([010](active/010-top-tier-voice-experience.md)) |
 | M10 | Real flights of the Saudi airlines, and a link to book them | in progress ([011](active/011-real-flights.md)) |
 | M11 | Agent Lab: build and try any voice agent | done ([012](completed/012-agent-lab.md)); its call panel moved to its Future improvements, the hosting its own plan |
+| M12 | Agent Lab: knowledge bases from uploaded documents | in progress ([013](active/013-agent-lab-knowledge.md)) |
 
 Status is `planned`, `in progress` (with links to its active plans) or `done` (with links to
 its completed plans). Between milestones, [garbage-collection rounds](../harness/garbage-collection.md)
@@ -426,6 +427,22 @@ the same day.
 *Done when* plan 012's acceptance criteria hold and the owner's three tries pass.
 Done on 2026-11-29, by the owner's close ("Docs + checks, then merge"): five tries passed; the
 criteria not met are listed in plan 012's closing entry.
+
+**M12 · Agent Lab: knowledge bases from uploaded documents.** On 2026-11-29 the owner asked that
+Agent Lab's custom agents have access to knowledge bases: anyone uploads documents, gathers them
+in groups and picks which groups an agent may search, one or many, the search balancing speed
+and accuracy. The owner ruled out any rerank, chose one search tool an agent with no narrowing by
+the agent, and asked for the search and the vectors in the project's folder, preferably with no
+extra processes, the embedding a local model or T2's bge-m3 service. Plan 013, approved the same
+day.
+- Agent Lab: document groups and uploads (PDF, Word, plain text and Markdown), indexed in the
+  background; a hybrid search (keywords over Arabic-normalized text beside an embedding, fused)
+  whose embedder, multilingual-e5-small in the lab's process or T2's bge-m3, is chosen by a
+  measurement registered before any result; one search tool over an agent's ticked groups, each
+  passage naming its group and document.
+- *Library:* the knowledge tool's optional name and timings, their defaults unchanged.
+
+*Done when* plan 013's acceptance criteria hold and the owner's try passes.
 
 ## The next phase, after M7
 
