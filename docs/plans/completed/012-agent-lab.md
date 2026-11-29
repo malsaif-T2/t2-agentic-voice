@@ -1,6 +1,6 @@
 # 012 · Agent Lab: build and try any voice agent
 
-Status: active · Milestone: M11 · Started: 2026-11-23
+Status: completed · Milestone: M11 · Started: 2026-11-23 · Completed: 2026-11-29
 
 *Drafted on 2026-11-23 at the owner's request of that day ("Lets draft the plan first"), from a
 read-only map of the code by five readers (the agent declaration, the runtime and D-140's
@@ -3378,6 +3378,38 @@ Cut from the first version, by expected value; the call panel (26) moved here at
   the app's README, ARCHITECTURE.md's layout, and TD-154, TD-160, TD-163, TD-167 and TD-168
   brought up to date. Four readers then checked every claim against the code (about 800); seven
   were corrected.
+- 2026-11-29: **the close's first gate** failed: three test modules (`test_stt_hinted.py`,
+  `test_stt_single.py`, `test_stt_at_stop_languages.py`) still imported the helpers that
+  fd222657 moved out of `test_stt_detect.py` into `detect_support.py`, and the type check failed
+  on them; fd222657 had been checked with types run on its own files alone. Their imports now
+  read `detect_support.py`; the type check passes on all 1,459 files and the modules' 42 tests
+  pass. Lesson: after moving a test helper, grep every importer and run `poe types` whole.
+- 2026-11-29: **plan 012 closes** (the owner: "Ok, if everything is good and stable. I think it is
+  time to finalize and merge to main"; their pick, "Docs + checks, then merge"). Where the
+  acceptance criteria stand, from an audit of this log:
+  - **Met:** an agent built on the page and talked to (tries 1 and 2), New from an example and an
+    agent as a file, the menus, two agents in two calls at once, the pages after tries 1 and 2, a
+    write only after the caller agreed (G9, G2; replayed at effort high, D-145), agents and
+    tokens surviving a restart (offline: G1, G7, the store's tests), a token never shown (G5),
+    nothing else moves (Block 0's baselines and the gate), Saad in the lab (Block 4, called in
+    try 4), the working line in the agent's own words (Block 5, heard in try 5), the owner's
+    Google through Zapier (reads in try 4), ready to host (the staging boot, HOSTING.md, relative
+    URLs tested).
+  - **Moved by the owner's pick:** the call panel (future improvement 26), so the panel's names of
+    a call's choices and G18's match with Export JSON were never built.
+  - **Missed and left to the owner:** G18's call mean (2.70 s in try 1, 2.78 s in try 2, against
+    the flight line's 2.54 s), G22's own lines on writes (2 of 39 missing), G19's Saudi-held
+    register (31.0 per 100 against a cap of 2).
+  - **Never run live, held offline only or not at all:** try 2's restart of either server, a saved
+    token in use, the cut-in over `slow_lookup` and the notes heard back (G1, G3, G5 and G7
+    offline); an agent held in formal Arabic heard by the owner; Saad on his talk page; a Google
+    write after a yes; the Getting ready waits of try 1 and try 2's presses (G17); G21 (no real
+    server's fixtures were kept); G8's result never logged (its test runs in the gate); G5
+    counted 50 pairs of its registered 55. The staging boot was the lead's, not an owner's try.
+  - **Before any hosting:** besides TD-160 to TD-162, whether the owner's Zapier agent holds its
+    secret in its address, which every visitor of a hosted lab would see (HOSTING.md: the agent
+    stays on the laptop).
+  - The full gate passes on the close's commit; main is fast-forwarded to it and pushed.
 
 ## Decision log
 
@@ -3637,3 +3669,9 @@ Cut from the first version, by expected value; the call panel (26) moved here at
   turn begun over a reply is detected as any turn under `detected` (D-103's amendment); an
   overlap's verdict on a long overlap the window did not stop waits for the slower of two
   answers, the cost told to the owner with the result.
+- 2026-11-29 (the owner, at the close): "Docs + checks, then merge" and "Push main too". Block 3
+  closes with Track H's docs and the staging boot by the lead; Track P's call panel goes to
+  future improvement 26, Track S was never due (open question 6). The whole-plan review, two
+  rounds of nine lenses in all, fixed only what stood (two findings, both harming visitors only
+  once the lab is hosted: an MCP schema whose references fan out, and the watch dropping a
+  running call); the criteria not met are listed in the closing entry, not built now.

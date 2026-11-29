@@ -1,5 +1,6 @@
 """The fakes and frames of the bridge's detection tests (test_stt_detect.py,
-test_stt_detect_overlap.py), under `stt.live_language = "detected"`: a fake Whisper that writes
+test_stt_detect_overlap.py, and beside them test_stt_hinted.py, test_stt_single.py and
+test_stt_at_stop_languages.py), under `stt.live_language = "detected"`: a fake Whisper that writes
 each request in the language it is told, or, told none, in the one it detects; a session that
 marks chosen turns overlaps as they open, as the session does for a turn begun over a reply; the
 bridge run with them, the call named Arabic; and a turn's frames."""

@@ -29,8 +29,11 @@ from t2_agentic_voice.voice.stt_requests import detect_rule
 
 from tests.t2_agentic_voice.fakes import FAKE_FLOW, FakeSpeechToText, FakeTextToSpeech
 from tests.t2_agentic_voice.session_fakes import AGENT
+from tests.t2_agentic_voice.voice.detect_support import PROMPTS, QUESTION, YES
+from tests.t2_agentic_voice.voice.detect_support import own as _own
+from tests.t2_agentic_voice.voice.detect_support import say as _say
+from tests.t2_agentic_voice.voice.detect_support import turn as _turn
 from tests.t2_agentic_voice.voice.kit import START_S, Recorder, run_pipeline
-from tests.t2_agentic_voice.voice.test_stt_detect import PROMPTS, QUESTION, YES, _own, _say, _turn
 
 if TYPE_CHECKING:
     from pipecat.pipeline.worker import PipelineWorker

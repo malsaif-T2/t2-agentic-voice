@@ -27,9 +27,9 @@ from t2_agentic_voice.voice.stt_requests import SwitchRule
 from t2_agentic_voice.voice.turn_hold import TurnHeldFrame, TurnUnfinishedFrame
 
 from tests.t2_agentic_voice.language_fakes import FakeLanguageClassifier
+from tests.t2_agentic_voice.voice.detect_support import PROMPTS, QUESTION, TRANSLATED, Whisper
 from tests.t2_agentic_voice.voice.kit import Recorder, run_pipeline, until
 from tests.t2_agentic_voice.voice.test_stt_at_stop import _closed, _opened, _resumed, _stopped
-from tests.t2_agentic_voice.voice.test_stt_detect import PROMPTS, QUESTION, TRANSLATED, Whisper
 from tests.t2_agentic_voice.voice.test_stt_hinted import Scribe
 
 if TYPE_CHECKING:

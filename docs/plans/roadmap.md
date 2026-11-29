@@ -25,7 +25,7 @@ decisions (`D-NNN`), which are permanent. Living docs cite only milestones in th
 | M7 | The rehearsal: the owner's script passes | planned |
 | M9 | The voice experience at the level of top-tier voice agents | in progress ([010](active/010-top-tier-voice-experience.md)) |
 | M10 | Real flights of the Saudi airlines, and a link to book them | in progress ([011](active/011-real-flights.md)) |
-| M11 | Agent Lab: build and try any voice agent | in progress ([012](active/012-agent-lab.md)) |
+| M11 | Agent Lab: build and try any voice agent | done ([012](completed/012-agent-lab.md)); its call panel moved to its Future improvements, the hosting its own plan |
 
 Status is `planned`, `in progress` (with links to its active plans) or `done` (with links to
 its completed plans). Between milestones, [garbage-collection rounds](../harness/garbage-collection.md)
@@ -424,6 +424,8 @@ the same day.
   opening of the rules, and an agent's own instructions as evidence for the ID rule.
 
 *Done when* plan 012's acceptance criteria hold and the owner's three tries pass.
+Done on 2026-11-29, by the owner's close ("Docs + checks, then merge"): five tries passed; the
+criteria not met are listed in plan 012's closing entry.
 
 ## The next phase, after M7
 
@@ -472,6 +474,10 @@ the same day.
   speech-to-text model for Arabic, the live calls' one clear bottleneck, with the API key the
   owner will give; then the background try, the handoff's summary, the yes rule's model check in
   time, each turn's language for a call held in English, and the clause cache across callers).
+- What M11 left for later, ordered by expected value: [plan 012's Future
+  improvements](completed/012-agent-lab.md#future-improvements) (first the address guard and
+  the abuse caps before a public link, a second working line while a tool runs, and a call log;
+  then a voice profile per agent, knowledge search, and the call panel moved at the close).
 
 ## Decided
 
