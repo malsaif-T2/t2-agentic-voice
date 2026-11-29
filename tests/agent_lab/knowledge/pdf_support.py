@@ -66,6 +66,34 @@ def blank_pdf(pages: int) -> bytes:
     return out.getvalue()
 
 
+def scanned_pdf(pages: int) -> bytes:
+    """A PDF of `pages` pages, each one image drawn over the whole page and no text, as a
+    scanner writes one (plan 013's K4: "a page of an image")."""
+    writer = PdfWriter()
+    for _ in range(pages):
+        page = writer.add_blank_page(WIDTH, HEIGHT)
+        image = DecodedStreamObject()
+        image.set_data(bytes([128]) * 64)  # 8 by 8 grey pixels
+        image.update(
+            {
+                NameObject("/Type"): NameObject("/XObject"),
+                NameObject("/Subtype"): NameObject("/Image"),
+                NameObject("/Width"): NumberObject(8),
+                NameObject("/Height"): NumberObject(8),
+                NameObject("/ColorSpace"): NameObject("/DeviceGray"),
+                NameObject("/BitsPerComponent"): NumberObject(8),
+            }
+        )
+        images = DictionaryObject({NameObject("/Im1"): writer._add_object(image)})
+        page[NameObject("/Resources")] = DictionaryObject({NameObject("/XObject"): images})
+        content = DecodedStreamObject()
+        content.set_data(f"q {WIDTH} 0 0 {HEIGHT} 0 0 cm /Im1 Do Q".encode("ascii"))
+        page[NameObject("/Contents")] = writer._add_object(content)
+    out = io.BytesIO()
+    writer.write(out)
+    return out.getvalue()
+
+
 def _content(
     lines: Sequence[tuple[str, float]], codes: dict[str, int], *, reversed_: bool
 ) -> bytes:

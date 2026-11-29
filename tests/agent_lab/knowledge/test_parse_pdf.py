@@ -12,7 +12,7 @@ from agent_lab.knowledge import parse_pdf
 from agent_lab.knowledge.parse import ParseError, parse
 from agent_lab.knowledge.pdf_lines import reading_order
 
-from tests.agent_lab.knowledge.pdf_support import Drawn, blank_pdf, text_pdf
+from tests.agent_lab.knowledge.pdf_support import Drawn, blank_pdf, scanned_pdf, text_pdf
 
 ARABIC = [
     "ذهب الطالب إلى المدرسة في الصباح من البيت",
@@ -98,9 +98,11 @@ def test_a_number_that_does_not_go_on_a_list_starts_a_line_of_text() -> None:
     ]
 
 
-def test_a_pdf_with_no_text_is_refused_as_scanned() -> None:
+@pytest.mark.parametrize("data", [scanned_pdf(2), blank_pdf(2)], ids=["images", "blank"])
+def test_a_pdf_with_no_text_is_refused_as_scanned(data: bytes) -> None:
+    """A page of an image (K4) holds no text, as a blank page holds none."""
     with pytest.raises(ParseError) as refused:
-        parse(blank_pdf(2), name="scan.pdf")
+        parse(data, name="scan.pdf")
     assert refused.value.fault == "scanned"
 
 
