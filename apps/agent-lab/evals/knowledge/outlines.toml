@@ -1,0 +1,1021 @@
+# The knowledge set's outlines (plan 013's K1, "Data"), fixed by the lead before any document or
+# question is written: three groups, six documents (two a group, two in each type), each
+# document's sections and the facts it must state. Every fact has an id, `<document>.fNN`, in
+# the order the outline gives it. A fact is a sentence (`facts`), a numbered procedure
+# (`procedures`, its steps in order) or a table's row (`tables`, its cells under the table's
+# columns).
+#
+# A model writes each document from its outline alone, in its language, under its headings as
+# given, at about its `pages`: it states every fact, adds no other checkable fact (no number,
+# price, time, name, condition or step beyond these; the prose between facts only explains
+# them), and says nothing on a topic in `not_covered`, not even that it is not offered. The
+# questions are written from the facts alone, never from the documents' text. `near_misses`
+# names facts that answer close but different questions, to test the search; `not_covered` the
+# topics of the questions with no answer, each with the facts nearest it. Every organization and
+# product is invented, and every phone number but the Red Crescent's 997. The groups' names and
+# descriptions are frozen with the set as written here.
+
+[[groups]]
+id = "grp-carecafe"
+name = "Al Waha clinic and Sidra Coffee"
+description = """\
+Patient policies of Al Waha Medical Complex in north Riyadh (opening hours, booking and \
+cancelling, fees, insurance, sick leave and medical reports, children and visitors, the \
+pharmacy and test results, complaints) and the FAQ of Sidra Coffee, a café chain (branches and \
+hours, drinks and prices, allergens, the rewards app, ordering and delivery, Wi-Fi, pets)."""
+
+[[groups]]
+id = "grp-stafftrv"
+name = "سياسات الموظفين والسفر"
+description = """\
+دليل الموظف في شركة رواسي للحلول التقنية (ساعات العمل والحضور، فترة التجربة، الرواتب \
+والبدلات، الإجازات، مهام العمل والسفر، المزايا، الجزاءات والتظلم ونهاية الخدمة)، وقواعد \
+الأمتعة في طيران رمال الذي نسافر عليه في مهام العمل (حقائب المقصورة والشحن، رسوم الوزن \
+الإضافي، الأغراض الخاصة والممنوعة، الحقائب المتأخرة أو التالفة أو المفقودة)."""
+
+[[groups]]
+id = "grp-products"
+name = "Product support"
+description = """\
+Support documents for two products we sell: the warranty terms of the Madar Pro smart split \
+air conditioner, in Arabic (coverage periods, registration, exclusions, service visits, \
+repairs and returns, extended warranty), and the user guide of Mizan Books, our invoicing and \
+accounting software (plans, sign-in, VAT setup, invoices, users and roles, backups, error \
+codes, support)."""
+
+# --------------------------------------------------------------------------------------------
+# Al Waha Medical Complex: patient policies (Arabic, PDF)
+
+[[documents]]
+id = "clinic"
+group = "grp-carecafe"
+title = "دليل سياسات المرضى — مجمع الواحة الطبي"
+language = "ar"
+type = "pdf"
+file = "alwaha-patient-policies.pdf"
+pages = 5
+about = """\
+The patient policies of Al Waha Medical Complex, a private outpatient clinic in north Riyadh, \
+written in formal MSA for patients and their families, as a clinic publishes them on its \
+website. Western digits."""
+
+[[documents.sections]]
+heading = "عن المجمع ومواعيد العمل"
+
+[documents.sections.facts]
+"clinic.f01" = "مجمع الواحة الطبي عيادات خارجية خاصة في حي الياسمين شمال الرياض، شارع أنس بن مالك."
+"clinic.f02" = "تعمل العيادات من الأحد إلى الخميس من 8 صباحًا حتى 11 مساءً."
+"clinic.f03" = "تعمل العيادات يوم السبت من 9 صباحًا حتى 9 مساءً."
+"clinic.f04" = "تعمل العيادات يوم الجمعة من 4 عصرًا حتى 10 مساءً فقط."
+"clinic.f05" = "في رمضان تعمل العيادات من 10 صباحًا إلى 4 عصرًا، ومن 9 مساءً إلى 1 بعد منتصف الليل."
+"clinic.f06" = "قسم الرعاية العاجلة مفتوح 24 ساعة طوال أيام الأسبوع، بما فيها الجمعة."
+"clinic.f07" = "الرقم الموحد للمجمع 920033451، وفي الحالات الخطرة يُتصل بالهلال الأحمر على 997."
+
+[[documents.sections]]
+heading = "حجز المواعيد"
+
+[documents.sections.facts]
+"clinic.f08" = "يُحجز الموعد عبر تطبيق «واحتي» أو عبر الرقم الموحد."
+"clinic.f09" = "يُفتح الحجز قبل الموعد بـ 30 يومًا على الأكثر."
+"clinic.f10" = "يُطلب من المريض الحضور قبل موعده بـ 15 دقيقة لإكمال التسجيل."
+"clinic.f11" = "إذا تأخر المريض أكثر من 10 دقائق يُنقل إلى أول موعد متاح في اليوم نفسه."
+"clinic.f12" = "المراجعة دون موعد متاحة في عيادة الطب العام فقط، حتى الساعة 9 مساءً."
+
+[[documents.sections.procedures]]
+id = "clinic.f13"
+title = "خطوات حجز موعد عبر تطبيق «واحتي»"
+steps = [
+  "حمّل تطبيق «واحتي» وسجّل الدخول برقم الهوية الوطنية أو الإقامة.",
+  "أدخل رمز التحقق المكوّن من 4 أرقام الذي يصل إلى جوالك.",
+  "اختر العيادة ثم الطبيب.",
+  "اختر اليوم والوقت من المواعيد المتاحة.",
+  "اضغط «تأكيد الحجز» لتصلك رسالة نصية بتفاصيل الموعد.",
+]
+
+[[documents.sections]]
+heading = "الإلغاء وعدم الحضور"
+
+[documents.sections.facts]
+"clinic.f14" = "إلغاء الموعد أو تعديله مجاني إذا تم قبل الموعد بـ 24 ساعة على الأقل."
+"clinic.f15" = "رسوم عدم الحضور دون إلغاء 50 ريالًا، تُضاف إلى فاتورة الزيارة التالية."
+"clinic.f16" = "إذا تكرر عدم الحضور 3 مرات خلال 6 أشهر يُوقف الحجز عبر التطبيق مدة 60 يومًا."
+"clinic.f17" = "يُسمح بتعديل الموعد الواحد عبر التطبيق مرتين بحد أقصى."
+
+[[documents.sections]]
+heading = "رسوم الكشف وطرق الدفع"
+
+[documents.sections.facts]
+"clinic.f18" = "تُضاف ضريبة القيمة المضافة 15% على الرسوم لغير السعوديين، ويُعفى منها المواطنون."
+"clinic.f19" = "يُقبل الدفع نقدًا وبمدى وفيزا وماستركارد وApple Pay، ولا تُقبل الشيكات."
+"clinic.f20" = "المراجعة المجانية تكون مع الطبيب نفسه وخلال المدة المذكورة في جدول الرسوم."
+
+[[documents.sections.tables]]
+caption = "رسوم الكشف"
+columns = ["العيادة", "رسوم الكشف (ريال)", "مراجعة مجانية خلال"]
+
+[documents.sections.tables.rows]
+"clinic.f21" = ["الطب العام", "150", "14 يومًا"]
+"clinic.f22" = ["طب الأطفال", "200", "14 يومًا"]
+"clinic.f23" = ["الجلدية", "250", "10 أيام"]
+"clinic.f24" = ["النساء والولادة", "300", "14 يومًا"]
+"clinic.f25" = ["العظام", "280", "7 أيام"]
+
+[[documents.sections]]
+heading = "التأمين الطبي"
+
+[documents.sections.facts]
+"clinic.f26" = "شركات التأمين المعتمدة: الدرع للتأمين، وسند للتأمين التعاوني، ورعاية تكافل."
+"clinic.f27" = "يجب إبراز بطاقة التأمين والهوية الوطنية أو الإقامة في كل زيارة."
+"clinic.f28" = "نسبة التحمل في الزيارة 20% بحد أقصى 75 ريالًا، ما لم تحدد الوثيقة غير ذلك."
+"clinic.f29" = "تحتاج الأشعة المقطعية والرنين المغناطيسي إلى موافقة مسبقة من شركة التأمين."
+"clinic.f30" = "يُرد على طلب الموافقة المسبقة خلال يومي عمل، وتصل النتيجة برسالة نصية."
+"clinic.f31" = "عند رفض التأمين يمكن الدفع نقدًا، ويسلّم المجمع فاتورة مفصلة لمطالبة شركة التأمين."
+
+[[documents.sections]]
+heading = "الإجازات المرضية والتقارير الطبية"
+
+[documents.sections.facts]
+"clinic.f32" = "تصدر الإجازة المرضية إلكترونيًا عبر منصة «صحة» فقط، ولا تصدر ورقيًا."
+"clinic.f33" = "لا تصدر الإجازة المرضية بأثر رجعي، وتُمنح فقط بعد كشف الطبيب في اليوم نفسه."
+"clinic.f34" = "رسوم التقرير الطبي المفصل 100 ريال، ويُسلَّم خلال 3 أيام عمل."
+"clinic.f35" = "لا يُسلَّم الملف الطبي لغير المريض إلا بتفويض موقّع منه أو بوكالة شرعية."
+
+[[documents.sections.procedures]]
+id = "clinic.f36"
+title = "طلب نسخة من الملف الطبي"
+steps = [
+  "عبّئ نموذج «طلب السجل الطبي» في الاستقبال أو في تطبيق «واحتي».",
+  "أرفق صورة الهوية الوطنية أو الإقامة.",
+  "وقّع الطلب بنفسك، أو يوقّعه ولي الأمر لمن هم دون 18 سنة.",
+  "تصلك النسخة على بريدك الإلكتروني في ملف محمي خلال 5 أيام عمل.",
+]
+
+[[documents.sections]]
+heading = "الأطفال والمرافقون والمواقف"
+
+[documents.sections.facts]
+"clinic.f37" = "تستقبل عيادة الأطفال المرضى من الولادة حتى سن 14 سنة."
+"clinic.f38" = "يجب حضور ولي الأمر مع المريض الذي يقل عمره عن 18 سنة."
+"clinic.f39" = "يُسمح بمرافق واحد فقط مع المريض داخل غرفة الكشف."
+"clinic.f40" = "الزيارة في غرف الملاحظة من 4 إلى 8 مساءً، وبحد أقصى زائرين في الوقت نفسه."
+"clinic.f41" = "المواقف مجانية أول ساعتين، ثم 5 ريالات عن كل ساعة إضافية."
+
+[[documents.sections]]
+heading = "الصيدلية والتحاليل"
+
+[documents.sections.facts]
+"clinic.f42" = "صيدلية المجمع تعمل يوميًا من 8 صباحًا حتى 12 منتصف الليل."
+"clinic.f43" = "تُصرف أدوية الأمراض المزمنة بالوصفة الواحدة لمدة 3 أشهر كحد أقصى."
+"clinic.f44" = "تظهر نتائج التحاليل الروتينية في التطبيق خلال 24 ساعة، والمزارع خلال 72 ساعة."
+"clinic.f45" = "توصيل الأدوية داخل الرياض بـ 25 ريالًا، ومجانًا للطلبات التي تزيد على 200 ريال."
+
+[[documents.sections]]
+heading = "الشكاوى والخصوصية"
+
+[documents.sections.facts]
+"clinic.f46" = "تُقدَّم الشكاوى إلى قسم علاقات المرضى في الاستقبال أو على التحويلة 210."
+"clinic.f47" = "يُرد على الشكوى خلال 5 أيام عمل من تاريخ تقديمها."
+"clinic.f48" = "يحتفظ المجمع بالسجلات الطبية 10 سنوات من تاريخ آخر زيارة."
+"clinic.f49" = "يُمنع التصوير بالجوال داخل العيادات وغرف الانتظار."
+
+# --------------------------------------------------------------------------------------------
+# Rawasi Tech Solutions: the employee handbook (Arabic, MSA, Word)
+
+[[documents]]
+id = "hr"
+group = "grp-stafftrv"
+title = "دليل الموظف — شركة رواسي للحلول التقنية"
+language = "ar"
+type = "docx"
+file = "rawasi-employee-handbook.docx"
+pages = 6
+about = """\
+The employee handbook of Rawasi Tech Solutions, a Saudi software company with offices in \
+Jeddah and Riyadh, written in formal MSA by its HR department. Its numbers are written in \
+Eastern Arabic digits (٠ to ٩), as many Saudi handbooks print them."""
+
+[[documents.sections]]
+heading = "مقدمة ونطاق الدليل"
+
+[documents.sections.facts]
+"hr.f01" = "يسري هذا الدليل على جميع موظفي الشركة في جدة والرياض اعتبارًا من 1 يناير 2026."
+"hr.f02" = "تراجع إدارة الموارد البشرية الدليل مرة كل سنة في شهر ديسمبر."
+"hr.f03" = "تُقدَّم طلبات الموظفين واستفساراتهم عبر بوابة «رواسي بلس» أو على التحويلة 4400."
+"hr.f04" = "إذا تعارض الدليل مع نظام العمل السعودي يُطبَّق النظام."
+
+[[documents.sections]]
+heading = "ساعات العمل والحضور"
+
+[documents.sections.facts]
+"hr.f05" = "ساعات العمل 40 ساعة في الأسبوع، 8 ساعات يوميًا من الأحد إلى الخميس."
+"hr.f06" = "الدوام مرن: يبدأ الموظف يومه بين 7:30 و9:30 صباحًا."
+"hr.f07" = "في رمضان تُخفَّض ساعات العمل للموظفين المسلمين إلى 6 ساعات يوميًا."
+"hr.f08" = "يُسجَّل الحضور ببصمة التطبيق داخل نطاق 200 متر من المكتب."
+"hr.f09" = "التأخر أكثر من 15 دقيقة 3 مرات في الشهر الواحد يستوجب إنذارًا كتابيًا."
+"hr.f10" = "العمل عن بُعد يومان في الأسبوع بحد أقصى، بموافقة المدير وبعد اجتياز فترة التجربة."
+
+[[documents.sections]]
+heading = "التعيين وفترة التجربة"
+
+[documents.sections.facts]
+"hr.f11" = "فترة التجربة 90 يومًا، ويجوز تمديدها 90 يومًا أخرى باتفاق مكتوب."
+"hr.f12" = "لا تُحتسب إجازتا عيد الفطر وعيد الأضحى من فترة التجربة."
+"hr.f13" = "مهلة الإشعار بالاستقالة 60 يومًا في العقد غير محدد المدة."
+"hr.f14" = "يتسلّم الموظف الجديد حاسبًا محمولًا وبطاقة دخول في أول يوم عمل."
+
+[[documents.sections]]
+heading = "الرواتب والبدلات"
+
+[documents.sections.facts]
+"hr.f15" = "يُصرف الراتب يوم 25 من كل شهر، وإذا وافق عطلة يُصرف في آخر يوم عمل قبله."
+"hr.f16" = "يُحتسب العمل الإضافي بأجر الساعة مضافًا إليه 50%، بشرط موافقة مسبقة من المدير."
+"hr.f17" = "مكافأة الأداء السنوية تصل إلى راتبين أساسيين، وتُصرف في شهر مارس."
+
+[[documents.sections.tables]]
+caption = "البدلات الشهرية"
+columns = ["البدل", "المقدار"]
+
+[documents.sections.tables.rows]
+"hr.f18" = ["بدل السكن", "25% من الراتب الأساسي"]
+"hr.f19" = ["بدل النقل", "10% من الراتب الأساسي"]
+"hr.f20" = ["بدل الاتصالات", "300 ريال"]
+"hr.f21" = ["بدل المناوبة", "150 ريالًا عن كل ليلة مناوبة"]
+
+[[documents.sections]]
+heading = "الإجازات"
+
+[documents.sections.facts]
+"hr.f22" = "الإجازة السنوية 21 يومًا، وتصبح 30 يومًا بعد إكمال 5 سنوات في الشركة."
+"hr.f23" = "لا يُرحَّل إلى السنة التالية أكثر من 10 أيام من رصيد الإجازة السنوية."
+"hr.f24" = "يُقدَّم طلب الإجازة السنوية عبر «رواسي بلس» قبل موعدها بـ 14 يومًا على الأقل."
+"hr.f25" = "أول 30 يومًا من الإجازة المرضية في السنة بأجر كامل."
+"hr.f26" = "تليها 60 يومًا من الإجازة المرضية بثلاثة أرباع الأجر، ثم 30 يومًا دون أجر."
+"hr.f27" = "يُرفع تقرير الإجازة المرضية المعتمد في «رواسي بلس» خلال 48 ساعة من الغياب."
+
+[[documents.sections.tables]]
+caption = "الإجازات الخاصة"
+columns = ["نوع الإجازة", "المدة"]
+
+[documents.sections.tables.rows]
+"hr.f28" = ["الزواج", "5 أيام بأجر كامل"]
+"hr.f29" = ["مولود للموظف", "3 أيام بأجر كامل"]
+"hr.f30" = ["وفاة الزوج أو أحد الأصول أو الفروع", "5 أيام بأجر كامل"]
+"hr.f31" = ["الوضع (الأمومة)", "12 أسبوعًا بأجر كامل"]
+"hr.f32" = ["الاختبارات الدراسية", "أيام الاختبار الفعلية بأجر كامل"]
+
+[[documents.sections]]
+heading = "مهام العمل والسفر"
+
+[documents.sections.facts]
+"hr.f33" = "يكون السفر بالدرجة الاقتصادية في الرحلات التي تقل مدتها عن 4 ساعات."
+"hr.f34" = "درجة الأعمال للرحلات التي تزيد على 4 ساعات، وللمديرين ومن فوقهم فقط."
+"hr.f35" = "البدل اليومي للمهمة 400 ريال داخل المملكة، و800 ريال خارجها."
+"hr.f36" = "الفندق حتى فئة 4 نجوم، بحد أقصى 700 ريال لليلة داخل المملكة."
+"hr.f37" = "تعوّض الشركة الوزن الإضافي حتى 10 كجم في الرحلة إذا كان لمعدات العمل."
+
+[[documents.sections.procedures]]
+id = "hr.f38"
+title = "طلب مهمة عمل"
+steps = [
+  "عبّئ نموذج المهمة في «رواسي بلس» قبل السفر بـ 10 أيام على الأقل.",
+  "انتظر موافقة مديرك المباشر على الطلب.",
+  "تحجز وحدة السفر التذاكر والفندق وترسلها إلى بريدك.",
+  "تُصرف لك قبل السفر سلفة تعادل 70% من البدل اليومي للمهمة.",
+  "قدّم تقرير المهمة والفواتير خلال 7 أيام من عودتك.",
+]
+
+[[documents.sections]]
+heading = "المزايا"
+
+[documents.sections.facts]
+"hr.f39" = "يشمل التأمين الطبي الموظف وزوجه وحتى 4 أبناء دون سن 25 سنة."
+"hr.f40" = "تتحمل الشركة 50% من رسوم الشهادات المهنية، بحد أقصى 8,000 ريال في السنة."
+"hr.f41" = "من يترك الشركة خلال سنة من نيل الشهادة المدعومة يردّ مبلغ الدعم كاملًا."
+"hr.f42" = "مكافأة ترشيح موظف جديد 3,000 ريال بعد اجتياز المرشح فترة التجربة."
+"hr.f43" = "بدل النادي الرياضي 250 ريالًا شهريًا عند تقديم إيصال الاشتراك."
+
+[[documents.sections]]
+heading = "السلوك المهني والجزاءات"
+
+[documents.sections.facts]
+"hr.f44" = "اللباس رسمي أو وطني من الأحد إلى الأربعاء، ويُسمح باللباس غير الرسمي يوم الخميس."
+"hr.f45" = "لا يقبل الموظف هدية من عميل أو مورّد تزيد قيمتها على 500 ريال."
+"hr.f46" = "يُمنع تثبيت أي برنامج غير مرخّص على أجهزة الشركة."
+
+[[documents.sections.procedures]]
+id = "hr.f47"
+title = "تدرّج الجزاءات"
+steps = [
+  "إنذار شفهي يُوثَّق في ملف الموظف.",
+  "إنذار كتابي أول.",
+  "إنذار كتابي ثانٍ مع خصم أجر يوم واحد.",
+  "إيقاف عن العمل دون أجر مدة لا تزيد على 5 أيام.",
+  "الفصل وفق المادة 80 من نظام العمل.",
+]
+
+[[documents.sections]]
+heading = "التظلم وانتهاء الخدمة"
+
+[documents.sections.facts]
+"hr.f48" = "مكافأة نهاية الخدمة نصف راتب شهر عن كل سنة من أول 5 سنوات، وراتب شهر عمّا بعدها."
+"hr.f49" = "تُصرف المستحقات النهائية خلال 7 أيام من آخر يوم عمل."
+"hr.f50" = "يسلّم الموظف الحاسب وبطاقة الدخول في آخر يوم عمل قبل صرف مستحقاته."
+
+[[documents.sections.procedures]]
+id = "hr.f51"
+title = "تقديم تظلم"
+steps = [
+  "ناقش المشكلة مع مديرك المباشر خلال 5 أيام عمل من وقوعها.",
+  "إذا لم تُحل، قدّم تظلمًا مكتوبًا عبر «رواسي بلس».",
+  "ترد لجنة التظلمات كتابيًا خلال 15 يوم عمل.",
+  "يمكنك الاستئناف لدى الرئيس التنفيذي خلال 7 أيام من قرار اللجنة.",
+]
+
+# --------------------------------------------------------------------------------------------
+# Madar Pro: the air conditioner's warranty terms (Arabic, Markdown)
+
+[[documents]]
+id = "warranty"
+group = "grp-products"
+title = "شروط الضمان — مكيفات مدار برو الذكية"
+language = "ar"
+type = "markdown"
+file = "madar-pro-warranty.md"
+pages = 4
+about = """\
+The warranty terms of the Madar Pro smart split air conditioner by Madar Home Appliances, a \
+Saudi brand, written in MSA for buyers, as a product's warranty page in Markdown (headings, \
+lists, the tables as Markdown tables). Western digits."""
+
+[[documents.sections]]
+heading = "نطاق الضمان"
+
+[documents.sections.facts]
+"warranty.f01" = "يشمل الضمان مكيفات «مدار برو» السبليت بطرازاتها MP-18 وMP-24 وMP-30."
+"warranty.f02" = "الضمان صالح داخل المملكة العربية السعودية فقط، وللاستخدام المنزلي."
+"warranty.f03" = "يبدأ الضمان من تاريخ التركيب في الفاتورة، أو بعد 30 يومًا من الشراء أيهما أسبق."
+"warranty.f04" = "ضمان المكيف المستخدم تجاريًا (في مكتب أو محل) سنة واحدة لكل الأجزاء."
+"warranty.f05" = "يجب الاحتفاظ بفاتورة الشراء الأصلية طوال مدة الضمان."
+
+[[documents.sections]]
+heading = "مدد الضمان"
+
+[documents.sections.facts]
+"warranty.f06" = "يُشترط لضمان الضاغط بعد السنة الثانية صيانة دورية كل 12 شهرًا لدى مركز معتمد."
+"warranty.f07" = "تعبئة غاز التبريد مجانية مرة واحدة خلال السنة الأولى فقط."
+"warranty.f08" = "زيارة تنظيف مجانية واحدة للوحدتين الداخلية والخارجية خلال السنة الأولى."
+
+[[documents.sections.tables]]
+caption = "مدد الضمان حسب الجزء"
+columns = ["الجزء", "مدة الضمان"]
+
+[documents.sections.tables.rows]
+"warranty.f09" = ["الضاغط (الكمبروسر)", "10 سنوات"]
+"warranty.f10" = ["اللوحة الإلكترونية ووحدة الواي فاي", "3 سنوات"]
+"warranty.f11" = ["المراوح والمحركات والهيكل وباقي الأجزاء", "سنتان"]
+"warranty.f12" = ["جهاز التحكم عن بُعد", "6 أشهر"]
+"warranty.f13" = ["أعمال التركيب", "سنة واحدة"]
+
+[[documents.sections]]
+heading = "تسجيل الضمان"
+
+[documents.sections.facts]
+"warranty.f14" = "يُسجَّل الضمان خلال 60 يومًا من الشراء، وإلا يصبح سنة واحدة لكل الأجزاء."
+"warranty.f15" = "الرقم التسلسلي من 12 خانة يبدأ بالحرفين MD، ويوجد على جانب الوحدة الداخلية."
+
+[[documents.sections.procedures]]
+id = "warranty.f16"
+title = "خطوات تسجيل الضمان"
+steps = [
+  "افتح تطبيق «مدار هوم» أو موقع مدار، واختر «تسجيل الضمان».",
+  "أدخل الرقم التسلسلي للوحدة الداخلية.",
+  "ارفع صورة فاتورة الشراء.",
+  "أدخل رقم جوالك ثم رمز التحقق الذي يصلك.",
+  "تصلك شهادة الضمان برسالة نصية خلال 24 ساعة.",
+]
+
+[[documents.sections]]
+heading = "ما لا يشمله الضمان"
+
+[documents.sections.facts]
+"warranty.f17" = "لا يشمل الضمان الأعطال الناتجة عن تركيب فني غير معتمد من مدار."
+"warranty.f18" = "لا يشمل الأضرار الناتجة عن تذبذب الكهرباء إذا لم يُستخدم منظم جهد."
+"warranty.f19" = "لا يشمل صدأ الوحدة الخارجية قرب البحر (أقل من 1 كم) إلا مع طلاء «بلو فين»."
+"warranty.f20" = "الفلاتر والبطاريات مواد استهلاكية لا يشملها الضمان."
+"warranty.f21" = "يسقط الضمان إذا نُقل المكيف دون فني معتمد، ورسوم النقل المعتمد 250 ريالًا."
+"warranty.f22" = "لا يشمل الكسر أو الخدوش التي تظهر بعد توقيع محضر الاستلام."
+
+[[documents.sections]]
+heading = "طلب الصيانة"
+
+[documents.sections.facts]
+"warranty.f23" = "مركز خدمة العملاء 920044772، ويعمل يوميًا من 8 صباحًا حتى 10 مساءً."
+"warranty.f24" = "يزور الفني خلال 48 ساعة في الرياض وجدة والدمام."
+"warranty.f25" = "في المدن الأخرى تكون زيارة الفني خلال 5 أيام عمل."
+"warranty.f26" = "من يونيو إلى سبتمبر قد تمتد الزيارة في المدن الرئيسية إلى 72 ساعة."
+"warranty.f27" = "زيارات الفنيين من السبت إلى الخميس، من 8 صباحًا حتى 8 مساءً."
+"warranty.f28" = "رسوم الكشف خارج الضمان 150 ريالًا، وتُخصم من قيمة الإصلاح إذا تم."
+"warranty.f29" = "إذا ظهر رمز الخطأ E1 أو E5 فأطفئ المكيف ولا تشغّله حتى يصل الفني."
+
+[[documents.sections.procedures]]
+id = "warranty.f30"
+title = "خطوات طلب الصيانة"
+steps = [
+  "اتصل بمركز خدمة العملاء أو افتح بلاغًا في تطبيق «مدار هوم».",
+  "أعطِ الرقم التسلسلي ورقم الجوال المسجل في الضمان.",
+  "صف العطل، واذكر رمز الخطأ الظاهر على شاشة الوحدة إن وُجد.",
+  "يصلك رقم بلاغ من 8 أرقام، ثم يتصل بك الفني لتحديد الموعد.",
+  "وقّع على تقرير الزيارة بعد انتهاء الإصلاح.",
+]
+
+[[documents.sections]]
+heading = "الإصلاح والاستبدال"
+
+[documents.sections.facts]
+"warranty.f31" = "إذا لم يُصلح المكيف خلال 21 يومًا من البلاغ يُستبدل بجديد من الطراز نفسه أو أعلى."
+"warranty.f32" = "إذا تكرر العطل نفسه 3 مرات خلال 12 شهرًا يحق للعميل طلب الاستبدال."
+"warranty.f33" = "المكيف البديل يكمل مدة الضمان الأصلية ولا يبدأ ضمانًا جديدًا."
+"warranty.f34" = "القطع المستبدلة في الضمان تصبح ملكًا لشركة مدار."
+"warranty.f35" = "يُعار مكيف شباك مؤقت مجانًا إذا تجاوز الإصلاح 5 أيام بين يونيو وسبتمبر."
+
+[[documents.sections]]
+heading = "الإرجاع والاستبدال بعد الشراء"
+
+[documents.sections.facts]
+"warranty.f36" = "يُرجع المكيف غير المركّب خلال 7 أيام من الشراء بكرتونه الأصلي وفاتورته."
+"warranty.f37" = "يُستبدل المكيف خلال 15 يومًا من الشراء إذا ثبت فيه عيب مصنعي."
+"warranty.f38" = "لا يُقبل إرجاع مكيف بعد تركيبه إلا لعيب مصنعي يثبته فني مدار."
+"warranty.f39" = "يُعاد المبلغ بطريقة الدفع نفسها خلال 10 أيام عمل من قبول الإرجاع."
+
+[[documents.sections]]
+heading = "الضمان الممتد ونقل الضمان"
+
+[documents.sections.facts]
+"warranty.f40" = "يُشترى الضمان الممتد خلال مدة الضمان الأصلي فقط، ويشمل كل الأجزاء عدا الضاغط."
+"warranty.f41" = "يُلغى الضمان الممتد ويُرد مبلغه كاملًا خلال 14 يومًا من شرائه."
+"warranty.f42" = "يُنقل الضمان إلى مالك جديد مجانًا مرة واحدة عبر التطبيق برقم جوال المالك الجديد."
+
+[[documents.sections.tables]]
+caption = "أسعار الضمان الممتد"
+columns = ["المدة الإضافية", "السعر (ريال)"]
+
+[documents.sections.tables.rows]
+"warranty.f43" = ["سنة واحدة", "199"]
+"warranty.f44" = ["3 سنوات", "499"]
+
+# --------------------------------------------------------------------------------------------
+# Rimal Airways: the baggage rules (English, PDF)
+
+[[documents]]
+id = "baggage"
+group = "grp-stafftrv"
+title = "Rimal Airways Baggage Rules"
+language = "en"
+type = "pdf"
+file = "rimal-airways-baggage-rules.pdf"
+pages = 5
+about = """\
+The baggage rules of Rimal Airways, a Saudi airline based in Riyadh, written in plain English \
+for passengers, as an airline publishes them as a PDF."""
+
+[[documents.sections]]
+heading = "About these rules"
+
+[documents.sections.facts]
+"baggage.f01" = "These rules apply to all flights operated by Rimal Airways from 1 March 2026."
+"baggage.f02" = "On a codeshare flight, the rules of the airline operating the flight apply."
+"baggage.f03" = "Rimal Airways sells four fares: Light, Value, Flex and Business."
+"baggage.f04" = "Your baggage allowance is printed on your e-ticket and shown in Manage Booking."
+
+[[documents.sections]]
+heading = "Cabin baggage"
+
+[documents.sections.facts]
+"baggage.f05" = "In Economy, you may bring one cabin bag of up to 7 kg and one personal item."
+"baggage.f06" = "A cabin bag may measure at most 55 x 40 x 20 cm, wheels and handles included."
+"baggage.f07" = "A personal item may weigh up to 3 kg and measure at most 40 x 30 x 15 cm."
+"baggage.f08" = "In Business, you may bring two cabin bags of up to 7 kg each."
+"baggage.f09" = "A cabin bag found too large at the gate is checked in for a fee of SAR 150."
+"baggage.f10" = "Liquids in the cabin: containers of 100 ml at most, in one clear 1-litre bag."
+
+[[documents.sections]]
+heading = "Checked baggage allowance"
+
+[documents.sections.facts]
+"baggage.f11" = "A checked piece may measure at most 158 cm in total (length, width and height)."
+"baggage.f12" = "No single piece over 32 kg is accepted; heavier items must go as cargo."
+"baggage.f13" = "An infant under 2 gets one 10 kg bag and one folding stroller free of charge."
+"baggage.f14" = "Rimal Miles Gold members get one extra 23 kg piece; Silver members 10 kg extra."
+
+[[documents.sections.tables]]
+caption = "Checked baggage by fare"
+columns = ["Fare", "Domestic flights", "International flights"]
+
+[documents.sections.tables.rows]
+"baggage.f15" = ["Light", "No checked bag", "No checked bag"]
+"baggage.f16" = ["Value", "1 piece of 23 kg", "1 piece of 23 kg"]
+"baggage.f17" = ["Flex", "1 piece of 30 kg", "2 pieces of 23 kg each"]
+"baggage.f18" = ["Business", "2 pieces of 32 kg each", "2 pieces of 32 kg each"]
+
+[[documents.sections]]
+heading = "Extra and excess baggage"
+
+[documents.sections.facts]
+"baggage.f19" = "Extra bags can be bought online until 6 hours before departure."
+"baggage.f20" = "Weight over your allowance is paid at the airport only, up to 32 kg a piece."
+
+[[documents.sections.procedures]]
+id = "baggage.f21"
+title = "How to buy extra baggage online"
+steps = [
+  "Open Manage Booking on the Rimal Airways website or app.",
+  "Enter your 6-character booking reference and your last name.",
+  "Choose Extras, then Baggage.",
+  "Select the passenger and the flight, then the number of extra pieces.",
+  "Pay by card; the receipt is sent to the email address on the booking.",
+]
+
+[[documents.sections.tables]]
+caption = "Extra baggage prices"
+columns = ["Item", "Online", "At the airport"]
+
+[documents.sections.tables.rows]
+"baggage.f22" = ["Extra 23 kg piece, domestic flight", "SAR 120", "SAR 200"]
+"baggage.f23" = ["Extra 23 kg piece, international flight", "SAR 250", "SAR 400"]
+"baggage.f24" = ["Each kg over the allowance", "Not sold online", "SAR 40"]
+
+[[documents.sections]]
+heading = "Special items"
+
+[documents.sections.facts]
+"baggage.f25" = "A golf bag of up to 23 kg travels as one piece of your checked allowance."
+"baggage.f26" = "A bicycle must be boxed with its pedals removed, and costs SAR 300 a flight."
+"baggage.f27" = "One 5-litre container of Zamzam water flies free from Jeddah and Madinah."
+"baggage.f28" = "Zamzam water goes in the hold only, in its sealed container, never in the cabin."
+"baggage.f29" = "A musical instrument of up to 118 cm may fly in the cabin on a seat bought for it."
+"baggage.f30" = "Wheelchairs and mobility aids fly free and do not count toward the allowance."
+"baggage.f31" = "One falcon per passenger may fly in the cabin with a falcon passport, for SAR 450."
+"baggage.f32" = "Cats and dogs fly only in the hold, in an approved kennel, for SAR 600 each."
+
+[[documents.sections]]
+heading = "Restricted and dangerous items"
+
+[documents.sections.facts]
+"baggage.f33" = "Power banks go in the cabin only, at most two a passenger, each up to 100 Wh."
+"baggage.f34" = "A power bank of 100 to 160 Wh needs approval; one over 160 Wh is refused."
+"baggage.f35" = "Spare lithium batteries and e-cigarettes are never allowed in checked bags."
+"baggage.f36" = "E-cigarettes may be carried in the cabin, but never used or charged on board."
+"baggage.f37" = "Knives and scissors with blades over 6 cm must go in checked baggage."
+"baggage.f38" = "One small box of matches or one lighter may be carried on your person only."
+
+[[documents.sections]]
+heading = "Check-in and bag drop"
+
+[documents.sections.facts]
+"baggage.f39" = "Bag drop closes 45 minutes before a domestic flight."
+"baggage.f40" = "Bag drop closes 60 minutes before an international flight."
+"baggage.f41" = "Every checked bag needs a name tag; tags are free at the check-in counters."
+"baggage.f42" = "On one ticket, bags are checked through to the final destination."
+"baggage.f43" = "On separate tickets, collect your bags at the connection and check them in again."
+
+[[documents.sections]]
+heading = "Delayed, damaged or lost baggage"
+
+[documents.sections.facts]
+"baggage.f44" = "Report damage to a checked bag within 7 days of receiving it."
+"baggage.f45" = "Claim for a delayed bag within 21 days of the day it was delivered to you."
+"baggage.f46" = "While a bag is delayed, essentials are refunded up to SAR 200 a day for 5 days."
+"baggage.f47" = "A bag not found after 21 days of searching is declared lost."
+"baggage.f48" = "A lost bag is compensated on receipts, up to SAR 7,500 per passenger."
+"baggage.f49" = "A found bag is delivered free to an address within 50 km of the airport."
+
+[[documents.sections.procedures]]
+id = "baggage.f50"
+title = "How to report a delayed or damaged bag"
+steps = [
+  "Before leaving the baggage hall, go to the Baggage Services desk.",
+  "Show your boarding pass and your bag tag receipt.",
+  "Fill in a Property Irregularity Report and keep its file reference.",
+  "Track your bag online with the file reference.",
+  "Send your written claim with your receipts through the Baggage Claims form.",
+]
+
+[[documents.sections]]
+heading = "Contact and unclaimed bags"
+
+[documents.sections.facts]
+"baggage.f51" = "Baggage Services can be called on 920 017 466."
+"baggage.f52" = "The Baggage Services desks at Riyadh, Jeddah and Dammam are open 24 hours."
+"baggage.f53" = "Unclaimed bags are kept for 90 days, then donated or disposed of."
+
+# --------------------------------------------------------------------------------------------
+# Mizan Books: the software's user guide (English, Word)
+
+[[documents]]
+id = "guide"
+group = "grp-products"
+title = "Mizan Books 4.2 User Guide"
+language = "en"
+type = "docx"
+file = "mizan-books-user-guide.docx"
+pages = 6
+about = """\
+The user guide of Mizan Books 4.2, invoicing and accounting software for small businesses in \
+Saudi Arabia, written in plain English for its users, as a software vendor ships a guide in \
+Word."""
+
+[[documents.sections]]
+heading = "System requirements"
+
+[documents.sections.facts]
+"guide.f01" = "Mizan Books 4.2 runs on Windows 10 or later and on macOS 13 or later."
+"guide.f02" = "The mobile app runs on iOS 16 or later and on Android 11 or later."
+"guide.f03" = "The desktop app needs 4 GB of RAM and 2 GB of free disk space."
+"guide.f04" = "The web version supports the latest two versions of Chrome, Edge and Safari."
+
+[[documents.sections]]
+heading = "Plans and billing"
+
+[documents.sections.facts]
+"guide.f05" = "Every plan starts with a 30-day free trial, and no card is needed."
+"guide.f06" = "Paying monthly costs 20% more than the yearly price."
+"guide.f07" = "A yearly plan can be refunded within 14 days of payment; a monthly plan cannot."
+"guide.f08" = "Each extra user on the Business plan costs USD 6 a month."
+
+[[documents.sections.tables]]
+caption = "Plans (the price a month, billed yearly)"
+columns = ["Plan", "Price", "Users", "Invoices a month"]
+
+[documents.sections.tables.rows]
+"guide.f09" = ["Starter", "USD 9", "1", "50"]
+"guide.f10" = ["Business", "USD 29", "5", "Unlimited"]
+"guide.f11" = ["Enterprise", "USD 79", "20", "Unlimited, with API access"]
+
+[[documents.sections]]
+heading = "Installing and signing in"
+
+[documents.sections.facts]
+"guide.f12" = "A password needs at least 12 characters, with a number and a symbol."
+"guide.f13" = "A password reset link expires 30 minutes after it is sent."
+"guide.f14" = "After 5 failed sign-ins, the account is locked for 15 minutes."
+"guide.f15" = "Two-step sign-in (an authenticator app or SMS) is required for the Admin role."
+
+[[documents.sections.procedures]]
+id = "guide.f16"
+title = "Install Mizan Books on Windows"
+steps = [
+  "Download the installer from the Downloads tab of your account.",
+  "Run MizanSetup.exe as an administrator.",
+  "Choose the install folder, or keep the default one.",
+  "Sign in with your email address and password.",
+  "Enter the 6-digit code sent to your email to finish.",
+]
+
+[[documents.sections]]
+heading = "Company setup and VAT"
+
+[documents.sections.facts]
+"guide.f17" = "Enter your company's name, CR number and VAT number under Settings > Company."
+"guide.f18" = "A Saudi VAT number has 15 digits and starts and ends with 3."
+"guide.f19" = "The default VAT rate is 15%; zero-rated and exempt rates can be added."
+"guide.f20" = "Invoices carry a QR code that meets ZATCA's e-invoicing Phase 2 rules."
+"guide.f21" = "The fiscal year's start can be changed only before the first invoice is posted."
+"guide.f22" = "SAR is the base currency, and up to 10 foreign currencies can be added."
+"guide.f23" = "Exchange rates are updated every day at 6:00 AM Riyadh time."
+
+[[documents.sections]]
+heading = "Creating and sending invoices"
+
+[documents.sections.facts]
+"guide.f24" = "Invoice numbers run in order, as INV-2026-0001, and cannot change once posted."
+"guide.f25" = "A posted invoice cannot be deleted; cancel it with a credit note."
+"guide.f26" = "Payment reminders go out 3 days before the due date and 7 days after it."
+"guide.f27" = "Payment terms default to 30 days; 0, 15, 30 or 60 days can be chosen."
+"guide.f28" = "An invoice can hold at most 200 lines."
+
+[[documents.sections.procedures]]
+id = "guide.f29"
+title = "Create and send an invoice"
+steps = [
+  "Go to Sales > New Invoice, or press Ctrl+N.",
+  "Choose the customer, or add a new one.",
+  "Add each item with its quantity and price.",
+  "Check the VAT and any discount.",
+  "Click Post, or Save as draft to finish it later.",
+  "Send the invoice by email or as a WhatsApp link.",
+]
+
+[[documents.sections]]
+heading = "Users and roles"
+
+[documents.sections.facts]
+"guide.f30" = "Invite users under Settings > Users > Invite; an invitation expires after 7 days."
+"guide.f31" = "A company can have at most 3 Admins."
+
+[[documents.sections.tables]]
+caption = "Roles"
+columns = ["Role", "What it can do"]
+
+[documents.sections.tables.rows]
+"guide.f32" = ["Admin", "Everything, billing and users included"]
+"guide.f33" = ["Accountant", "Post invoices, run reports and reconcile the bank"]
+"guide.f34" = ["Sales", "Create quotes and draft invoices, but not post them"]
+"guide.f35" = ["Viewer", "Read reports only"]
+
+[[documents.sections]]
+heading = "Banks and reports"
+
+[documents.sections.facts]
+"guide.f36" = "Accounts at 8 Saudi banks can be connected, and they sync every 4 hours."
+"guide.f37" = "Reconciliation suggests a match with the same amount and a date within 3 days."
+"guide.f38" = "The VAT return report is built each quarter and exports to Excel or PDF."
+"guide.f39" = "Mizan Books keeps your records for 7 years after a fiscal year is closed."
+
+[[documents.sections]]
+heading = "Backups and offline work"
+
+[documents.sections.facts]
+"guide.f40" = "Your data is backed up to the cloud every night at 2:00 AM and kept 35 days."
+"guide.f41" = "The desktop app works offline for up to 72 hours, then syncs once online."
+"guide.f42" = "Only an Admin can export all data, as a ZIP of CSV files, once every 24 hours."
+
+[[documents.sections.procedures]]
+id = "guide.f43"
+title = "Restore a backup"
+steps = [
+  "Go to Settings > Backup.",
+  "Choose the date of the backup to restore.",
+  "Click Restore and type your company's name to confirm.",
+  "Wait up to 10 minutes while the backup is restored.",
+  "Sign in again: every user is signed out after a restore.",
+]
+
+[[documents.sections]]
+heading = "Keyboard shortcuts"
+
+[documents.sections.facts]
+"guide.f44" = "Ctrl+K opens the search across customers, items and invoices."
+"guide.f45" = "Ctrl+Shift+P posts the invoice that is open."
+"guide.f46" = "Ctrl+D makes a copy of the selected invoice."
+"guide.f47" = "On a Mac, use Cmd in place of Ctrl."
+
+[[documents.sections]]
+heading = "Errors and support"
+
+[documents.sections.facts]
+"guide.f48" = "Error MZ-401 means your session expired: sign in again."
+"guide.f49" = "Error MZ-503 means the sync server is busy: try again after 5 minutes."
+"guide.f50" = "Error MZ-722 means ZATCA rejected the invoice: check the buyer's VAT number."
+"guide.f51" = "In-app chat support runs 9 AM to 6 PM Riyadh time, Sunday to Thursday."
+"guide.f52" = "On the Business plan, a chat is answered within 4 business hours."
+"guide.f53" = "On the Starter plan, a chat is answered within 2 business days."
+"guide.f54" = "Enterprise customers get phone support 24/7 and a named account manager."
+
+# --------------------------------------------------------------------------------------------
+# Sidra Coffee: the café chain's FAQ (English, Markdown)
+
+[[documents]]
+id = "cafe"
+group = "grp-carecafe"
+title = "Sidra Coffee: Frequently Asked Questions"
+language = "en"
+type = "markdown"
+file = "sidra-coffee-faq.md"
+pages = 4
+about = """\
+The customer FAQ of Sidra Coffee, a Saudi café chain, written in friendly plain English as \
+questions and answers under each heading, in Markdown (the table as a Markdown table)."""
+
+[[documents.sections]]
+heading = "About Sidra Coffee"
+
+[documents.sections.facts]
+"cafe.f01" = "Sidra Coffee was founded in Riyadh in 2014."
+"cafe.f02" = "Sidra Coffee has 18 branches in Riyadh, Jeddah, Dammam and Abha."
+"cafe.f03" = "Six branches have a drive-thru."
+"cafe.f04" = "The roastery in Riyadh's Al Sulay district roasts every Monday and Thursday."
+
+[[documents.sections]]
+heading = "Opening hours"
+
+[documents.sections.facts]
+"cafe.f05" = "From Saturday to Thursday, branches open from 6:00 AM to midnight."
+"cafe.f06" = "On Fridays, branches open at 1:00 PM, after the Friday prayer, until 1:00 AM."
+"cafe.f07" = "In Ramadan, branches open at sunset (iftar) and close at 3:00 AM."
+"cafe.f08" = "On the first day of Eid, branches open from 4:00 PM to 2:00 AM."
+"cafe.f09" = "The Riyadh airport branch is open 24 hours, every day."
+
+[[documents.sections]]
+heading = "Menu and prices"
+
+[documents.sections.facts]
+"cafe.f10" = "Oat, almond or lactose-free milk costs SAR 3 extra."
+"cafe.f11" = "An extra espresso shot costs SAR 4."
+"cafe.f12" = "A Saudi coffee pot (dallah) with dates serves four and costs SAR 35."
+"cafe.f13" = "All prices include 15% VAT, and every menu shows the calories."
+
+[[documents.sections.tables]]
+caption = "Drink prices"
+columns = ["Drink", "Regular (12 oz)", "Large (16 oz)"]
+
+[documents.sections.tables.rows]
+"cafe.f14" = ["Spanish latte", "SAR 17", "SAR 21"]
+"cafe.f15" = ["Flat white", "SAR 15", "SAR 19"]
+"cafe.f16" = ["Iced V60, single origin", "SAR 19", "SAR 23"]
+"cafe.f17" = ["Hot chocolate", "SAR 16", "SAR 20"]
+"cafe.f18" = ["Cardamom tea", "SAR 9", "SAR 12"]
+
+[[documents.sections]]
+heading = "Allergies and dietary needs"
+
+[documents.sections.facts]
+"cafe.f19" = "Two items are gluten-free: the date cake and the almond cookie."
+"cafe.f20" = "Gluten-free items are baked in a shared kitchen and may contain traces."
+"cafe.f21" = "Pistachios and almonds are used in the pastries; ask for the allergen chart."
+"cafe.f22" = "Sugar-free syrups come in vanilla and caramel."
+"cafe.f23" = "Vegan choices: any drink with oat milk, and the date and tahini bar."
+
+[[documents.sections]]
+heading = "Sidra Rewards"
+
+[documents.sections.facts]
+"cafe.f24" = "You earn 1 point for every SAR 1 you spend."
+"cafe.f25" = "150 points get you a free regular drink."
+"cafe.f26" = "Points expire 12 months after you earn them."
+"cafe.f27" = "Points cannot be transferred to another account."
+"cafe.f28" = "You get a free large drink in your birthday week if it was saved 30 days before."
+"cafe.f29" = "Gold tier, reached at 3,000 points in a calendar year, gives 10% off every order."
+
+[[documents.sections.procedures]]
+id = "cafe.f30"
+title = "How to join Sidra Rewards"
+steps = [
+  "Download the Sidra Coffee app.",
+  "Sign up with your mobile number.",
+  "Enter the 5-digit code sent to you by SMS.",
+  "Show your QR code at the till before you pay.",
+]
+
+[[documents.sections]]
+heading = "Ordering, payment and delivery"
+
+[documents.sections.facts]
+"cafe.f31" = "A mobile order is usually ready in 7 minutes and is held for 30 minutes."
+"cafe.f32" = "Payment by mada, Visa, Mastercard, Apple Pay and STC Pay is accepted."
+"cafe.f33" = "Cash is accepted at every branch except the airport branch."
+"cafe.f34" = "Delivery reaches 7 km from a branch, costs SAR 9, and is free over SAR 80."
+"cafe.f35" = "Report a wrong or missing item in the app within 24 hours of the order."
+"cafe.f36" = "A refund to a card takes 5 to 10 business days to appear."
+"cafe.f37" = "Gift cards come in SAR 50, 100 and 200 and are valid for 2 years."
+
+[[documents.sections]]
+heading = "In the café"
+
+[documents.sections.facts]
+"cafe.f38" = "Free Wi-Fi lasts 2 hours a visit; the password is printed on the receipt."
+"cafe.f39" = "At busy times, a study table can be used for up to 3 hours."
+"cafe.f40" = "Pets are welcome on the outdoor terraces on a leash; service animals may come in."
+"cafe.f41" = "Children under 12 order from the kids' menu; under-6s get a free babyccino."
+"cafe.f42" = "Smoking and vaping are not allowed anywhere, the terraces included."
+"cafe.f43" = "Twelve branches have a prayer area."
+
+[[documents.sections]]
+heading = "Coffee boxes, beans and feedback"
+
+[documents.sections.facts]
+"cafe.f44" = "A 2-litre coffee box serves 10 cups, costs SAR 95 and needs 24 hours' notice."
+"cafe.f45" = "Coffee beans come in 250 g bags from SAR 55, and grinding is free."
+"cafe.f46" = "Customer care is on 920 018 224, every day from 8:00 AM to 11:00 PM."
+"cafe.f47" = "Complaints are answered within 2 working days."
+
+# --------------------------------------------------------------------------------------------
+# Near-misses: facts of different documents (or of one) that answer close but different
+# questions; a question about one names its subject, so only one answers it.
+
+[[near_misses]]
+facts = ["clinic.f04", "cafe.f06"]
+note = "Friday hours: the clinic's and the café's."
+
+[[near_misses]]
+facts = ["clinic.f05", "hr.f07", "cafe.f07"]
+note = "Ramadan hours: the clinic's, a Rawasi employee's working day, the café's."
+
+[[near_misses]]
+facts = ["clinic.f45", "cafe.f34"]
+note = "A delivery fee and the order over which it is free: the clinic's medicines, the café's."
+
+[[near_misses]]
+facts = ["baggage.f14", "cafe.f29"]
+note = "A Gold tier: Rimal Miles' extra bag, Sidra Rewards' discount."
+
+[[near_misses]]
+facts = ["baggage.f31", "baggage.f32", "cafe.f40"]
+note = "Pets: flying with a falcon, a cat or a dog; bringing a pet to the café."
+
+[[near_misses]]
+facts = ["clinic.f32", "clinic.f33", "hr.f25", "hr.f26", "hr.f27"]
+note = "Sick leave: how the clinic issues it; how many paid days Rawasi gives and when to file."
+
+[[near_misses]]
+facts = ["hr.f37", "baggage.f20", "baggage.f24"]
+note = "Excess weight: what Rawasi pays back on a work trip; what the airline charges."
+
+[[near_misses]]
+facts = ["warranty.f29", "guide.f48", "guide.f49", "guide.f50"]
+note = "Error codes: the air conditioner's E1 and E5; Mizan Books' MZ codes."
+
+[[near_misses]]
+facts = ["warranty.f10", "cafe.f38"]
+note = "Wi-Fi: the air conditioner's Wi-Fi module's warranty; the café's Wi-Fi."
+
+[[near_misses]]
+facts = ["clinic.f47", "cafe.f47", "hr.f51"]
+note = "How soon a complaint is answered: the clinic, the café, a Rawasi grievance."
+
+[[near_misses]]
+facts = ["guide.f07", "warranty.f39", "warranty.f41", "cafe.f36"]
+note = "Refunds: a Mizan Books plan, a returned air conditioner, its extended warranty, the café's."
+
+[[near_misses]]
+facts = ["clinic.f07", "warranty.f23", "baggage.f51", "guide.f51", "cafe.f46"]
+note = "Whom to call or chat with, and when: each organization's own line."
+
+[[near_misses]]
+facts = ["clinic.f37", "baggage.f13", "cafe.f41"]
+note = "Children's ages: the clinic's children's clinic, an infant's bag, the café's kids' menu."
+
+[[near_misses]]
+facts = ["clinic.f48", "guide.f39"]
+note = "How long records are kept: medical records, accounting records."
+
+[[near_misses]]
+facts = ["clinic.f13", "guide.f16", "cafe.f30"]
+note = "A sign-in code's length: the clinic's app, Mizan Books, the café's app."
+
+[[near_misses]]
+facts = ["clinic.f18", "guide.f19", "cafe.f13"]
+note = "VAT: on the clinic's fees, Mizan Books' default rate, the café's prices."
+
+# --------------------------------------------------------------------------------------------
+# Not covered: topics no document states anything on, for the questions with no answer; `near`
+# names the facts a search may bring back instead.
+
+[[not_covered]]
+id = "none.01"
+topic = "Dental or cosmetic (laser) services at Al Waha Medical Complex, and their prices"
+near = ["clinic.f21", "clinic.f23"]
+
+[[not_covered]]
+id = "none.02"
+topic = "The names of Al Waha's doctors, and which days each one works"
+near = ["clinic.f02", "clinic.f13"]
+
+[[not_covered]]
+id = "none.03"
+topic = "Home visits by Al Waha's doctors or nurses"
+near = ["clinic.f45"]
+
+[[not_covered]]
+id = "none.04"
+topic = "Rawasi Tech's salary scale, or the pay of any job or grade"
+near = ["hr.f15", "hr.f18"]
+
+[[not_covered]]
+id = "none.05"
+topic = "An employee share or stock plan at Rawasi Tech"
+near = ["hr.f17", "hr.f42"]
+
+[[not_covered]]
+id = "none.06"
+topic = "Parking at Rawasi Tech's offices"
+near = ["clinic.f41", "hr.f19"]
+
+[[not_covered]]
+id = "none.07"
+topic = "Meals and special meal requests on Rimal Airways flights"
+near = ["baggage.f10"]
+
+[[not_covered]]
+id = "none.08"
+topic = "Seat selection fees on Rimal Airways, or upgrades paid with Rimal Miles"
+near = ["baggage.f14", "baggage.f29"]
+
+[[not_covered]]
+id = "none.09"
+topic = "Visa, passport or health entry rules for any destination"
+near = ["baggage.f01"]
+
+[[not_covered]]
+id = "none.10"
+topic = "The Madar Pro air conditioner's price, energy rating, or where to buy it"
+near = ["warranty.f01", "warranty.f43"]
+
+[[not_covered]]
+id = "none.11"
+topic = "Payroll or salary payments in Mizan Books"
+near = ["guide.f36", "hr.f15"]
+
+[[not_covered]]
+id = "none.12"
+topic = "Opening a Sidra Coffee franchise, or jobs at Sidra Coffee"
+near = ["cafe.f02"]
