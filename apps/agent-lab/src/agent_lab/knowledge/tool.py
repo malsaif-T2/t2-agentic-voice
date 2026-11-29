@@ -17,8 +17,8 @@ options (D-148) over a `KnowledgeBase` that searches those groups alone.
   agent's own working line (D-147) after the lab's `WORKING_AFTER_S`, as every read of the lab's
   (mock_tools.py).
 
-**The seam** `compose` builds the tool on, as `Wiring.documents` (compose.py), which the arms'
-recording implements over its index (arms.py) and the lab over its store of groups:
+**The seam** `compose` builds the tool on, as `Wiring.documents` (compose.py), which base.py
+implements over the index, for the arms' recording and for the lab over its store of groups:
 
 - `Group`: a group as the tool names it, its `name` and its `description`.
 - `Documents`, the lab's documents as `compose` sees them. `groups()` gives every group the lab
