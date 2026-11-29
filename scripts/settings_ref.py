@@ -189,8 +189,10 @@ APPS: tuple[tuple[str, type[BaseModel], str], ...] = (
     ),
     (
         "Agent Lab's own settings (apps/agent-lab, agent_lab/settings.py), read by its server, "
-        "under AGENT_LAB_: the most agents saved at once. Not the library's: the prefix T2V_ is "
-        "the library's alone.",
+        "under AGENT_LAB_: the most agents saved at once, Saad built in, and the documents' "
+        "search's embedder; and T2's embedding service's base, which that embedder posts to, "
+        "under the general name EMBEDDING_BASE_URL. Not the library's: the prefix T2V_ is the "
+        "library's alone.",
         LabSettings,
         LAB_PREFIX,
     ),

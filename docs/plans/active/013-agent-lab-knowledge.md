@@ -132,13 +132,16 @@ gate (WORKING-RULES.md, "Repeat only the tests that can flake").
 - **Packages, offline.** SQLite 3.53.1 with FTS5 and rapidfuzz 3.14.6 are in the venv, numpy 2.5.4
   and onnxruntime 1.31.1 direct dependencies of the library alone
   (`packages/t2-agentic-voice/pyproject.toml:14-15`). pypdf 6.19.0 and python-docx 1.2.0, with
-  lxml 6.1.2 for Python 3.12 on Windows, and `tokenizers` are in the uv cache (listed on
-  2026-11-29), none installed nor in the lock; `tokenizers` brings 6 packages, all cached, about
-  25 MB (`p013/local_embed/`). ARCH-DEPS wants every module an app imports declared in that app's
+  lxml 6.1.2 for Python 3.12 on Windows, are in the uv cache (listed on 2026-11-29), none
+  installed nor in the lock; sentencepiece 0.2.3 is in the lock already (speechbrain's) and its
+  wheel cached. `tokenizers` does not lock offline (the lead's first commit, 2026-11-29: the
+  universal lock needs metadata of 0.23.3 not cached, 0.23.2's Windows wheel is not cached, and
+  0.23.1 would move `huggingface-hub` from 2.4.0 to 1.33.0), so the lab's tokenizer is
+  sentencepiece's (The embedder). ARCH-DEPS wants every module an app imports declared in that app's
   own `pyproject.toml`, never borrowed (`scripts/arch_deps.py:1-10`), and Agent Lab declares
   `httpx2`, not numpy, onnxruntime or `httpx` (`apps/agent-lab/pyproject.toml:6-15`). So Block
   0's first commit runs `uv add --offline --package agent-lab pypdf python-docx numpy rapidfuzz
-  onnxruntime tokenizers` (and `httpx`, unless the T2 embedder uses the declared `httpx2`, as
+  onnxruntime sentencepiece` (and `httpx`, unless the T2 embedder uses the declared `httpx2`, as
   `mcp/pool.py:65-86` does), before any track starts and before the set is written. torch is
   never a dependency of the lab: it serves only the model's export, outside the workspace (Block
   0). No vector extension is cached.
@@ -313,7 +316,8 @@ each k, and K7 prices what is carried.
   connection and loads the ticked groups' vectors, as Ole5's lifespan warms its adapter
   (`warm_up`, :151-163). With `local`, the model is loaded once at the lab's start, off the loop.
   In the probe's fresh process on the loaded laptop, importing numpy, onnxruntime and `tokenizers`
-  together took 8.5 s, the tokenizer 1.0 s, the session 1.6 s and the first query 22 ms
+  together took 8.5 s, the tokenizer 1.0 s (`tokenizers`'; sentencepiece's load is K2's to time),
+  the session 1.6 s and the first query 22 ms
   (`p013/local_embed/out/e5_ort_report.json`); in the lab, onnxruntime and numpy are already
   imported by the voice runtime at its start (`voice/turns.py:7-10`), and hashing the 448 MB file
   is added. Until it is loaded a search answers from keywords alone, its trace saying so, and its
@@ -337,9 +341,14 @@ candidates, both measured (K1), and the setting that names one:
 - **`local`: multilingual-e5-small in the lab's process** (a probe agent's report, 2026-11-29,
   `p013/local_embed/`, on an i5-1135G7 with 0.6 to 2 GB free throughout, so its loads were slow
   and its numbers noisy). 384 dimensions, mean pooling and L2 normalization inside the exported
-  graph, run by onnxruntime 1.31.1 ("Packages, offline"), its tokenizer by `tokenizers`
-  (`Tokenizer.from_file` on the model's `tokenizer.json`): token ids equal to transformers', the
-  vectors within 1.4e-7 of torch's. At 4 threads a query takes 5.7 ms at the median and 6.2 ms at
+  graph, run by onnxruntime 1.31.1 ("Packages, offline"). The probe tokenized by `tokenizers`
+  (token ids equal to transformers', the vectors within 1.4e-7 of torch's); the lab tokenizes by
+  sentencepiece on the model's `sentencepiece.bpe.model`, XLM-R's ids (`<s>` 0, `<pad>` 1, `</s>`
+  2, `<unk>` 3, any other piece its id plus 1), the text stripped first: on 2,108 texts (the
+  reference texts, every paragraph and line of the set's six documents, every question, each with
+  its prefix) the ids equal `tokenizers`' but for 7 texts ending in whitespace, where `tokenizers`
+  adds one "▁", and equal once stripped; the reference vectors from them within 1.4e-7 of torch's
+  (`p013/sp_parity.py`, 2026-11-29). At 4 threads a query takes 5.7 ms at the median and 6.2 ms at
   p95 in Arabic, 6.0 and 7.0 in English (9 and 14 at 1 thread); indexing 5.1 to 5.5 chunks of
   about 300 words a second. After the load the process's working set (psutil's `rss`) was 763 MB,
   its committed bytes (`private`) 971 MB and its peak working set during the load 1,126 MB; after
@@ -355,7 +364,7 @@ candidates, both measured (K1), and the setting that names one:
   most 512 tokens (its positions, kb/report4.md), so a longer chunk is cut for its vector (K1
   counts the set's). It sends nothing anywhere. The lab runs it at 4 threads with the arena on,
   indexing in batches of 4.
-- **Its files:** `model.onnx` (448.4 MB) and the cached `tokenizer.json`, in
+- **Its files:** `model.onnx` (448.4 MB) and the cached `sentencepiece.bpe.model` (4.8 MB), in
   `<storage.var_dir>/agent-lab/models/multilingual-e5-small/`, ignored by git with `var/`
   (`.gitignore:23`). Chosen over a `models/` folder at the repository's root: the one setting that
   moves every path (`core/settings/storage.py:15-20`) moves it with the lab's other files, onto
@@ -510,8 +519,8 @@ not built.
   folder, backed up with it), the caps, a proxy's body limit raised to 10 MB, and anyone reading
   any group's text through an agent. And the embedder kept by K1: with `local`, the model's folder
   (`<storage.var_dir>/agent-lab/models/multilingual-e5-small/`: `model.onnx`, 448.4 MB, and
-  `tokenizer.json`), which reaches the host copied from the lead's export or fetched once from
-  where the team keeps it, checked by its SHA-256 at the lab's start (the export's commands in
+  `sentencepiece.bpe.model`, 4.8 MB), which reaches the host copied from the lead's export or
+  fetched once from where the team keeps it, checked by its SHA-256 at the lab's start (the export's commands in
   this plan's progress log), which backups may leave out, and the memory it adds to the lab's
   process (K3's committed bytes and peak working set; in the probe about 0.97 GB committed after
   the load and a 1.13 GB peak during it); with `t2`, `EMBEDDING_BASE_URL` and outbound HTTPS to
@@ -527,7 +536,7 @@ not built.
 | Wait | Bound | Measured |
 | --- | --- | --- |
 | The query's embedding | 1.0 s, then keywords alone | K2: p50 and p95 by arm on this laptop, and the first search after an idle wait; the probes: `local` 5.7 ms and 6.2 ms p95 (Arabic), `t2` 249 ms and 286 ms p95 |
-| Loading the local model | at the lab's start, off the loop; keywords alone until it is loaded | the probe, in a fresh process: 8.5 s to import numpy, onnxruntime and `tokenizers`, 1.0 s for the tokenizer, 1.6 s for the session, 22 ms for the first query; in the lab onnxruntime is already imported and the hash is added; K2 times the load step by step, the lead's smoke the lab's own window |
+| Loading the local model | at the lab's start, off the loop; keywords alone until it is loaded | the probe, in a fresh process: 8.5 s to import numpy, onnxruntime and `tokenizers`, 1.0 s for that tokenizer, 1.6 s for the session, 22 ms for the first query; in the lab onnxruntime is already imported and the hash is added; K2 times the load step by step, the lead's smoke the lab's own window |
 | Keywords and dense in memory | none: reads on their own connection never wait on indexing | 0.3 to 13 ms for FTS5 over 20,000 chunks (kb/report3.md, kb/report4.md); 2 to 21 ms dense (above); K2's pass while a document indexes |
 | The model's second request | the lab's, unchanged | K5: search turns in try 1; K7: with passages carried |
 | Indexing a document | in the background; no call waits on it; `local` in batches of 4 at 4 threads, the arena on, waiting after each batch as long as it took while a call is live; `t2` 1 passage a request, a 0.25 s pause between; with either, no batch started while a search is in flight | K3: chunks a second and seconds a page by embedder, at that pacing (the probes: `local` 5.1 to 5.5 chunks a second, `t2` about 0.6 s a passage at 4 a request); K5: a call's turn end and first audio while a document indexes |
@@ -544,7 +553,8 @@ export alone); multilingual-e5-small from the HuggingFace cache through torch's 
 (opset 17, dynamic axes) with the probe's one-line patch (torch's `_add_onnxscript_fn` imports
 `onnx`, which is not cached; the patch passes the bytes through, as this model has no custom
 functions): about 12.5 s, one 448.4 MB file with the pooling and the normalize inside the graph.
-It and the cached `tokenizer.json` go into the main checkout's
+It and the cached `tokenizer.json` (the lab's tokenizer is the cached `sentencepiece.bpe.model`,
+placed beside them the same day, "Packages, offline") go into the main checkout's
 `var/agent-lab/models/multilingual-e5-small/`, with the probe's reference texts and torch's
 vectors of them (`out/e5_ref_texts.json`, `out/e5_torch_ref.npy`), the commands and each file's
 SHA-256 into the progress log. Its first commit, the lead's, adds the packages (What exists,
@@ -603,8 +613,8 @@ D then W, the gate after each; the routes' and the jobs' tests that run on real 
 documents, a call in each language), on a folder of the integration worktree's own, as plan
 012's smoke and try 1 ran on its `var/g17` (plan 012:2962-2965, :2996-2998), never the main
 checkout's live folder: when K1 kept a local arm, the lead first copies `model.onnx` and
-`tokenizer.json` from the main checkout's `var/agent-lab/models/multilingual-e5-small/` into
-that folder's `agent-lab/models/multilingual-e5-small/`, and the smoke checks that the lab's
+`sentencepiece.bpe.model` from the main checkout's `var/agent-lab/models/multilingual-e5-small/`
+into that folder's `agent-lab/models/multilingual-e5-small/`, and the smoke checks that the lab's
 start reported `local` loaded, not the fallback to keywords alone. The smoke also records the
 lab's own window from its start to the model loaded (K2), the memory (K3) and the calls while a
 document indexes (K5). Then **try 1** under both locks, on the smoke's folder: the owner makes
@@ -949,6 +959,41 @@ Ordered by expected value; written again at the close.
   and every branch. Next: the local model's export, then Block 0's first commit (the packages,
   the embedder's settings, HOSTING.md's model section, Track P's stubs).
 
+- 2026-11-29: the local model exported and placed, in the probe's scratch venv outside the
+  workspace (torch 2.15.0+cpu, transformers 5.20.1, `tokenizers` 0.23.3): `export_onnx.py eager
+  patch` (`p013/local_embed/`) on the HuggingFace snapshot
+  `614241f622f53c4eeff9890bdc4f31cfecc418b3`, inputs `input_ids` and `attention_mask`, output
+  `embedding`; then `place_model.py <the probe's out> <the snapshot> <the folder>` (`p013/`)
+  into the main checkout's `var/agent-lab/models/multilingual-e5-small/`, and the snapshot's
+  `sentencepiece.bpe.model` copied beside them. SHA-256: `model.onnx` (470,217,848 bytes)
+  `66219065728d57a857f015a803d0df3ff2f0082110f5f25fafeafe9abaa3d5f3`;
+  `sentencepiece.bpe.model` (5,069,051 bytes)
+  `cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865`; `tokenizer.json`
+  (17,082,730 bytes, the export's, unused by the lab)
+  `0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39`; `reference_texts.json`
+  `9e53e2be6629f75cac0d4f5cff4ba0c0428b2cee4f0580b78dc1eb5346d2c8ed`; `reference_vectors.npy`
+  `343a34fd34c5bf3046293e1278a753a93f15903b2b6986de2a2b67edaefdb888`. The ONNX vectors of the
+  28 reference texts within 1.17e-7 of torch's. The first commit's builder stopped at `uv add`:
+  `tokenizers` does not lock offline ("Packages, offline"), so the lab tokenizes by
+  sentencepiece, already in the lock, its ids checked equal on 2,108 texts once stripped and the
+  reference vectors from them within 1.4e-7 of torch's (`p013/sp_parity.py`; The embedder).
+  Deviation: the set's documents and questions were written on 2026-11-29 by Claude Opus 5.5
+  (`claude-opus-5-5`, one agent a document and one a language, the question writers given the
+  outlines alone) before the writer was named here; no arm or result existed yet.
+
+- 2026-11-29: Block 0's first commit: `uv add --offline --package agent-lab pypdf python-docx
+  numpy rapidfuzz onnxruntime sentencepiece` (the lock gains pypdf 6.19.0, python-docx 1.2.0 and
+  lxml 6.1.2, no other version moved; no `httpx`, T2's embedder to use the declared `httpx2`);
+  `AGENT_LAB_EMBEDDER` and `EMBEDDING_BASE_URL` (`UNPREFIXED`, named so by `_cannot_load`) with
+  the settings checks the plan lists and `poe settings-ref`; HOSTING.md's "The documents'
+  embedder" and "The local model's folder"; Track P's interfaces as stubs that raise
+  (`agent_lab/knowledge/`: `parse.py`'s `Block`, `ParsedDocument`, `ParseError` of a closed
+  `ParseFault`; `chunk.py`'s `Chunk`, `passage_title`, `passage_source`; `normalize.py`'s
+  `for_keywords`). A review fixed a `ParseError` that could not come back from the child process
+  (pickled, it rebuilt from its message: `__reduce__` added, with a test) and HOSTING.md's line
+  saying the lab reads neither setting (it checks both at its start). Gate: 12,415 passed, 2
+  skipped. Left to Track P: a fault of its own for text not UTF-8, if the page should say so.
+
 ## Decision log
 
 - 2026-11-29 (D-149): document groups in the lab's own SQLite file beside
@@ -966,7 +1011,8 @@ Ordered by expected value; written again at the close.
   as an arm, a step or a future improvement (the owner's ruling of 2026-11-29: "we can't have a
   re-reaker").
 - 2026-11-29 (D-149): the embedder, by the owner's answers to open question 1 and by K1:
-  `local`, multilingual-e5-small as ONNX in onnxruntime with `tokenizers`, in the lab's process at
+  `local`, multilingual-e5-small as ONNX in onnxruntime, tokenized by sentencepiece, in the lab's
+  process at
   4 threads with the arena on, its files under `<storage.var_dir>/agent-lab/models/`, checked by
   their SHA-256 at start; or `t2`, T2's bge-m3 at `EMBEDDING_BASE_URL`, paced to share the service
   with Ole5's live search; `none` for keywords alone; `AGENT_LAB_EMBEDDER`'s default the arm K1
@@ -1002,3 +1048,9 @@ Ordered by expected value; written again at the close.
   aside: its answer shape public as `knowledge_answer`, which that answer does not need; the
   index in the library now (the tries first, as with the MCP client); a scope argument on the
   `KnowledgeBase` port (every base, Ole5's included, would change).
+- 2026-11-29 (D-149): the local model's tokenizer by sentencepiece on the model's
+  `sentencepiece.bpe.model`, with XLM-R's ids and the text stripped. Set aside: `tokenizers`,
+  which does not lock offline (its 0.23.3 lacks cached metadata for the universal lock, 0.23.2 a
+  cached Windows wheel) and whose 0.23.1 would move `huggingface-hub` from 2.4.0 to 1.33.0 under
+  speechbrain; a tokenizer of the lab's own over `tokenizer.json` (a second implementation to
+  keep equal).

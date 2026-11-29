@@ -32,9 +32,10 @@ APP_PREFIX = "OLE5_VOICE_"
 APP_PREFIXES = (APP_PREFIX, "FLIGHT_VOICE_", "AGENT_LAB_")
 FOREIGN_PREFIXES = ("GROQ_", "OTEL_", "PHOENIX_")
 FOREIGN_NAMES = ("REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE")
-# T2's knowledge-base service's general names, which the Ole5 app reads with no prefix.
+# T2's knowledge-base service's general names, which the Ole5 app reads with no prefix, and
+# T2's embedding service's base, which Agent Lab reads with no prefix.
 KB_PREFIXES = ("QDRANT_",)
-KB_NAMES = ("EMBEDDING_URL",)
+KB_NAMES = ("EMBEDDING_URL", "EMBEDDING_BASE_URL")
 # The variables plan 003's reading of the installed packages found that change what a call's
 # packages do whatever the code passes (item 17 of its changes).
 CALL_PREFIXES = ("PIPECAT_", "LOGURU_", "WEBSOCKETS_", "UVICORN_", "NUMBA_", "LLVMLITE_", "OPENAI_")
@@ -146,11 +147,12 @@ def test_the_isolation_lists_name_the_librarys_variables() -> None:
     names = {"T2V_ENV", "GROQ_LOG", "pipecat_setup_files", "WEB_CONCURRENCY", "LOGURU_LEVEL"}
     names |= {"OLE5_VOICE_ACCESS_CODE", "ole5_voice_env", "AGENT_LAB_MAX_AGENTS"}
     names |= {"FLIGHT_VOICE_ACCESS_CODE", "FLIGHT_VOICE_TODAY", "flight_voice_booking_mode"}
-    names |= {"QDRANT_URL", "qdrant_login_password", "EMBEDDING_URL"}
+    names |= {"QDRANT_URL", "qdrant_login_password", "EMBEDDING_URL", "embedding_base_url"}
     assert (isolation.KB_PREFIXES, isolation.KB_NAMES) == (KB_PREFIXES, KB_NAMES)
     assert {n for n in names if isolation.dropped(n)} == names
     assert not isolation.dropped("WEB_CONCURRENCY_X") and not isolation.dropped("PATH")
     assert not isolation.dropped("EMBEDDING_URL_X")
+    assert not isolation.dropped("EMBEDDING_BASE_URL_X")
 
 
 def test_a_child_shell_carries_the_scratch_var_dir_and_no_other_dropped_name(
@@ -260,6 +262,7 @@ def test_a_shell_that_sets_this_projects_variables_changes_no_test() -> None:
         "QDRANT_URL": "https://made-up.example/qdrant",
         "QDRANT_LOGIN_PASSWORD": "made-up-password-from-the-shell",
         "EMBEDDING_URL": "https://made-up.example/embed",
+        "EMBEDDING_BASE_URL": "not-an-address",
     }
     here = Path(__file__).relative_to(ROOT).as_posix()
     targets = [

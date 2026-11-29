@@ -3,8 +3,13 @@ from the environment and, only when one is given, a `.env` file; the environment
 file. This is the only module of the app that reads the environment.
 
 The app's own (`AppSettings`, each field's description says what it does): the most agents saved
-at once (`max_agents`, 100) and whether the flight app's agent is built in (`flight_agent`, on;
-flight_agent.py, D-146).
+at once (`max_agents`, 100), whether the flight app's agent is built in (`flight_agent`, on;
+flight_agent.py, D-146), and the documents' search's embedder (D-149): `embedder`, `none`,
+`local` or `t2` (`t2` unless set), and T2's embedding service's base, which `t2` posts to. That
+service is T2's, shared by every team, so its base is read under a general name with no prefix
+(the owner's ruling, quoted in the Ole5 app's settings), `EMBEDDING_BASE_URL` (`UNPREFIXED`), an
+https:// address with a host and no user name or password, with no default: unset, `t2` is not
+offered and the search runs on keywords alone. It is not the Ole5 app's `EMBEDDING_URL`.
 
 The flight agent's flights' settings (`Settings.flight`), when it is on: read as the flight app
 reads them, under its own names (`FLIGHT_VOICE_...`) and from the same file given (its
@@ -29,21 +34,37 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal
+from urllib.parse import urlsplit
 
 from flight_voice.flight_data.settings import FlightDataFields
 from flight_voice.settings import load_flight_data
-from pydantic import Field, ValidationError
+from pydantic import Field, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from t2_agentic_voice import ConfigurationError, VoiceSettings
 
 from agent_lab.voice_profile import APP_FOLDER, for_the_lab
 
-__all__ = ["APP_FOLDER", "MAX_AGENTS", "PREFIX", "AppSettings", "Settings", "load"]
+__all__ = [
+    "APP_FOLDER",
+    "MAX_AGENTS",
+    "PREFIX",
+    "UNPREFIXED",
+    "AppSettings",
+    "EmbedderName",
+    "Settings",
+    "load",
+]
 
 # The app's prefix: one the library's settings never use.
 PREFIX: Final = "AGENT_LAB_"
 MAX_AGENTS: Final = 100
+# The settings read under a general name with no prefix: T2's shared services' (the module's
+# docstring).
+UNPREFIXED: Final = ("EMBEDDING_BASE_URL",)
+# The documents' search's embedder: none (keywords alone), the local model in the lab's process,
+# or T2's embedding service.
+EmbedderName = Literal["none", "local", "t2"]
 _FIX: Final = "FIX: set each one in the environment or the .env file given."
 
 
@@ -65,6 +86,38 @@ class AppSettings(BaseSettings):
         "real flights: SerpApi's with FLIGHT_VOICE_SERPAPI_KEY, else the flight app's recorded "
         "ones (D-146).",
     )
+    embedder: EmbedderName = Field(
+        default="t2",
+        description="The embedder the documents' search ranks passages with beside their "
+        "keywords (D-149): none (keywords alone), local (multilingual-e5-small in the lab's "
+        "process, from the model's folder that apps/agent-lab/HOSTING.md names) or t2 (T2's "
+        "embedding service at EMBEDDING_BASE_URL, which every passage and query is sent to).",
+    )
+    embedding_base_url: str | None = Field(
+        default=None,
+        validation_alias="EMBEDDING_BASE_URL",
+        description="T2's embedding service's base, over HTTPS, which the t2 embedder posts to "
+        "at /embed, with no sign-in (the owner's: https://ds.t2.sa/text_embed/v1). Unset: t2 is "
+        "not offered and the documents' search runs on keywords alone.",
+    )
+
+    @field_validator("embedding_base_url")
+    @classmethod
+    def _https(cls, value: str | None) -> str | None:
+        """`value` when it is an https:// address with a host, a valid port and no user name or
+        password; the error never repeats it (the Ole5 app's rule for T2's addresses)."""
+        if value is None:
+            return None
+        try:
+            parts = urlsplit(value)
+            port = parts.port  # read, so urllib checks it
+        except ValueError:  # its error repeats the value: not chained
+            parts, port = None, None
+        if parts is None or parts.scheme != "https" or not parts.hostname or port == 0:
+            raise ValueError("must be an https:// URL with a host")
+        if parts.username is not None or parts.password is not None:
+            raise ValueError("must hold no user name or password")
+        return value
 
 
 @dataclass(frozen=True)
@@ -108,10 +161,12 @@ def load(env_file: Path | None = None) -> Settings:
 
 
 def _cannot_load(error: ValidationError) -> ConfigurationError:
-    """One error naming each setting of the app's that cannot load, never its value."""
+    """One error naming each setting of the app's that cannot load, never its value: a general
+    name as it is (`UNPREFIXED`), every other under the app's prefix."""
     named = []
     for problem in error.errors(include_input=False, include_url=False):
-        name = PREFIX + str(problem["loc"][0]).upper()
+        name = str(problem["loc"][0]).upper()
+        name = name if name in UNPREFIXED else PREFIX + name
         why = problem["msg"].removeprefix("Value error, ")
         named.append((name, "is not set" if problem["type"] == "missing" else why))
     listed = "; ".join(f"{name} {why}" for name, why in named)

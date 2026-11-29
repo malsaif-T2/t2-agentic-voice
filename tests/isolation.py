@@ -33,9 +33,11 @@ LAB_PREFIX = "AGENT_LAB_"
 APP_PREFIXES = (APP_PREFIX, FLIGHT_PREFIX, LAB_PREFIX)
 # The general names T2's knowledge-base service is reached under, which the Ole5 app reads with
 # no prefix (the owner's, plan 006): its Qdrant's address and account, its sign-in and embedding
-# addresses. ole5_voice/settings.py's `UNPREFIXED` lists them; its settings test ties the two.
+# addresses; and T2's embedding service's base, which Agent Lab reads with no prefix (D-149).
+# ole5_voice/settings.py's and agent_lab/settings.py's `UNPREFIXED` list them; each app's
+# settings test ties its own to these.
 KB_PREFIXES = ("QDRANT_",)
-KB_NAMES = ("EMBEDDING_URL",)
+KB_NAMES = ("EMBEDDING_URL", "EMBEDDING_BASE_URL")
 # The variables of the providers' SDKs and of the tracing tools, which the library never reads
 # (the design's 7.3) but their SDKs would: a real key, an exporter's headers, Phoenix's own.
 # FastAPI reads `OTEL_*` too: `OTEL_PROPAGATORS` when it is imported (it loads the entry points

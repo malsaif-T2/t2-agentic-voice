@@ -83,10 +83,12 @@ are and not hardened past them:
 - **A TURN server** for callers behind NAT ("TURN").
 - **Python 3.12 and [uv](https://docs.astral.sh/uv/).** `uv sync --all-packages` installs the lab
   with the library and the flight app, which the lab imports for Saad alone (D-146).
-- **Outbound HTTPS** to Groq and ElevenLabs; with their keys, to OpenAI, Telnyx and SerpApi; and
-  to every MCP server an agent names (Zapier's, a team's own), which TD-160's guard limits once
-  built.
-- **A disk that persists** for `<storage.var_dir>/agent-lab` ("What is kept").
+- **Outbound HTTPS** to Groq and ElevenLabs; with their keys, to OpenAI, Telnyx and SerpApi; to
+  every MCP server an agent names (Zapier's, a team's own), which TD-160's guard limits once
+  built; and with `AGENT_LAB_EMBEDDER=t2`, to T2's embedding service on ds.t2.sa ("The documents'
+  embedder").
+- **A disk that persists** for `<storage.var_dir>/agent-lab` ("What is kept"), and with
+  `AGENT_LAB_EMBEDDER=local` the model's two files in it ("The local model's folder").
 
 ## Settings
 
@@ -109,6 +111,8 @@ The library refuses to start, naming the setting, when one of the first four is 
 | `T2V_STORAGE__VAR_DIR` | a folder on a disk that persists (default `var/` in the checkout); the lab keeps its files in `agent-lab/` under it, apart from the flight line's `flight/` |
 | `AGENT_LAB_MAX_AGENTS` | the most agents saved at once, 100 by default |
 | `AGENT_LAB_FLIGHT_AGENT` | `true` by default, Saad built in; `false` leaves him out |
+| `AGENT_LAB_EMBEDDER` | `t2` by default; `none` or `local` ("The documents' embedder") |
+| `EMBEDDING_BASE_URL` | for `t2`, T2's service's base: `https://ds.t2.sa/text_embed/v1` |
 
 Leave the rest unset: the lab sets the voice profile the flight line proved on every setting the
 environment does not set, the menus (`server.call_choices`) included (`voice_profile.py`).
@@ -210,6 +214,88 @@ same `T2V_STORAGE__VAR_DIR`, runs beside it. A store saved by a newer Agent Lab 
 one's start with its FIX, the file untouched (`store.py`). The lab needs no nightly restart: each
 agent's calendar is written on Riyadh's day at its first request (`dated.py`, D-135).
 
+## The documents' embedder
+
+Plan 013 gives the lab knowledge bases from uploaded documents (D-149): an agent searches the
+groups ticked for it by keywords and by an embedding, the two fused. `AGENT_LAB_EMBEDDER` picks
+the embedding: `none`, keywords alone; `local`, multilingual-e5-small in the lab's own process,
+which sends nothing anywhere; or `t2`, T2's bge-m3 service, the default until plan 013's
+measurement keeps one. A change of the setting indexes every document again from its kept
+original. Until plan 013 routes the search, the lab uses neither setting, but it checks both at
+its start: an embedder not listed, or a base that is not an `https://` address with a host,
+stops the start, naming the setting and never its value.
+
+- **With `t2`:** `EMBEDDING_BASE_URL`, the service's base over HTTPS (the owner's,
+  `https://ds.t2.sa/text_embed/v1`), and outbound HTTPS to ds.t2.sa. The lab posts to
+  `{EMBEDDING_BASE_URL}/embed` with no sign-in, as the Ole5 app does: every chunk of every
+  uploaded document once, as it is indexed, and each query as it is searched, so the documents'
+  text goes to T2's service, within T2. Indexing sends one passage a request with a 0.25 s pause
+  between, so that it shares the service with the Ole5 app's live search. Unset, `t2` is not
+  offered and the search runs on keywords alone.
+- **With `local`:** the model's two files on the server's disk and the memory they add to the
+  lab's process ("The local model's folder").
+
+## The local model's folder
+
+With `AGENT_LAB_EMBEDDER=local` the lab reads two files, and nothing else, from
+`<storage.var_dir>/agent-lab/models/multilingual-e5-small/` (by default the checkout's
+`var/agent-lab/models/multilingual-e5-small/`, ignored by git with `var/`): `model.onnx`,
+470,217,848 bytes (448.4 MB), and `sentencepiece.bpe.model`, 5,069,051 bytes (4.8 MB). Their
+SHA-256, as `sha256sum` prints them (saved as a file in the folder, `sha256sum -c` checks both):
+
+```text
+66219065728d57a857f015a803d0df3ff2f0082110f5f25fafeafe9abaa3d5f3  model.onnx
+cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865  sentencepiece.bpe.model
+```
+
+`model.onnx` is multilingual-e5-small exported to ONNX with its mean pooling and L2
+normalization inside the graph (inputs `input_ids` and `attention_mask`, output `embedding`, 384
+dimensions), run by onnxruntime; `sentencepiece.bpe.model` is its tokenizer's model, from the
+same HuggingFace snapshot, read by sentencepiece. The export's `tokenizer.json`,
+`reference_texts.json` and `reference_vectors.npy` may sit beside them; the lab never reads them.
+The repository holds neither file, and the lab never fetches one: it contacts no model hub.
+
+**How they reach a host**, one of two ways:
+
+1. **Copied from the lead's export**, the usual way: the two files from the main checkout's
+   `var/agent-lab/models/multilingual-e5-small/` on the laptop they were exported on, or from
+   wherever the team keeps them, into the server's folder, each checked against the hashes above
+   before the lab starts (`sha256sum model.onnx sentencepiece.bpe.model`, or
+   `Get-FileHash -Algorithm SHA256` on Windows).
+2. **Exported again**, only when no copy is at hand, by the commands in plan 013's progress log
+   (the local model's export, 2026-11-29), in a scratch virtual environment outside the
+   workspace: torch is never installed in the lab's environment nor named in `uv.lock`
+   (`harness.toml`'s torch rule). torch 2.15.0+cpu (`uv pip install --no-deps torch==2.15.0`,
+   then its dependencies), transformers 5.20.1 and `tokenizers` 0.23.3, about 623 MB used for
+   the export alone; the model from the HuggingFace snapshot
+   `614241f622f53c4eeff9890bdc4f31cfecc418b3`; the export's script, `export_onnx.py eager patch`
+   (torch's legacy exporter at opset 17 with dynamic axes, and a one-line patch so that it needs
+   no `onnx` package), then `place_model.py <its output> <the snapshot> <the folder>`, and the
+   snapshot's `sentencepiece.bpe.model` copied beside the model. The scripts are the lead's, not
+   in the repository: they travel in the model's folder, under `export/` (`export_onnx.py` with
+   its `common.py`, `place_model.py`, and `sp_parity.py`, which checks sentencepiece's token ids
+   against `tokenizers`' and the vectors against torch's). A new export is used only when both
+   its hashes match those above: the lab refuses any other, and a model of other hashes is a new
+   model, measured again before it is kept.
+
+**The memory it adds** to the lab's process, as plan 013's probe measured it on this laptop (an
+i5-1135G7 at 0.6 to 2 GB free throughout, so its numbers are noisy): after the load about
+0.97 GB committed (971 MB, psutil's `private`) and a 763 MB working set, with a peak working set
+of 1.13 GB (1,126 MB) during the load, which can page on a host short of memory; and about
+900 MB while indexing in batches of 4 with onnxruntime's arena on, from printed runs whose
+measure was not recorded. Windows was trimming working sets then, so the working set understates
+what the model holds. Plan 013 measures it again in the lab's own process (K3). At the lab's
+start, off the loop, each file is hashed and the model loaded once; until it is loaded the
+search answers on keywords alone.
+
+**When a file is missing or its hash differs**, the lab refuses the local embedder and starts
+all the same, the documents' search on keywords alone, as a flight setting that cannot load
+never stops it: its log line says why and names this section, and the page says why. No document
+is indexed again then; only a change of `AGENT_LAB_EMBEDDER` does. Put the two files in place,
+checked against the hashes above, and start the lab again.
+
+Backups may leave the folder out: its files come again from the export, checked by their hashes.
+
 ## What is kept
 
 Under `<storage.var_dir>/agent-lab`:
@@ -221,6 +307,8 @@ Under `<storage.var_dir>/agent-lab`:
   (TD-164); and the clause cache, the agents' spoken clauses as audio, at most 512 MB
   (`tts.clause_cache_mb`), so whoever reads it can hear what the agents said in calls
   (SECURITY.md's storage row).
+- `models/multilingual-e5-small/`, with `AGENT_LAB_EMBEDDER=local`: the local model's two files
+  ("The local model's folder"), which backups may leave out.
 
 No call audio is recorded (the page's join tokens ask for none, `web/ready.js`, and
 `privacy.record_audio` is off by default: invariant 8), and there is no call log (plan 012's
