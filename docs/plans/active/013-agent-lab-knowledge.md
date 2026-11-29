@@ -1043,6 +1043,60 @@ Ordered by expected value; written again at the close.
     group id tied to `GROUP_ID`; the registry putting agents again when a group changes; the
     README's row for `evals/knowledge/`. K7 is not built yet.
 
+- 2026-11-30: K2's load starts alone first, at 4e52e671 (`--only load`, both locks,
+  `var/runs/k2-load-check`), to see the child process work on the real model: 5 of 5 started;
+  onnxruntime's import 4.6 s at the median, then the hash, the tokenizer and the session 1.9 s,
+  the first query 22 ms.
+- 2026-11-30: K1's queries recorded at 4e52e671 (the run lock, `var/runs/k1-record`): 150 of
+  150 searched by the model (17 more than once; the first query, written before any passage,
+  is the one the arms read), none with no search, none failed; 324 requests, $0.20 of the $10
+  cap (estimate at most $1.46). The recording's own search ran on H-local.
+- 2026-11-30: the arms on dev at 4e52e671 (both locks, `var/runs/p013-k1-dev`: `report.md`,
+  `searches.jsonl`). The first start refused before any work: `.env` does not hold
+  `EMBEDDING_BASE_URL`, so the run had the owner's address in its environment.
+  - The set: 72 chunks, 140 of 140 spans mapped, 2 chunks past 512 tokens, the reference
+    vectors within 1.42e-7, no question left out by a provider.
+  - hit@5 of 83 on the model's queries (as asked): L 0.807 (0.663), D-local 0.735 (0.723),
+    H-local 0.795 (0.711), D-T2 0.916 (0.928), H-T2 0.892 (0.819).
+  - K2's warm runs, p95 (p50): L 1.2 ms (0.9), D-local 9.5 (7.4), H-local 10.0 (7.6), D-T2
+    447.9 (287.1), H-T2 447.8 (287.3); the embedding nearly all of T2's time.
+  - The rule: the T2 arms past the gate on all three runs; L the best of the rest (67 of 83);
+    D-local (5 items better, 9 worse, p 0.424) and H-local (2, 3, p 1.000) tied; L the fastest.
+    **Kept: L.**
+  - After an idle wait, the first search: local 9 ms; T2 482 ms at the median after 70 s, 533
+    after 6 minutes (one of 5 late, keywords alone). While the 100-page PDF indexes: local p95
+    22 ms; T2 1,010 to 1,015 ms, 25 and 37 of 90 searches falling back to keywords, past 400 ms.
+  - K3: local 10.7 chunks a second (0.22 s a page), T2 0.87 (2.76 s a page), no call live.
+  - Checked by three agents (`p013/k1-recheck/`, `p013/t2-latency/`, `p013/refute/`): every
+    figure recomputed from `searches.jsonl`, none differs; L would be kept without the gate too
+    (D-T2 the best, L tied with it, 14 items better and 5 worse, p 0.064, then the fastest).
+    H-T2 is the one arm beyond the noise ahead of L (7, 0, p 0.016). Across languages L finds 3
+    of 15 dev questions (D-T2 14, D-local 7, H-T2 9): the model wrote 12 of the 15 queries in
+    the caller's language, as the tool tells it. T2's time is its service's: its compute steps
+    from about 205 ms to 355 to 380 ms at 16 tokens (16 of the 90 dev queries), plus about 60 ms
+    of network; the lab's client within 1 ms of the probe's at p50 and p95, the probe's two
+    texts having been under the step. Found beside it: T2's side drops an idle connection at
+    about 30 s while the lab keeps it 300 s (`embed_t2.py:39`), so a search after a pause
+    reconnects (about 0.5 s), and near 30 s one can fail at once and fall back to keywords.
+  - Held-out waits for the owner: it is read once, on the kept arm, and the rule's arm is
+    weakest across languages, which try 1 checks.
+- 2026-11-30: K7 at 4e52e671 on the rule's arm, L (both locks; the lead's script, built and
+  reviewed with dry runs only, `p013/k7/`; `var/runs/p013-k7-carried`): 20 requests an arm,
+  alternated, each a fresh `TextCall` at the lab's profile, 4 prior turns scripted with their
+  searches real, the measured turn on gpt-oss-120b; every request carried exactly its arm's
+  results, counted in code; 86 requests, $0.13. The arms differ in carried size alone, and
+  each arm's passages run about 5,000 characters a search, so the result holds for any arm.
+  First clause p50 / p95 (first token p50), input tokens: 0 results 943 / 2,335 ms (851),
+  1,733; 1 result 1,024 / 2,010 (1,001), 3,493; 4 results 1,349 / 2,401 (1,337), 8,577; 12
+  results 1,943 / 2,538 (1,915), 22,266; none cached (`llm.vary_first_line`, by design). The
+  target: arm 1 +81 ms p50 and -325 ms p95, PASS; arm 4 +406 ms p50, **MISS**, +66 ms p95;
+  arm 12 +1,000 ms p50 and +202 ms p95, recorded. Arm 0 searched on 5 of its 20 measured turns
+  (no passages to repeat from), which raises its p95; without those turns arm 1's gaps are +216
+  and +429 ms, arm 4's +541 and +821. About 100 to 120 ms of the first token for each search
+  result carried. K7's rule (the limit or `passage_chars` lowered until it holds) would cut
+  what each search reads (hit@3 is 0.819 on D-T2, 0.723 on L, against 0.916 and 0.807 at
+  5), so the remedy goes to the owner first.
+
 ## Decision log
 
 - 2026-11-29 (D-149): document groups in the lab's own SQLite file beside
