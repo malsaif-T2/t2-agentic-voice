@@ -15,6 +15,10 @@ as the call's caller; and it gives back:
 
 What the knowledge base gives is checked as passages at the boundary: anything else is the
 tool's failure, which the talker reads as "the tool failed" (actions/runner.py).
+
+An app may name its search (`name`, `NAME` by default) and time it: `timeout_s` and
+`progress_after_s`, the library's `TIMEOUT_S` and `PROGRESS_AFTER_S` by default (actions/tools.py),
+so a tool made with none of them reads as it always did (D-148).
 """
 
 from __future__ import annotations
@@ -23,15 +27,21 @@ from typing import Annotated
 
 from pydantic import Field, JsonValue, TypeAdapter
 
-from t2_agentic_voice.actions.tools import CallContext, Tool, ToolResult
+from t2_agentic_voice.actions.tools import (
+    PROGRESS_AFTER_S,
+    TIMEOUT_S,
+    CallContext,
+    Tool,
+    ToolResult,
+)
 from t2_agentic_voice.core.errors import ConfigurationError
 from t2_agentic_voice.domain.ports.knowledge import KnowledgeBase, Passage
 
-# The tool's name as the talker calls it; the most passages a search reads, by default (the
-# k); about the most of a passage's text the talker reads, by default (the first app's median
-# passage holds 660 characters, its 90th percentile 1,469); the share of it a cut at a line's
-# end keeps at least, else the cut is at a word; and what follows a cut; and the key the talker
-# reads the best passage's steps under.
+# The tool's name as the talker calls it, by default; the most passages a search reads, by
+# default (the k); about the most of a passage's text the talker reads, by default (the first
+# app's median passage holds 660 characters, its 90th percentile 1,469); the share of it a cut
+# at a line's end keeps at least, else the cut is at a word; and what follows a cut; and the key
+# the talker reads the best passage's steps under.
 NAME = "search_knowledge"
 LIMIT = 5
 PASSAGE_CHARS = 1500
@@ -56,12 +66,17 @@ def knowledge_tool(
     progress: str | None = None,
     limit: int = LIMIT,
     passage_chars: int = PASSAGE_CHARS,
+    name: str = NAME,
+    timeout_s: float = TIMEOUT_S,
+    progress_after_s: float = PROGRESS_AFTER_S,
 ) -> Tool:
     """A read tool that searches `kb` once per question (the module's docstring): `description`
     tells the talker when to call it, in English; `progress` names the line spoken when the
     search runs long (`Language.progress`); `limit` caps the passages it reads (the k), and
-    `passage_chars` is about the most of each passage's text the talker reads.
-    ConfigurationError for a `limit` or a `passage_chars` under 1."""
+    `passage_chars` is about the most of each passage's text the talker reads; `name` is what
+    the talker calls it, `timeout_s` how long a search may take and `progress_after_s` when its
+    line is said (`Tool`'s). ConfigurationError for a `limit` or a `passage_chars` under 1, and,
+    naming the field, for a `name`, a `timeout_s` or a `progress_after_s` a `Tool` refuses."""
     _at_least_one(limit, "limit", "the most passages a search reads", LIMIT)
     _at_least_one(
         passage_chars, "passage_chars", "about the most of a passage's text", PASSAGE_CHARS
@@ -72,7 +87,12 @@ def knowledge_tool(
         return answer(_PASSAGES.validate_python(found)[:limit], passage_chars=passage_chars)
 
     return Tool.from_function(
-        search_knowledge, description=description, name=NAME, progress=progress
+        search_knowledge,
+        description=description,
+        name=name,
+        timeout_s=timeout_s,
+        progress=progress,
+        progress_after_s=progress_after_s,
     )
 
 

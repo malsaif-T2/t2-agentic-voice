@@ -1,6 +1,7 @@
 """An agent as a file, the shipped examples and the defaults at Agent Lab's routes (agent_lab/
-routes.py, views.py; plan 012's G15): the file round trip of the 3 examples and the 10 seeded
-agents (read, its definition kept as the file, posted back) gives an agent equal but for its id
+routes.py, views.py; plan 012's G15): the file round trip of the 3 examples, the 10 seeded
+agents and one that ticks a document group no server holds (read, its definition kept as the
+file, posted back) gives an agent equal but for its id
 and revision, and no file holds the server's fields or a token; a file holding `id`, `revision`
 or `has_token` is refused naming that field, one of a newer format at its `format`; the examples
 are listed and read, never saved, listed as agents, edited or deleted, and 10 picks with no save
@@ -36,6 +37,8 @@ DRAFT_FIELDS = set(Definition.model_fields)
 FILES: list[tuple[str, Callable[[], Draft]]] = [
     *((f"the example {slug}", lambda slug=slug: example_draft(slug)) for slug in SLUGS),
     *TOLD,
+    # A group no server holds (plan 013): saved, read and imported all the same.
+    ("document groups", lambda: base(document_groups=[{"id": "grp-carecafe", "name": "Care"}])),
 ]
 
 
@@ -59,8 +62,11 @@ def test_an_agent_exported_and_imported_back_is_equal_but_for_its_id_and_revisio
         sent(lab.client, "PUT", f"/api/agents/{agent_id}?revision=1", make())  # revision 2
         read = lab.client.get(f"/api/agents/{agent_id}").json()
         file = json.dumps(read["definition"], ensure_ascii=False)  # what Export saves
-        assert set(json.loads(file)) <= DRAFT_FIELDS
-        assert not _keys(json.loads(file)) & {*SERVER_FIELDS, "token"}
+        held = json.loads(file)
+        assert set(held) <= DRAFT_FIELDS
+        groups = held.pop("document_groups", [])  # a group's id is the store's, not the agent's
+        assert all(set(group) == {"id", "name"} for group in groups)  # never a document
+        assert not _keys(held) & {*SERVER_FIELDS, "token"}
         assert agent_id not in file and "token" not in file
         imported = lab.client.post(
             "/api/agents", content=file.encode(), headers={"content-type": "application/json"}
