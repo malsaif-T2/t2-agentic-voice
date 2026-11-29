@@ -200,6 +200,10 @@ cmd = "python -m agent_lab.demo_mcp"
 help = "Play a suite of Agent Lab's scenario checks (`--suite NAME`, under apps/agent-lab/evals/checks/), each scenario three times, checked in code on what the caller heard and by a calibrated judge, or calibrate that judge (`--judge-check`), or the write replay (`--suite writes --demo-mcp`, `--caller-agreed` its switch) (spends: model, judge, cap and `--env-file` on its command line; --out under the main checkout's var/runs)"
 cmd = "python -m agent_lab.checks.run"
 
+[tool.poe.tasks.lab-knowledge]
+help = "Run the documents' search's arms over the knowledge set's dev questions (keywords, and dense and hybrid on the local model and on T2's service), their retrieval by arm and the keep rule, or the kept arm once on held-out (`--held-out --arm NAME`, aggregates only); `--models` the local model's folder, `--queries` the model's recorded ones, `--env-file` for EMBEDDING_BASE_URL (no model request; --out under the main checkout's var/runs)"
+cmd = "python -m agent_lab.knowledge.arms"
+
 [tool.poe.tasks.smoke-flights]
 help = "The opt-in live smoke run of the flight agent's SerpApi source: one RUH-JED day and a span of three days, counts and wall times only (spends; needs FLIGHT_VOICE_SERPAPI_KEY, `--env-file .env`)"
 cmd = "python -m flight_voice.flight_data.smoke"
