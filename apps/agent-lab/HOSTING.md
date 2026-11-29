@@ -271,10 +271,12 @@ The repository holds neither file, and the lab never fetches one: it contacts no
    `614241f622f53c4eeff9890bdc4f31cfecc418b3`; the export's script, `export_onnx.py eager patch`
    (torch's legacy exporter at opset 17 with dynamic axes, and a one-line patch so that it needs
    no `onnx` package), then `place_model.py <its output> <the snapshot> <the folder>`, and the
-   snapshot's `sentencepiece.bpe.model` copied beside the model. The two scripts are the lead's,
-   kept with the export, not in the repository. A new export is used only when both its hashes
-   match those above: the lab refuses any other, and a model of other hashes is a new model,
-   measured again before it is kept.
+   snapshot's `sentencepiece.bpe.model` copied beside the model. The scripts are the lead's, not
+   in the repository: they travel in the model's folder, under `export/` (`export_onnx.py` with
+   its `common.py`, `place_model.py`, and `sp_parity.py`, which checks sentencepiece's token ids
+   against `tokenizers`' and the vectors against torch's). A new export is used only when both
+   its hashes match those above: the lab refuses any other, and a model of other hashes is a new
+   model, measured again before it is kept.
 
 **The memory it adds** to the lab's process, as plan 013's probe measured it on this laptop (an
 i5-1135G7 at 0.6 to 2 GB free throughout, so its numbers are noisy): after the load about

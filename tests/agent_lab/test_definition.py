@@ -48,6 +48,8 @@ def test_the_limits_are_the_plans() -> None:
         "schema_characters": 8192,
         "schema_properties": 20,
         "token_characters": 4096,
+        "document_groups": 10,
+        "group_name_characters": 60,
     }
 
 

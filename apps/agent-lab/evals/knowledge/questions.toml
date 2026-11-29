@@ -1,0 +1,1492 @@
+# The knowledge set's questions (plan 013's K1, "Data"): 150, frozen with the set, 50 in Saudi
+# Arabic (Najdi), 50 in Modern Standard Arabic and 50 in English, as a caller says them aloud.
+# Claude Opus 5.5 agents wrote them, one a language, from outlines.toml's facts alone, never
+# from the documents' text; their three files are merged here. At the merge, saudi-50 (an
+# eleventh question with no answer, on none.10, which msa-40 also asks) was replaced by an
+# answerable one, written the same way from one outline fact no other question uses, so that 10
+# questions have no answer, as the plan registers.
+#
+# Each [[questions]] table has:
+# - `id`: `<language>-NN`, numbered within its language.
+# - `language`: "saudi" (Saudi Arabic, Najdi: short and colloquial), "msa" (Modern Standard
+#   Arabic) or "english".
+# - `text`: the question as the caller says it.
+# - `document`: the id of the outline's document its facts belong to; "" for a question with no
+#   answer.
+# - `facts`: the ids of the outline's facts it asks about, all in that one document; [] for a
+#   question with no answer.
+# - `kinds`: what it tests, below, in this order.
+# - `span`: for an answerable question only, its evidence span: the shortest passage of its
+#   document that answers it, in the document's own words and language, with the Markdown marks
+#   (`**`, `|`, `#`, list numbers and bullets) removed and one space between words. The checker
+#   (gpt-oss-120b on Groq) quoted it and confirmed the answer; the quote was found in the
+#   document in code.
+# - `not_covered`: for a question with no answer only, the id of the outline's not-covered topic
+#   it asks about (`none.NN`).
+#
+# The kinds:
+# - `direct` or `paraphrase`, exactly one of them for every answerable question: worded with the
+#   fact's own terms, or unlike the outline (for a question about a document in the other
+#   language, unlike a plain translation of the fact).
+# - `number_or_name`: the answer is a number or a name.
+# - `cross_language`: a question in one language about a document in the other (an Arabic
+#   question about an English document, or an English question about an Arabic one).
+# - `near_miss`: its fact is in one of the outline's `near_misses`, so it resembles another fact,
+#   most often another document's; the question names its subject, so only one fact answers it.
+# - `no_answer`: a topic no document covers (one of the outline's `not_covered`), neither direct
+#   nor paraphrase.
+
+# ============================================================================================
+# Saudi Arabic (Najdi): saudi-01 to saudi-50
+
+# --------------------------------------------------------------------------------------------
+# Al Waha Medical Complex: patient policies (clinic, Arabic)
+
+[[questions]]
+id = "saudi-01"
+language = "saudi"
+text = "العيادات في مجمع الواحة تفتح يوم الجمعة؟ من الساعة كم لين كم؟"
+document = "clinic"
+facts = ["clinic.f04"]
+kinds = ["direct", "number_or_name", "near_miss"]
+span = "تعمل العيادات يوم الجمعة من 4 عصرًا حتى 10 مساءً فقط."
+
+[[questions]]
+id = "saudi-02"
+language = "saudi"
+text = "وش دوامكم في رمضان بمجمع الواحة؟ تفتحون بعد التراويح؟"
+document = "clinic"
+facts = ["clinic.f05"]
+kinds = ["paraphrase", "number_or_name", "near_miss"]
+span = "في رمضان تعمل العيادات من 10 صباحًا إلى 4 عصرًا، ومن 9 مساءً إلى 1 بعد منتصف الليل."
+
+[[questions]]
+id = "saudi-03"
+language = "saudi"
+text = "لو وصلت متأخر ربع ساعة عن موعدي في الواحة، يشوفني الدكتور ولا يروح علي؟"
+document = "clinic"
+facts = ["clinic.f11"]
+kinds = ["paraphrase"]
+span = "إذا تأخر المريض أكثر من 10 دقائق يُنقل إلى أول موعد متاح في اليوم نفسه"
+
+[[questions]]
+id = "saudi-04"
+language = "saudi"
+text = "نسيت موعدي في مجمع الواحة وما كنسلته، بتحسبون علي شي؟"
+document = "clinic"
+facts = ["clinic.f15"]
+kinds = ["paraphrase", "number_or_name"]
+span = "رسوم عدم الحضور دون إلغاء 50 ريالًا، تُضاف إلى فاتورة الزيارة التالية."
+
+[[questions]]
+id = "saudi-05"
+language = "saudi"
+text = "ولدي فوّت كم موعد في الواحة، صحيح بيوقفون حجزه من التطبيق؟ لمتى؟"
+document = "clinic"
+facts = ["clinic.f16"]
+kinds = ["paraphrase", "number_or_name"]
+span = "إذا تكرر عدم الحضور 3 مرات خلال 6 أشهر يُوقف الحجز عبر التطبيق مدة 60 يومًا"
+
+[[questions]]
+id = "saudi-06"
+language = "saudi"
+text = "كم سعر الكشف عند دكتور الجلدية في مجمع الواحة؟"
+document = "clinic"
+facts = ["clinic.f23"]
+kinds = ["direct", "number_or_name"]
+span = "الجلدية 250 10 أيام"
+
+[[questions]]
+id = "saudi-07"
+language = "saudi"
+text = "كشفت عند دكتور العظام في الواحة قبل عشرة أيام، أقدر أرجع له ببلاش؟"
+document = "clinic"
+facts = ["clinic.f25"]
+kinds = ["paraphrase", "number_or_name"]
+span = "العظام 280 7 أيام"
+
+[[questions]]
+id = "saudi-08"
+language = "saudi"
+text = "وش شركات التأمين اللي يمشي عليها مجمع الواحة؟"
+document = "clinic"
+facts = ["clinic.f26"]
+kinds = ["direct", "number_or_name"]
+span = "شركات التأمين المعتمدة: الدرع للتأمين، وسند للتأمين التعاوني، ورعاية تكافل"
+
+[[questions]]
+id = "saudi-09"
+language = "saudi"
+text = "الدكتور كتب لي أشعة رنين في الواحة، لازم موافقة التأمين قبل؟ وكم ياخذون يردون؟"
+document = "clinic"
+facts = ["clinic.f29", "clinic.f30"]
+kinds = ["direct", "number_or_name"]
+span = """\
+تحتاج الأشعة المقطعية والرنين المغناطيسي إلى موافقة مسبقة من شركة التأمين. يُرد على طلب الموافقة \
+المسبقة خلال يومي عمل، وتصل النتيجة برسالة نصية"""
+
+[[questions]]
+id = "saudi-10"
+language = "saudi"
+text = "كنت تعبان أمس وما داومت، أقدر آخذ سكليف من الواحة عن أمس؟"
+document = "clinic"
+facts = ["clinic.f33"]
+kinds = ["paraphrase", "near_miss"]
+span = """\
+ولا تصدر الإجازة المرضية بأثر رجعي، وتُمنح فقط بعد كشف الطبيب في اليوم نفسه، فالطبيب لا يقرر حاجة \
+المريض إلى الراحة إلا بعد أن يفحصه بنفسه."""
+
+[[questions]]
+id = "saudi-11"
+language = "saudi"
+text = "ولدي عمره خمسطعش سنة، يقدر يكشف عند دكتور الأطفال في الواحة؟"
+document = "clinic"
+facts = ["clinic.f37"]
+kinds = ["paraphrase", "number_or_name", "near_miss"]
+span = "تستقبل عيادة الأطفال المرضى من الولادة حتى سن 14 سنة"
+
+[[questions]]
+id = "saudi-12"
+language = "saudi"
+text = "صيدلية الواحة عندها توصيل أدوية للبيت؟ وكم سعر التوصيل؟"
+document = "clinic"
+facts = ["clinic.f45"]
+kinds = ["direct", "number_or_name", "near_miss"]
+span = "توصيل الأدوية داخل الرياض بـ 25 ريالًا، ومجانًا للطلبات التي تزيد على 200 ريال."
+
+# --------------------------------------------------------------------------------------------
+# Rawasi Tech Solutions: the employee handbook (hr, Arabic)
+
+[[questions]]
+id = "saudi-13"
+language = "saudi"
+text = "في رواسي، يصير أبدأ دوامي الساعة تسع بدل سبع ونص؟"
+document = "hr"
+facts = ["hr.f06"]
+kinds = ["paraphrase", "number_or_name"]
+span = "الدوام مرن: يبدأ الموظف يومه بين ٧:٣٠ و٩:٣٠ صباحًا"
+
+[[questions]]
+id = "saudi-14"
+language = "saudi"
+text = "كم ساعة الدوام في رمضان بشركة رواسي؟"
+document = "hr"
+facts = ["hr.f07"]
+kinds = ["direct", "number_or_name", "near_miss"]
+span = "في رمضان تُخفَّض ساعات العمل للموظفين المسلمين إلى ٦ ساعات يوميًا"
+
+[[questions]]
+id = "saudi-15"
+language = "saudi"
+text = "يمديني أشتغل من البيت في رواسي؟ كم يوم بالأسبوع؟"
+document = "hr"
+facts = ["hr.f10"]
+kinds = ["paraphrase", "number_or_name"]
+span = "والعمل عن بُعد يومان في الأسبوع بحد أقصى، بموافقة المدير وبعد اجتياز فترة التجربة."
+
+[[questions]]
+id = "saudi-16"
+language = "saudi"
+text = "فترة التجربة في رواسي كم يوم؟ وتنمد ولا لا؟"
+document = "hr"
+facts = ["hr.f11"]
+kinds = ["direct", "number_or_name"]
+span = "فترة التجربة ٩٠ يومًا، ويجوز تمديدها ٩٠ يومًا أخرى باتفاق مكتوب."
+
+[[questions]]
+id = "saudi-17"
+language = "saudi"
+text = "لو بقدم استقالتي من رواسي، كم لازم أعطيهم خبر قبلها؟"
+document = "hr"
+facts = ["hr.f13"]
+kinds = ["paraphrase", "number_or_name"]
+span = "مهلة الإشعار بالاستقالة ٦٠ يومًا في العقد غير محدد المدة."
+
+[[questions]]
+id = "saudi-18"
+language = "saudi"
+text = "متى تنزل الرواتب في رواسي؟ وإذا جا يومها إجازة وش يصير؟"
+document = "hr"
+facts = ["hr.f15"]
+kinds = ["paraphrase", "number_or_name"]
+span = "يُصرف الراتب يوم ٢٥ من كل شهر، وإذا وافق عطلة يُصرف في آخر يوم عمل قبله."
+
+[[questions]]
+id = "saudi-19"
+language = "saudi"
+text = "صار لي ست سنين في رواسي، كم يوم إجازتي السنوية الحين؟"
+document = "hr"
+facts = ["hr.f22"]
+kinds = ["direct", "number_or_name"]
+span = "الإجازة السنوية ٢١ يومًا، وتصبح ٣٠ يومًا بعد إكمال ٥ سنوات في الشركة."
+
+[[questions]]
+id = "saudi-20"
+language = "saudi"
+text = "لو مرضت وطولت، كم يوم تصرف لي رواسي راتبي كامل؟"
+document = "hr"
+facts = ["hr.f25", "hr.f26"]
+kinds = ["paraphrase", "number_or_name", "near_miss"]
+span = "أول ٣٠ يومًا من الإجازة المرضية في السنة بأجر كامل."
+
+[[questions]]
+id = "saudi-21"
+language = "saudi"
+text = "مرتي جابت بنت الحين، كم يوم إجازة تعطيني رواسي؟"
+document = "hr"
+facts = ["hr.f29"]
+kinds = ["paraphrase", "number_or_name"]
+span = "مولود للموظف ٣ أيام بأجر كامل"
+
+[[questions]]
+id = "saudi-22"
+language = "saudi"
+text = "لو انتدبت برا السعودية، كم البدل اليومي اللي تصرفه رواسي؟"
+document = "hr"
+facts = ["hr.f35"]
+kinds = ["direct", "number_or_name"]
+span = "والبدل اليومي للمهمة ٤٠٠ ريال داخل المملكة، و٨٠٠ ريال خارجها"
+
+[[questions]]
+id = "saudi-23"
+language = "saudi"
+text = "بسافر مهمة لرواسي ومعي أجهزة شغل ثقيلة، الشركة تدفع عن الوزن الزايد؟"
+document = "hr"
+facts = ["hr.f37"]
+kinds = ["paraphrase", "number_or_name", "near_miss"]
+span = "تعوّض الشركة الوزن الإضافي حتى ١٠ كجم في الرحلة إذا كان لمعدات العمل"
+
+[[questions]]
+id = "saudi-24"
+language = "saudi"
+text = "عندي مشكلة مع مديري في رواسي، وين أشتكي؟ وكم ياخذون عشان يردون علي؟"
+document = "hr"
+facts = ["hr.f51"]
+kinds = ["paraphrase", "number_or_name", "near_miss"]
+span = """\
+إذا لم تُحل، قدّم تظلمًا مكتوبًا عبر «رواسي بلس». ترد لجنة التظلمات كتابيًا خلال ١٥ يوم عمل."""
+
+# --------------------------------------------------------------------------------------------
+# Madar Pro: the air conditioner's warranty terms (warranty, Arabic)
+
+[[questions]]
+id = "saudi-25"
+language = "saudi"
+text = "الكمبروسر في مكيف مدار برو كم سنة ضمانه؟"
+document = "warranty"
+facts = ["warranty.f09"]
+kinds = ["direct", "number_or_name"]
+span = "الضاغط (الكمبروسر) 10 سنوات"
+
+[[questions]]
+id = "saudi-26"
+language = "saudi"
+text = "الواي فاي حق مكيف مدار خرب، كم سنة ضمانه؟"
+document = "warranty"
+facts = ["warranty.f10"]
+kinds = ["direct", "number_or_name", "near_miss"]
+span = "اللوحة الإلكترونية ووحدة الواي فاي 3 سنوات"
+
+[[questions]]
+id = "saudi-27"
+language = "saudi"
+text = "ريموت مكيف مدار خرب، كم مدة ضمانه؟"
+document = "warranty"
+facts = ["warranty.f12"]
+kinds = ["paraphrase", "number_or_name"]
+span = "جهاز التحكم عن بُعد 6 أشهر"
+
+[[questions]]
+id = "saudi-28"
+language = "saudi"
+text = "شريت مكيف مدار من ثلاث شهور ونسيت أسجل الضمان، كذا راح علي؟"
+document = "warranty"
+facts = ["warranty.f14"]
+kinds = ["paraphrase"]
+span = "يُسجَّل الضمان خلال 60 يومًا من الشراء، وإلا يصبح الضمان سنة واحدة لكل الأجزاء."
+
+[[questions]]
+id = "saudi-29"
+language = "saudi"
+text = "الكهربا عندنا تطفي وترجع وخربت لوحة مكيف مدار، يغطيها الضمان؟"
+document = "warranty"
+facts = ["warranty.f18"]
+kinds = ["paraphrase"]
+span = "وكذلك لا يشمل الضمان الأضرار الناتجة عن تذبذب الكهرباء إذا لم يُستخدم منظم جهد"
+
+[[questions]]
+id = "saudi-30"
+language = "saudi"
+text = "بنقل بيت، لو فكيت مكيف مدار بنفسي يطيح الضمان؟ وكم تاخذون على النقل؟"
+document = "warranty"
+facts = ["warranty.f21"]
+kinds = ["paraphrase", "number_or_name"]
+span = "يسقط الضمان إذا نُقل المكيف دون فني معتمد، ورسوم النقل المعتمد 250 ريالًا."
+
+[[questions]]
+id = "saudi-31"
+language = "saudi"
+text = "أنا في الرياض وبلغت عن عطل في مكيف مدار، متى يجيني الفني؟"
+document = "warranty"
+facts = ["warranty.f24", "warranty.f26"]
+kinds = ["direct", "number_or_name"]
+span = "يزور الفني خلال 48 ساعة في الرياض وجدة والدمام."
+
+[[questions]]
+id = "saudi-32"
+language = "saudi"
+text = "مكيف مدار طلع على شاشته E5، وش أسوي؟"
+document = "warranty"
+facts = ["warranty.f29"]
+kinds = ["direct", "near_miss"]
+span = "إذا ظهر رمز الخطأ E1 أو E5 فأطفئ المكيف ولا تشغّله حتى يصل الفني"
+
+[[questions]]
+id = "saudi-33"
+language = "saudi"
+text = "صار لي ثلاث أسابيع من بلغت ومكيف مدار ما تصلح، أقدر أطلب واحد جديد بداله؟"
+document = "warranty"
+facts = ["warranty.f31"]
+kinds = ["paraphrase"]
+span = "إذا لم يُصلح المكيف خلال 21 يومًا من البلاغ يُستبدل بجديد من الطراز نفسه أو أعلى."
+
+[[questions]]
+id = "saudi-34"
+language = "saudi"
+text = "مكيف مدار خربان والدنيا حر وتصليحه بيطول، تعيروني مكيف ثاني لين يخلص؟"
+document = "warranty"
+facts = ["warranty.f35"]
+kinds = ["paraphrase"]
+span = "يُعار لك مكيف شباك مؤقت مجانًا إذا تجاوز الإصلاح 5 أيام بين يونيو وسبتمبر،"
+
+[[questions]]
+id = "saudi-35"
+language = "saudi"
+text = "رجعت مكيف مدار وقبلوه، متى تنزل فلوسي؟"
+document = "warranty"
+facts = ["warranty.f39"]
+kinds = ["paraphrase", "number_or_name", "near_miss"]
+span = "يُعاد المبلغ بطريقة الدفع نفسها خلال 10 أيام عمل من قبول الإرجاع"
+
+[[questions]]
+id = "saudi-36"
+language = "saudi"
+text = "كم سعر الضمان الممتد ثلاث سنين على مكيف مدار؟"
+document = "warranty"
+facts = ["warranty.f44"]
+kinds = ["direct", "number_or_name"]
+span = "3 سنوات 499"
+
+# --------------------------------------------------------------------------------------------
+# Across languages, Rimal Airways: the baggage rules (baggage, English)
+
+[[questions]]
+id = "saudi-37"
+language = "saudi"
+text = "تذكرتي على طيران رمال فليكس ورحلتي دولية، كم شنطة يحق لي أشحن؟"
+document = "baggage"
+facts = ["baggage.f17"]
+kinds = ["direct", "number_or_name", "cross_language"]
+span = "Flex 1 piece of 30 kg 2 pieces of 23 kg each"
+
+[[questions]]
+id = "saudi-38"
+language = "saudi"
+text = "جاي من جدة على رمال ومعي جالون زمزم، يشحنونه ببلاش؟ ويصير أخليه معي فوق؟"
+document = "baggage"
+facts = ["baggage.f27", "baggage.f28"]
+kinds = ["paraphrase", "cross_language"]
+span = """\
+One 5-litre container of Zamzam water flies free from Jeddah and Madinah. Zamzam water goes in the \
+hold only, in its sealed container, never in the cabin."""
+
+[[questions]]
+id = "saudi-39"
+language = "saudi"
+text = "أبي أسافر مع صقري على طيران رمال، يقعد معي بالطيارة؟ وكم يكلف؟"
+document = "baggage"
+facts = ["baggage.f31"]
+kinds = ["direct", "number_or_name", "cross_language", "near_miss"]
+span = "One falcon per passenger may fly in the cabin with a falcon passport, for SAR 450."
+
+[[questions]]
+id = "saudi-40"
+language = "saudi"
+text = "شنطتي زايدة ثلاث كيلو عن المسموح في طيران رمال، كم يحاسبوني بالمطار؟"
+document = "baggage"
+facts = ["baggage.f24", "baggage.f20"]
+kinds = ["direct", "number_or_name", "cross_language", "near_miss"]
+span = "Each kg over the allowance Not sold online SAR 40"
+
+# --------------------------------------------------------------------------------------------
+# Across languages, Mizan Books: the software's user guide (guide, English)
+
+[[questions]]
+id = "saudi-41"
+language = "saudi"
+text = "ميزان بوكس يطلع لي خطأ MZ-722 يوم أرسل الفاتورة، وش يعني؟"
+document = "guide"
+facts = ["guide.f50"]
+kinds = ["direct", "cross_language", "near_miss"]
+span = "Error MZ-722 means ZATCA rejected the invoice: check the buyer's VAT number."
+
+[[questions]]
+id = "saudi-42"
+language = "saudi"
+text = "غلطت بالباسوورد كذا مرة في ميزان بوكس وانقفل حسابي، متى ينفتح؟"
+document = "guide"
+facts = ["guide.f14"]
+kinds = ["paraphrase", "number_or_name", "cross_language"]
+span = "After 5 failed sign-ins, the account is locked for 15 minutes."
+
+[[questions]]
+id = "saudi-43"
+language = "saudi"
+text = "طلعت فاتورة غلط في ميزان بوكس واعتمدتها، كيف أمسحها؟"
+document = "guide"
+facts = ["guide.f25"]
+kinds = ["paraphrase", "cross_language"]
+span = "A posted invoice cannot be deleted; cancel it with a credit note."
+
+# --------------------------------------------------------------------------------------------
+# Across languages, Sidra Coffee: the café chain's FAQ (cafe, English)
+
+[[questions]]
+id = "saudi-44"
+language = "saudi"
+text = "سدرة كوفي تفتح يوم الجمعة الصبح؟ متى تفتح ومتى تسكر؟"
+document = "cafe"
+facts = ["cafe.f06"]
+kinds = ["direct", "number_or_name", "cross_language", "near_miss"]
+span = "On Fridays, branches open at 1:00 PM, after the Friday prayer, and stay open until 1:00 AM."
+
+[[questions]]
+id = "saudi-45"
+language = "saudi"
+text = "كم سعر دلة القهوة السعودية مع التمر في سدرة؟ وتكفي كم شخص؟"
+document = "cafe"
+facts = ["cafe.f12"]
+kinds = ["direct", "number_or_name", "cross_language"]
+span = "A Saudi coffee pot (dallah) with dates serves four and costs SAR 35."
+
+[[questions]]
+id = "saudi-46"
+language = "saudi"
+text = "قهوة سدرة يوصلون للبيت؟ كم التوصيل ومتى يصير ببلاش؟"
+document = "cafe"
+facts = ["cafe.f34"]
+kinds = ["direct", "number_or_name", "cross_language", "near_miss"]
+span = "Delivery reaches 7 km from a branch, costs SAR 9, and is free over SAR 80."
+
+# --------------------------------------------------------------------------------------------
+# No answer in the set: the outline's not-covered topics
+
+[[questions]]
+id = "saudi-47"
+language = "saudi"
+text = "مجمع الواحة عندهم ليزر إزالة شعر؟ بكم الجلسة؟"
+document = ""
+facts = []
+kinds = ["no_answer"]
+not_covered = "none.01"
+
+[[questions]]
+id = "saudi-48"
+language = "saudi"
+text = "كم راتب المبرمج الجديد في رواسي؟"
+document = ""
+facts = []
+kinds = ["no_answer"]
+not_covered = "none.04"
+
+[[questions]]
+id = "saudi-49"
+language = "saudi"
+text = "فيه مواقف للموظفين عند مكاتب رواسي؟ ولا ندفع؟"
+document = ""
+facts = []
+kinds = ["no_answer"]
+not_covered = "none.06"
+
+# --------------------------------------------------------------------------------------------
+# Madar Pro: the air conditioner's warranty terms (warranty, Arabic)
+
+# Written at the merge, in place of an eleventh question with no answer
+# (none.10, which msa-40 asks too).
+[[questions]]
+id = "saudi-50"
+language = "saudi"
+text = "شريت مكيف مدار برو وللحين ما ركبته وغيرت رايي، يمديني أرده؟ وكم يوم عندي؟"
+document = "warranty"
+facts = ["warranty.f36"]
+kinds = ["paraphrase", "number_or_name"]
+span = "يُرجع المكيف غير المركّب خلال 7 أيام من الشراء بكرتونه الأصلي وفاتورته."
+
+# ============================================================================================
+# Modern Standard Arabic: msa-01 to msa-50
+
+# --------------------------------------------------------------------------------------------
+# Al Waha Medical Complex: patient policies (clinic, Arabic)
+
+[[questions]]
+id = "msa-01"
+language = "msa"
+text = "ما مواعيد عمل عيادات مجمع الواحة الطبي من الأحد إلى الخميس؟"
+document = "clinic"
+facts = ["clinic.f02"]
+kinds = ["direct", "number_or_name"]
+span = "تعمل العيادات من الأحد إلى الخميس من 8 صباحًا حتى 11 مساء"
+
+[[questions]]
+id = "msa-02"
+language = "msa"
+text = "أريد أن أراجع مجمع الواحة بعد صلاة الجمعة، فمن أي ساعة إلى أي ساعة يستقبلون المرضى؟"
+document = "clinic"
+facts = ["clinic.f04"]
+kinds = ["paraphrase", "number_or_name", "near_miss"]
+span = "تعمل العيادات يوم الجمعة من 4 عصرًا حتى 10 مساءً فقط."
+
+[[questions]]
+id = "msa-03"
+language = "msa"
+text = "كيف تتغير مواعيد عمل العيادات في مجمع الواحة خلال شهر رمضان؟"
+document = "clinic"
+facts = ["clinic.f05"]
+kinds = ["direct", "number_or_name", "near_miss"]
+span = "في رمضان تعمل العيادات من 10 صباحًا إلى 4 عصرًا، ومن 9 مساءً إلى 1 بعد منتصف الليل."
+
+[[questions]]
+id = "msa-04"
+language = "msa"
+text = "لو احتجت إلى طبيب في الثالثة فجرًا، فهل أجد في مجمع الواحة قسمًا يستقبلني؟"
+document = "clinic"
+facts = ["clinic.f06"]
+kinds = ["paraphrase"]
+span = "قسم الرعاية العاجلة مفتوح 24 ساعة طوال أيام الأسبوع، بما فيها الجمعة."
+
+[[questions]]
+id = "msa-05"
+language = "msa"
+text = "سأصل إلى موعدي في مجمع الواحة متأخرًا ربع ساعة، فهل سيُلغى موعدي؟"
+document = "clinic"
+facts = ["clinic.f11"]
+kinds = ["paraphrase"]
+span = "إذا تأخر المريض أكثر من 10 دقائق يُنقل إلى أول موعد متاح في اليوم نفسه"
+
+[[questions]]
+id = "msa-06"
+language = "msa"
+text = "ما رسوم عدم الحضور إذا لم ألغِ موعدي في مجمع الواحة؟"
+document = "clinic"
+facts = ["clinic.f15"]
+kinds = ["direct", "number_or_name"]
+span = "رسوم عدم الحضور دون إلغاء 50 ريالًا، تُضاف إلى فاتورة الزيارة التالية."
+
+[[questions]]
+id = "msa-07"
+language = "msa"
+text = "كم رسوم الكشف في عيادة الجلدية بمجمع الواحة؟"
+document = "clinic"
+facts = ["clinic.f23"]
+kinds = ["direct", "number_or_name"]
+span = "الجلدية 250 10 أيام"
+
+[[questions]]
+id = "msa-08"
+language = "msa"
+text = "زرت طبيب العظام في مجمع الواحة قبل عشرة أيام، فهل أدفع رسومًا من جديد إذا رجعت إليه؟"
+document = "clinic"
+facts = ["clinic.f25"]
+kinds = ["paraphrase"]
+span = "العظام 280 7 أيام"
+
+[[questions]]
+id = "msa-09"
+language = "msa"
+text = "ما شركات التأمين المعتمدة في مجمع الواحة الطبي؟"
+document = "clinic"
+facts = ["clinic.f26"]
+kinds = ["direct", "number_or_name"]
+span = "شركات التأمين المعتمدة: الدرع للتأمين، وسند للتأمين التعاوني، ورعاية تكافل."
+
+[[questions]]
+id = "msa-10"
+language = "msa"
+text = "عندي تأمين طبي، فكم سأدفع من جيبي في كل زيارة لمجمع الواحة؟"
+document = "clinic"
+facts = ["clinic.f28"]
+kinds = ["paraphrase", "number_or_name"]
+span = "نسبة التحمل في الزيارة 20% بحد أقصى 75 ريالًا، ما لم تحدد الوثيقة غير ذلك."
+
+[[questions]]
+id = "msa-11"
+language = "msa"
+text = "كيف أحصل على الإجازة المرضية من مجمع الواحة؟ هل يعطونني إياها مطبوعة على ورق؟"
+document = "clinic"
+facts = ["clinic.f32"]
+kinds = ["paraphrase", "near_miss"]
+span = "تصدر الإجازة المرضية إلكترونيًا عبر منصة «صحة» فقط، ولا تصدر ورقيًا"
+
+[[questions]]
+id = "msa-12"
+language = "msa"
+text = "كم رسوم توصيل الأدوية من صيدلية مجمع الواحة، ومتى يكون التوصيل مجانيًا؟"
+document = "clinic"
+facts = ["clinic.f45"]
+kinds = ["direct", "number_or_name", "near_miss"]
+span = "توصيل الأدوية داخل الرياض بـ 25 ريالًا، ومجانًا للطلبات التي تزيد على 200 ريال."
+
+[[questions]]
+id = "msa-13"
+language = "msa"
+text = "من هم الأطباء في مجمع الواحة، وفي أي أيام يعمل كل واحد منهم؟"
+document = ""
+facts = []
+kinds = ["no_answer"]
+not_covered = "none.02"
+
+# --------------------------------------------------------------------------------------------
+# Rawasi Tech Solutions: the employee handbook (hr, Arabic)
+
+[[questions]]
+id = "msa-14"
+language = "msa"
+text = "في شركة رواسي، في أي ساعة صباحًا يجب أن أكون قد بدأت دوامي؟"
+document = "hr"
+facts = ["hr.f06"]
+kinds = ["paraphrase", "number_or_name"]
+span = "الدوام مرن: يبدأ الموظف يومه بين ٧:٣٠ و٩:٣٠ صباحًا"
+
+[[questions]]
+id = "msa-15"
+language = "msa"
+text = "كم ساعة يعمل الموظف في رواسي يوميًا خلال شهر رمضان؟"
+document = "hr"
+facts = ["hr.f07"]
+kinds = ["direct", "number_or_name", "near_miss"]
+span = "في رمضان تُخفَّض ساعات العمل للموظفين المسلمين إلى ٦ ساعات يوميًا"
+
+[[questions]]
+id = "msa-16"
+language = "msa"
+text = "هل تسمح رواسي للموظف بأن يعمل من بيته، وكم يومًا في الأسبوع؟"
+document = "hr"
+facts = ["hr.f10"]
+kinds = ["paraphrase", "number_or_name"]
+span = "والعمل عن بُعد يومان في الأسبوع بحد أقصى، بموافقة المدير وبعد اجتياز فترة التجربة"
+
+[[questions]]
+id = "msa-17"
+language = "msa"
+text = "كم مدة فترة التجربة للموظف الجديد في رواسي، وهل يمكن تمديدها؟"
+document = "hr"
+facts = ["hr.f11"]
+kinds = ["direct", "number_or_name"]
+span = "فترة التجربة ٩٠ يومًا، ويجوز تمديدها ٩٠ يومًا أخرى باتفاق مكتوب."
+
+[[questions]]
+id = "msa-18"
+language = "msa"
+text = "أفكر في ترك العمل في رواسي، فكم يومًا قبل مغادرتي يجب أن أبلغ الشركة؟"
+document = "hr"
+facts = ["hr.f13"]
+kinds = ["paraphrase", "number_or_name"]
+span = "مهلة الإشعار بالاستقالة ٦٠ يومًا في العقد غير محدد المدة."
+
+[[questions]]
+id = "msa-19"
+language = "msa"
+text = "لو بقيت في المكتب بعد نهاية دوامي في رواسي، فكيف تُحسب لي تلك الساعات الزائدة؟"
+document = "hr"
+facts = ["hr.f16"]
+kinds = ["paraphrase", "number_or_name"]
+span = """\
+وفي هذه الحالة يُحتسب العمل الإضافي بأجر الساعة مضافًا إليه ٥٠٪، بشرط موافقة مسبقة من المدير."""
+
+[[questions]]
+id = "msa-20"
+language = "msa"
+text = "كم بدل السكن الشهري لموظفي رواسي؟"
+document = "hr"
+facts = ["hr.f18"]
+kinds = ["direct", "number_or_name"]
+span = "بدل السكن ٢٥٪ من الراتب الأساسي"
+
+[[questions]]
+id = "msa-21"
+language = "msa"
+text = "إذا مرضت مدة طويلة وأنا موظف في رواسي، فكم يومًا أتقاضى فيها راتبي كاملًا؟"
+document = "hr"
+facts = ["hr.f25"]
+kinds = ["paraphrase", "number_or_name", "near_miss"]
+span = "أول ٣٠ يومًا من الإجازة المرضية في السنة بأجر كامل."
+
+[[questions]]
+id = "msa-22"
+language = "msa"
+text = "رُزقت بمولود هذا الأسبوع، فكم يومًا تعطيني رواسي إجازة؟"
+document = "hr"
+facts = ["hr.f29"]
+kinds = ["paraphrase", "number_or_name"]
+span = "مولود للموظف ٣ أيام بأجر كامل"
+
+[[questions]]
+id = "msa-23"
+language = "msa"
+text = "سأسافر في مهمة لرواسي ومعي أجهزة ثقيلة للعمل، فهل تتحمل الشركة تكلفة الوزن الزائد للأمتعة؟"
+document = "hr"
+facts = ["hr.f37"]
+kinds = ["paraphrase", "near_miss"]
+span = "في هذه الحالة تعوّض الشركة الوزن الإضافي حتى ١٠ كجم في الرحلة إذا كان لمعدات العمل"
+
+[[questions]]
+id = "msa-24"
+language = "msa"
+text = "ما الخطوات التي أتبعها لطلب مهمة عمل في رواسي؟"
+document = "hr"
+facts = ["hr.f38"]
+kinds = ["direct"]
+span = """\
+عبّئ نموذج المهمة في «رواسي بلس» قبل السفر بـ ١٠ أيام على الأقل. انتظر موافقة مديرك المباشر على \
+الطلب. تحجز وحدة السفر التذاكر والفندق وترسلها إلى بريدك. تُصرف لك قبل السفر سلفة تعادل ٧٠٪ من \
+البدل اليومي للمهمة. قدّم تقرير المهمة والفواتير خلال ٧ أيام من عودتك."""
+
+[[questions]]
+id = "msa-25"
+language = "msa"
+text = "كيف تُحسب مكافأة نهاية الخدمة في شركة رواسي؟"
+document = "hr"
+facts = ["hr.f48"]
+kinds = ["direct", "number_or_name"]
+span = "مكافأة نهاية الخدمة نصف راتب شهر عن كل سنة من أول ٥ سنوات، وراتب شهر عمّا بعدها."
+
+[[questions]]
+id = "msa-26"
+language = "msa"
+text = "قدمت تظلمًا مكتوبًا في رواسي، فخلال كم يومًا ترد علي لجنة التظلمات؟"
+document = "hr"
+facts = ["hr.f51"]
+kinds = ["direct", "number_or_name", "near_miss"]
+span = "ترد لجنة التظلمات كتابيًا خلال ١٥ يوم عمل"
+
+[[questions]]
+id = "msa-27"
+language = "msa"
+text = "هل لدى شركة رواسي برنامج يمنح الموظفين أسهمًا في الشركة؟"
+document = ""
+facts = []
+kinds = ["no_answer"]
+not_covered = "none.05"
+
+# --------------------------------------------------------------------------------------------
+# Madar Pro: the air conditioner's warranty terms (warranty, Arabic)
+
+[[questions]]
+id = "msa-28"
+language = "msa"
+text = "اشتريت مكيف مدار برو لكنه لم يُركَّب إلا بعد شهرين، فمن أي تاريخ يبدأ ضمانه؟"
+document = "warranty"
+facts = ["warranty.f03"]
+kinds = ["paraphrase", "number_or_name"]
+span = "يبدأ الضمان من تاريخ التركيب في الفاتورة، أو بعد 30 يومًا من الشراء، أيهما أسبق."
+
+[[questions]]
+id = "msa-29"
+language = "msa"
+text = "مكيفي من مدار برو يحتاج إلى شحن فريون وهو في سنته الأولى، فهل أدفع مقابل ذلك؟"
+document = "warranty"
+facts = ["warranty.f07"]
+kinds = ["paraphrase"]
+span = "تعبئة غاز التبريد مجانية مرة واحدة خلال السنة الأولى فقط."
+
+[[questions]]
+id = "msa-30"
+language = "msa"
+text = "ما مدة ضمان الكمبروسر في مكيف مدار برو؟"
+document = "warranty"
+facts = ["warranty.f09"]
+kinds = ["direct", "number_or_name"]
+span = "الضاغط (الكمبروسر) 10 سنوات"
+
+[[questions]]
+id = "msa-31"
+language = "msa"
+text = "تعطلت خاصية الواي فاي في مكيف مدار برو بعد سنتين من تركيبه، فهل ما زالت تحت الضمان؟"
+document = "warranty"
+facts = ["warranty.f10"]
+kinds = ["paraphrase", "near_miss"]
+span = "اللوحة الإلكترونية ووحدة الواي فاي 3 سنوات"
+
+[[questions]]
+id = "msa-32"
+language = "msa"
+text = "خلال كم يومًا من الشراء يجب أن أسجل ضمان مكيف مدار برو؟"
+document = "warranty"
+facts = ["warranty.f14"]
+kinds = ["direct", "number_or_name"]
+span = "يُسجَّل الضمان خلال 60 يومًا من الشراء، وإلا يصبح الضمان سنة واحدة لكل الأجزاء."
+
+[[questions]]
+id = "msa-33"
+language = "msa"
+text = "انقطعت الكهرباء ثم عادت فجأة فتعطل مكيف مدار برو، فهل يصلحونه ضمن الضمان؟"
+document = "warranty"
+facts = ["warranty.f18"]
+kinds = ["paraphrase"]
+span = "وكذلك لا يشمل الضمان الأضرار الناتجة عن تذبذب الكهرباء إذا لم يُستخدم منظم جهد"
+
+[[questions]]
+id = "msa-34"
+language = "msa"
+text = "سأنتقل إلى شقة جديدة وأريد أن آخذ مكيف مدار برو معي، فهل يتأثر الضمان بذلك؟"
+document = "warranty"
+facts = ["warranty.f21"]
+kinds = ["paraphrase"]
+span = "يسقط الضمان إذا نُقل المكيف دون فني معتمد، ورسوم النقل المعتمد 250 ريالًا."
+
+[[questions]]
+id = "msa-35"
+language = "msa"
+text = "ظهر على شاشة مكيف مدار برو الرمز E5، فماذا أفعل؟"
+document = "warranty"
+facts = ["warranty.f29"]
+kinds = ["direct", "near_miss"]
+span = """\
+إذا ظهر رمز الخطأ E1 أو E5 فأطفئ المكيف ولا تشغّله حتى يصل الفني، حفاظًا على الجهاز من ضرر أكبر، \
+ثم اطلب الصيانة كالمعتاد"""
+
+[[questions]]
+id = "msa-36"
+language = "msa"
+text = "في مكيف مدار برو عندي عطل، فكيف أطلب الصيانة؟ ما الخطوات؟"
+document = "warranty"
+facts = ["warranty.f30"]
+kinds = ["direct"]
+span = """\
+اتصل بمركز خدمة العملاء أو افتح بلاغًا في تطبيق «مدار هوم». أعطِ الرقم التسلسلي ورقم الجوال المسجل \
+في الضمان. صف العطل، واذكر رمز الخطأ الظاهر على شاشة الوحدة إن وُجد. يصلك رقم بلاغ من 8 أرقام، ثم \
+يتصل بك الفني لتحديد الموعد. وقّع على تقرير الزيارة بعد انتهاء الإصلاح."""
+
+[[questions]]
+id = "msa-37"
+language = "msa"
+text = "مكيف مدار برو عندي معطل منذ ثلاثة أسابيع ولم يُصلَح بعد، فهل من حقي أن آخذ مكيفًا جديدًا؟"
+document = "warranty"
+facts = ["warranty.f31"]
+kinds = ["paraphrase"]
+span = "إذا لم يُصلح المكيف خلال 21 يومًا من البلاغ يُستبدل بجديد من الطراز نفسه أو أعلى"
+
+[[questions]]
+id = "msa-38"
+language = "msa"
+text = "قبلتم إرجاع مكيف مدار برو الذي اشتريته، فمتى يعود إلي المبلغ؟"
+document = "warranty"
+facts = ["warranty.f39"]
+kinds = ["direct", "number_or_name", "near_miss"]
+span = """\
+يُعاد المبلغ بطريقة الدفع نفسها خلال 10 أيام عمل من قبول الإرجاع، فلا تحتاج إلى اختيار وسيلة أخرى \
+لاسترداده."""
+
+[[questions]]
+id = "msa-39"
+language = "msa"
+text = "كم سعر الضمان الممتد لمدة ثلاث سنوات على مكيف مدار برو؟"
+document = "warranty"
+facts = ["warranty.f44"]
+kinds = ["direct", "number_or_name"]
+span = "3 سنوات 499"
+
+[[questions]]
+id = "msa-40"
+language = "msa"
+text = "كم سعر مكيف مدار برو، وما تصنيف كفاءة الطاقة فيه؟"
+document = ""
+facts = []
+kinds = ["no_answer"]
+not_covered = "none.10"
+
+# --------------------------------------------------------------------------------------------
+# Across languages, Rimal Airways: the baggage rules (baggage, English)
+
+[[questions]]
+id = "msa-41"
+language = "msa"
+text = "كم الوزن المسموح به لحقيبة اليد في الدرجة السياحية على طيران رمال؟"
+document = "baggage"
+facts = ["baggage.f05"]
+kinds = ["direct", "number_or_name", "cross_language"]
+span = "In Economy, you may bring one cabin bag of up to 7 kg and one personal item."
+
+[[questions]]
+id = "msa-42"
+language = "msa"
+text = "أنا عضو في الفئة الذهبية من أميال رمال، فكم يحق لي من الأمتعة الإضافية؟"
+document = "baggage"
+facts = ["baggage.f14"]
+kinds = ["direct", "number_or_name", "cross_language", "near_miss"]
+span = "Rimal Miles Gold members get one extra 23 kg piece, and Silver members get 10 kg extra."
+
+[[questions]]
+id = "msa-43"
+language = "msa"
+text = "هل أستطيع أن أحمل عبوة ماء زمزم من جدة على طيران رمال، وهل أضعها معي في المقصورة؟"
+document = "baggage"
+facts = ["baggage.f27", "baggage.f28"]
+kinds = ["direct", "cross_language"]
+span = """\
+One 5-litre container of Zamzam water flies free from Jeddah and Madinah. Zamzam water goes in the \
+hold only, in its sealed container, never in the cabin."""
+
+[[questions]]
+id = "msa-44"
+language = "msa"
+text = """\
+وصلت على طيران رمال ولم تصل حقيبتي معي، فكم يدفعون لي عن الملابس وأدوات النظافة التي أشتريها؟"""
+document = "baggage"
+facts = ["baggage.f46"]
+kinds = ["paraphrase", "number_or_name", "cross_language"]
+span = "While a bag is delayed, essentials are refunded up to SAR 200 a day for 5 days."
+
+# --------------------------------------------------------------------------------------------
+# Across languages, Mizan Books: the software's user guide (guide, English)
+
+[[questions]]
+id = "msa-45"
+language = "msa"
+text = "ظهرت لي في برنامج ميزان بوكس رسالة خطأ رمزها MZ-722، فماذا تعني؟"
+document = "guide"
+facts = ["guide.f50"]
+kinds = ["direct", "cross_language", "near_miss"]
+span = "Error MZ-722 means ZATCA rejected the invoice: check the buyer's VAT number."
+
+[[questions]]
+id = "msa-46"
+language = "msa"
+text = "أخطأت في كلمة المرور عدة مرات في ميزان بوكس فقُفل حسابي، فمتى أستطيع المحاولة مرة أخرى؟"
+document = "guide"
+facts = ["guide.f14"]
+kinds = ["paraphrase", "number_or_name", "cross_language"]
+span = "After 5 failed sign-ins, the account is locked for 15 minutes."
+
+[[questions]]
+id = "msa-47"
+language = "msa"
+text = "كم سعر باقة الأعمال في ميزان بوكس، وكم مستخدمًا تشمل؟"
+document = "guide"
+facts = ["guide.f10"]
+kinds = ["direct", "number_or_name", "cross_language"]
+span = "Business USD 29 5 Unlimited"
+
+# --------------------------------------------------------------------------------------------
+# Across languages, Sidra Coffee: the café chain's FAQ (cafe, English)
+
+[[questions]]
+id = "msa-48"
+language = "msa"
+text = "متى يفتح مقهى سدرة يوم الجمعة، وإلى أي ساعة يبقى مفتوحًا؟"
+document = "cafe"
+facts = ["cafe.f06"]
+kinds = ["direct", "number_or_name", "cross_language", "near_miss"]
+span = "On Fridays, branches open at 1:00 PM, after the Friday prayer, and stay open until 1:00 AM."
+
+[[questions]]
+id = "msa-49"
+language = "msa"
+text = "بكم كوب السبانش لاتيه الكبير في سدرة كوفي؟"
+document = "cafe"
+facts = ["cafe.f14"]
+kinds = ["direct", "number_or_name", "cross_language"]
+span = "Spanish latte SAR 17 SAR 21"
+
+[[questions]]
+id = "msa-50"
+language = "msa"
+text = "عندي حساسية من القمح، فأي الحلويات في مقهى سدرة تخلو منه؟"
+document = "cafe"
+facts = ["cafe.f19"]
+kinds = ["paraphrase", "number_or_name", "cross_language"]
+span = "Two items are gluten-free: the date cake and the almond cookie."
+
+# ============================================================================================
+# English: english-01 to english-50
+
+# --------------------------------------------------------------------------------------------
+# Rimal Airways: the baggage rules (baggage, English)
+
+[[questions]]
+id = "english-01"
+language = "english"
+text = "How big can my carry-on suitcase be on Rimal Airways?"
+document = "baggage"
+facts = ["baggage.f06"]
+kinds = ["paraphrase", "number_or_name"]
+span = "A cabin bag may measure at most 55 x 40 x 20 cm, wheels and handles included."
+
+[[questions]]
+id = "english-02"
+language = "english"
+text = "If they tell me at the gate my cabin bag is too big, how much do I pay to check it in?"
+document = "baggage"
+facts = ["baggage.f09"]
+kinds = ["direct", "number_or_name"]
+span = "A cabin bag found too large at the gate is checked in for a fee of SAR 150."
+
+[[questions]]
+id = "english-03"
+language = "english"
+text = "I've got a Flex fare on an international flight. How many checked bags do I get?"
+document = "baggage"
+facts = ["baggage.f17"]
+kinds = ["direct", "number_or_name"]
+span = "Flex 1 piece of 30 kg 2 pieces of 23 kg each"
+
+[[questions]]
+id = "english-04"
+language = "english"
+text = "I want to add one more suitcase before I get to the airport. How do I do that?"
+document = "baggage"
+facts = ["baggage.f21"]
+kinds = ["paraphrase"]
+span = """\
+Open Manage Booking on the Rimal Airways website or app. Enter your 6-character booking reference \
+and your last name. Choose Extras, then Baggage. Select the passenger and the flight, then the \
+number of extra pieces. Pay by card; the receipt is sent to the email address on the booking."""
+
+[[questions]]
+id = "english-05"
+language = "english"
+text = "Can I bring Zamzam water back with me from Madinah, and is there a charge for it?"
+document = "baggage"
+facts = ["baggage.f27"]
+kinds = ["direct", "number_or_name"]
+span = "One 5-litre container of Zamzam water flies free from Jeddah and Madinah."
+
+[[questions]]
+id = "english-06"
+language = "english"
+text = "I'd like to take my falcon with me on the flight. Is that allowed?"
+document = "baggage"
+facts = ["baggage.f31"]
+kinds = ["direct", "near_miss"]
+span = "One falcon per passenger may fly in the cabin with a falcon passport, for SAR 450."
+
+[[questions]]
+id = "english-07"
+language = "english"
+text = "I'm flying abroad tonight. What's the latest I can hand over my luggage?"
+document = "baggage"
+facts = ["baggage.f40"]
+kinds = ["paraphrase", "number_or_name"]
+span = "Bag drop closes 60 minutes before an international flight."
+
+[[questions]]
+id = "english-08"
+language = "english"
+text = "My suitcase didn't turn up when I landed. Will you cover what I need to buy meanwhile?"
+document = "baggage"
+facts = ["baggage.f46"]
+kinds = ["paraphrase", "number_or_name"]
+span = "While a bag is delayed, essentials are refunded up to SAR 200 a day for 5 days."
+
+[[questions]]
+id = "english-09"
+language = "english"
+text = "What's the most money I can get back if Rimal loses my bag for good?"
+document = "baggage"
+facts = ["baggage.f48"]
+kinds = ["paraphrase", "number_or_name"]
+span = "A lost bag is compensated on receipts, up to SAR 7,500 per passenger."
+
+[[questions]]
+id = "english-10"
+language = "english"
+text = "I'm a Gold member of Rimal Miles. Do I get any extra baggage allowance?"
+document = "baggage"
+facts = ["baggage.f14"]
+kinds = ["direct", "number_or_name", "near_miss"]
+span = "Rimal Miles Gold members get one extra 23 kg piece, and Silver members get 10 kg extra."
+
+[[questions]]
+id = "english-11"
+language = "english"
+text = "I'm travelling with my one-year-old. How much luggage can the baby have?"
+document = "baggage"
+facts = ["baggage.f13"]
+kinds = ["paraphrase", "number_or_name", "near_miss"]
+span = "An infant under 2 gets one 10 kg bag and one folding stroller free of charge."
+
+[[questions]]
+id = "english-12"
+language = "english"
+text = "Can I pack my vape in the suitcase that goes in the hold?"
+document = "baggage"
+facts = ["baggage.f35"]
+kinds = ["paraphrase"]
+span = "Spare lithium batteries and e-cigarettes are never allowed in checked bags."
+
+# --------------------------------------------------------------------------------------------
+# Mizan Books: the software's user guide (guide, English)
+
+[[questions]]
+id = "english-13"
+language = "english"
+text = "Will Mizan Books run on my Mac, and which version do I need?"
+document = "guide"
+facts = ["guide.f01"]
+kinds = ["direct", "number_or_name"]
+span = "Mizan Books 4.2 runs on Windows 10 or later and on macOS 13 or later."
+
+[[questions]]
+id = "english-14"
+language = "english"
+text = "If I'm billed month to month instead of annually, how much extra is that?"
+document = "guide"
+facts = ["guide.f06"]
+kinds = ["paraphrase", "number_or_name"]
+span = "Paying monthly costs 20% more than the yearly price."
+
+[[questions]]
+id = "english-15"
+language = "english"
+text = "How many users can I have on the Business plan?"
+document = "guide"
+facts = ["guide.f10"]
+kinds = ["direct", "number_or_name"]
+span = "Business USD 29 5 Unlimited"
+
+[[questions]]
+id = "english-16"
+language = "english"
+text = "I got my password wrong a few times and now it won't let me in. How long until I can retry?"
+document = "guide"
+facts = ["guide.f14"]
+kinds = ["paraphrase", "number_or_name"]
+span = "After 5 failed sign-ins, the account is locked for 15 minutes."
+
+[[questions]]
+id = "english-17"
+language = "english"
+text = "How many digits does a Saudi VAT number have?"
+document = "guide"
+facts = ["guide.f18"]
+kinds = ["direct", "number_or_name"]
+span = "A Saudi VAT number has 15 digits and starts and ends with 3."
+
+[[questions]]
+id = "english-18"
+language = "english"
+text = "I posted an invoice by mistake. Can I just delete it?"
+document = "guide"
+facts = ["guide.f25"]
+kinds = ["direct"]
+span = "A posted invoice cannot be deleted; cancel it with a credit note."
+
+[[questions]]
+id = "english-19"
+language = "english"
+text = "Does Mizan Books follow up with my customers when they haven't paid, and when?"
+document = "guide"
+facts = ["guide.f26"]
+kinds = ["paraphrase", "number_or_name"]
+span = "Payment reminders go out 3 days before the due date and 7 days after it."
+
+[[questions]]
+id = "english-20"
+language = "english"
+text = "Can someone with the Sales role post an invoice, or only draft it?"
+document = "guide"
+facts = ["guide.f34"]
+kinds = ["direct"]
+span = "Sales Create quotes and draft invoices, but not post them"
+
+[[questions]]
+id = "english-21"
+language = "english"
+text = "Say I mess something up in my accounts. How far back can I recover my data from?"
+document = "guide"
+facts = ["guide.f40"]
+kinds = ["paraphrase", "number_or_name"]
+span = "Your data is backed up to the cloud every night at 2:00 AM and kept 35 days."
+
+[[questions]]
+id = "english-22"
+language = "english"
+text = "How do I restore a backup in Mizan Books?"
+document = "guide"
+facts = ["guide.f43"]
+kinds = ["direct"]
+span = """\
+Go to Settings > Backup. Choose the date of the backup to restore. Click Restore and type your \
+company's name to confirm. Wait up to 10 minutes while the backup is restored. Sign in again: \
+every user is signed out after a restore."""
+
+[[questions]]
+id = "english-23"
+language = "english"
+text = "What does error MZ 503 mean in Mizan Books?"
+document = "guide"
+facts = ["guide.f49"]
+kinds = ["direct", "near_miss"]
+span = "Error MZ-503 means the sync server is busy: try again after 5 minutes."
+
+[[questions]]
+id = "english-24"
+language = "english"
+text = "How many years does Mizan Books keep my accounting records?"
+document = "guide"
+facts = ["guide.f39"]
+kinds = ["direct", "number_or_name", "near_miss"]
+span = "Mizan Books keeps your records for 7 years after a fiscal year is closed."
+
+# --------------------------------------------------------------------------------------------
+# Sidra Coffee: the café chain's FAQ (cafe, English)
+
+[[questions]]
+id = "english-25"
+language = "english"
+text = "What time does Sidra Coffee open on Fridays?"
+document = "cafe"
+facts = ["cafe.f06"]
+kinds = ["direct", "number_or_name", "near_miss"]
+span = "On Fridays, branches open at 1:00 PM, after the Friday prayer, and stay open until 1:00 AM."
+
+[[questions]]
+id = "english-26"
+language = "english"
+text = "How many Sidra Coffee branches are there, and which cities are they in?"
+document = "cafe"
+facts = ["cafe.f02"]
+kinds = ["direct", "number_or_name"]
+span = "Sidra Coffee has 18 branches in Riyadh, Jeddah, Dammam and Abha."
+
+[[questions]]
+id = "english-27"
+language = "english"
+text = "Do you charge extra for oat milk at Sidra?"
+document = "cafe"
+facts = ["cafe.f10"]
+kinds = ["direct", "number_or_name"]
+span = "Oat, almond or lactose-free milk costs SAR 3 extra."
+
+[[questions]]
+id = "english-28"
+language = "english"
+text = "How much is a large Spanish latte at Sidra Coffee?"
+document = "cafe"
+facts = ["cafe.f14"]
+kinds = ["direct", "number_or_name"]
+span = "Spanish latte SAR 17 SAR 21"
+
+[[questions]]
+id = "english-29"
+language = "english"
+text = "I can't eat gluten. Is there anything sweet at Sidra that I can have?"
+document = "cafe"
+facts = ["cafe.f19"]
+kinds = ["paraphrase", "number_or_name"]
+span = "Two items are gluten-free: the date cake and the almond cookie."
+
+[[questions]]
+id = "english-30"
+language = "english"
+text = "Do my Sidra reward points ever run out?"
+document = "cafe"
+facts = ["cafe.f26"]
+kinds = ["paraphrase", "number_or_name"]
+span = """\
+Points expire 12 months after you earn them, so we encourage you to enjoy your rewards while they \
+are fresh, just like our coffee."""
+
+[[questions]]
+id = "english-31"
+language = "english"
+text = "What do I get once I reach Gold in Sidra Rewards?"
+document = "cafe"
+facts = ["cafe.f29"]
+kinds = ["direct", "number_or_name", "near_miss"]
+span = "Gold tier, reached at 3,000 points in a calendar year, gives 10% off every order."
+
+[[questions]]
+id = "english-32"
+language = "english"
+text = "How much does Sidra charge to bring coffee to my house, and when is it free?"
+document = "cafe"
+facts = ["cafe.f34"]
+kinds = ["paraphrase", "number_or_name", "near_miss"]
+span = "Delivery reaches 7 km from a branch, costs SAR 9, and is free over SAR 80."
+
+[[questions]]
+id = "english-33"
+language = "english"
+text = "Can I get online while I sit at Sidra Coffee, and for how long?"
+document = "cafe"
+facts = ["cafe.f38"]
+kinds = ["paraphrase", "number_or_name", "near_miss"]
+span = "Free Wi-Fi lasts 2 hours a visit; the password is printed on the receipt."
+
+[[questions]]
+id = "english-34"
+language = "english"
+text = "Can I bring my dog with me to Sidra Coffee?"
+document = "cafe"
+facts = ["cafe.f40"]
+kinds = ["paraphrase", "near_miss"]
+span = "Pets are welcome on the outdoor terraces on a leash, and service animals may come in."
+
+[[questions]]
+id = "english-35"
+language = "english"
+text = "Can Sidra make a big batch of coffee for a meeting at my office? How early do I order?"
+document = "cafe"
+facts = ["cafe.f44"]
+kinds = ["paraphrase", "number_or_name"]
+span = "A 2-litre coffee box serves 10 cups, costs SAR 95 and needs 24 hours' notice."
+
+[[questions]]
+id = "english-36"
+language = "english"
+text = "Can I pay cash at Sidra's airport branch?"
+document = "cafe"
+facts = ["cafe.f33"]
+kinds = ["direct"]
+span = "Cash is accepted at every branch except the airport branch."
+
+# --------------------------------------------------------------------------------------------
+# Across languages, Al Waha Medical Complex: patient policies (clinic, Arabic)
+
+[[questions]]
+id = "english-37"
+language = "english"
+text = "Is the Al Waha medical complex open on Friday, and what are the hours?"
+document = "clinic"
+facts = ["clinic.f04"]
+kinds = ["direct", "number_or_name", "cross_language", "near_miss"]
+span = "تعمل العيادات يوم الجمعة من 4 عصرًا حتى 10 مساءً فقط."
+
+[[questions]]
+id = "english-38"
+language = "english"
+text = "I'm stuck in traffic and I'll be late to Al Waha clinic. Will I lose my appointment?"
+document = "clinic"
+facts = ["clinic.f11"]
+kinds = ["paraphrase", "cross_language"]
+span = "إذا تأخر المريض أكثر من 10 دقائق يُنقل إلى أول موعد متاح في اليوم نفسه"
+
+[[questions]]
+id = "english-39"
+language = "english"
+text = "Which insurance companies does the Al Waha clinic accept?"
+document = "clinic"
+facts = ["clinic.f26"]
+kinds = ["direct", "number_or_name", "cross_language"]
+span = "شركات التأمين المعتمدة: الدرع للتأمين، وسند للتأمين التعاوني، ورعاية تكافل."
+
+[[questions]]
+id = "english-40"
+language = "english"
+text = "Can the Al Waha clinic give me a printed sick note to hand to my boss?"
+document = "clinic"
+facts = ["clinic.f32"]
+kinds = ["paraphrase", "cross_language", "near_miss"]
+span = "تصدر الإجازة المرضية إلكترونيًا عبر منصة «صحة» فقط، ولا تصدر ورقيًا"
+
+# --------------------------------------------------------------------------------------------
+# Across languages, Rawasi Tech Solutions: the employee handbook (hr, Arabic)
+
+[[questions]]
+id = "english-41"
+language = "english"
+text = "My wife just had a baby. How many days off does Rawasi give me?"
+document = "hr"
+facts = ["hr.f29"]
+kinds = ["paraphrase", "number_or_name", "cross_language"]
+span = "مولود للموظف ٣ أيام بأجر كامل"
+
+[[questions]]
+id = "english-42"
+language = "english"
+text = "What's Rawasi's daily allowance on a work trip outside the Kingdom?"
+document = "hr"
+facts = ["hr.f35"]
+kinds = ["direct", "number_or_name", "cross_language"]
+span = "البدل اليومي للمهمة ٤٠٠ ريال داخل المملكة، و٨٠٠ ريال خارجها."
+
+[[questions]]
+id = "english-43"
+language = "english"
+text = "If I carry work gear on a business trip, will Rawasi pay for my overweight luggage?"
+document = "hr"
+facts = ["hr.f37"]
+kinds = ["paraphrase", "number_or_name", "cross_language", "near_miss"]
+span = "في هذه الحالة تعوّض الشركة الوزن الإضافي حتى ١٠ كجم في الرحلة إذا كان لمعدات العمل"
+
+# --------------------------------------------------------------------------------------------
+# Across languages, Madar Pro: the air conditioner's warranty terms (warranty, Arabic)
+
+[[questions]]
+id = "english-44"
+language = "english"
+text = "How many years is the compressor covered under the Madar Pro warranty?"
+document = "warranty"
+facts = ["warranty.f09"]
+kinds = ["direct", "number_or_name", "cross_language"]
+span = "الضاغط (الكمبروسر) 10 سنوات"
+
+[[questions]]
+id = "english-45"
+language = "english"
+text = "I never signed up my new Madar Pro air conditioner. How long have I got to do that?"
+document = "warranty"
+facts = ["warranty.f14"]
+kinds = ["paraphrase", "number_or_name", "cross_language"]
+span = "يُسجَّل الضمان خلال 60 يومًا من الشراء، وإلا يصبح الضمان سنة واحدة لكل الأجزاء."
+
+[[questions]]
+id = "english-46"
+language = "english"
+text = "My Madar Pro air conditioner is showing error E5. What should I do?"
+document = "warranty"
+facts = ["warranty.f29"]
+kinds = ["direct", "cross_language", "near_miss"]
+span = """\
+إذا ظهر رمز الخطأ E1 أو E5 فأطفئ المكيف ولا تشغّله حتى يصل الفني، حفاظًا على الجهاز من ضرر أكبر، \
+ثم اطلب الصيانة كالمعتاد."""
+
+# --------------------------------------------------------------------------------------------
+# No answer in the set: the outline's not-covered topics
+
+[[questions]]
+id = "english-47"
+language = "english"
+text = "Can I use my Rimal Miles to upgrade my seat to Business?"
+document = ""
+facts = []
+kinds = ["no_answer"]
+not_covered = "none.08"
+
+[[questions]]
+id = "english-48"
+language = "english"
+text = "Can I run my employees' payroll in Mizan Books?"
+document = ""
+facts = []
+kinds = ["no_answer"]
+not_covered = "none.11"
+
+[[questions]]
+id = "english-49"
+language = "english"
+text = "How do I apply for a barista job at Sidra Coffee?"
+document = ""
+facts = []
+kinds = ["no_answer"]
+not_covered = "none.12"
+
+[[questions]]
+id = "english-50"
+language = "english"
+text = "Can a doctor from Al Waha come to our home to see my father?"
+document = ""
+facts = []
+kinds = ["no_answer"]
+not_covered = "none.03"

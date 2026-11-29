@@ -8,15 +8,25 @@ which the page shows beside each field):
 - `greetings`: one for each language, 1 to 200 characters, one line, no unseen character;
 - `instructions`: 1 to 6,000 characters (about 1,500 tokens);
 - `voice`: optional, a voice's offer id, the agent's default voice (choices.py);
-- `tools`: at most 8 in all, mock and MCP tools, names unique, their descriptions and schemas
-  together at most 24,000 characters (16,000 until the owner's ruling of 2026-11-25: real MCP
-  servers' schemas are long);
-- a mock tool: a name (the library's rule, not one of its own tools'), a description of 1 to 400
-  characters, up to 8 parameters (a name, a type: string, number, integer or boolean, whether
-  required, a description), a reply of up to 2,000 characters (JSON or text), a delay of 0 to
-  10 s, and whether it changes things (`changes_things`, off unless it says so);
+- `tools`: at most 8 in all, mock and MCP tools, 7 when the agent ticks a document group (its
+  search takes the eighth slot), names unique, their descriptions and schemas together at most
+  24,000 characters (16,000 until the owner's ruling of 2026-11-25: real MCP servers' schemas
+  are long);
+- a mock tool: a name (the library's rule, not one of its own tools' nor Agent Lab's
+  `search_documents`), a description of 1 to 400 characters, up to 8 parameters (a name, a type:
+  string, number, integer or boolean, whether required, a description), a reply of up to 2,000
+  characters (JSON or text), a delay of 0 to 10 s, and whether it changes things
+  (`changes_things`, off unless it says so);
 - `mcp_servers`: at most 3, each key once; an MCP tool names one of them (definition_mcp.py,
-  where a server's and an MCP tool's limits are).
+  where a server's and an MCP tool's limits are);
+- `document_groups` (plan 013): at most 10, the groups of uploaded documents the agent searches
+  (knowledge/tool.py), each an `id` (`grp-` and 8 lowercase letters or digits, once each) and
+  its `name` as it was ticked, 1 to 60 characters, one line, shown when the group is missing,
+  never read for a lookup. Never a document: Export and Import carry the ids and names alone.
+
+`changes_things`, `mcp_servers` and `document_groups`, added since the first version, are left
+out of a dump while unset, so an agent that does not use them reads as it did and `format`
+stays 1.
 
 An agent's Arabic is held for the whole call in its register (compose.py's `register_of`), so it
 has no field of its own. The id, the revision and the time saved are the server's, never the
@@ -37,6 +47,7 @@ from t2_agentic_voice import ConfigurationError, Language
 
 from agent_lab.definition_fields import (
     ARABIC,
+    GROUP_ID,
     LIMITS,
     OFFER_ID,
     OWN_TOOLS,
@@ -63,6 +74,7 @@ __all__ = [
     "TOOL_KINDS",
     "TOOL_NAME",
     "Definition",
+    "DocumentGroup",
     "FieldError",
     "Limits",
     "McpServer",
@@ -138,6 +150,18 @@ ToolEntry = Annotated[MockTool | McpTool, Field(discriminator="kind")]
 TOOL_KINDS: Final = frozenset({"mock", "mcp"})
 
 
+class DocumentGroup(Strict):
+    """A group of uploaded documents the agent searches: its `id` in the lab's store, by which
+    alone it is found, and its `name` as it was when ticked, shown when the group is missing."""
+
+    id: str = Field(pattern=GROUP_ID)
+    name: Annotated[
+        str,
+        Field(min_length=1, max_length=LIMITS.group_name_characters),
+        AfterValidator(one_line),
+    ]
+
+
 class Definition(Strict):
     """An agent's definition (the module's docstring)."""
 
@@ -163,6 +187,9 @@ class Definition(Strict):
     tools: tuple[ToolEntry, ...] = Field(default=(), max_length=LIMITS.tools)
     mcp_servers: tuple[McpServer, ...] = Field(
         default=(), max_length=LIMITS.mcp_servers, exclude_if=_unset
+    )
+    document_groups: tuple[DocumentGroup, ...] = Field(
+        default=(), max_length=LIMITS.document_groups, exclude_if=_unset
     )
 
     @field_validator("languages")
@@ -203,6 +230,12 @@ class Definition(Strict):
         unique([each.key for each in value], "servers", "key")
         return value
 
+    @field_validator("document_groups")
+    @classmethod
+    def _grouped(cls, value: tuple[DocumentGroup, ...]) -> tuple[DocumentGroup, ...]:
+        unique([each.id for each in value], "groups", "id")
+        return value
+
     @model_validator(mode="after")
     def _served(self) -> Definition:
         keys = {each.key for each in self.mcp_servers}
@@ -210,6 +243,10 @@ class Definition(Strict):
             if isinstance(tool, McpTool) and tool.server not in keys:
                 message = "No server of this agent has this key: add it, or pick one it has."
                 raise FieldError(message, f"tools[{index}].server")
+        most = LIMITS.tools - 1  # the search of the ticked groups takes a slot
+        if self.document_groups and len(self.tools) > most:
+            message = f"Its search of documents takes a slot: {most} other tools at most."
+            raise FieldError(message, "tools")
         return self
 
 
