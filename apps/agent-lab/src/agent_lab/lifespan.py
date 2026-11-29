@@ -14,8 +14,8 @@ lifespan (the library's router's), for server.py's app:
   library refuses is logged by its id and the field at fault and left out.
 - Then the runtime starts (`inner`), and the routes read them all through `Running` meanwhile;
   as it ends, the registry's tasks are cancelled, the runtime stops, every link is closed in its
-  owner task (`Pool.aclose`), what each built-in agent holds open is closed (its flight source),
-  and the store is closed. The join never awaits the pool.
+  owner task (`Pool.aclose`), the store is closed, and then what each built-in agent holds open
+  is closed (its flight source). The join never awaits the pool.
 """
 
 from __future__ import annotations

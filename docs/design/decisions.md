@@ -4863,7 +4863,8 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
      each one's gain over theirs is registered there as G1 to G21 before any result.
 - **Consequences:** an open lab whose visitors share every agent and every saved token's
   authority, and whose server may call any address (TD-160, TD-161, TD-162, TD-166); writes that
-  may still run after the caller heard they could not be confirmed (TD-165).
+  may still run after the caller heard they could not be confirmed (TD-165). The app as built,
+  part by part, is [agent-lab.md](agent-lab.md).
 - **As built at Block 1's merges** (fd5000b2 and e711a4e0, 2026-11-24, from Tracks A and E's
   notes; completed again at Track W's merge): an agent's definition (format 1: a title, one
   Arabic at most, `ar-SA` Saudi Najdi or `ar` MSA, and `en`, a greeting for each, instructions
