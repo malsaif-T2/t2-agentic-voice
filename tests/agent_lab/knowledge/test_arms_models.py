@@ -26,7 +26,8 @@ from t2_agentic_voice import ConfigurationError, InvalidRequestError
 from t2_agentic_voice.evals import Checkout, GitResult
 
 from tests.agent_lab.checks.support import COMMIT, Tree
-from tests.agent_lab.knowledge.arms_support import local_embedder, model_folder
+from tests.agent_lab.knowledge.arms_fakes import local_embedder
+from tests.agent_lab.knowledge.arms_support import model_folder
 
 
 def _checkout(tree: Tree, *others: Path) -> Checkout:

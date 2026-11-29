@@ -14,7 +14,10 @@
   the arms search its first. Every question of the run's side must be there, and no id that is
   not the set's.
 - **The cost**: the embeddings cost nothing a request (the local model and T2's service), and no
-  model request is sent, so the estimate is `ESTIMATE_USD`, refused past `--cap-usd`.
+  model request is sent, so the estimate is `ESTIMATE_USD`, refused past `--cap-usd`; the
+  recording (`--record`) estimates its own model requests (arms_record_run.py's `most_usd`).
+- **The parts** (`PARTS`, `--only`, each alone; all of them on dev when none is named) and what
+  each takes, and which lock (`EPILOG`, the command's `--help`).
 """
 
 from __future__ import annotations
@@ -36,7 +39,9 @@ from agent_lab.knowledge.eval_set import EvalSet, Question
 
 __all__ = [
     "CAP_USD",
+    "EPILOG",
     "ESTIMATE_USD",
+    "PARTS",
     "REFERENCE_TEXTS",
     "REFERENCE_VECTORS",
     "SET_PATH",
@@ -56,6 +61,33 @@ REFERENCE_TEXTS: Final = "reference_texts.json"
 REFERENCE_VECTORS: Final = "reference_vectors.npy"
 TOLERANCE: Final = 1e-5
 _TEXTS: Final = TypeAdapter(list[str])
+# A dev run's parts, in the order it makes them (arms_run.py).
+PARTS: Final = ("arms", "warm", "idle", "indexing", "load", "rate")
+EPILOG: Final = """\
+the parts of a dev run, in the order it makes them (each alone with --only PART):
+  every part but load first indexes the set on each embedder at its pacing (about
+  2 minutes, the local model's load among it), which gives K3's rates
+  rate      K3 alone: that indexing and its rates by type and embedder
+  arms      K1: the five arms over the dev questions as asked, and on the
+            model's queries with --queries (about 1 minute)
+  warm      K2: 3 warm runs of the dev queries on each arm (about 3 minutes);
+            the keep rule reads them, else the arms' pass's own times stand in
+  idle      K2: the first search after 70 s idle (10 times) and after 6 minutes
+            idle (5 times), on each embedder (about 42 minutes)
+  indexing  K2: a pass on each embedder's arms while the 100-page document
+            indexes on it (about 2 minutes, its parse among it)
+  load      K2: the local model's load in 5 fresh processes, step by step
+            (about 2 minutes)
+  none named: all of them, about 55 minutes
+
+--record: K1's model queries, every question of the set once through the
+  recording agent on gpt-oss-120b at effort high (about 20 minutes, paced to the
+  key's limits; spends: the estimate is logged first, the cap stops it)
+--held-out --arm NAME: the arm dev kept, once on held-out (about 2 minutes)
+
+locks: --record and --held-out take the run lock (Groq, T2's service); a dev run
+takes both locks, since each of its parts times something.
+"""
 
 
 class Recorded(BaseModel):
@@ -70,15 +102,26 @@ def parser() -> argparse.ArgumentParser:
     made = argparse.ArgumentParser(
         prog="poe lab-knowledge",
         description="Run K1: the documents' search's arms over the knowledge set's dev "
-        "questions, their retrieval by arm and the keep rule; or the kept arm once on held-out.",
+        "questions, their retrieval by arm and the keep rule, with K2's timings and K3's rates; "
+        "or record the model's queries once (--record); or the kept arm once on held-out.",
+        epilog=EPILOG,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     add = made.add_argument
     add("--models", type=Path, required=True, help="the local model's folder, in full")
     add("--out", type=Path, required=True, help="a new folder, under the main checkout's var/")
     add("--queries", type=Path, help="the model's recorded queries (JSON); else as asked alone")
+    add("--record", action="store_true", help="record the model's queries once (spends)")
+    add(
+        "--only",
+        action="append",
+        choices=PARTS,
+        metavar="PART",
+        help=f"a dev part alone, given again for more: {', '.join(PARTS)} (below)",
+    )
     add("--held-out", action="store_true", help="held-out, once, on --arm alone: aggregates")
     add("--arm", choices=[arm.name for arm in ARMS], help="the arm dev kept, for --held-out")
-    add("--env-file", type=Path, help="the .env EMBEDDING_BASE_URL loads from, the only file read")
+    add("--env-file", type=Path, help="the .env T2's base and the keys load from, the only one")
     add("--cap-usd", type=amount, default=CAP_USD, help=f"the most it spends ({CAP_USD:g})")
     return made
 

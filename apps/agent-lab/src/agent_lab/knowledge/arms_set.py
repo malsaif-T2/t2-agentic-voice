@@ -4,9 +4,9 @@
   under its `file` name (parse.py), then chunked (chunk.py), so every embedder's arms search the
   same chunks.
 - **Indexed** (`indexed`): each document's chunks written once, with every embedder's vectors of
-  their texts in the same write (index.py); a count in code (`unvectored`) holds that each
-  embedder has a vector for every chunk, so that its dense and hybrid arms search the same chunk
-  ids as the other's.
+  their texts in the same write (index.py), each embedder's embedding of it timed (K3's rates);
+  a count in code (`unvectored`) holds that each embedder has a vector for every chunk, so that
+  its dense and hybrid arms search the same chunk ids as the other's.
 - **Each answerable question's expected chunks** (`expected`): a chunk of its document holds its
   span when, both NFKC-folded, the parser's cell separator read as a space (the span is written
   with one space between cells) and all whitespace removed, the chunk's text holds the span's,
@@ -119,12 +119,13 @@ async def indexed(
     *,
     clock: Callable[[], float] = time.perf_counter,
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
-) -> None:
+) -> dict[str, dict[str, float]]:
     """Each document's `chunks` written to `index` in its group, with each of `embedders`'
     vectors of their texts, in one write a document; an embedding the provider fails is asked
     again (arms_pass.py's `retried`), and one still failing a `ProviderError` naming the step and
-    the document."""
+    the document. Each document's seconds by embedder (K3's), by its id, are returned."""
     names = "+".join(embedders) or "none"
+    took: dict[str, dict[str, float]] = {}
     for document in eval_set.documents:
         held = chunks[document.id]
         texts = [each.text for each in held]
@@ -140,6 +141,8 @@ async def indexed(
         entry = IndexEntry(document.id, document.group, chunker.VERSION, names)
         await index.add_document(entry, held, vectors, wanted=_always)
         log.info("arms_document_indexed", document=document.id, chunks=len(held), seconds=seconds)
+        took[document.id] = seconds
+    return took
 
 
 async def unvectored(index: KnowledgeIndex, names: Sequence[str]) -> dict[str, int]:

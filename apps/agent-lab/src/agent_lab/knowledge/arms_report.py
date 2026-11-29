@@ -22,7 +22,7 @@ from agent_lab.knowledge.arms_metrics import ArmMetrics, K, Spread
 from agent_lab.knowledge.arms_pass import Variant
 from agent_lab.knowledge.arms_rule import GATE_MS, Kept, Timing
 
-__all__ = ["TARGET", "Head", "SetFacts", "dev_lines", "held_out_lines"]
+__all__ = ["TARGET", "Head", "SetFacts", "dev_lines", "head_lines", "held_out_lines", "set_lines"]
 
 # Held-out's target for the kept arm's hit@5.
 TARGET: Final = 0.90
@@ -32,7 +32,12 @@ _SAID: Final[Mapping[Variant, str]] = {
 }
 _TIMES: Final = (
     "Each arm's searches in this pass, on every variant run, its first left out, the shared "
-    "embedding's time added for an arm with one: one run, so no spread."
+    "embedding's time added for an arm with one: one run, so no spread. A stand-in for K2's warm "
+    "runs, which were not run (`--only warm`)."
+)
+_WARM: Final = (
+    "K2's warm runs (below): each arm's p50 and p95 over its three runs together, and the spread "
+    "of their p95s, which the keep rule reads."
 )
 
 
@@ -60,20 +65,13 @@ class SetFacts:
     reference_far: float | None
 
 
-def dev_lines(
-    head: Head,
-    facts: SetFacts,
-    metrics: Mapping[Variant, Sequence[ArmMetrics]],
-    timings: Mapping[str, Timing],
-    kept: Kept,
-    left_out: tuple[Sequence[str], Sequence[str]],
-) -> list[str]:
-    """The dev report (the module's docstring); `left_out` the questions a provider failure left
-    out and the no-search questions, by id."""
-    failed, no_search = left_out
-    lines = [*_head(head, "K1, the documents' search by arm"), "", "## The set", ""]
+def set_lines(facts: SetFacts) -> list[str]:
+    """The set's section: its checks before any arm ran."""
     vectors = ", ".join(f"{name} {n} missing" for name, n in facts.unvectored.items())
-    lines += [
+    lines = [
+        "",
+        "## The set",
+        "",
         f"- {facts.documents} documents, {facts.chunks} chunks; each embedder's vectors on the "
         f"same chunk ids ({vectors or 'no embedder'}).",
         f"- Every answerable question's span mapped to its chunks: 0 unmapped, {facts.across} "
@@ -90,6 +88,24 @@ def dev_lines(
             f"- The reference texts through the lab's local path: within "
             f"{facts.reference_far:.2e} of torch's vectors."
         )
+    return lines
+
+
+def dev_lines(
+    head: Head,
+    facts: SetFacts,
+    metrics: Mapping[Variant, Sequence[ArmMetrics]],
+    timings: Mapping[str, Timing],
+    kept: Kept,
+    left_out: tuple[Sequence[str], Sequence[str]],
+    *,
+    warm: bool = False,
+) -> list[str]:
+    """The dev report (the module's docstring); `left_out` the questions a provider failure left
+    out and the no-search questions, by id; `warm` whether `timings` are K2's warm runs' (else
+    the pass's own, a stand-in)."""
+    failed, no_search = left_out
+    lines = [*head_lines(head, "K1, the documents' search by arm"), *set_lines(facts)]
     lines += [
         f"- Left out of every arm by a provider failure: {_ids(failed)}.",
         f"- No-search questions (the model's queries, a miss there): {_ids(no_search)}.",
@@ -97,7 +113,7 @@ def dev_lines(
     for variant, held in metrics.items():
         rows = [(each.arm, each) for each in held]
         lines += ["", f"## On {_SAID[variant]}", "", *_hits(rows, "Arm"), "", *_chars(held)]
-    lines += ["", "## The times", "", _TIMES, "", *_times(timings)]
+    lines += ["", "## The times", "", _WARM if warm else _TIMES, "", *_times(timings)]
     rule: Variant = "model" if "model" in metrics else "asked"
     lines += ["", f"## The keep rule, on {_SAID[rule]}", ""]
     lines += [f"- {step}" for step in kept.steps]
@@ -115,7 +131,7 @@ def held_out_lines(
 ) -> list[str]:
     """The held-out report (the module's docstring); `left_out` the counts of questions a
     provider failure left out and of no-search questions."""
-    lines = [*_head(head, f"K1 on held-out, once, arm {arm}"), ""]
+    lines = [*head_lines(head, f"K1 on held-out, once, arm {arm}"), ""]
     lines += [
         "Aggregates only: no question's text, id or verdict is shown or kept, and no search is "
         "traced.",
@@ -158,7 +174,8 @@ def held_out_lines(
     return lines
 
 
-def _head(head: Head, title: str) -> list[str]:
+def head_lines(head: Head, title: str) -> list[str]:
+    """The report's title and its run's head."""
     return [
         f"# {title}",
         "",

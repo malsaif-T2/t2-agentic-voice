@@ -2,11 +2,12 @@
 (arms_metrics.py), each arm's times and the keep rule on them (arms_rule.py), and the report's
 lines (arms_report.py).
 
-- **On dev** (`dev_report`): every arm's metrics on each variant; each arm's times from the pass,
-  its searches on both variants together, its first left out; the keep rule on the model's
-  queries when they were recorded, else on the questions as asked, each arm's hit@5 by question
-  and the set's items (split.py's) for its sign test; and every search as a JSON line
-  (`search_lines`), with its question's expected chunks, for dev's failure analysis.
+- **On dev** (`dev_report`): every arm's metrics on each variant; each arm's times, K2's warm
+  runs' when they ran (arms_times.py's `warm_timings`), else the pass's own as a stand-in, its
+  searches on both variants together, its first left out; the keep rule on the model's queries
+  when they were recorded, else on the questions as asked, each arm's hit@5 by question and the
+  set's items (split.py's) for its sign test, and the arm it kept; and every search as a JSON
+  line (`search_lines`), with its question's expected chunks, for dev's failure analysis.
 - **On held-out** (`held_out_report`): the one arm's metrics on each variant and its aggregates
   by group (arms_held_out.py), nothing by question.
 """
@@ -21,7 +22,7 @@ from agent_lab.knowledge.arms_held_out import aggregates
 from agent_lab.knowledge.arms_metrics import K, arm_metrics, ranks, search_ms
 from agent_lab.knowledge.arms_pass import Arm, Pass, Variant
 from agent_lab.knowledge.arms_report import Head, SetFacts, dev_lines, held_out_lines
-from agent_lab.knowledge.arms_rule import Timing, keep, timing_of
+from agent_lab.knowledge.arms_rule import Kept, Timing, keep, timing_of
 from agent_lab.knowledge.eval_set import EvalSet, Question
 from agent_lab.knowledge.split import items
 
@@ -42,15 +43,18 @@ class Read:
     variants: tuple[Variant, ...]
 
 
-def dev_report(read: Read, head: Head, facts: SetFacts) -> list[str]:
-    """The dev report's lines (the module's docstring)."""
+def dev_report(
+    read: Read, head: Head, facts: SetFacts, warm: Mapping[str, Timing] | None = None
+) -> tuple[list[str], Kept]:
+    """The dev report's lines and the arm kept (the module's docstring); `warm` each arm's
+    times in K2's warm runs, when they ran."""
     found, questions, wanted = read.found, read.questions, read.wanted
     metrics = {
         v: [arm_metrics(found, questions, wanted, read.sizes, arm.name, v) for arm in read.arms]
         for v in read.variants
     }
-    timings: dict[str, Timing] = {}
-    for arm in read.arms:
+    timings: dict[str, Timing] = dict(warm or {})
+    for arm in read.arms if warm is None else ():
         if (timing := timing_of([search_ms(found, arm.name)])) is not None:
             timings[arm.name] = timing
     rule = read.variants[-1]
@@ -64,7 +68,8 @@ def dev_report(read: Read, head: Head, facts: SetFacts) -> list[str]:
     linked = [item.questions for item in items(read.eval_set.questions)]
     kept = keep(read.arms, hit5, linked, timings)
     failed = sorted({question for question, _ in found.failed})
-    return dev_lines(head, facts, metrics, timings, kept, (failed, sorted(found.no_search)))
+    left = (failed, sorted(found.no_search))
+    return dev_lines(head, facts, metrics, timings, kept, left, warm=warm is not None), kept
 
 
 def held_out_report(read: Read, head: Head) -> list[str]:

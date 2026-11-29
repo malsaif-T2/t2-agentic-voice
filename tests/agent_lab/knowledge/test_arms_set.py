@@ -29,7 +29,7 @@ from agent_lab.knowledge.eval_set import Document, EvalSet, Group, Question, Spl
 from agent_lab.knowledge.index import KnowledgeIndex
 from agent_lab.knowledge.normalize import for_keywords
 
-from tests.agent_lab.knowledge.arms_support import Pieces
+from tests.agent_lab.knowledge.arms_fakes import Pieces
 from tests.agent_lab.knowledge.index_support import entry, rows, wanted
 
 

@@ -1,16 +1,17 @@
-"""What the arms' runner's tests build on (agent_lab/knowledge/arms.py, plan 013's K1), on scratch
-folders alone, nothing sent and nothing of var/ read: a made-up set of two groups, each with one
-Markdown document, and eight questions; a fake git's main checkout with the run's linked
-worktree holding the set (the scenario checks' `Tree`); the local model's folder outside it,
-with two made-up files, their SHA-256 given to the run in place of the real model's, and
-reference files the fake local embedder meets; fake embedders for both arms' sides, and a
-tokenizer of one piece a word."""
+"""What the arms' runner's tests build on (agent_lab/knowledge/arms.py, plan 013's K1, K2 and K3),
+on scratch folders alone, nothing sent and nothing of var/ read: a made-up set of two groups,
+each with one Markdown document, eight questions, a load document of three made-up PDF pages and
+a recording agent ticking both groups; a fake git's main checkout with the run's linked worktree
+holding the set (the scenario checks' `Tree`); the local model's folder outside it, with two
+made-up files, their SHA-256 given to the run in place of the real model's, and reference files
+the fake local embedder meets; and the rig that runs the command on them, with arms_fakes.py's
+fakes."""
 
 from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final
@@ -18,20 +19,30 @@ from typing import Any, Final
 import numpy as np
 from agent_lab.knowledge.arms import RunParts, main
 from agent_lab.knowledge.arms_args import REFERENCE_TEXTS, REFERENCE_VECTORS, SET_PATH
-from agent_lab.knowledge.embed import FakeEmbedder, Matrix, Vector
+from agent_lab.knowledge.arms_record import AGENT_FILE
+from agent_lab.knowledge.arms_timing import LOAD_FILE
+from agent_lab.knowledge.embed import FakeEmbedder
 from agent_lab.knowledge.embed_local import PREFIXES
-from t2_agentic_voice import ProviderError
 
 from tests.agent_lab.checks.support import Tree
+from tests.agent_lab.knowledge.arms_fakes import (
+    LOAD_MARK,
+    STARTED,
+    Failing,
+    Local,
+    Pieces,
+    Talker,
+    local_embedder,
+)
+from tests.agent_lab.knowledge.pdf_support import text_pdf
 
 __all__ = [
     "BASE",
     "DEV_IDS",
     "QUESTIONS",
-    "Failing",
-    "Pieces",
+    "RECORDING",
+    "TEXTS",
     "Rig",
-    "local_embedder",
     "made_set",
     "model_folder",
 ]
@@ -150,6 +161,25 @@ QUESTIONS: Final[tuple[tuple[str, str, str, str, list[str], str, str], ...]] = (
     ("english-08", "held-out", "Is there a lounge?", "", [], "no_answer", "none.02"),
 )
 DEV_IDS: Final = tuple(q[0] for q in QUESTIONS if q[1] == "dev")
+TEXTS: Final = tuple(q[2] for q in QUESTIONS)
+# The load document's pages, each line made up.
+LOAD_PAGES: Final = [
+    [f"{LOAD_MARK} page {n}, line {m}, of the repeated text." for m in range(3)]
+    for n in range(1, 4)
+]
+RECORDING: Final[dict[str, Any]] = {
+    "format": 1,
+    "title": "Made-up document assistant",
+    "languages": ["ar-SA", "en"],
+    "greetings": {"ar-SA": "هلا، كيف أقدر أساعدك؟", "en": "Hello, how can I help you?"},
+    "instructions": "You answer callers' questions from the documents you can search.",
+    "voice": None,
+    "tools": [],
+    "document_groups": [
+        {"id": "grp-bags0001", "name": "Made-up bags"},
+        {"id": "grp-cafe0001", "name": "Made-up cafe"},
+    ],
+}
 
 
 def _questions() -> str:
@@ -173,6 +203,10 @@ def made_set(tree: Tree) -> None:
     tree.put(SET_PATH / "split.json", json.dumps({"salt": "made-up", "items": sides}))
     tree.put(SET_PATH / "documents" / "bags.md", BAGS)
     tree.put(SET_PATH / "documents" / "cafe.md", CAFE)
+    tree.put(SET_PATH / AGENT_FILE, json.dumps(RECORDING, ensure_ascii=False))
+    load = tree.top / SET_PATH / LOAD_FILE
+    load.parent.mkdir(parents=True, exist_ok=True)
+    load.write_bytes(text_pdf(LOAD_PAGES))
 
 
 # The fake local model's reference texts, each with its side's prefix.
@@ -196,41 +230,6 @@ def model_folder(folder: Path, *, far: bool = False) -> dict[str, str]:
     return {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}
 
 
-def local_embedder() -> FakeEmbedder:
-    return FakeEmbedder(name="local", dimension=8)
-
-
-class Pieces:
-    """A tokenizer of one piece a word."""
-
-    def encode(self, input: list[str], /) -> list[list[int]]:
-        return [[1] * len(text.split()) for text in input]
-
-
-class Failing(FakeEmbedder):
-    """T2's side, whose query fails for each text in `failing` `times` times (every time when
-    None), and whose `documents` fails `index_failures` times."""
-
-    def __init__(
-        self, failing: Sequence[str] = (), *, times: int | None = None, index_failures: int = 0
-    ) -> None:
-        super().__init__(name="t2", dimension=16)
-        self.failing, self.times, self.left = set(failing), times, index_failures
-        self.failed: dict[str, int] = {}
-
-    async def query(self, text: str) -> Vector:
-        if text in self.failing and (self.times is None or self.failed.get(text, 0) < self.times):
-            self.failed[text] = self.failed.get(text, 0) + 1
-            raise ProviderError("timeout", True)
-        return await super().query(text)
-
-    async def documents(self, texts: Sequence[str]) -> Matrix:
-        if self.left:
-            self.left -= 1
-            raise ProviderError("server_error", True)
-        return await super().documents(texts)
-
-
 @dataclass
 class Rig:
     """A run's rig: the fake tree with the made-up set, the local model's folder beside the main
@@ -239,7 +238,10 @@ class Rig:
     root: Path
     far: bool = False
     t2: Failing = field(default_factory=Failing)
+    talker: Talker = field(default_factory=lambda: Talker(TEXTS))
     waited: list[float] = field(default_factory=list)
+    spawned: list[list[str]] = field(default_factory=list)
+    locals: list[Local] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         self.tree = Tree(self.root)
@@ -255,8 +257,13 @@ class Rig:
             self.waited.append(seconds)
             now[0] += seconds
 
-        async def local(folder: Path) -> FakeEmbedder:
-            return local_embedder()
+        async def local(folder: Path, live: Callable[[], bool]) -> FakeEmbedder:
+            self.locals.append(Local(live))
+            return self.locals[-1]
+
+        async def spawn(argv: Sequence[str]) -> bytes:
+            self.spawned.append(list(argv))
+            return (json.dumps(STARTED) + "\n").encode("utf-8")
 
         parts = RunParts(
             folder=self.tree.top,
@@ -266,6 +273,8 @@ class Rig:
             local=local,
             t2=lambda base: self.t2,
             tokenizer=lambda folder: Pieces(),
+            chat=self.talker,
+            spawn=spawn,
             clock=lambda: now[0],
             sleep=nap,
         )
