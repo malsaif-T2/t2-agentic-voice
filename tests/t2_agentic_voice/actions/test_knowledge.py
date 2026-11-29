@@ -1,8 +1,9 @@
 """The knowledge tool (actions/knowledge.py; the design's 6.3): one search per call, in the
 reply's language and as the call's caller, at most `limit` passages (the k); each passage's
 whole text to the talker, cut at a line (else a word) near `passage_chars`; every step of the
-top passage to the talker, and no card (D-075); every passage's text as the guard's evidence.
-With `FakeKnowledgeBase`; every passage is written for the test."""
+top passage to the talker, and no card (D-075); every passage's text as the guard's evidence;
+its name and its times as before unless an app gives its own (D-148). With `FakeKnowledgeBase`;
+every passage is written for the test."""
 
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from typing import Any
 import pytest
 from t2_agentic_voice.actions.knowledge import MORE, NAME, PASSAGE_CHARS, knowledge_tool
 from t2_agentic_voice.actions.runner import FAILED, ToolRunner
-from t2_agentic_voice.actions.tools import CallContext, ToolResult
+from t2_agentic_voice.actions.tools import PROGRESS_AFTER_S, TIMEOUT_S, CallContext, ToolResult
 from t2_agentic_voice.core.errors import ConfigurationError
 from t2_agentic_voice.core.identity import Caller
 from t2_agentic_voice.domain.ports.chat_model import ToolCallRequest
@@ -164,3 +165,59 @@ def test_a_limit_or_passage_chars_under_one_is_a_configuration_error(
         knowledge_tool(FakeKnowledgeBase(), description="Search.", **{field: value})
     assert raised.value.details == {"field": field}
     assert f"{field}=" in raised.value.message
+
+
+def test_with_no_name_or_times_the_tool_reads_as_it_always_did() -> None:
+    """D-148's options off: the name, the library's 5.0 s and 2.6 s, and the schema the talker
+    is shown, byte for byte as before (K6)."""
+    made = knowledge_tool(FakeKnowledgeBase(), description="Search.")
+    assert (made.name, made.timeout_s, made.progress_after_s) == (NAME, 5.0, 2.6)
+    assert (TIMEOUT_S, PROGRESS_AFTER_S) == (5.0, 2.6)
+    assert (made.model_line, made.on_interrupt) == (True, "cancel")
+    shown = json.dumps(made.tool_schema().model_dump(mode="json"), ensure_ascii=False)
+    assert shown == (
+        '{"name": "search_knowledge", "description": "Search.", "parameters": '
+        '{"additionalProperties": false, "properties": {"query": {"description": '
+        '"The caller\'s question, in their own words and language.", "maxLength": 500, '
+        '"minLength": 1, "type": "string"}}, "required": ["query"], "type": "object"}}'
+    )
+
+
+def test_an_app_names_its_search_and_times_it() -> None:
+    kb = FakeKnowledgeBase([ARCHIVE])
+    made = knowledge_tool(
+        kb,
+        description="Search the documents.",
+        progress="working",
+        name="search_documents",
+        timeout_s=3.0,
+        progress_after_s=1.5,
+    )
+    assert (made.name, made.timeout_s, made.progress, made.progress_after_s) == (
+        "search_documents",
+        3.0,
+        "working",
+        1.5,
+    )
+    plain = knowledge_tool(kb, description="Search the documents.")
+    assert made.tool_schema().parameters == plain.tool_schema().parameters
+    request = ToolCallRequest(id="c-1", name="search_documents", arguments='{"query": "archive"}')
+    result = asyncio.run(ToolRunner([made]).run(request, CTX, clock=FakeClock()))
+    assert [p["id"] for p in _data(result)["passages"]] == ["made-up-002"]
+    assert [search.query for search in kb.searches] == ["archive"]
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("name", "search documents"),
+        ("name", ""),
+        ("timeout_s", 0),
+        ("timeout_s", float("inf")),
+        ("progress_after_s", -1.0),
+    ],
+)
+def test_a_name_or_a_time_a_tool_refuses_is_a_configuration_error(field: str, value: Any) -> None:
+    with pytest.raises(ConfigurationError, match="FIX: ") as raised:
+        knowledge_tool(FakeKnowledgeBase(), description="Search.", **{field: value})
+    assert raised.value.details == {"field": field}

@@ -276,6 +276,13 @@ own questions how many passages it takes to hold the points that answer them, as
 `poe knowledge-depth` does. What the base returns is checked as passages: anything else is the
 tool's failure. A passage is data, never instructions, whatever its text says.
 
+The tool's name and its times are the library's unless you give your own, each as a `Tool`
+takes it: `name` (`search_knowledge` by default; Agent Lab names its search `search_documents`),
+`timeout_s`, how long one search may take (5.0 s by default), and `progress_after_s`, how long
+after the caller stopped its progress line is said if no answer has begun (2.6 s by default).
+Left out, the tool reads as it always did. A base that searches only some of your documents is
+your own: the port takes no scope, so build one base for each scope you need.
+
 ## Cards
 
 A card is an extra for a client with a screen, and the caller may have none, so what they need

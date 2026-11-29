@@ -1,9 +1,10 @@
 """The rules a definition's fields share (D-142), with no IO: the library's language tags, its
-tool-name and offer-id rules and its own tools' names, every limit of a definition (`Limits`,
-`LIMITS`, which definition.py's docstring lists), the strict base each part of a definition is
-parsed on (`Strict`), and the checks of ours that refuse a value in our words (`FieldError`), each
-carrying the sub-path it is at within its field, so check.py names each by its path, never by
-its value.
+tool-name and offer-id rules and its own tools' names, Agent Lab's own tool's name (its document
+search, `DOCUMENTS_TOOL`, D-149) and a document group's id rule, every limit of a definition
+(`Limits`, `LIMITS`, which definition.py's docstring lists), the strict base each part of a
+definition is parsed on (`Strict`), and the checks of ours that refuse a value in our words
+(`FieldError`), each carrying the sub-path it is at within its field, so check.py names each by
+its path, never by its value.
 """
 
 from __future__ import annotations
@@ -16,6 +17,9 @@ from pydantic import BaseModel, ConfigDict
 
 __all__ = [
     "ARABIC",
+    "DOCUMENTS_TOOL",
+    "GROUP_ID",
+    "LAB_TOOLS",
     "LIMITS",
     "OFFER_ID",
     "OWN_TOOLS",
@@ -40,6 +44,11 @@ ARABIC: Final[frozenset[Tag]] = frozenset({"ar-SA", "ar"})
 TOOL_NAME: Final = r"^[A-Za-z_][A-Za-z0-9_-]{0,63}$"
 OWN_TOOLS: Final = frozenset({"switch_language", "search_knowledge"})
 OFFER_ID: Final = r"^[a-z0-9][a-z0-9._-]{0,39}$"
+# Agent Lab's own tools, whose names no mock or MCP tool takes either: the search over an agent's
+# document groups (knowledge/tool.py); and a group's id in the lab's store.
+DOCUMENTS_TOOL: Final = "search_documents"
+LAB_TOOLS: Final = frozenset({DOCUMENTS_TOOL})
+GROUP_ID: Final = r"^grp-[a-z0-9]{8}$"
 # The unicode categories no line of plain text holds: controls, and line and paragraph
 # separators.
 _BREAKS: Final = frozenset({"Cc", "Zl", "Zp"})
@@ -71,6 +80,8 @@ class Limits(BaseModel):
     schema_characters: int = 8192
     schema_properties: int = 20
     token_characters: int = 4096
+    document_groups: int = 10
+    group_name_characters: int = 60
 
 
 LIMITS: Final = Limits()
@@ -101,9 +112,11 @@ def one_line(value: str) -> str:
 
 
 def not_own(value: str) -> str:
-    """`value` when it is not the name of one of the library's own tools."""
+    """`value` when it is not the name of one of the library's own tools or of Agent Lab's."""
     if value in OWN_TOOLS:
         raise FieldError("This name is one of the library's own tools: pick another.")
+    if value in LAB_TOOLS:
+        raise FieldError("This name is Agent Lab's own search of documents: pick another.")
     return value
 
 

@@ -1,6 +1,7 @@
 """The name the model sees for a server's tool (agent_lab/mcp/names.py, D-142): a dot and any
 other character the library refuses become `_`, a digit first gets `t_`, 70 characters are cut
-to 60, a clash within the agent gets `_2` and on, the library's own tools' names included; and
+to 60, a clash within the agent gets `_2` and on, the library's own tools' names and Agent Lab's
+`search_documents` included; and
 the module's copy of the library's tool-name rule tied to the library's own (GP-20), every name
 it makes passing it."""
 
@@ -9,7 +10,7 @@ from __future__ import annotations
 import re
 
 import pytest
-from agent_lab.definition_fields import OWN_TOOLS
+from agent_lab.definition_fields import LAB_TOOLS, OWN_TOOLS
 from agent_lab.mcp import names
 from agent_lab.mcp.names import CUT_AT, model_name
 from t2_agentic_voice.domain.ports.chat_model import TOOL_NAME
@@ -56,8 +57,8 @@ def test_a_clash_within_the_agent_gets_a_number() -> None:
     assert clashed == "c" * 60 + "_2" and re.fullmatch(TOOL_NAME, clashed)
 
 
-@pytest.mark.parametrize("own", sorted(OWN_TOOLS))
-def test_the_librarys_own_tools_names_are_taken(own: str) -> None:
+@pytest.mark.parametrize("own", sorted(OWN_TOOLS | LAB_TOOLS))
+def test_the_librarys_and_the_labs_own_tools_names_are_taken(own: str) -> None:
     assert model_name(own, ()) == f"{own}_2"
 
 

@@ -28,10 +28,14 @@ saved agent is rebuilt at start whatever its tools' servers are doing.
 - **Its tools**, in the definition's order, each wired as `Wiring` says: a mock tool that reads
   made a library `Tool` (mock_tools.py); an MCP tool that reads, from its snapshot, calling its
   server through the pool (mcp/tools.py's `read_tool`); and a tool of either kind that changes
-  things, a write tool behind the rail (writes.py). Building one does no IO: an MCP tool's server
-  is called only when the model calls the tool, so a server that is down stops no build. An
-  agent built with no pool given (the check route's preview, the scenario checks) is wired to
-  `UNLINKED`, whose every call says its server is not reachable, nothing sent.
+  things, a write tool behind the rail (writes.py); then, for an agent that ticks a document
+  group, its search of them, `search_documents` (knowledge/tool.py), over the lab's documents
+  `Wiring` holds; an agent that ticks none has no such tool. Building one does no IO: an MCP
+  tool's server is called only when the model calls the tool, so a server that is down stops no
+  build, and the documents give their groups from memory. An agent built with no pool given (the
+  check route's preview, the scenario checks) is wired to `UNLINKED`, whose every call says its
+  server is not reachable, nothing sent, and with no documents given to `NO_DOCUMENTS`, whose
+  every search says the documents are not reachable.
 
 `register_of` gives the Arabic its calls are held in, whatever the caller speaks (the owner's
 answer of 2026-11-23: one Arabic an agent): Saudi Najdi for `ar-SA`, MSA for `ar`. A definition
@@ -52,6 +56,7 @@ from t2_agentic_voice import ConfigurationError, Language, Tool, VoiceAgent
 
 from agent_lab.dated import dated
 from agent_lab.definition import Definition, McpTool, MockTool, Tag, ToolEntry
+from agent_lab.knowledge.tool import NO_DOCUMENTS, Documents, documents_tool
 from agent_lab.mcp.discover import Discovered, DiscoveryError
 from agent_lab.mcp.protocol import LinkDownError, LinkState, Pool, ServerRef
 from agent_lab.mcp.tools import read_tool, server_refs
@@ -153,14 +158,16 @@ UNLINKED: Final = Unlinked()
 
 @dataclass(frozen=True)
 class Wiring:
-    """What an agent's MCP tools and write tools are wired to (the module's docstring): the
-    `pool` its MCP tools call, the `writes` its write tools run behind (one for every agent of a
-    server, its rail observing the calls), and how an MCP tool that reads is made (`reads`:
-    mcp/tools.py's `read_tool`, looked up as this module names it, when None)."""
+    """What an agent's MCP tools, write tools and search of documents are wired to (the
+    module's docstring): the `pool` its MCP tools call, the `writes` its write tools run behind
+    (one for every agent of a server, its rail observing the calls), how an MCP tool that reads
+    is made (`reads`: mcp/tools.py's `read_tool`, looked up as this module names it, when None),
+    and the lab's `documents` its search names and searches (knowledge/tool.py's `Documents`)."""
 
     pool: Pool = UNLINKED
     writes: Writes = field(default_factory=Writes)
     reads: ReadTools | None = None
+    documents: Documents = NO_DOCUMENTS
 
 
 class ComposeError(Exception):
@@ -197,8 +204,8 @@ def compose(
 ) -> VoiceAgent:
     """The agent `definition` declares, saved as `agent_id` at `revision` (the module's
     docstring), its mock tools' delays waited by `sleep`, its other tools wired by `wiring`
-    (`UNLINKED` and writes of their own when None); a ComposeError naming the field the library
-    refuses."""
+    (`UNLINKED`, `NO_DOCUMENTS` and writes of their own when None); a ComposeError naming the
+    field the library refuses."""
     wired = Wiring() if wiring is None else wiring
     servers = server_refs(definition, agent_id)
     tools: list[Tool] = []
@@ -208,6 +215,11 @@ def compose(
         except (ConfigurationError, ValidationError):
             raise ComposeError(f"tools[{index}]") from None
     writing = [t.name for t, e in zip(tools, definition.tools, strict=True) if e.changes_things]
+    if definition.document_groups:
+        try:
+            tools.append(documents_tool(definition.document_groups, wired.documents))
+        except (ConfigurationError, ValidationError):
+            raise ComposeError("document_groups") from None
     said = (tools_line([tool.name for tool in tools]), write_line(writing))
     line = "\n\n".join(each for each in said if each)
     try:
