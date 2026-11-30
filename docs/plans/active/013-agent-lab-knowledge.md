@@ -1104,6 +1104,14 @@ Ordered by expected value; written again at the close.
 - 2026-11-30: the owner's two answers ("The owner's decisions"). Deviation: the kept arm is
   D-T2, the owner's, not the rule's L ("T2 dense, D-T2 (Recommended)"); held-out runs once on
   it. K7's steps follow its rule on D-T2.
+- 2026-11-30: held-out, once, on D-T2 at e958f4e8 (the arms' code unchanged since 4e52e671;
+  both locks; `var/runs/p013-k1-held-out`, aggregates alone): hit@5 on the model's queries
+  **0.965** (55 of 57) against the 0.90 target, met; as asked 0.947; hit@1 0.632 and hit@3
+  0.912 on the model's queries. By group on the model's queries: Saudi 1.000 (18), MSA 1.000
+  (20), English 0.895 (19); PDF 0.944, Word 1.000, Markdown 0.960; across languages 0.933 (15),
+  paraphrase 0.963, numbers and names 0.974, near misses 0.944, direct 0.967; the 3 no-answer
+  questions pooled out (under 5 items). Its search time is K2's on dev: p95 447.9 ms against
+  400 ms, past, T2's service's (above). No provider failure, no question with no search.
 
 ## Decision log
 
