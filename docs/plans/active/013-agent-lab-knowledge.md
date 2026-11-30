@@ -680,6 +680,10 @@ first commit, behind a fake of Track D's routes.
   (0.675 of dev answerable against 0.916) and that one replay's noise passes the target: "Accept
   the cost for now". The search keeps 5 passages of 2,000 characters, nothing carried changes,
   K7's rule is not applied, and the owner judges the later turns by ear in try 1.
+- 2026-11-30, open question 3 at Block 1's start, asked with T2's indexing rate (about 2.8 s a
+  page) and the page cap against the parser's 60 s: "PDF, Word, text, Markdown (Recommended)",
+  its option (a) with PDFs at most 300 pages: 10 MB a file, 50 documents and 2,000 chunks a
+  group, 30 groups, 1 GB of originals in all.
 
 ## The measurement, registered before any result
 
@@ -879,7 +883,9 @@ Questions 1, 2 and 4 were asked with the approval and are answered; 3 is asked a
    *The question as asked:* one search tool over the agent's groups, or one tool a group (its
    name derived from the group's, a slot each, a question across two groups perhaps two round
    trips)?
-3. **The first version's types and caps.** (a) PDF, Word, plain text and Markdown, with 10 MB a
+3. *Answered 2026-11-30 (the owner): "PDF, Word, text, Markdown (Recommended)", (a) with PDFs at
+   most 300 pages (the parser's 60 s; "The owner's decisions").*
+   **The first version's types and caps.** (a) PDF, Word, plain text and Markdown, with 10 MB a
    file, 50 documents and 2,000 chunks a group, 30 groups, 1 GB of originals in all (an open lab's
    disk and memory stay bounded: a full lab's vectors are about 250 MB); (b) the same and Excel
    and PowerPoint (python-pptx is not cached, so PowerPoint waits for a download); (c) other caps.
@@ -1125,6 +1131,17 @@ Ordered by expected value; written again at the close.
   cost for now". Deviation: K7's rule not applied, by the owner's ruling; no replay step run.
   Found beside it: `passage_chars` 1,500 keeps every dev span, as 2,000 does (3 of 72 chunks
   are longer). Block 0's measurement is done; next, Block 1, open question 3 first.
+- 2026-11-30: Block 1 starts: open question 3 answered ("The owner's decisions"). What Block 0
+  leaves to it, by track. The first commit: `AGENT_LAB_EMBEDDER`'s default stays `t2` (the kept
+  arm's embedder), and the shipped search is the kept arm's mode, dense, with keywords alone when
+  the embedding is late or fails (the index's bound) and with `none`; `parse_pdf.PAGES_CAP` 300.
+  Track D: the query NFKC-folded before its embedding (`index.py:207`); `jobs.py` embeds
+  `chunk.text` alone, as measured; `embed_t2.KEEP_OPEN_S` under T2's idle close (about 30 s), so
+  no search reuses a connection the service has dropped; the store's group id tied to
+  `GROUP_ID`; the registry's re-put on a group's change; `check.py`'s message for a bad group id;
+  `hints.py`'s budget counting the search; `TOLD` with no group held. Track W: `form.js`'s
+  `canonical` keeps `document_groups`. The smoke runs `t2` with `EMBEDDING_BASE_URL` in its
+  environment (no local model to copy, K1 kept no local arm).
 
 ## Decision log
 
