@@ -14,7 +14,7 @@ import httpx2
 import numpy as np
 import pytest
 from agent_lab.knowledge.embed import Embedder
-from agent_lab.knowledge.embed_t2 import DIMENSION, PAUSE_S, T2Embedder
+from agent_lab.knowledge.embed_t2 import DIMENSION, KEEP_OPEN_S, PAUSE_S, T2Embedder
 from t2_agentic_voice import ProviderError
 
 from tests.leaks import holding, shown
@@ -76,6 +76,12 @@ def test_it_is_an_embedder_that_sends_the_text_alone() -> None:
     assert service.bodies == [
         {"input": ["  where is my bag? "], "return_sparse": False, "include_stats": False}
     ]
+
+
+def test_the_query_connection_is_let_go_before_t2s_service_drops_it() -> None:
+    # T2's service closes an idle connection at about 30 s (plan 013's dev run): a query sent on
+    # one it dropped reconnects or fails, so the lab lets it go first.
+    assert KEEP_OPEN_S == 20.0 and KEEP_OPEN_S < 30.0
 
 
 def test_indexing_sends_one_passage_a_request_with_the_pause_after_each() -> None:

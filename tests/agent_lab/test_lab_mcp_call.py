@@ -131,7 +131,11 @@ def test_one_handshake_over_ten_calls_once_the_agent_is_prepared(
         began = time.monotonic()
         prepared = sent(lab.test, "POST", f"/api/agents/{agent_id}/prepare", {})
         assert prepared.status_code == 200, prepared.text
-        assert prepared.json() == {"state": "ready", "servers": {"notes": "connected"}}
+        assert prepared.json() == {
+            "state": "ready",
+            "servers": {"notes": "connected"},
+            "groups": {},
+        }
         call_id = lab.joined(agent_id)
         (kept,) = lab.writes.made
         llm = lab.on_the_app(_ten_calls, lab.chosen(call_id), kept)

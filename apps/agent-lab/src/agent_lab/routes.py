@@ -26,11 +26,14 @@ each answering JSON in the one error shape (answers.py), never cached:
   the server's own>}`; the agent's fixed phrases made on that voice (registry.py's `prepare`)
   and, meanwhile, each of its MCP servers' link opened (`Pool.connect`, within
   `START_BOUND_S`), each one's state in the answer (`servers`, by key: `connected`,
-  `not_reachable` or `needs_token`), which never refuses it: 200 `{"state": "ready", "servers":
-  {...}}`, or 202 `{"state": "preparing", "servers": {...}}` once `PREPARE_ANSWER_S` have passed
-  while it goes on, which the page asks again; 409 `needs_fix` for an agent not registered, 400
-  for a voice this server cannot use, 503 `voice_unavailable` when its phrases cannot be made. A
-  built-in agent is prepared as a saved one is, with no MCP server.
+  `not_reachable` or `needs_token`), and the search of its ticked document groups warmed
+  (knowledge/store.py's `warm`), each group's state beside them (`groups`, by id: `ready`,
+  `indexing`, `empty` or `missing`), none of which ever refuses it: 200 `{"state": "ready",
+  "servers": {...}, "groups": {...}}`, or 202 `{"state": "preparing", ...}` once
+  `PREPARE_ANSWER_S` have passed while it goes on, which the page asks again; 409 `needs_fix`
+  for an agent not registered, 400 for a voice this server cannot use, 503 `voice_unavailable`
+  when its phrases cannot be made. A built-in agent is prepared as a saved one is, with no MCP
+  server and no group.
 - `POST /api/mcp/tools` (discovery.py's `MAX_DISCOVERY_BYTES`): the tools of the MCP server at an
   address (discovery.py), nothing saved; 400 naming the field to fix when it fails.
 - `GET /api/examples`, `GET /api/examples/{slug}`: the shipped examples, and one's definition;
@@ -64,7 +67,7 @@ from agent_lab.choices import VOICE_IDS
 from agent_lab.definition import OFFER_ID, Definition, FieldError
 from agent_lab.discovery import MAX_DISCOVERY_BYTES, discovered
 from agent_lab.examples import example
-from agent_lab.knowledge.store import NO_KNOWLEDGE, KnowledgeStore
+from agent_lab.knowledge.store import KnowledgeStore
 from agent_lab.mcp.protocol import START_BOUND_S, LinkState, Pool, ServerRef
 from agent_lab.registry import Registry
 from agent_lab.store import ID, AgentsFullError, AgentStore, EditedMeanwhileError, NoSuchAgentError
@@ -98,14 +101,14 @@ _NO_EXAMPLE: Final = "There is no such example."
 @dataclass(frozen=True)
 class Lab:
     """What the routes read while the app runs: the saved agents, the registry, the pool, the
-    built-in agents put, by id, and the groups and documents (knowledge/store.py, read by
-    documents_routes.py)."""
+    groups and documents (knowledge/store.py, read by documents_routes.py and the prepare
+    route), and the built-in agents put, by id."""
 
     store: AgentStore
     registry: Registry
     pool: Pool
+    knowledge: KnowledgeStore
     built_in: Mapping[str, BuiltIn] = field(default_factory=dict)
-    knowledge: KnowledgeStore = NO_KNOWLEDGE
 
 
 def _offered(voice: str) -> str:
@@ -210,14 +213,18 @@ def lab_router(
             if stored is None:
                 raise RefusedError("not_found")
             raise RefusedError("needs_fix", state_of(stored, held.registry)[1])
+        ticked = held.registry.groups(agent_id)
         linking = asyncio.ensure_future(_linked(held.pool, held.registry.servers(agent_id)))
+        warming = asyncio.ensure_future(held.knowledge.warm(ticked))
         task = held.registry.prepare(agent_id, voice)
         try:
             done, _ = await asyncio.wait({task}, timeout=prepare_answer_s)
         finally:
             servers = await linking
+            await warming
+        groups = await held.knowledge.states(ticked)
         if not done:
-            return json_answer({"state": "preparing", "servers": servers}, 202)
+            return json_answer({"state": "preparing", "servers": servers, "groups": groups}, 202)
         if task.cancelled():
             raise RefusedError("not_started")
         error = task.exception()
@@ -227,7 +234,7 @@ def lab_router(
             raise RefusedError("invalid_request", (_NOT_ON_SERVER,))
         if error is not None:
             raise error
-        return json_answer({"state": "ready", "servers": servers})
+        return json_answer({"state": "ready", "servers": servers, "groups": groups})
 
     async def tools_found(request: Request) -> Response:
         return json_answer(

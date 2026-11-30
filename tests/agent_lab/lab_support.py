@@ -20,6 +20,7 @@ from typing import Any, Final
 import httpx2
 from agent_lab.answers import ErrorBody
 from agent_lab.built_in import BuiltIn
+from agent_lab.knowledge.store import KnowledgeMaker
 from agent_lab.server import FILES, build_app
 from agent_lab.settings import AppSettings, Settings
 from agent_lab.starter import STARTER
@@ -111,12 +112,14 @@ def serving(
     env: Environment = "dev",
     content: bool = False,
     built_in: Sequence[BuiltIn] = (),
+    knowledge: KnowledgeMaker | None = None,
     **app: object,
 ) -> Iterator[Lab]:
     """The app on `var_dir` with its lifespan run under `env` (content logged when `content`),
     over `agents` (a new fake by default), a fake pool of `servers` by address and the
-    `built_in` agents, its write tools behind `writes`; the SDK's loggers, which the lifespan
-    sets, given back after it."""
+    `built_in` agents, its write tools behind `writes`, its groups and documents opened by
+    `knowledge` (the app's own when None); the SDK's loggers, which the lifespan sets, given
+    back after it."""
     held = FakeCallAgents(STARTER) if agents is None else agents
     minter, pools = Minter(), Pools(servers)
     writing = Writes() if writes is None else writes
@@ -130,6 +133,7 @@ def serving(
         web=web_folder(var_dir / "web"),
         prepare_answer_s=prepare_answer_s,
         built_in=built_in,
+        knowledge=knowledge,
     )
     with sdk_levels(), TestClient(built, client=LOOPBACK, base_url=LOCAL) as client:
         yield Lab(client=client, agents=held, minter=minter, pools=pools, writes=writing)

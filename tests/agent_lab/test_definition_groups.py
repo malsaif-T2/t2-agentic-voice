@@ -103,7 +103,7 @@ def test_import_and_export_carry_the_groups_and_a_missing_group_still_loads() ->
     assert upgraded(json.loads(exported)) == draft.definition
     search = draft.agent.tools[-1]
     assert isinstance(search, Tool) and search.name == DOCUMENTS_TOOL
-    assert search.description == tool.TOLD  # no group held to name
+    assert search.description == tool.TOLD_NONE_HELD  # no group held to name
 
 
 def test_the_lab_reserves_its_search_beside_the_librarys_own_names() -> None:

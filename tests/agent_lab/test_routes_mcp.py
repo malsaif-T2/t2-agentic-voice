@@ -108,6 +108,7 @@ def test_prepare_gives_each_servers_state_and_never_refuses_for_it(tmp_path: Pat
                     "down": "not_reachable",
                     "new": "not_reachable",
                 },
+                "groups": {},
             },
         )
         lab.pool.servers[OTHER].up = True

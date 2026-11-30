@@ -5,7 +5,9 @@ no sign-in and no prefix (bge-m3 takes none). Raw HTTPS on httpx2, the lab's dec
 mcp/pool.py's `lab_client` makes one: no proxy read from the environment, no redirect followed.
 
 - **Two clients**: one for queries, its connection kept open `KEEP_OPEN_S` (reconnecting cost
-  about a second in the Ole5 prototype), and one for indexing, so a query never waits behind a
+  about a second in the Ole5 prototype), under the service's own idle close (about 30 s, seen
+  in plan 013's dev run), so no query is sent on a connection the service has dropped; and one
+  for indexing, so a query never waits behind a
   passage's request.
 - **Indexing** (`documents`): one passage a request and a `PAUSE_S` pause after each, so no
   request holds the shared service long while the Ole5 app's live search uses it; no request
@@ -36,7 +38,7 @@ __all__ = ["DIMENSION", "KEEP_OPEN_S", "NAME", "PAUSE_S", "T2Embedder"]
 
 NAME: Final = "t2"
 DIMENSION: Final = 1024
-KEEP_OPEN_S: Final = 300.0
+KEEP_OPEN_S: Final = 20.0
 PAUSE_S: Final = 0.25
 # A query's request is bounded by the search's own wait (1.0 s); a passage's ran 0.6 s at most
 # in the probe of T2's service, 2.4 s for four.

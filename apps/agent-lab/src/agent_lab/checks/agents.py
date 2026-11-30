@@ -11,7 +11,9 @@ The friend's suites gave their stand-in tools in the suite file; here an agent's
   `upgraded_text`, as an import reads one.
 - **Built** as a saved agent is (compose.py's `compose`), under `CHECK_ID`, an agent name as a
   saved one's id is, at revision 0; its mock tools' delays waited on the system's clock, so a play
-  on the virtual clock takes an agent whose tools wait 0 s.
+  on the virtual clock takes an agent whose tools wait 0 s. Its search of documents, when it
+  ticks a group, is on knowledge/tool.py's `NO_DOCUMENTS`: no group held, every search saying
+  the documents are not reachable, nothing searched, since a play reads no lab's store.
 - **Its register** (compose.py's `register_of`): a call of an agent with Arabic is held in it, as
   `CallAgents.put(agent, register=...)` holds every call of a saved agent (D-141), so a play's
   settings hold it too (`words.fixed_register`, `PlayedAgent.held`): Saudi Najdi for `ar-SA`, MSA
@@ -48,6 +50,7 @@ from agent_lab.compose import ComposeError, Register, Wiring, compose, register_
 from agent_lab.definition import Definition
 from agent_lab.definition_format import FormatError, upgraded_text
 from agent_lab.examples import SLUGS, example
+from agent_lab.knowledge.tool import NO_DOCUMENTS
 from agent_lab.writes import Writes
 
 __all__ = ["CHECK_ID", "AgentSource", "PlayedAgent", "RailFed", "definition_of", "lab_agent"]
@@ -109,7 +112,8 @@ def lab_agent(entry: str) -> PlayedAgent:
     found = definition_of(entry)
     writes = Writes()
     try:
-        agent = compose(found, agent_id=CHECK_ID, revision=0, wiring=Wiring(writes=writes))
+        wiring = Wiring(writes=writes, documents=NO_DOCUMENTS)
+        agent = compose(found, agent_id=CHECK_ID, revision=0, wiring=wiring)
         return PlayedAgent(agent, register_of(found), hook=RailFed(writes))
     except ComposeError as error:
         at = _at(error.field)

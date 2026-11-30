@@ -11,6 +11,10 @@ tool rows show (watch_routes.py serves them, web/watch.js reads them).
   call dropped first and the oldest running one only when none has ended, so a running call's rows
   outlive the calls that come and go beside it (plan 012's whole-plan review); each call dropped
   `KEPT_S` after its `CallEnded`. Nothing is written to disk.
+- **A search of documents** (`search_documents`, D-149): its finished line also carries
+  `titles`, the passages' titles in rank order, each whole, read from its whole result (an empty
+  list when nothing came back or it failed), so the page shows what came back beside the cut
+  result; no other tool's line carries it.
 - **A finish's outcome** is worked out here, never on the page, from writes.py's fixed lines:
   `worked` when the tool succeeded; `not_run` when its error is `NOT_YET`, `NOT_REACHABLE` or
   `STILL_RUNNING` (nothing was sent); `unknown` for `NOT_CONFIRMED` (its end is not known);
@@ -41,6 +45,7 @@ from pydantic import JsonValue
 from t2_agentic_voice import get_logger
 from t2_agentic_voice.events import CallEnded, Event, ToolFinished, ToolStarted
 
+from agent_lab.definition_fields import DOCUMENTS_TOOL
 from agent_lab.writes import NOT_CONFIRMED, NOT_REACHABLE, NOT_YET, STILL_RUNNING
 
 __all__ = [
@@ -54,6 +59,7 @@ __all__ = [
     "Page",
     "Watch",
     "outcome",
+    "titles",
 ]
 
 WATCHED: Final[tuple[type[Event], ...]] = (ToolStarted, CallEnded)
@@ -92,6 +98,20 @@ def _cut(text: str) -> tuple[str, bool]:
     return text[:MAX_TEXT], len(text) > MAX_TEXT
 
 
+def titles(result: str) -> list[JsonValue]:
+    """The titles of a search's passages, in rank order, each whole, from its `result` (JSON
+    text); none for a result that holds no passages."""
+    try:
+        told = json.loads(result)
+    except (ValueError, RecursionError):
+        return []
+    passages = told.get("passages") if isinstance(told, dict) else None
+    if not isinstance(passages, list):
+        return []
+    found = (each.get("title") for each in passages if isinstance(each, dict))
+    return [title for title in found if isinstance(title, str)]
+
+
 def _line(n: int, event: ToolStarted) -> dict[str, JsonValue]:
     """The page's line for `event`, the call's `n`th."""
     arguments, arguments_cut = _cut(event.arguments)
@@ -113,6 +133,8 @@ def _line(n: int, event: ToolStarted) -> dict[str, JsonValue]:
             "result": result,
             "result_cut": result_cut,
         }
+        if event.tool == DOCUMENTS_TOOL:
+            line["titles"] = titles(event.result)
     return line
 
 

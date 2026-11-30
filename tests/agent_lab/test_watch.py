@@ -4,7 +4,8 @@ characters with its flag, the last 20 calls, an ended one dropped before a runni
 dropped 10 minutes after it ended; one finish
 kept per tool call through a real `VoiceRuntime`'s `on`, which hands an observer of `ToolStarted`
 its subclass `ToolFinished` too; a claim the first page's, another refused, one before any event
-binding the call; and no argument or result text in a log line."""
+binding the call; a finished search of documents carrying its passages' titles whole; and no
+argument or result text in a log line."""
 
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ from agent_lab.watch import (
     Page,
     Watch,
     outcome,
+    titles,
 )
 from agent_lab.writes import NOT_CONFIRMED, NOT_REACHABLE, NOT_YET, STILL_RUNNING
 from t2_agentic_voice import Providers, VoiceRuntime, VoiceSettings
@@ -142,6 +144,21 @@ def test_a_line_carries_what_the_page_shows_its_texts_cut_with_a_flag() -> None:
     }
     assert second["kind"] == "finished" and second["outcome"] == "worked" and second["ms"] == 412
     assert second["result"] == over[:MAX_TEXT] and second["result_cut"] is True
+
+
+def test_a_finished_search_of_documents_carries_its_passages_titles_whole() -> None:
+    long = "Made-up group › made-up.pdf › " + "t" * 170
+    found = {"passages": [{"id": "c-1", "title": long, "text": "x" * 3000}, {"title": "Second"}]}
+    search = finished(result=json.dumps(found)).model_copy(update={"tool": "search_documents"})
+    failed = search.model_copy(update={"ok": False, "result": '{"error": "made up"}'})
+    other = finished(result=json.dumps(found))
+    watch = Watch()
+    seen(watch, search, failed, other)
+    first, second, third = lines(watch, claimed(watch))
+    assert first["titles"] == [long, "Second"] and first["result_cut"] is True
+    assert second["titles"] == []
+    assert "titles" not in third
+    assert titles("not json {") == [] and titles('{"passages": "none"}') == []
 
 
 def test_at_most_400_events_a_call_the_rest_counted_and_logged_once(

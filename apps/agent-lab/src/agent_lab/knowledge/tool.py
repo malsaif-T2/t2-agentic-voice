@@ -8,7 +8,7 @@ options (D-148) over a `KnowledgeBase` that searches those groups alone.
 - **What the model is told of it** (`described`): when to call it, then each ticked group the
   lab holds, in the definition's order, by its name and what it holds (its description), as the
   user wrote them, each on one line, unframed (TD-171); a ticked group the lab does not hold is
-  left out.
+  left out, and when it holds none, the groups are named by no line (`TOLD_NONE_HELD`).
 - **What it gives back**: at most `LIMIT` passages, best first, every group's ranked together,
   each text cut near `PASSAGE_CHARS`, framed as data and every passage the output guard's
   evidence (the library's, invariant 4). Each passage's title and source are the base's, never
@@ -63,6 +63,8 @@ __all__ = [
     "NO_DOCUMENTS",
     "PASSAGE_CHARS",
     "TIMEOUT_S",
+    "TOLD",
+    "TOLD_NONE_HELD",
     "Documents",
     "Group",
     "NoDocuments",
@@ -80,13 +82,16 @@ TIMEOUT_S: Final = 3.0
 NOT_REACHABLE: Final = "The documents are not reachable just now."
 # What the model is told of the tool before the groups (the module's docstring), worded as Ole5's
 # measured search is (ole5_voice/agent.py's `SEARCH_DESCRIPTION`).
-TOLD: Final = (
-    "Search the documents uploaded to the groups below. Call it once for any question about "
+_TOLD: Final = (
+    "Search the documents uploaded to {where}. Call it once for any question about "
     "what they hold, with the caller's question in a few words, in the caller's language; it "
     "searches every group at once, and each passage's title names its group and its document. "
     "Answer from the passages in your own words; when none answers the question, say you do not "
     "know. Do not call it for a greeting, thanks or small talk."
 )
+TOLD: Final = _TOLD.format(where="the groups below")
+# What it is told when the lab holds none of the groups ticked, so no group follows.
+TOLD_NONE_HELD: Final = _TOLD.format(where="this agent's groups")
 GROUPS: Final = "The groups:"
 
 
@@ -136,9 +141,10 @@ NO_DOCUMENTS: Final = NoDocuments()
 
 def described(groups: Sequence[Group]) -> str:
     """What the model is told of the tool that searches `groups`: `TOLD`, then each group on a
-    line of its own, its name and its description each with its spaces made one."""
+    line of its own, its name and its description each with its spaces made one;
+    `TOLD_NONE_HELD` when there is none."""
     if not groups:
-        return TOLD
+        return TOLD_NONE_HELD
     lines = [f"- {' '.join(g.name.split())}: {' '.join(g.description.split())}" for g in groups]
     return "\n".join([TOLD, GROUPS, *lines])
 

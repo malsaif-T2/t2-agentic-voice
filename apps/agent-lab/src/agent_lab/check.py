@@ -14,7 +14,8 @@ always agree.
   named only when it is `ar-SA`, `ar` or `en`; the tool's kind after a list index is dropped; and
   a refusal of compose's is at `tools[i]` or at the whole draft.
 - **`check`** answers the check route: whether the draft is ready, its problems, its hints
-  (hints.py, beside each tool, with its mark; they never block a save), its counts (the
+  (hints.py, beside each tool, with its mark; they never block a save; the agent's count of
+  tools with its search of documents among them when it ticks a group), its counts (the
   instructions' characters and about how many tokens they make, the tools and their schemas'
   characters), and `told`, the system prompt the agent's talker is given in each of its
   languages, held in the agent's Arabic register as its calls are (compose.py's `register_of`,
@@ -92,6 +93,7 @@ _PATTERNS: Final[Mapping[str, str]] = {
     "key": "Lowercase letters, digits, _ and -, starting with a letter or digit, at most 32.",
     "server": "A key of one of this agent's servers.",
     "remote_name": "Letters, digits, dots, _ and -, at most 128 characters.",
+    "id": "A document group's id: grp- and 8 lowercase letters or digits.",
 }
 _ANY: Final = "Not valid here."
 _NOT_OFFERED: Final = "Not one of the voices Agent Lab offers: pick another, or none."
@@ -171,7 +173,10 @@ def check(raw: object) -> Checked:
         ToolHint(path=f"tools[{i}]", message=m) for i, t in parsed for m in hints(tool_text(t))
     ]
     listed = _listed(raw)
-    found += [ToolHint(path="tools", message=message) for message in agent_hints(len(listed))]
+    searched = 1 if _ticked(raw) else 0  # the search of documents is a tool the model picks too
+    found += [
+        ToolHint(path="tools", message=message) for message in agent_hints(len(listed) + searched)
+    ]
     instructions = raw.get("instructions") if isinstance(raw, dict) else None
     characters = len(instructions) if isinstance(instructions, str) else 0
     counts = Counts(
@@ -280,6 +285,12 @@ def _listed(raw: object) -> list[object]:
     """The tools a decoded draft lists, whatever they hold."""
     tools = raw.get("tools") if isinstance(raw, dict) else None
     return tools if isinstance(tools, list) else []
+
+
+def _ticked(raw: object) -> bool:
+    """Whether a decoded draft ticks a document group, so its agent has the search."""
+    groups = raw.get("document_groups") if isinstance(raw, dict) else None
+    return isinstance(groups, list) and bool(groups)
 
 
 def _tools_of(raw: object) -> list[tuple[int, MockTool | McpTool]]:

@@ -11,12 +11,13 @@ the search over chosen groups (ranking.py: its lists and its answer).
   work otherwise, its earlier rows replaced; **removed** (`remove_document`) in one. Either drops
   its group's vectors held in memory (vectors.py), which a search or `warm` loads again.
 - **The search** (`search`): keywords, dense or hybrid over the chosen groups. The query's
-  embedding runs beside the keyword search and is waited for at most `EMBED_BOUND_S` from the
-  search's start; past it, when it fails, or with no embedder, the search answers from keywords
-  alone, its answer saying why. A `vector` may be given instead, so one embedding serves an
-  embedder's dense and hybrid searches. A chunk with no vector of the embedder (while a change of
-  embedder indexes again) is found by keywords alone. A hit may name a chunk removed since the
-  search began: `chunks` reads those that remain.
+  embedding, of the query NFKC-folded as every chunk's text is, runs beside the keyword search
+  and is waited for at most `EMBED_BOUND_S` from the search's start; past it, when it fails, or
+  with no embedder, the search answers from keywords alone, its answer saying why. A `vector`
+  may be given instead, so one embedding serves an embedder's dense and hybrid searches. A chunk
+  with no vector of the embedder (while a change of embedder indexes again) is found by its
+  keywords in `hybrid`, and in `dense` only when the search falls back to keywords. A hit may
+  name a chunk removed since the search began: `chunks` reads those that remain.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ import json
 import sqlite3
 import threading
 import time
+import unicodedata
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -203,8 +205,9 @@ class KnowledgeIndex:
             elif vector is not None:
                 vector = checked(vector, embedder.dimension)
             else:
+                folded = unicodedata.normalize("NFKC", query)
                 pending = asyncio.ensure_future(
-                    steps.from_start("embedding", embedder.query(query))
+                    steps.from_start("embedding", embedder.query(folded))
                 )
         keywords: Rows | None = None
         try:

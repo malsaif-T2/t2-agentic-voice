@@ -30,9 +30,11 @@ down before either so that the routes and the page that calls them build on one 
   - `POST /api/groups/{id}/documents`: the file as the raw body, sent as
     `application/octet-stream` (answers.py's `OCTET_TYPE`) with its length stated, its name in
     the `X-Document-Name` header (`DOCUMENT_NAME_HEADER`), percent-encoded UTF-8, never in the
-    address, read as `UploadAsk` -> 202 `UploadAnswer`, its id and status; 415 before a byte is
-    read, 411 `length_required`, 413 `file_too_large`, 400 for a name refused (at `name`), 404,
-    409 `document_name_taken`, `group_full` or `storage_full`;
+    address, read as `UploadAsk` -> 202 `UploadAnswer`, its id and status (`reading`, queued to
+    be read); 415 before a byte is read, 411 `length_required`, 413 `file_too_large`, 400 for a
+    name refused (at `name`: not percent-encoded UTF-8, not a base name, or not of a type
+    knowledge/parse.py reads), 404, 409 `document_name_taken`, `group_full` or
+    `storage_full`, and 400 when the body ends short of its stated length or runs past it;
   - `DELETE /api/groups/{id}/documents/{doc}` -> 204; 404.
   An id is matched against its pattern before any lookup (404 otherwise), and every route
   answers 503 `not_started` until the lifespan has opened the store.
