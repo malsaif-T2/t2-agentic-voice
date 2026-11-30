@@ -2,8 +2,10 @@
    (groups.js), apart from app.css, which is near its 300 lines, on its tokens and its marks: each
    group a box as a server's is, its documents flat rows, each with its status a lit mark; each
    group the builder may tick a row of its own; and a search's titles in a call's tool row,
-   numbered. Logical properties alone, no url. */
+   numbered. Logical properties alone, no url. The area follows the bench outside its grid, so
+   the columns held to the window never cover it; its gutter is the bench's. */
 
+.documents { margin-inline: 16px; margin-block-end: 16px; }
 .group-list, .group-ticks { display: flex; flex-direction: column; gap: 12px; }
 .group { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--edge); border-radius: 10px; }
 .group-description { white-space: pre-line; }

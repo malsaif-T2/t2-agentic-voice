@@ -13,7 +13,8 @@
      server's, set with textContent. From 1280 px the three sit side by side, the agents' list and
      the call each held to the window's end; from 980 px the list becomes a select row above the
      builder and the call; under 980 px one column, the call before the builder; the Documents
-     area across the page after them (app.css: a light workbench, the call a dark stage). The
+     area after the three, outside their grid, so the columns held to the window never cover it
+     (app.css: a light workbench, the call a dark stage). The
      empty icon spares the browser a request for one. -->
 <html lang="en" dir="ltr">
 <head>
@@ -31,7 +32,8 @@
   <p class="muted">Build a voice agent, then talk to it.</p>
 </header>
 
-<main class="lab">
+<main>
+<div class="lab">
   <section id="agents" class="part agents" aria-labelledby="agents-title">
     <h2 id="agents-title">Agents</h2>
     <p class="actions">
@@ -176,6 +178,7 @@
       </div>
     </div>
   </section>
+</div>
 
   <section id="documents" class="part documents" aria-labelledby="documents-title">
     <h2 id="documents-title">Documents</h2>
