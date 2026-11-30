@@ -24,6 +24,7 @@ from tests.agent_lab.documents_support import (
     document,
     group,
     listed,
+    prepared,
 )
 from tests.agent_lab.drafts import mock
 from tests.agent_lab.page_support import (
@@ -169,7 +170,7 @@ def test_each_ticked_groups_light_follows_the_prepare_answer(tmp_path: Path) -> 
     states = {GROUP: "ready", OTHER: "indexing", EMPTY: "empty", "grp-g0ne0000": "missing"}
     given = answers(stored(FIRST, _ticking(ticks))) | {
         "GET groups": listed(*LAB),
-        "POST prepare": [200, {"state": "ready", "servers": {}, "groups": states}],
+        "POST prepare": prepared(states),
     }
     (seen,) = page(tmp_path, [OPEN, whole()], given)["snapshots"]
     lights = at(seen, "light-groups")

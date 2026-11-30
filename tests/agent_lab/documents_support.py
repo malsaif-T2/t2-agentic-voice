@@ -1,8 +1,9 @@
 """What the Documents page tests share (test_page_documents.py, test_page_groups.py): the fake of
 the document routes, each answer made by the routes' own shapes (agent_lab/documents_shapes.py's
 models, dumped as the routes dump them), so the page and the routes cannot drift apart while the
-routes are built beside it; a group, a document and `GET /api/groups`' answer; and the steps of
-an upload, a file input given files by name and size alone."""
+routes are built beside it (test_page_real_routes.py holds the real routes' answers equal to
+them); a group, a document, `GET /api/groups`' answer, an upload's and the prepare route's; and
+the steps of an upload, a file input given files by name and size alone."""
 
 from __future__ import annotations
 
@@ -66,8 +67,14 @@ def listed(
 
 
 def uploaded(doc_id: str = DOC) -> list[Any]:
-    """An upload's 202 answer."""
-    return [202, UploadAnswer(id=doc_id, status="uploading").model_dump(mode="json")]
+    """An upload's 202 answer: the document queued to be read, as the route answers it."""
+    return [202, UploadAnswer(id=doc_id, status="reading").model_dump(mode="json")]
+
+
+def prepared(groups: dict[str, str]) -> list[Any]:
+    """The prepare route's answer for a saved agent ready, with no MCP server, ticking each
+    group of `groups` (its id and its state)."""
+    return [200, {"state": "ready", "servers": {}, "groups": groups}]
 
 
 def upload(group_id: str, *files: tuple[str, int]) -> list[Step]:

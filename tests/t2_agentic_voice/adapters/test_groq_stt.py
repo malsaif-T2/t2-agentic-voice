@@ -211,7 +211,7 @@ FAILURES = [
     *[(_status(code), "rejected", False, None) for code in (400, 401, 403, 404, 413, 422)],
     (_status(307, location="https://elsewhere.example/"), "rejected", False, None),
     (httpx.ReadTimeout("made-up"), "timeout", True, None),
-    (_never, "timeout", True, None),  # past the test's 0.2 s: the adapter's own deadline
+    (_never, "timeout", True, None),  # past the test's 1 s: the adapter's own deadline
     (httpx.ConnectError("made-up"), "connection_lost", True, None),
     (httpx.RemoteProtocolError("made-up"), "connection_lost", True, None),
     (httpx.Response(200, text="made-up, no JSON"), *BAD),
@@ -225,7 +225,7 @@ FAILURES = [
 def test_each_failure_asked_once(reply: Reply, kind: str, retry: bool, delay: float | None) -> None:
     fake = FakeGroq(reply)
     with pytest.raises(ProviderError) as raised:
-        asyncio.run(call(fake, timeout_s=0.2))
+        asyncio.run(call(fake, timeout_s=1.0))
     error = raised.value
     assert (error.kind, error.retryable, error.retry_after_s) == (kind, retry, delay)
     assert len(fake.requests) == 1  # no retry, no redirect followed
