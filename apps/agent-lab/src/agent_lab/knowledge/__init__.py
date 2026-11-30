@@ -19,5 +19,7 @@ documents as the tool's knowledge base over it (`base.py`) and the measurement's
 `arms_metrics.py`, `arms_rule.py`, `arms_held_out.py`, `arms_card.py` and `arms_report.py`; the
 model's queries recorded by `arms_record.py` and `arms_record_run.py`; K2's and K3's timings by
 `arms_timing.py`, `arms_load.py` and `arms_times.py`) build on these, then the groups' store
-(`store.py`) and the indexing (`jobs.py`).
+(`store.py`, its rows `store_rows.py`, its originals `originals.py`), the embedder the lab runs
+by its setting (`embedding.py`) and the indexing in the background (`jobs.py`, each document
+parsed in a child process by `parse_child.py`).
 """

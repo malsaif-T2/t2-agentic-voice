@@ -16,7 +16,9 @@ the lab starts without it when it cannot be built.
   starts the runtime (the library's router's lifespan), and closes them all as it ends; the
   join never awaits the pool.
 - **The document routes** (documents_routes.py, plan 013) read the groups and documents the
-  lifespan holds, on the routes' `Lab` (its `knowledge`), as routes.py reads the saved agents.
+  lifespan opens (knowledge/store.py's `lab_knowledge` by default), on the routes' `Lab` (its
+  `knowledge`), as routes.py reads the saved agents; the local embedder's indexing reads
+  whether a call is live (knowledge/embedding.py's `LiveCalls`, observing the runtime).
 - **The rail** of every write tool (writes.py) reads each call's events, which `make_app` has
   the runtime give it (`runtime.on`, rail.py's `OBSERVED`); so does **the watch** (watch.py's
   `WATCHED`), whose routes (watch_routes.py) give each call's tool lines to the page that
@@ -76,6 +78,8 @@ from agent_lab.demo_mcp import ADDRESS as DEMO_ADDRESS
 from agent_lab.documents_routes import documents_router
 from agent_lab.documents_shapes import DOCUMENT_NAME_HEADER
 from agent_lab.flight_agent import flight_agent
+from agent_lab.knowledge.embedding import LIVE_CALLS, LiveCalls
+from agent_lab.knowledge.store import KnowledgeMaker, lab_knowledge
 from agent_lab.lifespan import PoolMaker, Running, Tools, lab_lifespan, lab_pool
 from agent_lab.rail import OBSERVED
 from agent_lab.registry import CallAgents
@@ -158,12 +162,15 @@ def build_app(
     web: Path = WEB,
     prepare_answer_s: float = PREPARE_ANSWER_S,
     built_in: Sequence[BuiltIn] = (),
+    knowledge: KnowledgeMaker | None = None,
 ) -> FastAPI:
     """The app: the page's files from `web`, the token route minting with `minter` (its guard
     on `clock`), Agent Lab's routes over the saved agents kept in `agents` and the `built_in`
     ones put beside them, their MCP tools on the pool `pool` makes and their write tools behind
-    `writes` (writes of its own when None), the routes of `watch` (one of its own when None), and
-    the library's `router` under VOICE_PREFIX, inside the lifespan (the module's docstring)."""
+    `writes` (writes of its own when None), their search over the groups and documents
+    `knowledge` opens (`lab_knowledge()`'s when None), the routes of `watch` (one of its own
+    when None), and the library's `router` under VOICE_PREFIX, inside the lifespan (the
+    module's docstring)."""
     app = FastAPI(telemetry=TELEMETRY_OFF, openapi_url=None)
     app.add_middleware(
         CORSMiddleware,
@@ -182,7 +189,8 @@ def build_app(
     app.include_router(watch_router(Watch() if watch is None else watch))
     app.include_router(router, prefix=VOICE_PREFIX)
     # The router's lifespan, merged into the app's as it was included, runs inside the lab's.
-    tools = Tools(pool, Writes() if writes is None else writes)
+    opened = lab_knowledge() if knowledge is None else knowledge
+    tools = Tools(pool, Writes() if writes is None else writes, opened)
     app.router.lifespan_context = lab_lifespan(
         app.router.lifespan_context, running, settings, agents, tools, built_in
     )
@@ -203,11 +211,13 @@ def make_app(settings: Settings, *, pool: PoolMaker = lab_pool) -> FastAPI:
     voice = settings.voice
     tokens = SignedJoinTokens.from_settings(voice.join, prefix=voice.prefix)
     runtime = VoiceRuntime(STARTER, settings=voice, identity=tokens, call_options=CALL_OPTIONS)
-    writes, watch = Writes(), Watch()
+    writes, watch, live = Writes(), Watch(), LiveCalls()
     for kind in OBSERVED:
         runtime.on(kind)(writes.rail.observed)
     for kind in WATCHED:
         runtime.on(kind)(watch.observed)
+    for kind in LIVE_CALLS:
+        runtime.on(kind)(live.observed)
     built_in = tuple(each for each in (flight_agent(settings),) if each is not None)
     for each in built_in:
         for kind, observer in each.observers:
@@ -223,6 +233,7 @@ def make_app(settings: Settings, *, pool: PoolMaker = lab_pool) -> FastAPI:
         writes=writes,
         watch=watch,
         built_in=built_in,
+        knowledge=lab_knowledge(live=live),
     )
 
 

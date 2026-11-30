@@ -82,7 +82,11 @@ def test_it_is_put_with_its_register_and_prepared_as_a_saved_agent(tmp_path: Pat
         assert lab.agents.get(SAAD) is saad.agent and lab.agents.register(SAAD) == "saudi"
         assert lab.agents.prepared == [(SAAD, None), (SAAD, "orpheus-f")]
     for answer in (own, picked):
-        assert answer.status_code == 200 and answer.json() == {"state": "ready", "servers": {}}
+        assert answer.status_code == 200 and answer.json() == {
+            "state": "ready",
+            "servers": {},
+            "groups": {},
+        }
 
 
 def test_one_the_library_refuses_is_logged_and_left_out(

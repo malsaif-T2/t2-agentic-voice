@@ -3,7 +3,8 @@
 alone, its description naming each ticked group the documents hold and what it holds, a missing
 one left out; 5 passages of about 2,000 characters, a 3 s timeout and the agent's own working
 line after the lab's 1.5 s; a base made for the ticked ids, its passages' titles as the base
-made them; `NO_DOCUMENTS`, whose every search says the documents are not reachable; and, through
+made them; `NO_DOCUMENTS`, whose every search says the documents are not reachable, the tool
+then naming no group below its words; and, through
 `compose`, no search for an agent that ticks no group, the search last and in the tools line for
 one that does, the passages framed as data over `TextCall` with a fake model. Every group,
 document and passage is made up for the test."""
@@ -24,6 +25,7 @@ from agent_lab.knowledge.tool import (
     NO_DOCUMENTS,
     NOT_REACHABLE,
     TOLD,
+    TOLD_NONE_HELD,
     Group,
     documents_tool,
 )
@@ -135,7 +137,9 @@ def test_five_passages_of_2000_characters_are_read_whole() -> None:
 def test_no_documents_holds_no_group_and_says_every_search_is_not_reachable() -> None:
     assert NO_DOCUMENTS.groups() == {}
     tool = documents_tool(TICKED, NO_DOCUMENTS)
-    assert tool.description == TOLD
+    assert tool.description == TOLD_NONE_HELD
+    assert "below" not in tool.description and "this agent's groups" in tool.description
+    assert TOLD_NONE_HELD.replace("this agent's groups", "the groups below") == TOLD
     with pytest.raises(ToolError) as refused:
         _searched(tool)
     assert refused.value.message == NOT_REACHABLE
@@ -160,7 +164,7 @@ def test_an_agent_that_ticks_groups_has_the_search_last_and_in_its_tools_line() 
     line = "Your tools are find_slots and search_documents; you have no others."
     assert line in render_prompt(agent, "en")
     shown = _agent(document_groups=ticked).tools[-1]  # no documents given: NO_DOCUMENTS
-    assert isinstance(shown, Tool) and shown.description == TOLD
+    assert isinstance(shown, Tool) and shown.description == TOLD_NONE_HELD
 
 
 def test_a_call_reads_the_passages_framed_as_data_with_their_titles() -> None:

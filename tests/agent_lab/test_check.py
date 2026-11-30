@@ -140,6 +140,22 @@ def test_the_counts_and_the_hints() -> None:
     assert check(broken).hints == hinted.hints and check(broken).counts == hinted.counts
 
 
+def test_the_search_of_documents_counts_among_the_tools_a_model_picks() -> None:
+    draft = example_draft("clinic")
+    five = {**draft, "tools": [{**draft["tools"][0], "name": f"find_{n}"} for n in range(5)]}
+    assert [h.path for h in check(five).hints] == []
+    ticked = {**five, "document_groups": [{"id": "grp-k3m9x2pq", "name": "Made-up bags"}]}
+    (hint,) = check(ticked).hints
+    assert hint.path == "tools" and hint.message.startswith("6 tools")
+
+
+def test_a_bad_group_id_is_refused_in_words_of_its_own() -> None:
+    draft = {**example_draft("clinic"), "document_groups": [{"id": "GRP-1", "name": "Bags"}]}
+    (problem,) = check(draft).problems
+    assert problem.path == "document_groups[0].id"
+    assert problem.message == "A document group's id: grp- and 8 lowercase letters or digits."
+
+
 def test_a_draft_that_is_not_an_object_is_one_problem() -> None:
     (problem,) = check(["not", "a", "draft"]).problems
     assert problem.path == "" and check(["x"]).counts.tools == 0

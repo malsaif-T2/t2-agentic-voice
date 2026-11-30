@@ -3,9 +3,12 @@ lifespan (the library's router's), for server.py's app:
 
 - **The saved agents** (store.py, in `storage.var_dir`, Agent Lab's folder): a store of a newer
   Agent Lab stops the start with its fix, the file untouched.
-- **The groups and documents** (knowledge/store.py, plan 013): until that store is built, its
-  stand-in, `NO_KNOWLEDGE`, held on the routes' `Lab` (its `knowledge`) and closed before the
-  saved agents.
+- **The groups and documents** (knowledge/store.py, plan 013), opened by the app's
+  `KnowledgeMaker` (`lab_knowledge`'s by default) in the same folder, a file of a newer Agent Lab
+  stopping the start as the saved agents' does; its indexing resumed, and, with the local
+  embedder, the model's load begun off the loop. The registry builds each agent's search of
+  documents on it (`Wiring.documents`), and the routes read it on `Lab` (its `knowledge`); it is
+  closed before the saved agents.
 - **The SDK** (`mcp`) imported off the loop, once, never at a join or a call (GP-17), its
   loggers and its HTTP clients' silenced unless `logging.content` is on (pool.py's `import_sdk`).
 - **The pool of MCP links**, made by the app's `PoolMaker`, given the store as where it finds the
@@ -25,14 +28,14 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from t2_agentic_voice import ConfigurationError, get_logger
 
 from agent_lab.built_in import BuiltIn
 from agent_lab.compose import Wiring
-from agent_lab.knowledge.store import NO_KNOWLEDGE, KnowledgeStore
+from agent_lab.knowledge.store import KnowledgeMaker, lab_knowledge
 from agent_lab.mcp.pool import Links, import_sdk
 from agent_lab.mcp.protocol import Pool, Tokens
 from agent_lab.registry import CallAgents, Registry
@@ -62,10 +65,12 @@ class Running:
 
 @dataclass(frozen=True)
 class Tools:
-    """What the saved agents' tools are wired to: what makes the pool, and the writes."""
+    """What the saved agents' tools are wired to: what makes the pool, the writes, and what
+    opens the groups and documents their search reads."""
 
     pool: PoolMaker
     writes: Writes
+    knowledge: KnowledgeMaker = field(default_factory=lab_knowledge)
 
 
 async def lab_pool(tokens: Tokens) -> Pool:
@@ -93,11 +98,18 @@ def lab_lifespan(
         except ConfigurationError as error:
             log.error("server_not_started", reason=error.message)
             raise
-        knowledge: KnowledgeStore = NO_KNOWLEDGE
+        try:
+            knowledge = await tools.knowledge(settings)
+        except BaseException as error:
+            if isinstance(error, ConfigurationError):
+                log.error("server_not_started", reason=error.message)
+            await store.close()
+            raise
         try:
             await import_sdk(content=settings.voice.logging.content)
             pool = await tools.pool(store)
-            registry = Registry(agents, Wiring(pool=pool, writes=tools.writes))
+            wiring = Wiring(pool=pool, writes=tools.writes, documents=knowledge.searches)
+            registry = Registry(agents, wiring)
             try:
                 await registry.start(await store.agents())
                 kept = _put(agents, built_in)
@@ -106,8 +118,8 @@ def lab_lifespan(
                         store=store,
                         registry=registry,
                         pool=pool,
-                        built_in=kept,
                         knowledge=knowledge,
+                        built_in=kept,
                     )
                     try:
                         yield state

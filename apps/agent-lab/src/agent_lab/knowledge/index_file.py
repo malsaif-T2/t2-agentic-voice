@@ -6,11 +6,17 @@
   holds `schema_version`, read before any write: a newer one stops the start with a
   ConfigurationError, the file untouched; an older one takes the additive steps of
   `SCHEMA_STEPS`; it is never stamped down, as the saved agents' store's (store.py).
-- **Tables**, named apart from the groups' and the documents' that the lab's store keeps beside
-  them: `indexed`, one row a document indexed (`IndexEntry`); `chunks` (its document and group,
-  its position, heading path, part, text and steps); `chunks_fts`, FTS5 with `porter unicode61`
-  over each chunk's text as the keyword normalizer gives it, the group's id unindexed beside it;
-  and `vectors`, a chunk's float32 bytes by embedder, with their dimension.
+- **Tables**: the lab's store's own, which knowledge/store.py reads and writes
+  (store_rows.py): `groups` (its id, name, the name casefolded, unique, its description and
+  when it was added) and `documents` (its id, its group's, going with it, its name and that
+  name casefolded, unique in the group, its type, size, status and why, whether it is tried
+  again at the next start, its attempts, its chunks counted, its pages read reversed and when it
+  was added); and the index's, named apart from them: `indexed`, one row a document indexed
+  (`IndexEntry`); `chunks` (its document and group, its position, heading path, part, text and
+  steps); `chunks_fts`, FTS5 with `porter unicode61` over each chunk's text as the keyword
+  normalizer gives it, the group's id unindexed beside it; and `vectors`, a chunk's float32
+  bytes by embedder, with their dimension. The index's rows name a document by its id alone,
+  so the index is written and searched without the store's (the measurement's runner does).
 - **A document's rows** are written (`added`) in one transaction that first asks `wanted`
   whether it is still wanted and writes nothing otherwise, its earlier rows replaced, or
   deleted (`removed`) inside one.
@@ -52,6 +58,14 @@ SCHEMA_STEPS: dict[int, tuple[str, ...]] = {}
 # The first version's schema, which a new file is made at before its steps.
 _SCHEMA: Final = (
     "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, "
+    "name_key TEXT NOT NULL UNIQUE, description TEXT NOT NULL, added_at TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS documents (id TEXT PRIMARY KEY, group_id TEXT NOT NULL "
+    "REFERENCES groups (id) ON DELETE CASCADE, name TEXT NOT NULL, name_key TEXT NOT NULL, "
+    "type TEXT, size INTEGER NOT NULL, status TEXT NOT NULL, why TEXT, "
+    "retry INTEGER NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0, "
+    "chunks INTEGER NOT NULL DEFAULT 0, reversed_pages TEXT NOT NULL DEFAULT '[]', "
+    "added_at TEXT NOT NULL, UNIQUE (group_id, name_key))",
     "CREATE TABLE IF NOT EXISTS indexed (document_id TEXT PRIMARY KEY, group_id TEXT NOT NULL, "
     "chunker_version INTEGER NOT NULL, embedder TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS chunks (n INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, "

@@ -11,6 +11,7 @@ no chat model built, no folder made), in our words, holding no value."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import replace
 from datetime import datetime, timezone
@@ -26,12 +27,16 @@ from agent_lab.compose import TIME_ZONE, compose, register_of
 from agent_lab.definition import MockTool
 from agent_lab.definition_format import upgraded
 from agent_lab.examples import SLUGS, example
+from agent_lab.knowledge.tool import NOT_REACHABLE
 from agent_lab.store import ID
 from agent_lab.voice_profile import for_the_lab
 from t2_agentic_voice import (
+    CallContext,
+    Caller,
     ConfigurationError,
     InvalidRequestError,
     Tool,
+    ToolError,
     VoiceSettings,
     render_prompt,
 )
@@ -211,6 +216,21 @@ def _refused(entry: str) -> InvalidRequestError:
     assert raised.value.message.startswith("The run is refused: ")
     assert raised.value.__context__ is None and raised.value.__cause__ is None
     return raised.value
+
+
+def test_an_agent_that_ticks_a_group_plays_with_a_search_that_reaches_no_document(
+    tmp_path: Path,
+) -> None:
+    groups = [{"id": "grp-k3m9x2pq", "name": "Made-up bags"}]
+    (tmp_path / "grouped.agent.json").write_text(
+        json.dumps(base(document_groups=groups)), encoding="utf-8"
+    )
+    search = lab_agent(str(tmp_path / "grouped.agent.json")).agent.tools[-1]
+    assert isinstance(search, Tool) and search.name == "search_documents"
+    context = CallContext(caller=Caller(subject="made-up-subject"), call_id="c-1", language="en")
+    with pytest.raises(ToolError) as refused:
+        asyncio.run(search.function(context, "bags"))
+    assert refused.value.message == NOT_REACHABLE
 
 
 def test_an_entry_naming_no_example_and_no_file_is_refused(tmp_path: Path) -> None:

@@ -1176,6 +1176,30 @@ Ordered by expected value; written again at the close.
   themselves, with a test of all twelve by name. Found for Track D: in `dense`, a chunk with no
   vector of the active embedder is not found (index.py's docstring holds for `hybrid`), so while
   a change of embedder indexes again, a group's searches find only what is indexed again.
+- 2026-11-30: Track D built on `plan-013-track-d`: `knowledge/store.py` (`KnowledgeStore`, now
+  the store itself, and `lab_knowledge`, what the lifespan opens it with; `NO_KNOWLEDGE` gone),
+  its rows (`store_rows.py`, the `groups` and `documents` tables added to `index_file.py`'s first
+  schema, no step), its originals (`originals.py`), the embedder by its setting
+  (`embedding.py`, with `LiveCalls` for the local model's pacing), the indexing (`jobs.py`) and
+  the parse's child process (`parse_child.py`: the extension as its one argument, the bytes on
+  its input, its answer as JSON, killed past 60 s or at a stop); `documents_routes.py` in place
+  of the stubs; the lifespan's opening between the store and the registry; `Wiring.documents`
+  on `IndexDocuments` (dense, keywords with `none`); the registry's `regrouped` and `groups`;
+  the prepare answer's `groups` (always present, `{}` for none) and its warm-up; the watch's
+  `titles`; lab-check's `NO_DOCUMENTS` made explicit; the local model loaded in the background
+  at the start, its files hashed first. Block 0's items: the query NFKC-folded before its
+  embedding; `chunk.text` alone embedded; `KEEP_OPEN_S` 20 s; ids tied to `GROUP_ID` and
+  `DOCUMENT_ID`; check.py's words for a bad group id; the search counted in the hints' budget;
+  `TOLD_NONE_HELD`; index.py's docstring corrected for `dense`. Chosen where the plan is silent,
+  for the lead: a document's name unique in its group whatever its case; its extension one
+  parse.py reads, else 400 at `name`; a cut body 400 with words of its own; a queued document
+  `reading`; one with no text failed; the chunks' cap counted at the upload and again at the
+  indexing; an embedder's failure failed with a retry at the next start, never indexed by
+  keywords alone; a `ready` document indexed again at the start for another chunker's version,
+  or another embedder while the one set runs (`none` runs; `t2` unset or `local` refused does
+  not), queued after the resumed ones; a document started twice and stopped failed; a
+  failed-only group `empty`; the registry's re-put prepares nothing again; the index's rows of a
+  deleted document removed in a second transaction, any left by a stop removed at the start.
 
 ## Decision log
 
