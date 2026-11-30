@@ -676,6 +676,10 @@ first commit, behind a fake of Track D's routes.
   `AGENT_LAB_EMBEDDER`'s default `t2`, and held-out runs once on D-T2; on K7's miss, "Fewer
   passages (registered fix)", K7's own rule: the limit or `passage_chars` lowered, each step its
   own replay, until it holds.
+- 2026-11-30, asked again once the lead's ranking showed that cut needs 2 passages a search
+  (0.675 of dev answerable against 0.916) and that one replay's noise passes the target: "Accept
+  the cost for now". The search keeps 5 passages of 2,000 characters, nothing carried changes,
+  K7's rule is not applied, and the owner judges the later turns by ear in try 1.
 
 ## The measurement, registered before any result
 
@@ -1112,6 +1116,15 @@ Ordered by expected value; written again at the close.
   paraphrase 0.963, numbers and names 0.974, near misses 0.944, direct 0.967; the 3 no-answer
   questions pooled out (under 5 items). Its search time is K2's on dev: p95 447.9 ms against
   400 ms, past, T2's service's (above). No provider failure, no question with no search.
+- 2026-11-30: K7's steps prepared, dry runs alone (`p013/k7-rank/`, `p013/k7-limit/`): the
+  script takes `--limit` and `--passage-chars`; a ranking from dev (D-T2's hits, the chunks cut
+  as the library cuts them, the spans) and K7's fit (48.7 ms of the first clause's p50 for each
+  1,000 tokens read, 4 points) put the first setting predicted to hold at 2 passages of 1,500
+  characters (56 of 83 answerable), 3 passages not enough (3 of 2,000: +204 ms); one 20-request
+  replay's noise on arm 4's p50 gap about 220 ms (bootstrap). Put to the owner again: "Accept the
+  cost for now". Deviation: K7's rule not applied, by the owner's ruling; no replay step run.
+  Found beside it: `passage_chars` 1,500 keeps every dev span, as 2,000 does (3 of 72 chunks
+  are longer). Block 0's measurement is done; next, Block 1, open question 3 first.
 
 ## Decision log
 
