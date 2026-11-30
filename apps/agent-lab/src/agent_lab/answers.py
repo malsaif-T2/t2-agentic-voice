@@ -4,7 +4,12 @@ app's write route and the library's choices route do:
 - **A body** is JSON alone: a request not sent as `application/json` is 415 before a byte of it
   is read, so no plain form from another site posts one; it is read up to its route's cap, 413 as
   soon as it passes it, by its stated length or as it streams, so it is refused before it is
-  parsed; and a body that is not JSON is 400 (`read_json`).
+  parsed; and a body that is not JSON is 400 (`read_json`). One route takes a second kind (plan
+  013): a document's upload (documents_routes.py) is its file's bytes alone, sent as
+  `application/octet-stream` (`OCTET_TYPE`), which no plain form from another site sends either,
+  its name in a header (documents_shapes.py's `DOCUMENT_NAME_HEADER`): 415 before a byte is read
+  for any other type, 411 `length_required` without a stated length, and 413 `file_too_large`
+  past its cap.
 - **One error shape** (GP-19): every refusal and failure answers `ErrorBody`, `{code, message,
   reference, problems}`: a `code` from `CODES`, our `message` for it, safe to show, which never
   holds a value the request sent; a `reference` made for it, random, which its log line carries,
@@ -27,12 +32,14 @@ from pydantic import BaseModel, ConfigDict, Field
 from t2_agentic_voice import get_logger
 
 from agent_lab.check import FieldProblem
+from agent_lab.definition_fields import LIMITS
 
 __all__ = [
     "CODES",
     "JSON_TYPE",
     "NOT_JSON",
     "NO_STORE",
+    "OCTET_TYPE",
     "Code",
     "ErrorBody",
     "RefusedError",
@@ -42,6 +49,7 @@ __all__ = [
 ]
 
 JSON_TYPE: Final = "application/json"
+OCTET_TYPE: Final = "application/octet-stream"
 NO_STORE: Final = {"Cache-Control": "no-store"}
 NOT_JSON: Final = FieldProblem(path="", message="Not JSON.")
 # Why a request was refused, by its code: its status and our words for it.
@@ -54,7 +62,14 @@ Code = Literal[
     "needs_fix",
     "built_in",
     "watched",
+    "group_name_taken",
+    "document_name_taken",
+    "group_full",
+    "groups_full",
+    "storage_full",
     "too_large",
+    "file_too_large",
+    "length_required",
     "unsupported_media_type",
     "not_started",
     "voice_unavailable",
@@ -80,8 +95,33 @@ CODES: Final[dict[Code, tuple[int, str]]] = {
         "deleted.",
     ),
     "watched": (409, "Another page follows this call."),
+    "group_name_taken": (409, "A group of this name is in Agent Lab: pick another name."),
+    "document_name_taken": (409, "A document of this name is in the group: delete it first."),
+    "group_full": (
+        409,
+        f"This group holds as many documents as it can ({LIMITS.group_documents} documents, "
+        f"or {LIMITS.group_chunks:,} passages): delete one to upload another.",
+    ),
+    "groups_full": (
+        409,
+        f"Agent Lab holds as many groups as it can ({LIMITS.groups}): delete one to make another.",
+    ),
+    "storage_full": (
+        409,
+        f"Agent Lab's documents fill the {LIMITS.originals_bytes // 1024**3} GB kept for them: "
+        "delete some to upload another.",
+    ),
     "too_large": (413, "The request's body is too large."),
-    "unsupported_media_type": (415, "The request's body is sent as application/json."),
+    "file_too_large": (
+        413,
+        f"The file is past {LIMITS.document_bytes // 1024**2} MB, the most a document may be: "
+        "upload a smaller one.",
+    ),
+    "length_required": (411, "The upload did not state its length: upload the file again."),
+    "unsupported_media_type": (
+        415,
+        "The request's body is sent as application/json, a document's as application/octet-stream.",
+    ),
     "not_started": (503, "Agent Lab is still starting: try again in a moment."),
     "voice_unavailable": (
         503,

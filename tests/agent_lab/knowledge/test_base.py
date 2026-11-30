@@ -2,9 +2,9 @@
 a scratch folder alone: each passage's id its chunk's, its title and source chunk.py's of its
 group's and its document's names, its steps the chunk's and its score the search's fused one;
 a group not held searched by no one, a hit whose chunk or document is gone left out; the mode
-and the embedder given used at each search, keywords alone with none; and the index's one-second
-bound on the query's embedding kept, on the library's virtual clock. Its log line names no
-query, text or name."""
+and the embedder given used at each search, keywords alone with none, and dense unless a mode is
+given (the arm plan 013 kept, D-T2); and the index's one-second bound on the query's embedding
+kept, on the library's virtual clock. Its log line names no query, text or name."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Final
 
 import pytest
-from agent_lab.knowledge.base import HeldNames, IndexDocuments
+from agent_lab.knowledge.base import SHIPPED, HeldNames, IndexDocuments
 from agent_lab.knowledge.chunk import Chunk, passage_source, passage_title
 from agent_lab.knowledge.embed import Embedder, FakeEmbedder, Vector
 from agent_lab.knowledge.index import IndexedChunk, KnowledgeIndex
@@ -153,6 +153,24 @@ def test_the_mode_and_embedder_given_are_used_and_none_is_keywords_alone(
     assert [each["fallback"] for each in _searched(caplog)] == [None, None, "no_embedder"]
     for planted in (QUERY, "Made-up bags", "made-up-bags.pdf", BAGS[0].text):
         assert holding(planted, shown(caplog=caplog)) == []
+
+
+def test_the_lab_searches_dense_unless_a_mode_is_given(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+
+    async def run() -> None:
+        index = await _index(tmp_path)
+        embedder = _embedder()
+        shipped = IndexDocuments(index, HELD, embedder=lambda: embedder).searching([GROUP])
+        found = await shipped.search(QUERY, language="en", caller=CALLER, limit=5)
+        assert [p.id for p in found] == [BAGS[1].id, BAGS[0].id]  # the vector's order
+        await index.close()
+
+    asyncio.run(run())
+    assert SHIPPED == "dense"
+    assert [(each["mode"], each["answered"]) for each in _searched(caplog)] == [("dense", "dense")]
 
 
 class Late(FakeEmbedder):

@@ -7,7 +7,10 @@ the library's passages.
   (`HeldNames`); the index holds neither.
 - **`IndexDocuments`**: `groups()` gives the held groups; `searching(ids)` a base over the groups
   of `ids`, made with no IO, which searches in the mode it is given with the embedder its
-  `embedder` gives at each search (None: keywords alone, the index's fallback).
+  `embedder` gives at each search (None: keywords alone, the index's fallback). Unless given, the
+  mode is the one the lab ships (`SHIPPED`): dense, the arm plan 013's measurement kept (D-T2, by
+  the owner's ruling of 2026-11-30), on keywords alone when the query's embedding is late or
+  fails and with no embedder.
 - **A search** (`IndexBase.search`): over the groups of `ids` held by then (none held: an empty
   list, nothing searched), by the index, whose bound on the query's embedding is kept; then each
   hit's chunk read back in rank order, one removed since, or of a group or a document no longer
@@ -22,7 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Final, Protocol
 
 from t2_agentic_voice import Caller, get_logger
 from t2_agentic_voice.ports import KnowledgeBase, Passage
@@ -34,7 +37,10 @@ from agent_lab.knowledge.index import KnowledgeIndex
 from agent_lab.knowledge.ranking import Mode
 from agent_lab.knowledge.tool import Group
 
-__all__ = ["Held", "HeldNames", "IndexBase", "IndexDocuments"]
+__all__ = ["SHIPPED", "Held", "HeldNames", "IndexBase", "IndexDocuments"]
+
+# The mode the lab's search ships with (the module's docstring).
+SHIPPED: Final[Mode] = "dense"
 
 log = get_logger(__name__)
 
@@ -133,7 +139,7 @@ class IndexDocuments:
         held: Held,
         *,
         embedder: Callable[[], Embedder | None],
-        mode: Mode = "hybrid",
+        mode: Mode = SHIPPED,
     ) -> None:
         self._index, self._held, self._embedder, self._mode = index, held, embedder, mode
 

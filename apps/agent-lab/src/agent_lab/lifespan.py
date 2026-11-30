@@ -3,6 +3,9 @@ lifespan (the library's router's), for server.py's app:
 
 - **The saved agents** (store.py, in `storage.var_dir`, Agent Lab's folder): a store of a newer
   Agent Lab stops the start with its fix, the file untouched.
+- **The groups and documents** (knowledge/store.py, plan 013): until that store is built, its
+  stand-in, `NO_KNOWLEDGE`, held on the routes' `Lab` (its `knowledge`) and closed before the
+  saved agents.
 - **The SDK** (`mcp`) imported off the loop, once, never at a join or a call (GP-17), its
   loggers and its HTTP clients' silenced unless `logging.content` is on (pool.py's `import_sdk`).
 - **The pool of MCP links**, made by the app's `PoolMaker`, given the store as where it finds the
@@ -29,6 +32,7 @@ from t2_agentic_voice import ConfigurationError, get_logger
 
 from agent_lab.built_in import BuiltIn
 from agent_lab.compose import Wiring
+from agent_lab.knowledge.store import NO_KNOWLEDGE, KnowledgeStore
 from agent_lab.mcp.pool import Links, import_sdk
 from agent_lab.mcp.protocol import Pool, Tokens
 from agent_lab.registry import CallAgents, Registry
@@ -48,8 +52,9 @@ log = get_logger(__name__)
 
 
 class Running:
-    """What the routes read while the lifespan runs: the saved agents, the registry and the
-    pool, None before it opened them and after it closed them."""
+    """What the routes read while the lifespan runs (routes.py's `Lab`): the saved agents, the
+    groups and documents, the registry and the pool, None before it opened them and after it
+    closed them."""
 
     def __init__(self) -> None:
         self.lab: Lab | None = None
@@ -88,6 +93,7 @@ def lab_lifespan(
         except ConfigurationError as error:
             log.error("server_not_started", reason=error.message)
             raise
+        knowledge: KnowledgeStore = NO_KNOWLEDGE
         try:
             await import_sdk(content=settings.voice.logging.content)
             pool = await tools.pool(store)
@@ -96,7 +102,13 @@ def lab_lifespan(
                 await registry.start(await store.agents())
                 kept = _put(agents, built_in)
                 async with inner(app) as state:
-                    running.lab = Lab(store=store, registry=registry, pool=pool, built_in=kept)
+                    running.lab = Lab(
+                        store=store,
+                        registry=registry,
+                        pool=pool,
+                        built_in=kept,
+                        knowledge=knowledge,
+                    )
                     try:
                         yield state
                     finally:
@@ -105,6 +117,7 @@ def lab_lifespan(
             finally:
                 await pool.aclose()
         finally:
+            await knowledge.close()
             await store.close()
             for each in built_in:
                 for resource in each.closing:

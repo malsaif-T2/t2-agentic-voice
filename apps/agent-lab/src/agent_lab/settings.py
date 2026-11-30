@@ -5,11 +5,13 @@ file. This is the only module of the app that reads the environment.
 The app's own (`AppSettings`, each field's description says what it does): the most agents saved
 at once (`max_agents`, 100), whether the flight app's agent is built in (`flight_agent`, on;
 flight_agent.py, D-146), and the documents' search's embedder (D-149): `embedder`, `none`,
-`local` or `t2` (`t2` unless set), and T2's embedding service's base, which `t2` posts to. That
-service is T2's, shared by every team, so its base is read under a general name with no prefix
-(the owner's ruling, quoted in the Ole5 app's settings), `EMBEDDING_BASE_URL` (`UNPREFIXED`), an
-https:// address with a host and no user name or password, with no default: unset, `t2` is not
-offered and the search runs on keywords alone. It is not the Ole5 app's `EMBEDDING_URL`.
+`local` or `t2` (`t2` unless set, the embedder of the arm plan 013's measurement kept, D-T2): the
+search is dense on it, on keywords alone when the query's embedding is late or fails, and with
+`none`; and T2's embedding service's base, which `t2` posts to. That service is T2's, shared by
+every team, so its base is read under a general name with no prefix (the owner's ruling, quoted
+in the Ole5 app's settings), `EMBEDDING_BASE_URL` (`UNPREFIXED`), an https:// address with a host
+and no user name or password, with no default: unset, `t2` is not offered and the search runs on
+keywords alone. It is not the Ole5 app's `EMBEDDING_URL`.
 
 The flight agent's flights' settings (`Settings.flight`), when it is on: read as the flight app
 reads them, under its own names (`FLIGHT_VOICE_...`) and from the same file given (its
@@ -88,10 +90,11 @@ class AppSettings(BaseSettings):
     )
     embedder: EmbedderName = Field(
         default="t2",
-        description="The embedder the documents' search ranks passages with beside their "
-        "keywords (D-149): none (keywords alone), local (multilingual-e5-small in the lab's "
-        "process, from the model's folder that apps/agent-lab/HOSTING.md names) or t2 (T2's "
-        "embedding service at EMBEDDING_BASE_URL, which every passage and query is sent to).",
+        description="The embedder the documents' search ranks passages with (D-149): the "
+        "search is dense on it, on keywords alone when the query's embedding is late or fails, "
+        "and with none. local is multilingual-e5-small in the lab's process, from the model's "
+        "folder that apps/agent-lab/HOSTING.md names; t2, the default (plan 013's kept arm), is "
+        "T2's embedding service at EMBEDDING_BASE_URL, which every passage and query is sent to.",
     )
     embedding_base_url: str | None = Field(
         default=None,

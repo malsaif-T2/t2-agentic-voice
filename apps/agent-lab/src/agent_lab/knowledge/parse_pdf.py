@@ -29,9 +29,10 @@ from agent_lab.knowledge.pdf_lines import Line, page_lines
 
 __all__ = ["HEADING_SIZE", "PAGES_CAP", "PARAGRAPH_GAP", "SCANNED_BELOW", "read_pdf"]
 
-# The most pages a PDF may have (plan 013's "Caps for an open lab"), and the fewest characters a
-# page holds on average in one that is not scanned.
-PAGES_CAP: Final = 500
+# The most pages a PDF may have (the owner's cap of 2026-11-30, plan 013's "Caps for an open
+# lab", definition_fields.py's `LIMITS.pdf_pages`), and the fewest characters a page holds on
+# average in one that is not scanned.
+PAGES_CAP: Final = 300
 SCANNED_BELOW: Final = 20
 # How many times the body's font size a heading's is at least, and how many times the body's
 # usual space between two lines parts two paragraphs.

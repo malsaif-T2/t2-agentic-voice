@@ -50,6 +50,15 @@ def test_the_limits_are_the_plans() -> None:
         "token_characters": 4096,
         "document_groups": 10,
         "group_name_characters": 60,
+        # The document groups' caps: the plan's, and the owner's of 2026-11-30.
+        "group_description_characters": 400,
+        "groups": 30,
+        "group_documents": 50,
+        "group_chunks": 2000,
+        "document_name_characters": 120,
+        "document_bytes": 10 * 1024 * 1024,
+        "pdf_pages": 300,
+        "originals_bytes": 1024 * 1024 * 1024,
     }
 
 

@@ -15,6 +15,8 @@ the lab starts without it when it cannot be built.
   the pool of MCP links (`pool`: `lab_pool`'s by default), puts each agent that builds, then
   starts the runtime (the library's router's lifespan), and closes them all as it ends; the
   join never awaits the pool.
+- **The document routes** (documents_routes.py, plan 013) read the groups and documents the
+  lifespan holds, on the routes' `Lab` (its `knowledge`), as routes.py reads the saved agents.
 - **The rail** of every write tool (writes.py) reads each call's events, which `make_app` has
   the runtime give it (`runtime.on`, rail.py's `OBSERVED`); so does **the watch** (watch.py's
   `WATCHED`), whose routes (watch_routes.py) give each call's tool lines to the page that
@@ -30,8 +32,9 @@ the lab starts without it when it cannot be built.
 The app is built as the library's mount asks, as the flight app's is:
 - FastAPI's own telemetry off (`TELEMETRY_OFF`), since the library instruments no other library
   (D-023);
-- CORS for `server.allowed_origins` alone, with POST and PATCH, and as headers `content-type`
-  and the offer secret's;
+- CORS for `server.allowed_origins` alone, with POST and PATCH, and as headers `content-type`,
+  the offer secret's and an upload's document name (documents_shapes.py's
+  `DOCUMENT_NAME_HEADER`, plan 013);
 - the page's files (the lab at `/`, a saved agent's talk page at `/talk`) from a fixed map
   (`FILES`) with the library's page headers (`page_headers`): a
   Content-Security-Policy with no inline script and framed by no page; `nosniff`; no referrer;
@@ -70,6 +73,8 @@ from agent_lab import LOGGERS
 from agent_lab.built_in import BuiltIn, its_own
 from agent_lab.choices import CALL_OPTIONS
 from agent_lab.demo_mcp import ADDRESS as DEMO_ADDRESS
+from agent_lab.documents_routes import documents_router
+from agent_lab.documents_shapes import DOCUMENT_NAME_HEADER
 from agent_lab.flight_agent import flight_agent
 from agent_lab.lifespan import PoolMaker, Running, Tools, lab_lifespan, lab_pool
 from agent_lab.rail import OBSERVED
@@ -117,6 +122,9 @@ FILES: Final = {
     "/captions.js": ("captions.js", _JS),
     "/choices.js": ("choices.js", _JS),
     "/texts.js": ("texts.js", _JS),
+    "/documents.js": ("documents.js", _JS),
+    "/groups.js": ("groups.js", _JS),
+    "/documents.css": ("documents.css", "text/css; charset=utf-8"),
     "/talk": ("talk.html", "text/html; charset=utf-8"),
     "/talk.css": ("talk.css", "text/css; charset=utf-8"),
     "/talk.js": ("talk.js", _JS),
@@ -161,7 +169,7 @@ def build_app(
         CORSMiddleware,
         allow_origins=list(settings.voice.server.allowed_origins),
         allow_methods=["POST", "PATCH"],
-        allow_headers=["content-type", OFFER_SECRET_HEADER],
+        allow_headers=["content-type", OFFER_SECRET_HEADER, DOCUMENT_NAME_HEADER],
     )
     guard = AccessCodeGuard(clock=clock, tokens_per_day=None)
     app.include_router(access_code_router(None, minter, caller=lab_caller, guard=guard))
@@ -170,6 +178,7 @@ def build_app(
     app.include_router(
         lab_router(lambda: running.lab, prepare_answer_s=prepare_answer_s, demo=demo)
     )
+    app.include_router(documents_router(lambda: running.lab))
     app.include_router(watch_router(Watch() if watch is None else watch))
     app.include_router(router, prefix=VOICE_PREFIX)
     # The router's lifespan, merged into the app's as it was included, runs inside the lab's.

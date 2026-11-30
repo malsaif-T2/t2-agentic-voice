@@ -4,19 +4,24 @@ answers are the one error shape's model (answers.py's `ErrorBody`, its code's ow
 dumped, so the shapes cannot drift; one save each, the page saying it in its own sentence with
 the refusal's reference, at its field when it names one, never raw JSON nor a value the page
 sent (plan 012's G16: 6 of 6). A 409 for a save over someone else's reloads the agent; a 404
-leaves the draft to be saved as a new agent."""
+leaves the draft to be saved as a new agent. The page's sentences (texts.js's `REFUSALS`) are tied
+to answers.py's closed list of codes: one for each code, the document routes' among them (plan
+013), and beside them the page's own two."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import pytest
-from agent_lab.answers import Code
+from agent_lab.answers import CODES, Code
+from agent_lab.server import WEB
 
 from tests.agent_lab.drafts import PLANTED
 from tests.agent_lab.page_support import (
     FIRST,
+    LOCATION,
     REFERENCE,
     answers,
     at,
@@ -30,7 +35,7 @@ from tests.agent_lab.page_support import (
     typed,
     whole,
 )
-from tests.browser import text
+from tests.browser import browse, text
 
 SAID = f" Reference: {REFERENCE}."
 # Each refusal: its code, whether it is a put over the saved agent (else a post of a new one),
@@ -66,6 +71,35 @@ REFUSALS: dict[str, tuple[Code, bool, str]] = {
     "404": ("not_found", True, "There is no such agent: someone may have deleted it."),
 }
 PROBLEM = ("title", "Two agents may not share this title.")
+# A module that shows texts.js's sentence for each code, as JSON in one element's text; and the
+# page's own codes beside the server's: no answer reached it, or one not in the shape.
+REFUSALS_PROBE = """import { REFUSALS } from "./texts.js";
+
+const shown = document.createElement("p");
+shown.id = "shown";
+shown.textContent = JSON.stringify(REFUSALS);
+document.documentElement.append(shown);
+"""
+PAGES_OWN = frozenset({"network", "failed"})
+
+
+def test_the_page_has_a_sentence_for_each_code_of_the_one_error_shape(tmp_path: Path) -> None:
+    probe = tmp_path / "probe.js"
+    probe.write_text(REFUSALS_PROBE, encoding="utf-8")
+    files = {"probe.js": probe, "texts.js": WEB / "texts.js"}
+    shown = browse(
+        tmp_path / "page",
+        files,
+        entry="probe.js",
+        location=LOCATION,
+        steps=[{"do": "snapshot", "id": "shown"}],
+    )
+    (seen,) = shown["snapshots"]
+    sentences: dict[str, str] = json.loads(text(seen))
+    assert set(get_args(Code)) == set(CODES)
+    assert set(sentences) - PAGES_OWN == set(CODES)
+    assert set(sentences) >= PAGES_OWN
+    assert all(sentence.strip() for sentence in sentences.values())
 
 
 @pytest.mark.parametrize("name", list(REFUSALS))

@@ -1,13 +1,14 @@
 """A PDF's text and blocks (parse_pdf.py, pdf_lines.py, D-149) on made-up PDFs: an Arabic line's
 reading order, a page made reversed flagged, headings by size, items by their numbers, and each
-refusal (scanned, a password, past the page cap before any text is read, not a PDF). The set's
-six PDFs are K4's (test_set_documents.py)."""
+refusal (scanned, a password, past the page cap, the owner's 300, before any text is read, not
+a PDF). The set's six PDFs are K4's (test_set_documents.py)."""
 
 from __future__ import annotations
 
 import re
 
 import pytest
+from agent_lab.definition_fields import LIMITS
 from agent_lab.knowledge import parse_pdf
 from agent_lab.knowledge.parse import ParseError, parse
 from agent_lab.knowledge.pdf_lines import reading_order
@@ -123,6 +124,13 @@ def test_a_pdf_locked_only_against_changes_is_read() -> None:
     """Encrypted with an empty password, as a viewer opens it with none."""
     parsed = parse(text_pdf([ARABIC], password=""), name="open.pdf")
     assert parsed.blocks[0].text == " ".join(ARABIC)
+
+
+def test_the_page_cap_is_the_owners_and_the_one_the_page_shows() -> None:
+    """300 pages (the owner's of 2026-11-30, open question 3: T2 indexes about 2.8 s a page, and
+    the 100-page PDF parsed in 8.1 to 14.9 s against the parser's 60 s), as `GET /api/defaults`
+    serves it."""
+    assert parse_pdf.PAGES_CAP == LIMITS.pdf_pages == 300
 
 
 def test_a_pdf_past_its_page_cap_is_refused_before_its_text_is_read(

@@ -111,7 +111,7 @@ The library refuses to start, naming the setting, when one of the first four is 
 | `T2V_STORAGE__VAR_DIR` | a folder on a disk that persists (default `var/` in the checkout); the lab keeps its files in `agent-lab/` under it, apart from the flight line's `flight/` |
 | `AGENT_LAB_MAX_AGENTS` | the most agents saved at once, 100 by default |
 | `AGENT_LAB_FLIGHT_AGENT` | `true` by default, Saad built in; `false` leaves him out |
-| `AGENT_LAB_EMBEDDER` | `t2` by default; `none` or `local` ("The documents' embedder") |
+| `AGENT_LAB_EMBEDDER` | `t2` by default, the search dense on it; `local`, or `none` for keywords alone ("The documents' embedder") |
 | `EMBEDDING_BASE_URL` | for `t2`, T2's service's base: `https://ds.t2.sa/text_embed/v1` |
 
 Leave the rest unset: the lab sets the voice profile the flight line proved on every setting the
@@ -217,13 +217,14 @@ agent's calendar is written on Riyadh's day at its first request (`dated.py`, D-
 ## The documents' embedder
 
 Plan 013 gives the lab knowledge bases from uploaded documents (D-149): an agent searches the
-groups ticked for it by keywords and by an embedding, the two fused. `AGENT_LAB_EMBEDDER` picks
-the embedding: `none`, keywords alone; `local`, multilingual-e5-small in the lab's own process,
-which sends nothing anywhere; or `t2`, T2's bge-m3 service, the default until plan 013's
-measurement keeps one. A change of the setting indexes every document again from its kept
-original. Until plan 013 routes the search, the lab uses neither setting, but it checks both at
-its start: an embedder not listed, or a base that is not an `https://` address with a host,
-stops the start, naming the setting and never its value.
+groups ticked for it by an embedding, dense, and on keywords alone when the query's embedding is
+late (past 1 s) or fails, the arm plan 013's measurement kept (D-T2, on T2's service, by the
+owner's ruling of 2026-11-30). `AGENT_LAB_EMBEDDER` picks the embedding: `t2`, T2's bge-m3
+service, the default; `local`, multilingual-e5-small in the lab's own process, which sends
+nothing anywhere; or `none`, the search on keywords alone. A change of the setting indexes every
+document again from its kept original. Until plan 013 routes the search, the lab uses neither
+setting, but it checks both at its start: an embedder not listed, or a base that is not an
+`https://` address with a host, stops the start, naming the setting and never its value.
 
 - **With `t2`:** `EMBEDDING_BASE_URL`, the service's base over HTTPS (the owner's,
   `https://ds.t2.sa/text_embed/v1`), and outbound HTTPS to ds.t2.sa. The lab posts to

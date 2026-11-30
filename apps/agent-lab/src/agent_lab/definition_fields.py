@@ -1,10 +1,11 @@
 """The rules a definition's fields share (D-142), with no IO: the library's language tags, its
 tool-name and offer-id rules and its own tools' names, Agent Lab's own tool's name (its document
 search, `DOCUMENTS_TOOL`, D-149) and a document group's id rule, every limit of a definition
-(`Limits`, `LIMITS`, which definition.py's docstring lists), the strict base each part of a
-definition is parsed on (`Strict`), and the checks of ours that refuse a value in our words
-(`FieldError`), each carrying the sub-path it is at within its field, so check.py names each by
-its path, never by its value.
+(`Limits`, `LIMITS`, which definition.py's docstring lists) and, beside them, the document
+groups' caps (plan 013, the owner's of 2026-11-30: documents_shapes.py's docstring), the strict
+base each part of a definition is parsed on (`Strict`), and the checks of ours that refuse a
+value in our words (`FieldError`), each carrying the sub-path it is at within its field, so
+check.py names each by its path, never by its value.
 """
 
 from __future__ import annotations
@@ -55,8 +56,8 @@ _BREAKS: Final = frozenset({"Cc", "Zl", "Zp"})
 
 
 class Limits(BaseModel):
-    """Every limit of a definition (definition.py's docstring), as `GET /api/defaults` serves
-    them."""
+    """Every limit of a definition (definition.py's docstring), then the document groups' caps
+    (documents_shapes.py's docstring), as `GET /api/defaults` serves them."""
 
     model_config = ConfigDict(frozen=True)
 
@@ -82,6 +83,14 @@ class Limits(BaseModel):
     token_characters: int = 4096
     document_groups: int = 10
     group_name_characters: int = 60
+    group_description_characters: int = 400
+    groups: int = 30
+    group_documents: int = 50
+    group_chunks: int = 2000
+    document_name_characters: int = 120
+    document_bytes: int = 10 * 1024 * 1024
+    pdf_pages: int = 300
+    originals_bytes: int = 1024 * 1024 * 1024
 
 
 LIMITS: Final = Limits()

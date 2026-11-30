@@ -216,7 +216,8 @@ gate (WORKING-RULES.md, "Repeat only the tests that can flake").
   pattern before any lookup (404 otherwise); 503 `not_started` until the lifespan has opened them.
 - **Caps for an open lab** (open question 3; proposal): 10 MB a file, 50 documents a group, 2,000
   chunks a group (about 3 million characters: it bounds a group's vectors at 8 MB), 30 groups, 1 GB
-  of originals in all; a PDF of at most 500 pages, a Word file whose parts unpack to at most 100 MB
+  of originals in all; a PDF of at most 300 pages (the owner's answer of 2026-11-30, against 500
+  proposed), a Word file whose parts unpack to at most 100 MB
   and whose `word/document.xml` is at most 20 MB by the zip's declared size. Each is counted
   inside `BEGIN IMMEDIATE` as a create is (`store.py:157-181`), an upload's before a byte of it is
   read (the route, above), and refused in our words; `GET /api/defaults` serves them beside the
@@ -1142,6 +1143,29 @@ Ordered by expected value; written again at the close.
   `hints.py`'s budget counting the search; `TOLD` with no group held. Track W: `form.js`'s
   `canonical` keeps `document_groups`. The smoke runs `t2` with `EMBEDDING_BASE_URL` in its
   environment (no local model to copy, K1 kept no local arm).
+- 2026-11-30: Block 1's first commit, the shared shapes. The embedder: `AGENT_LAB_EMBEDDER`
+  stays `t2`; its settings text, `.env.example` (`poe settings-ref`) and HOSTING.md say the
+  search is dense on it, keywords alone when the embedding is late or fails and with `none`, and
+  `knowledge/base.py`'s `IndexDocuments` searches in `SHIPPED`, dense, unless given a mode.
+  `parse_pdf.PAGES_CAP` 300, tied to `LIMITS.pdf_pages`. The routes' shapes in
+  `documents_shapes.py` (`GroupAsk`, `UploadAsk` with the name's rule, `GroupView`,
+  `DocumentView`, `GroupsAnswer`, `UploadAnswer`, `DocumentStatus`, `GroupState`,
+  `DOCUMENT_ID`, `DOCUMENT_NAME_HEADER`); `documents_routes.py` a stub in `build_app`, each of
+  its six routes 503 `not_started` with `NOT_YET`, the header among CORS's; the knowledge store's
+  place, `Lab.knowledge` (`knowledge/store.py`'s `KnowledgeStore`, a protocol of `close` alone,
+  and its stand-in `NO_KNOWLEDGE`, which the lifespan holds and closes before the saved agents);
+  seven codes in `answers.py` (`group_name_taken`, `document_name_taken`, `group_full`,
+  `groups_full`, `storage_full`, `file_too_large` 413, `length_required` 411) and `OCTET_TYPE`,
+  the 415 message naming both kinds, `texts.js`'s `REFUSALS` tied to the codes by
+  `test_page_refusals.py`; the caps in `Limits`, so `GET /api/defaults` serves them; the page's
+  `documents.js`, `groups.js` and `documents.css` in `FILES`, empty. Chosen where the plan is
+  silent, for the lead: two codes for a name taken (a group's in the lab, a document's in its
+  group), each in its own words; 413 past a file's cap its own code, since `too_large`'s words
+  and the page's are an agent's; the stubs refuse with an existing code and a message of their
+  own, so no code is added to be taken out; `GroupView` carries `agents`, the saved agents that
+  tick it, which the page's question before a delete names, and `chunks`, against its cap;
+  `DocumentView.type` None until the document is read; the store's place on `Lab` alone,
+  `Running` holding it through `lab`.
 
 ## Decision log
 

@@ -64,6 +64,7 @@ from agent_lab.choices import VOICE_IDS
 from agent_lab.definition import OFFER_ID, Definition, FieldError
 from agent_lab.discovery import MAX_DISCOVERY_BYTES, discovered
 from agent_lab.examples import example
+from agent_lab.knowledge.store import NO_KNOWLEDGE, KnowledgeStore
 from agent_lab.mcp.protocol import START_BOUND_S, LinkState, Pool, ServerRef
 from agent_lab.registry import Registry
 from agent_lab.store import ID, AgentsFullError, AgentStore, EditedMeanwhileError, NoSuchAgentError
@@ -96,13 +97,15 @@ _NO_EXAMPLE: Final = "There is no such example."
 
 @dataclass(frozen=True)
 class Lab:
-    """What the routes read while the app runs: the saved agents, the registry, the pool and the
-    built-in agents put, by id."""
+    """What the routes read while the app runs: the saved agents, the registry, the pool, the
+    built-in agents put, by id, and the groups and documents (knowledge/store.py, read by
+    documents_routes.py)."""
 
     store: AgentStore
     registry: Registry
     pool: Pool
     built_in: Mapping[str, BuiltIn] = field(default_factory=dict)
+    knowledge: KnowledgeStore = NO_KNOWLEDGE
 
 
 def _offered(voice: str) -> str:

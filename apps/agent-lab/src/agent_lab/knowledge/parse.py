@@ -15,7 +15,7 @@ headings above it and, for a PDF, the page it starts on; and the pages whose Ara
 reversed (more of the language's common words found reversed than as written), flagged so the
 page can name them, their text kept as it came. What it refuses (`ParseError`, of a closed kind):
 a PDF with almost no text (under 20 characters a page on average), one with a password, one past
-500 pages before its text is read; a Word file that names an external entity, one with a part
+300 pages before its text is read; a Word file that names an external entity, one with a part
 that unpacks past its cap (100 MB in all, 20 MB for `word/document.xml`, by the zip's declared
 sizes); text that is not UTF-8 ("not_utf8"); and one that is not whole or not of its type
 ("unreadable"). The types and the refusal live in parsed.py, so that each reader builds them.
