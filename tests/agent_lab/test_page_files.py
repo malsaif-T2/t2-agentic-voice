@@ -5,8 +5,9 @@ no script setting a style, writing markup or keeping anything in storage; the pa
 every free text written with dir=auto; the look on a reset of its own, with no @import and no
 web font, at a phone's width with a 16px gutter and long words wrapped, its three layouts at
 980 and 1280 px, by logical properties alone, the readiness dots in their colours, the saved
-agents' select a row, and a list the look hides while empty written with nothing in it; a save
-carrying the revision it edited; the talk
+agents' select a row, and a list the look hides while empty written with nothing in it; the
+Documents area's look (documents.css) on the same rules, and the area after the three columns,
+outside the grid whose columns stick; a save carrying the revision it edited; the talk
 page (talk.html, talk.css) on the same rules, dark, its orb's level in eleven steps of a data
 attribute; every file served, and each at or under 300 lines."""
 
@@ -16,8 +17,11 @@ import re
 
 from agent_lab.server import FILES, WEB
 
+from tests.browser import page_elements
+
 PAGE = (WEB / "index.html").read_text(encoding="utf-8")
 STYLE = (WEB / "app.css").read_text(encoding="utf-8")
+DOCUMENTS_STYLE = (WEB / "documents.css").read_text(encoding="utf-8")
 SCRIPTS = {path.name: path.read_text(encoding="utf-8") for path in WEB.glob("*.js")}
 TALK_PAGE = (WEB / "talk.html").read_text(encoding="utf-8")
 TALK_STYLE = (WEB / "talk.css").read_text(encoding="utf-8")
@@ -142,6 +146,28 @@ def test_the_call_stands_beside_the_agents_and_the_builder_from_980_px() -> None
     wide_from = rules.index("@media (min-width: 1280px)")
     narrow = rules[rules.index("@media (min-width: 980px)") : wide_from]
     assert 'grid-template-areas: "agents call" "builder call";' in narrow
+
+
+def test_the_documents_area_follows_the_bench_outside_the_grid_whose_columns_stick() -> None:
+    """The Documents area (plan 013) comes after the bench of three columns, in the page's main
+    but outside the bench's grid: a column held to the window (the call's from 980 px, the
+    agents' from 1280 px) sticks within its containing block, the grid, so as a last row of it
+    the area was covered at its sides while the page scrolled through it (plan 013's review, in
+    headless Chrome: at 1440 px both columns over it, its Upload buttons under the agents'; at
+    1024 px the call's over its half). Its look is a file of its own, linked after app.css, on
+    the same rules: no @import, no url, logical properties alone."""
+    elements = page_elements(WEB / "index.html")
+    (area,) = [e for e in elements if e["attrs"].get("id") == "documents"]
+    (bench,) = [e for e in elements if "lab" in (e["attrs"].get("class") or "").split()]
+    assert elements[area["parent"]]["tag"] == "main" and bench["parent"] == area["parent"]
+    assert elements.index(bench) < elements.index(area)
+    rules = re.sub(r"/\*.*?\*/", "", STYLE, flags=re.DOTALL)
+    assert all("documents" not in each for each in re.findall(r"grid-template-areas:[^;]*;", rules))
+    own = re.sub(r"/\*.*?\*/", "", DOCUMENTS_STYLE, flags=re.DOTALL)
+    assert "@import" not in own and "@font-face" not in own and "url(" not in own
+    assert re.findall(r"\b(left|right)\b", own) == []
+    links = re.findall(r'<link rel="stylesheet" href="([^"]+)">', PAGE)
+    assert links == ["app.css", "documents.css"]
 
 
 def test_a_list_hidden_while_empty_is_written_with_nothing_in_it() -> None:

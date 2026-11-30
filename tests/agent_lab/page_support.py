@@ -5,9 +5,10 @@ Agent Lab's own code so their shapes cannot drift from the routes': the defaults
 examples (views.py), a saved agent as the list and the builder read it (views.py's `summary` and
 `detail` over a store's row), a draft's check (check.py's `check`), every refusal in the one
 error shape (answers.py's `ErrorBody`, with its code's own message), the call's menu (the
-library's `menu_of` over Agent Lab's offers, every provider's key held), and the watch of a call
-with no tool line (a secret, the claim, and an ended call's empty lines; `POST .../watch` names
-both the secret's route and the claim's, so the first answer is the secret's).
+library's `menu_of` over Agent Lab's offers, every provider's key held), the lab's document
+groups, none (documents_shapes.py's `GroupsAnswer`; documents_support.py makes others), and the
+watch of a call with no tool line (a secret, the claim, and an ended call's empty lines; `POST
+.../watch` names both the secret's route and the claim's, so the first answer is the secret's).
 
 Each of the friend's page tests (their web/e2e/*.spec.ts) and where its counterpart is (plan
 012's G16); their layout and barge-in scenarios go to the lead's smoke, which has a layout engine
@@ -62,6 +63,7 @@ from agent_lab.answers import CODES, Code, ErrorBody
 from agent_lab.check import FieldProblem, check
 from agent_lab.choices import CALL_OPTIONS
 from agent_lab.definition_format import upgraded
+from agent_lab.documents_shapes import GroupsAnswer
 from agent_lab.examples import example
 from agent_lab.registry import Registry
 from agent_lab.server import FILES, VOICE_PREFIX, WEB
@@ -188,6 +190,7 @@ def answers(*rows: StoredAgent) -> dict[str, Any]:
         "POST choices": [204, None],
         "POST prepare": [200, {"state": "ready"}],
         "POST check": checked(copied("clinic")),
+        "GET groups": [200, GroupsAnswer().model_dump(mode="json")],
         **watched(),
     }
     for slug in ("helper", "clinic", "order-desk"):

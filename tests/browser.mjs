@@ -6,7 +6,9 @@
 //   page      its elements in document order, each {tag, attrs, parent, text}, parent an index;
 //   steps     what to do, in order, each {do, ...}: "click" an element, "set" an element's
 //             value, "check" a box (its checked to `value`), "change" it (its change event),
-//             "microphone" (each microphone track's enabled, oldest first), "start" a
+//             "files" given to a file input (its `files`, each {name, size}), "wait" `ms`
+//             milliseconds of real time (a page's own timer, as a poll's), "microphone" (each
+//             microphone track's enabled, oldest first), "start" a
 //             VoiceClient with listeners on every event (its `options` spread into the
 //             client's, when given; a refused start is kept as `failed`), "open" the newest
 //             data channel, "receive" text on it, "snapshot" an element; an element is named
@@ -17,7 +19,8 @@
 //             as a browser that blocks it).
 // It writes one JSON object on stdout: each snapshot (a select's with its `value`), the events the started client gave, the
 // messages the client sent, the requests it made (each its method, path, content type and JSON
-// body), the microphone steps' track states, every console.error, and the localStorage left,
+// body, a file sent as the body as {file, size}, and an upload's X-Document-Name header as its
+// `name`, when it has one), the microphone steps' track states, every console.error, and the localStorage left,
 // then exits, whatever timers the page left running.
 // Writing markup (innerHTML, outerHTML, insertAdjacentHTML, document.write) throws, so a page
 // that tried would fail its test.
@@ -190,6 +193,13 @@ class FakeDocument extends EventTarget {
   write() { NO_MARKUP(); }
 }
 
+// A file a file input was given: its name and size alone, no bytes.
+class FakeFile {
+  constructor({ name, size }) {
+    Object.assign(this, { name, size, type: "" });
+  }
+}
+
 class FakeChannel extends EventTarget {
   readyState = "connecting";
 
@@ -238,8 +248,10 @@ const ANSWERS = {
 async function fetch(input, init = {}) {
   const url = new URL(String(input), globalThis.location.href);
   const method = init.method ?? "GET";
-  const type = Object.entries(init.headers ?? {}).find(([name]) => name.toLowerCase() === "content-type");
-  out.requests.push({ method, path: url.pathname, type: type?.[1] ?? null, body: JSON.parse(init.body ?? "null") });
+  const header = (wanted) => Object.entries(init.headers ?? {}).find(([name]) => name.toLowerCase() === wanted)?.[1];
+  const sent = init.body instanceof FakeFile ? { file: init.body.name, size: init.body.size } : JSON.parse(init.body ?? "null");
+  const named = header("x-document-name");
+  out.requests.push({ method, path: url.pathname, type: header("content-type") ?? null, body: sent, ...(named === undefined ? {} : { name: named }) });
   const given = ANSWERS[`${method} ${url.pathname.split("/").pop()}`] ?? [404, {}];
   const [status, body] = given.sequence ? (given.sequence.length > 1 ? given.sequence.shift() : given.sequence[0]) : given;
   return { ok: status < 400, status, json: async () => body, headers: { get: () => null } };
@@ -303,6 +315,8 @@ for (const step of input.steps) {
   else if (step.do === "change") element.dispatchEvent(new Event("change"));
   else if (step.do === "set") element.value = step.value;
   else if (step.do === "check") element.checked = step.value === true;
+  else if (step.do === "files") element.files = step.files.map((file) => new FakeFile(file));
+  else if (step.do === "wait") await new Promise((done) => setTimeout(done, step.ms));
   else if (step.do === "microphone") out.microphone.push(tracks.map((track) => track.enabled));
   else if (step.do === "start") {
     const on = Object.fromEntries(EVENTS.map((name) => [name, (value) => out.events.push([name, value])]));

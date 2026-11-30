@@ -10,7 +10,8 @@
    rules (their web/src/index.css), under a small reset of our own, since theirs sat on Tailwind's.
    Three columns from 1280 px at 3 : 4 : 5, the agents' and the call's held to the window, the
    list alone scrolling; from 980 px the list as a select row above the builder and the call;
-   under 980 px one column, the call before the builder, its dock held at the window's foot. A
+   under 980 px one column, the call before the builder, its dock held at the window's foot; the
+   Documents area after the bench, outside its grid (its look documents.css'). A
    16px gutter, no sideways scroll, long words wrapped anywhere, logical properties alone (every
    free text has dir=auto), system fonts and no url. */
 

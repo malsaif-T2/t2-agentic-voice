@@ -7,11 +7,15 @@
      what the model is told told.js; a built-in agent read only, builtin.js), and the call (call.js, its menus choices.js, the agent's
      own voice among them, its readiness ready.js, its lights lights.js, its captions captions.js),
      the conversation filling it above the dock, which holds Call and the button to the agent's
-     talk page (talk.html); wired by app.js; every text the scripts set is texts.js' or the
+     talk page (talk.html); the builder's Documents section (groups.js) ticks the groups an agent
+     searches, and the Documents area under the three (documents.js, documents.css) makes them
+     and holds their documents; wired by app.js; every text the scripts set is texts.js' or the
      server's, set with textContent. From 1280 px the three sit side by side, the agents' list and
      the call each held to the window's end; from 980 px the list becomes a select row above the
-     builder and the call; under 980 px one column, the call before the builder (app.css: a light
-     workbench, the call a dark stage). The empty icon spares the browser a request for one. -->
+     builder and the call; under 980 px one column, the call before the builder; the Documents
+     area after the three, outside their grid, so the columns held to the window never cover it
+     (app.css: a light workbench, the call a dark stage). The
+     empty icon spares the browser a request for one. -->
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
@@ -19,6 +23,7 @@
 <title>Agent Lab</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="documents.css">
 <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -27,7 +32,8 @@
   <p class="muted">Build a voice agent, then talk to it.</p>
 </header>
 
-<main class="lab">
+<main>
+<div class="lab">
   <section id="agents" class="part agents" aria-labelledby="agents-title">
     <h2 id="agents-title">Agents</h2>
     <p class="actions">
@@ -118,6 +124,13 @@
         <p class="actions"><button type="button" id="add-server">Add an MCP server</button>
           <button type="button" id="demo-server" hidden>Use the demo notes server</button></p>
       </section>
+      <section class="builder-part" aria-labelledby="groups-title">
+        <h3 id="groups-title" class="builder-part-title">Documents</h3>
+        <small id="groups-note"></small>
+        <small>The agent searches the ticked groups when the caller asks about them, and answers from what it finds. Groups are made and filled in the Documents area.</small>
+        <small id="document_groups-problem" class="fault" hidden></small>
+        <ul id="groups" class="group-ticks" aria-labelledby="groups-title"></ul>
+      </section>
       <div class="builder-foot">
         <p id="draft-problems" class="fault" role="alert" hidden></p>
         <p class="actions"><button type="button" id="save" class="primary" disabled>Save</button></p>
@@ -146,6 +159,7 @@
     <div class="call-row call-lights">
       <ul class="lights"><li id="light-voice"></li></ul>
       <ul id="light-servers" class="lights" aria-label="MCP servers" hidden></ul>
+      <ul id="light-groups" class="lights" aria-label="Document groups" hidden></ul>
     </div>
     <ol id="captions" class="log" aria-live="polite" aria-label="What was heard and said"></ol>
     <p id="call-message" class="fault" role="alert"></p>
@@ -163,6 +177,39 @@
         <p id="console-line" class="muted" hidden><a id="console" href="voice/dev/console" target="_blank" rel="noopener">Watch the call on the test console</a></p>
       </div>
     </div>
+  </section>
+</div>
+
+  <section id="documents" class="part documents" aria-labelledby="documents-title">
+    <h2 id="documents-title">Documents</h2>
+    <p class="muted">Groups of uploaded documents, which an agent searches once a group is ticked in its builder. Anyone who opens Agent Lab may upload to, edit or delete any group, and read any group's text through an agent that ticks it.</p>
+    <p id="keywords-alone" class="note" hidden></p>
+    <p class="actions"><button type="button" id="new-group" aria-expanded="false" aria-controls="group-form">New group</button></p>
+    <div id="group-form" class="menu" hidden>
+      <h3 id="group-form-title">New group</h3>
+      <p class="field"><label for="group-name">Name</label>
+        <input type="text" id="group-name" dir="auto" autocomplete="off" aria-describedby="group-name-limit group-name-problem">
+        <small id="group-name-limit"></small> <small id="group-name-problem" class="fault" hidden></small></p>
+      <p class="field"><label for="group-description">What it holds</label>
+        <textarea id="group-description" dir="auto" rows="3" aria-describedby="group-description-note group-description-limit group-description-problem"></textarea>
+        <small id="group-description-note">The agent reads this to know when to search the group: say what its documents cover.</small>
+        <small id="group-description-limit"></small> <small id="group-description-problem" class="fault" hidden></small></p>
+      <p class="actions"><button type="button" id="group-save" class="primary">Make the group</button>
+        <button type="button" id="group-cancel">Cancel</button></p>
+      <p id="group-form-note" class="fault" role="alert"></p>
+    </div>
+    <div id="documents-ask" class="ask" role="alertdialog" aria-labelledby="documents-question" hidden>
+      <p id="documents-question" dir="auto"></p>
+      <p class="actions">
+        <button type="button" id="documents-yes" class="danger">Delete it</button>
+        <button type="button" id="documents-no">Keep it</button>
+      </p>
+    </div>
+    <p id="documents-note" class="note" role="status"></p>
+    <p id="documents-totals" class="note"></p>
+    <small id="upload-caps"></small>
+    <input type="file" id="upload-file" multiple accept=".pdf,.docx,.txt,.md,.markdown" hidden>
+    <ul id="group-list" class="group-list"></ul>
   </section>
 </main>
 </body>

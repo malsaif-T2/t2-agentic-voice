@@ -7,8 +7,9 @@
 // save), so a voice saved again is the next call's: while it runs the panel says "Getting <voice>
 // ready", then "Ready"; a 202 (the server held the ask about 20 s) is asked again at once, six
 // times in a row, then every 30 s. Readiness lights (lights.js): the voice (getting ready: wait;
-// ready; refused: fault, in the server's words) and each MCP server, from prepare's answer (one
-// not reachable or needing a token leaves Call on, its light saying so: the call still starts).
+// ready; refused: fault, in the server's words), each MCP server and each ticked document group,
+// from prepare's answer (one not reachable, needing a token, indexing, empty or missing leaves
+// Call on, its light saying so: the call still starts).
 // The dock under the conversation holds the Call button, off with its reason in words and reading
 // Save and talk while the draft is unsaved, ported from their builder (BuilderPage.tsx): one
 // press saves the draft (posted, or put with its revision), has it ready and starts the call,
@@ -24,7 +25,7 @@
 
 import { Captions } from "./captions.js";
 import { el, same } from "./form.js";
-import { light, serverLights } from "./lights.js";
+import { groupLights, light, serverLights } from "./lights.js";
 import { IDLE, TokenError, prepared, token } from "./ready.js";
 import { LANGUAGES, WORDS, fill } from "./texts.js";
 
@@ -77,9 +78,9 @@ export class CallPanel {
     const ready = { key, state: "preparing", voice, why: "", done: null };
     this.#ready = ready;
     const still = () => this.#ready === ready;
-    ready.done = prepared(saved.id, voice, still, (servers) => (ready.servers = servers)).then((got) => {
+    ready.done = prepared(saved.id, voice, still, (servers, groups) => Object.assign(ready, { servers, groups })).then((got) => {
       if (got === null || !still()) return false;
-      Object.assign(ready, got); // its state, why and each MCP server's state, by key
+      Object.assign(ready, got); // its state, why, each MCP server's state by key and each group's by id
       this.render();
       return got.state === "ready";
     });
@@ -109,6 +110,7 @@ export class CallPanel {
       ready: ["ready", fill(WORDS.voiceReady, { voice: name })], refused: ["fault", WORDS.voiceRefused] }[this.#ready.state];
     light(this.$("light-voice"), ...voice);
     serverLights(this.$("light-servers"), this.builder.saved?.definition?.mcp_servers ?? [], this.#ready);
+    groupLights(this.$("light-groups"), this.builder.saved?.definition?.document_groups ?? [], this.#ready);
   }
 
   // The Call button pressed: saved first when the draft is unsaved, then ready, then called.
