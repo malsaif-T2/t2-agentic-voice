@@ -10,7 +10,8 @@
    rules (their web/src/index.css), under a small reset of our own, since theirs sat on Tailwind's.
    Three columns from 1280 px at 3 : 4 : 5, the agents' and the call's held to the window, the
    list alone scrolling; from 980 px the list as a select row above the builder and the call;
-   under 980 px one column, the call before the builder, its dock held at the window's foot. A
+   under 980 px one column, the call before the builder, its dock held at the window's foot; the
+   Documents area across the page after them all (its look documents.css'). A
    16px gutter, no sideways scroll, long words wrapped anywhere, logical properties alone (every
    free text has dir=auto), system fonts and no url. */
 
@@ -91,11 +92,12 @@ body { min-height: 100vh; background: var(--ground); color: var(--ink); font: 16
 .bar h1::before { display: inline-block; inline-size: 0.8em; block-size: 0.8em; margin-inline-end: 0.45em; vertical-align: -0.06em; border-radius: 50%; background: radial-gradient(circle at 34% 28%, var(--orb-shine), transparent 45%), var(--call); content: ""; }
 
 /* The bench: one column under 980 px, the call before the builder. */
-.lab { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "agents" "call" "builder"; align-items: start; gap: 16px; padding: 16px; }
+.lab { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "agents" "call" "builder" "documents"; align-items: start; gap: 16px; padding: 16px; }
 
 .agents { grid-area: agents; }
 .builder { grid-area: builder; }
 .call { grid-area: call; }
+.documents { grid-area: documents; }
 
 .part { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
 
@@ -106,7 +108,7 @@ body { min-height: 100vh; background: var(--ground); color: var(--ink); font: 16
 .agent-picker select { inline-size: auto; max-inline-size: 100%; }
 
 @media (min-width: 980px) {
-  .lab { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "agents call" "builder call"; gap: 24px; }
+  .lab { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "agents call" "builder call" "documents documents"; gap: 24px; }
 
   /* The list as a select row above the builder; the call beside both, so Call is on the first screen. */
   .agents { flex-direction: row; flex-wrap: wrap; align-items: center; }
@@ -121,7 +123,7 @@ body { min-height: 100vh; background: var(--ground); color: var(--ink); font: 16
 }
 
 @media (min-width: 1280px) {
-  .lab { grid-template-columns: minmax(220px, 3fr) minmax(0, 4fr) minmax(0, 5fr); grid-template-areas: "agents builder call"; }
+  .lab { grid-template-columns: minmax(220px, 3fr) minmax(0, 4fr) minmax(0, 5fr); grid-template-areas: "agents builder call" "documents documents documents"; }
 
   /* The agents' column held as the call's is: the list alone scrolls, its actions after it. The
      row's wrap and its full-width basis undone, which in a column of fixed height took all of

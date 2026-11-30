@@ -4,8 +4,9 @@
 // for each language ticked, prefilled (`GET api/defaults`), its instructions with their count,
 // "What the model is told" (the check route's `told`, told.js), its voice (whose select sits in
 // the call's Options, drawn by choices.js' `showVoice`, a problem at it opening the fold), its
-// mock tools (tools.js) and its MCP servers with their tools (servers.js, found.js), which a
-// re-save keeps as they are. Each field shows its limit. The draft is checked (`POST
+// mock tools (tools.js), its MCP servers with their tools (servers.js, found.js), which a
+// re-save keeps as they are, and the document groups it searches (groups.js), drawn again alone
+// when the lab's groups change (app.js). Each field shows its limit. The draft is checked (`POST
 // api/agents/check`, nothing saved) on each change and 250 ms after typing stops, the latest
 // answer winning (an AbortController and a sequence number); each problem shows at its field,
 // the rest of them above Save; hints show beside their tool and never block. Save is off while the draft has
@@ -14,7 +15,8 @@
 // (D-146) is shown read only, as text in the form's place (builtin.js). Every text is set as text.
 
 import { draftOf, panel, savedOf, showBuiltIn } from "./builtin.js";
-import { canonical, el, place, request, said, same } from "./form.js";
+import { canonical, editorsUi, el, place, request, said, same } from "./form.js";
+import { Groups } from "./groups.js";
 import { Servers, withoutTokens } from "./servers.js";
 import { LANGUAGES, WORDS, fill } from "./texts.js";
 import { showCounts, showTold } from "./told.js";
@@ -41,11 +43,13 @@ export class Builder {
   #locked = false;
 
   // `$` finds an element by id; `choices` is the call's menus (choices.js), the voice's among them;
-  // `hooks.changed()` redraws what reads the builder, `hooks.save()` saves the draft (app.js).
+  // `hooks.changed()` redraws what reads the builder, `hooks.save()` saves the draft,
+  // `hooks.documents()` is the lab's groups (documents.js; app.js).
   constructor($, choices, hooks) {
     Object.assign(this, { $, choices, hooks });
     for (const [path, id] of [["title", "title"], ["languages", "arabic"], ["greetings", null],
-      ["instructions", "instructions"], ["voice", "voice"], ["tools", null], ["mcp_servers", null]]) {
+      ["instructions", "instructions"], ["voice", "voice"], ["tools", null], ["mcp_servers", null],
+      ["document_groups", null]]) {
       this.#own.set(path, { control: id && $(id), note: $(`${path}-problem`) });
     }
     this.#watch($("title"), () => (this.draft.title = $("title").value));
@@ -60,6 +64,8 @@ export class Builder {
     $("save").addEventListener("click", () => hooks.save());
     this.servers = new Servers($, { draft: () => this.draft, saved: () => this.saved, defaults: () => this.defaults,
       restructure: () => this.#restructure(), redraw: () => this.#restructure(false) });
+    this.groups = new Groups($, { draft: () => this.draft, documents: () => hooks.documents(),
+      defaults: () => this.defaults, restructure: () => this.#restructure() });
   }
 
   // `definition` in the builder: a saved agent's (`saved`: its id, revision, state and
@@ -119,6 +125,7 @@ export class Builder {
     for (const control of [...CONTROLS.map(this.$), ...this.#controls]) {
       control.disabled = !on || control.dataset.off === "true"; // a button off at its most stays off
     }
+    this.groups.able(on);
     this.#buttons();
   }
 
@@ -212,31 +219,12 @@ export class Builder {
       return this.#field(`greetings.${tag}`, fill(WORDS.greetingIn, { language: LANGUAGES[tag] }), control,
         el("small", { text: fill(WORDS.greetingLimit, { most: limits.greeting_characters }) }));
     }));
-    const ui = {
-      field: (path, label, control, ...notes) => this.#field(path, label, control, ...notes),
-      note: (path, id) => this.#note(path, id, null),
-      watch: (control, read) => this.#watch(control, read),
-      toggle: (control, action) => {
-        this.#controls.push(control);
-        control.disabled = this.#locked;
-        control.addEventListener("change", () => {
-          action(); // on its change alone, never its input, which a box gives as well
-          this.#restructure();
-        });
-      },
-      button: (id, text, action, off = false) => {
-        const most = off ? "true" : null;
-        const button = el("button", { type: "button", id, text, disabled: off || this.#locked, "data-off": most });
-        button.addEventListener("click", action);
-        this.#controls.push(button);
-        return button;
-      },
-      restructure: () => this.#restructure(),
-      hints: this.#hints,
-      limits,
-    };
+    const own = { field: (...given) => this.#field(...given), note: (path, id) => this.#note(path, id, null),
+      watch: (control, read) => this.#watch(control, read), restructure: () => this.#restructure() };
+    const ui = editorsUi(own, this.#controls, () => this.#locked, this.#hints, limits);
     this.$("tools").replaceChildren(...toolEditors(this.draft.tools, ui));
     this.$("servers").replaceChildren(...this.servers.editors(this.draft, ui));
+    this.groups.draw();
     if (this.checked) this.#show(this.checked);
     else this.#buttons();
     if (checking) this.check();
@@ -288,9 +276,10 @@ export class Builder {
     });
   }
 
-  // Save on or off (the module's notes), and Add a mock tool off at the most tools.
+  // Save on or off (the module's notes), and Add a mock tool off at the most tools (one fewer
+  // while a group is ticked: its search takes a slot).
   #buttons() {
-    const most = this.defaults?.limits?.tools ?? 8;
+    const most = (this.defaults?.limits?.tools ?? 8) - (this.draft?.document_groups ? 1 : 0);
     this.$("save").disabled = this.#locked || this.#saving || this.draft === null
       || this.state() === "problems" || !this.dirty();
     this.$("add-tool").disabled = this.#locked || (this.draft?.tools.length ?? 0) >= most;

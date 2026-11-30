@@ -5,8 +5,9 @@ no script setting a style, writing markup or keeping anything in storage; the pa
 every free text written with dir=auto; the look on a reset of its own, with no @import and no
 web font, at a phone's width with a 16px gutter and long words wrapped, its three layouts at
 980 and 1280 px, by logical properties alone, the readiness dots in their colours, the saved
-agents' select a row, and a list the look hides while empty written with nothing in it; a save
-carrying the revision it edited; the talk
+agents' select a row, and a list the look hides while empty written with nothing in it; the
+Documents area's look (documents.css) on the same rules, and the area across the page after the
+three columns; a save carrying the revision it edited; the talk
 page (talk.html, talk.css) on the same rules, dark, its orb's level in eleven steps of a data
 attribute; every file served, and each at or under 300 lines."""
 
@@ -18,6 +19,7 @@ from agent_lab.server import FILES, WEB
 
 PAGE = (WEB / "index.html").read_text(encoding="utf-8")
 STYLE = (WEB / "app.css").read_text(encoding="utf-8")
+DOCUMENTS_STYLE = (WEB / "documents.css").read_text(encoding="utf-8")
 SCRIPTS = {path.name: path.read_text(encoding="utf-8") for path in WEB.glob("*.js")}
 TALK_PAGE = (WEB / "talk.html").read_text(encoding="utf-8")
 TALK_STYLE = (WEB / "talk.css").read_text(encoding="utf-8")
@@ -141,7 +143,22 @@ def test_the_call_stands_beside_the_agents_and_the_builder_from_980_px() -> None
     rules = re.sub(r"/\*.*?\*/", "", STYLE, flags=re.DOTALL)
     wide_from = rules.index("@media (min-width: 1280px)")
     narrow = rules[rules.index("@media (min-width: 980px)") : wide_from]
-    assert 'grid-template-areas: "agents call" "builder call";' in narrow
+    assert 'grid-template-areas: "agents call" "builder call" "documents documents";' in narrow
+
+
+def test_the_documents_area_lies_across_the_page_after_the_three_on_its_own_look() -> None:
+    """The Documents area (plan 013) is a last row of the bench at every width, so the three
+    columns' sticky rules hold over the rows above it; its look is a file of its own, linked after
+    app.css, on the same rules: no @import, no url, logical properties alone."""
+    rules = re.sub(r"/\*.*?\*/", "", STYLE, flags=re.DOTALL)
+    assert 'grid-template-areas: "agents" "call" "builder" "documents";' in rules
+    assert 'grid-template-areas: "agents builder call" "documents documents documents";' in rules
+    assert ".documents { grid-area: documents; }" in rules
+    own = re.sub(r"/\*.*?\*/", "", DOCUMENTS_STYLE, flags=re.DOTALL)
+    assert "@import" not in own and "@font-face" not in own and "url(" not in own
+    assert re.findall(r"\b(left|right)\b", own) == []
+    links = re.findall(r'<link rel="stylesheet" href="([^"]+)">', PAGE)
+    assert links == ["app.css", "documents.css"]
 
 
 def test_a_list_hidden_while_empty_is_written_with_nothing_in_it() -> None:

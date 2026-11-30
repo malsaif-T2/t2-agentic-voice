@@ -10,7 +10,9 @@
 // turn's earlier rows, else at the end: its summary
 // the tool's name, its outcome (the server's, worked out there) and its time, its fold what it
 // was given and what came back (or its error), each pretty when it is JSON, with a mark where
-// the server cut it; a row still running when the call's lines end says no result was reported
+// the server cut it, and for a search of documents (a finished line carrying `titles`) the
+// passages' titles it found, whole, in rank order, or that it found nothing, its query being
+// what it was given; a row still running when the call's lines end says no result was reported
 // (`settle`: a tool cut off with its call reports none). The log follows the newest line while
 // the reader is at its end, and stops while they scroll up to read older lines; its scroll waits
 // for the next frame where requestAnimationFrame is there, and runs at once where it is not. Every
@@ -89,6 +91,7 @@ export class Captions {
     const timed = finished && Number.isFinite(e.ms) ? [fill(WORDS.toolMs, { ms: Math.round(e.ms) })] : [];
     shown.summary.textContent = [shown.tool, outcome, ...timed].join(" · ");
     const parts = this.#shownText(WORDS.toolArguments, e.arguments, e.arguments_cut);
+    if (finished && Array.isArray(e.titles)) parts.push(...found(e.titles));
     if (finished) {
       const worked = e.outcome === "worked";
       const error = worked ? null : errorOf(e.result); // the words the model was told
@@ -157,6 +160,14 @@ export class Captions {
     else if (log.scrollTop < this.#lastScroll - 1) this.#following = false;
     this.#lastScroll = log.scrollTop;
   }
+}
+
+// A search's titles (its line's `titles`), numbered, or that it found nothing.
+function found(titles) {
+  const shown = titles.filter((title) => typeof title === "string");
+  const list = shown.length === 0 ? el("p", { text: WORDS.toolFoundNone })
+    : el("ol", { className: "tool-titles" }, ...shown.map((title) => el("li", { dir: "auto", text: title })));
+  return [el("p", { className: "tool-label", text: WORDS.toolFound }), list];
 }
 
 // `text` pretty-printed when it is JSON, else as it is.

@@ -9,18 +9,24 @@
 //
 // - `request` sends JSON (and asks JSON back), never cached, and gives the answer's body, null
 //   for a 204; a refusal throws `ApiError`, and a server that cannot be reached throws one coded
-//   `network`; an aborted request throws its AbortError, which the caller ignores.
+//   `network`; an aborted request throws its AbortError, which the caller ignores. Given a `file`
+//   (an upload, documents.js), it sends the file as the raw body, `application/octet-stream`, its
+//   name percent-encoded in the `X-Document-Name` header, never in the address.
 // - `problemsOf` and `edited` read a refusal: its problems by field, and a save over another.
 // - `blankDraft` is a new agent's draft, `canonical` a definition with every field present, and
 //   `same` compares two;
-// - `said` is a refusal in the page's words; `place` shows each problem at the field of the
+// - `said` is a refusal in the page's words (or in `own`, a sentence of the caller's, with its
+//   reference); `place` shows each problem at the field of the
 //   longest path it is at or inside (`problemsAt`), through `bindField`, and gives back the
 //   rest, the draft's own.
-// - `el` builds an element with its text, never markup.
+// - `el` builds an element with its text, never markup; `editorsUi` is the builder's kit for the
+//   editors of its tools and servers (tools.js, servers.js, found.js).
 
 import { REFUSALS, WORDS, fill } from "./texts.js";
 
 const JSON_TYPE = "application/json";
+const OCTET_TYPE = "application/octet-stream";
+const NAME_HEADER = "X-Document-Name"; // documents_shapes.py's DOCUMENT_NAME_HEADER
 // The code a refusal is read as when its body names none (a proxy's answer), by its status.
 const BY_STATUS = {
   400: "invalid_request",
@@ -46,14 +52,16 @@ export class ApiError extends Error {
   }
 }
 
-// `path`'s answer: `body` sent as JSON when given (the module's notes).
-export async function request(path, { method = "GET", body, signal } = {}) {
+// `path`'s answer: `body` sent as JSON when given, or `file` as the raw body (the module's notes).
+export async function request(path, { method = "GET", body, signal, file } = {}) {
   let response;
+  const sent = file ? { "content-type": OCTET_TYPE, [NAME_HEADER]: encodeURIComponent(file.name), accept: JSON_TYPE }
+    : body === undefined ? { accept: JSON_TYPE } : { "content-type": JSON_TYPE };
   try {
     response = await fetch(path, {
       method,
-      headers: body === undefined ? { accept: JSON_TYPE } : { "content-type": JSON_TYPE },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: sent,
+      body: file ?? (body === undefined ? undefined : JSON.stringify(body)),
       cache: "no-store",
       signal,
     });
@@ -76,10 +84,10 @@ export function edited(error) {
   return error instanceof ApiError && error.status === 409 && error.code === "edited_meanwhile";
 }
 
-// `error` in the page's words: its code's sentence, and its reference when it has one.
-export function said(error) {
+// `error` in the page's words: its code's sentence (or `own`), and its reference when it has one.
+export function said(error, own = null) {
   const code = error instanceof ApiError ? error.code : "failed";
-  const sentence = REFUSALS[code] ?? REFUSALS.failed;
+  const sentence = own ?? REFUSALS[code] ?? REFUSALS.failed;
   const reference = error instanceof ApiError ? error.reference : null;
   return reference ? `${sentence} ${fill(WORDS.reference, { reference })}` : sentence;
 }
@@ -114,10 +122,12 @@ export function blankDraft(defaults) {
 }
 
 // A definition as the builder holds it, every field present, so `same` reads two that mean the
-// same as the same: its MCP servers (when it has any, as a definition with none leaves them out)
-// and its MCP tools kept as they are, a tool's schema among them.
+// same as the same: its MCP servers and its document groups (each when it has any, as a
+// definition with none leaves them out, so a loaded agent's ticks reach its next save) and its
+// MCP tools kept as they are, a tool's schema among them.
 export function canonical(given) {
   const servers = (given.mcp_servers ?? []).map((s) => ({ key: s.key ?? "", label: s.label ?? "", address: s.address ?? "" }));
+  const groups = (given.document_groups ?? []).map((g) => ({ id: g.id ?? "", name: g.name ?? "" }));
   return {
     format: given.format,
     title: given.title ?? "",
@@ -127,6 +137,7 @@ export function canonical(given) {
     voice: given.voice ?? null,
     tools: (given.tools ?? []).map((tool) => (tool.kind === "mcp" ? mcpTool(tool) : mockTool(tool))),
     ...(servers.length > 0 ? { mcp_servers: servers } : {}),
+    ...(groups.length > 0 ? { document_groups: groups } : {}),
   };
 }
 
@@ -207,6 +218,28 @@ export function el(tag, options = {}, ...children) {
   node.append(...children);
   if (options.value !== undefined && options.value !== null) node.value = String(options.value);
   return node;
+}
+
+// The builder's kit for its editors: `own`'s `field`, `note`, `watch` and `restructure`, and a
+// `toggle` and a `button` whose controls are kept in `controls` (turned off during a call) and
+// made off while `locked()`; a toggle acts on its change, then the builder is drawn again.
+export function editorsUi(own, controls, locked, hints, limits) {
+  const toggle = (control, action) => {
+    controls.push(control);
+    control.disabled = locked();
+    control.addEventListener("change", () => {
+      action(); // on its change alone, never its input, which a box gives as well
+      own.restructure();
+    });
+  };
+  const button = (id, text, action, off = false) => {
+    const most = off ? "true" : null;
+    const made = el("button", { type: "button", id, text, disabled: off || locked(), "data-off": most });
+    made.addEventListener("click", action);
+    controls.push(made);
+    return made;
+  };
+  return { ...own, toggle, button, hints, limits };
 }
 
 function isRecord(value) {

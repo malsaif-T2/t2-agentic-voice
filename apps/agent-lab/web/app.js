@@ -1,7 +1,9 @@
 // Agent Lab's page (index.html; D-142), on its own routes (`api/...`), the token route (`token`)
 // and the library's router (`voice/...`), every URL relative, so it serves under a sub-path
-// behind a proxy too: the saved agents (agents.js), the builder of the agent in hand (builder.js)
-// and the call (call.js, its menus choices.js), wired here. A save goes through `save`, since the
+// behind a proxy too: the saved agents (agents.js), the builder of the agent in hand (builder.js),
+// the call (call.js, its menus choices.js) and the Documents area (documents.js), wired here: the
+// builder's Documents section reads the area's groups and is drawn again when they change, and
+// the groups are read again after a save or a delete, so each says how many saved agents tick it. A save goes through `save`, since the
 // list, the builder and the call each follow it: the draft is posted when new, or put with the
 // revision it edited (`PUT api/agents/{id}?revision=N`), so a save over someone else's is
 // refused (409), said, and the agent reloaded with their changes; one deleted meanwhile (404)
@@ -17,13 +19,15 @@ import { Agents } from "./agents.js";
 import { Builder } from "./builder.js";
 import { CallPanel } from "./call.js";
 import { Choices } from "./choices.js";
+import { Documents } from "./documents.js";
 import { blankDraft, edited, problemsOf, request, said } from "./form.js";
 import { heldAfter, withoutTokens } from "./servers.js";
 import { WORDS, fill } from "./texts.js";
 
 const $ = (id) => document.getElementById(id);
 const choices = new Choices($, () => WORDS);
-const builder = new Builder($, choices, { changed, save });
+const builder = new Builder($, choices, { changed, save, documents: () => documents });
+const documents = new Documents($, { defaults: () => builder.defaults, changed: () => builder.groups.draw() });
 const agents = new Agents($, { current: () => builder.saved, open, fill: draft, deleted });
 const call = new CallPanel($, choices, builder, { lock, ended, save });
 
@@ -72,6 +76,7 @@ async function save() {
     const fields = summary.problems.map((p) => p.path || WORDS.wholeAgent).join(", ");
     builder.note(summary.state === "saved" ? WORDS.saved : fill(WORDS.savedNeedsFix, { fields }));
     agents.load();
+    documents.load();
     call.prepare();
     return builder.saved;
   } catch (error) {
@@ -95,6 +100,7 @@ function savedOf(detail) {
 }
 
 function deleted(id) {
+  documents.load();
   if (builder.saved?.id !== id) return;
   builder.unavailable(null);
   choices.ownModel(null);
@@ -130,7 +136,7 @@ async function boot() {
     builder.defaults = answer;
     choices.noted(answer?.voice_notes);
   }, () => null);
-  await Promise.all([defaults, agents.load(), agents.loadExamples(), choices.load()]);
+  await Promise.all([defaults.then(() => documents.load()), agents.load(), agents.loadExamples(), choices.load()]);
   choices.showVoice(builder.draft);
   call.prepare(); // an agent opened before the menu came is prepared on its voice now
 }

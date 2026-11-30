@@ -6,7 +6,8 @@
 // itself. `SHORT_NAMES`, by the same ids, are the words Options' summary names its picks in, so
 // three fit on its line; an id with none shows by its full name. `REFUSALS` holds a sentence for
 // each code of Agent Lab's one error shape (agent_lab/answers.py), so each refusal is told in its
-// own words (form.js's `said`).
+// own words (form.js's `said`); the document routes' `not_found` is told in the Documents
+// area's own (`groupGone`, `documentGone`), since that code's sentence is an agent's.
 
 const CHOICE_NAMES = {
   whisper: "Whisper (Groq)",
@@ -152,6 +153,50 @@ export const WORDS = {
   changingMany: "change things",
   showOff: "Show the {n} tools that are off",
   showOffOne: "Show the 1 tool that is off",
+  // The builder's document groups (groups.js)
+  groupsLimit: "Tick up to {most}: the agent searches them all with one tool, which takes one of its tool slots.",
+  groupsFull: "{most} groups are ticked, the most an agent searches.",
+  groupsNone: "No groups yet: make one in the Documents area.",
+  groupsUnread: "The groups could not be read just now, so the ticked ones show by their names alone.",
+  groupMarks: { ready: "Ready", indexing: "Still indexing: a call searches what is ready", empty: "Nothing to search yet" },
+  groupMissing: "Not on this server: {name}",
+  untick: "Untick",
+  // The Documents area (documents.js)
+  noGroups: "No groups yet: press New group to make one.",
+  groupsReadFailed: "The groups could not be read just now: {why}",
+  keywordsAlone: "The search runs on keywords alone: {why}",
+  documentsTotals: "{groups} of {most} groups; {used} of {total} kept for documents.",
+  uploadCaps: "PDF, Word (.docx), plain text or Markdown, up to {size} a file; a PDF up to {pages} pages.",
+  newGroupTitle: "New group",
+  editGroupTitle: "Edit {name}",
+  makeGroup: "Make the group",
+  saveGroup: "Save the group",
+  groupMade: "{name} was made: upload its documents.",
+  groupSaved: "{name} was saved.",
+  groupCounts: "{documents} of {most} documents · {chunks} of {chunksMost} passages · {ticks}",
+  ticks: { none: "no saved agent ticks it", one: "1 saved agent ticks it", many: "{n} saved agents tick it" },
+  upload: "Upload",
+  editGroup: "Edit",
+  deleteGroup: "Delete the group",
+  deleteDocument: "Delete",
+  uploading: "Uploading {name}…",
+  uploadRefused: "{name}: {why}",
+  noDocuments: "No documents yet: press Upload to add some.",
+  statuses: { uploading: "Uploading…", reading: "Reading…", indexing: "Indexing…", ready: "Ready" },
+  notIndexed: "Not indexed. {why}",
+  unread: "It could not be read.",
+  reversed: "Its Arabic reads reversed on pages {pages}: indexed as it came.",
+  deleteGroupAsk: "Delete the group {name} and {documents}? {ticks} This cannot be undone.",
+  deleteDocumentAsk: "Delete {name} from the group {group}? {ticks} This cannot be undone.",
+  itsDocument: "its 1 document",
+  itsDocuments: "its {n} documents",
+  ticksAsk: {
+    none: "No saved agent ticks the group.",
+    one: "1 saved agent ticks the group: its calls will no longer find what you delete.",
+    many: "{n} saved agents tick the group: their calls will no longer find what you delete.",
+  },
+  groupGone: "This group is no longer in Agent Lab: someone may have deleted it.",
+  documentGone: "This document is no longer in its group: someone may have deleted it.",
   // The call
   call: "Call",
   saveAndTalk: "Save and talk",
@@ -176,6 +221,13 @@ export const WORDS = {
   serverConnected: "{label}: connected",
   serverNotReachable: "{label}: not reachable just now; the call still starts, and its tools say so",
   serverNeedsToken: "{label}: needs a token; the call still starts, and its tools say so",
+  groupLights: {
+    pending: "{name}: checking…",
+    ready: "{name}: ready",
+    indexing: "{name}: still indexing; the call searches what is ready",
+    empty: "{name}: nothing to search yet; the call still starts",
+    missing: "{name}: not on this server; the call leaves it out",
+  },
   connecting: "Connecting…",
   states: { listening: "Listening", thinking: "Thinking", speaking: "Speaking", confirming: "Waiting for a yes" },
   ended: "The call has ended.",
@@ -195,6 +247,8 @@ export const WORDS = {
   toolResult: "Result",
   toolError: "Error",
   toolCut: "Cut at 2,000 characters.",
+  toolFound: "Found",
+  toolFoundNone: "Nothing found.",
   reference: "Reference: {reference}.",
   options: "Options: {picks}",
   choiceDefault: "(default)",
