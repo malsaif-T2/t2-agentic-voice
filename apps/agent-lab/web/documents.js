@@ -1,31 +1,33 @@
-// The Documents area beside Agents (for app.js; plan 013, D-149), on the document routes
-// (agent_lab/documents_routes.py, their shapes agent_lab/documents_shapes.py): every group
-// (`GET api/groups`) with its name, what it holds, its counts against its caps (its documents,
-// its passages) and how many saved agents tick it, and its documents, each with its name, its
-// type and size, and its status in words beside a light (uploading, reading, indexing, ready, or
-// not indexed with why, in the server's words; one whose Arabic reads reversed on some pages
-// says which), asked again every 2 s while one is on its way; the groups against their cap and
-// the originals' bytes against theirs; and, while the search runs on keywords alone, why, in the
-// server's words. New group and Edit open one form: a name on one line and what the group holds,
-// which the model reads, posted, or put with no revision (the last save kept). Upload picks one
-// or more files, sent one request each, in turn, as the raw body (form.js' `request`); a file
-// past the cap is said and not sent, since a server that refuses a body it has not read may
-// close the connection under the browser, which would tell it as unreachable. A document or a
-// group is deleted only once the question that names it, and says how many saved agents tick its
-// group, is answered "Delete it". A refusal is said in the lab's words: a group or a document
-// gone in sentences of its own (the page's `not_found` sentence is an agent's), a name refused in
-// the problem's. The area is drawn again only when what it shows changed, so a poll that changes
-// nothing keeps the focus where it is. Every text is set as text.
+// The Documents area under the bench (for app.js; plan 013, D-149), on the document routes
+// (agent_lab/documents_routes.py, documents_shapes.py), as cards (documents.css): each group
+// (`GET api/groups`) one, its name and actions (Upload; Edit and Delete as named icon buttons) in
+// a header row, what it holds clamped with More (opened in place), its counts as chips (lights.js'
+// `stat`), its documents as rows: a type badge, the name, the size, the status (a dot alone for
+// ready, a busy ring and its word on the way, "Not indexed" with why under it, in the server's
+// words; reversed Arabic pages said), asked again every 2 s while one is on its way; the totals
+// as chips; why the search runs on keywords alone, when it does; the (i) closed by Escape or a
+// press outside. New group and Edit open one form, posted or put with no revision. Upload sends
+// each file picked as one raw request, in turn (form.js' `request`); one past the cap is said and
+// not sent, as a server refusing a body it has not read may close the connection. A document or
+// a group is deleted only once the question naming it and its ticking agents is answered "Delete
+// it". A refusal is said in the lab's words: a group or a document gone in its own sentence
+// (`not_found`'s is an agent's), a name refused in the problem's. The area is drawn again only
+// when what it shows changed, so a poll keeps the focus. Every text is set as text.
 
 import { el, place, problemsOf, request, said } from "./form.js";
+import { bytes, count, icon, iconed, more, stat } from "./lights.js";
 import { REFUSALS, WORDS, fill } from "./texts.js";
 
-const POLL_MS = 2000;
-// A document's statuses while it is on its way to ready.
+const POLL_MS = 2000; // and BUSY, a document's statuses on its way to ready
 export const BUSY = new Set(["uploading", "reading", "indexing"]);
-// Each status's light, wait for any other; each type's name (knowledge/parsed.py's `Format`).
+// Each status's light, wait for any other; each type's name (knowledge/parsed.py's `Format`),
+// its badge, and the type by the name's extension until the server has read it.
 const LIGHTS = { ready: "ready", failed: "fault" };
 const TYPES = { pdf: "PDF", docx: "Word", text: "Text", markdown: "Markdown" };
+const BADGES = { pdf: "PDF", docx: "DOCX", text: "TXT", markdown: "MD" };
+const EXTENSIONS = { pdf: "pdf", docx: "docx", txt: "text", md: "markdown", markdown: "markdown" };
+// What a group holds is clamped to two lines; one longer than this, or of more lines, has More.
+const LONG = 70;
 
 export class Documents {
   list = null; // the lab's groups, null until read
@@ -38,6 +40,7 @@ export class Documents {
   #asked = null; // what the delete question names: {group, doc}
   #target = null; // the group the files picked go to
   #notes = new Map(); // each group's lines from its last upload, by id
+  #expanded = new Set(); // the groups whose whole description is shown, by id
   #fields;
 
   // `$` finds an element by id; `hooks.defaults()` is `GET api/defaults` (the caps among its
@@ -52,6 +55,9 @@ export class Documents {
     $("upload-file").addEventListener("change", () => this.#upload());
     $("documents-no").addEventListener("click", () => this.#closeAsk());
     $("documents-yes").addEventListener("click", () => this.#delete());
+    const about = $("documents-about");
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") about.open = false; });
+    document.addEventListener("click", (e) => { if (about.open && !about.contains(e.target)) about.open = false; });
   }
 
   // The groups read again, the latest answer winning; asked again every 2 s while a document is
@@ -88,45 +94,75 @@ export class Documents {
     const alone = this.$("keywords-alone");
     alone.hidden = typeof why !== "string" || why === "";
     alone.textContent = alone.hidden ? "" : why;
-    this.$("documents-totals").textContent = this.list === null ? "" : fill(WORDS.documentsTotals, {
-      groups: count(this.list.length), most: count(limits.groups),
-      used: bytes(this.#answer?.originals_bytes ?? 0), total: bytes(limits.originals_bytes) });
-    this.$("upload-caps").textContent = fill(WORDS.uploadCaps, { size: bytes(limits.document_bytes), pages: count(limits.pdf_pages) });
+    const n = this.list?.length ?? 0;
+    const used = this.#answer?.originals_bytes ?? 0;
+    this.$("documents-totals").replaceChildren(...(this.list === null ? [] : [
+      stat("folder", `${count(n)} / ${count(limits.groups)}`,
+        fill(WORDS.groupsTotal, { groups: count(n), most: count(limits.groups) }), n, limits.groups),
+      stat("storage", `${bytes(used)} / ${bytes(limits.originals_bytes)}`,
+        fill(WORDS.storageTotal, { used: bytes(used), total: bytes(limits.originals_bytes) }), used, limits.originals_bytes),
+    ]));
+    this.$("upload-caps").textContent = caps(limits);
     this.$("group-name-limit").textContent = fill(WORDS.titleLimit, { most: limits.group_name_characters });
     this.$("group-description-limit").textContent = fill(WORDS.upTo, { most: count(limits.group_description_characters) });
     const list = this.$("group-list");
     list.replaceChildren(...(this.list ?? []).map((group) => this.#group(group, limits)));
-    if (this.list?.length === 0) list.append(el("li", { className: "muted", text: WORDS.noGroups }));
+    if (this.list?.length === 0) list.append(el("li", { className: "empty" }, icon("folder"), el("span", { text: WORDS.noGroups })));
   }
 
+  // A group's card: its header row, what it holds, its counts, its upload's notes, its documents.
   #group(group, limits) {
     const id = (part) => `group-${group.id}-${part}`;
-    const counts = fill(WORDS.groupCounts, { documents: count(group.documents.length), most: count(limits.group_documents),
-      chunks: count(group.chunks), chunksMost: count(limits.group_chunks), ticks: ticks(group.agents, WORDS.ticks) });
+    const n = group.documents.length;
+    const stats = [
+      stat("file", `${count(n)} / ${count(limits.group_documents)}`,
+        fill(WORDS.documentsCount, { documents: count(n), most: count(limits.group_documents) })),
+      stat("passages", `${count(group.chunks)} / ${count(limits.group_chunks)}`,
+        fill(WORDS.passagesCount, { chunks: count(group.chunks), most: count(limits.group_chunks) }), group.chunks, limits.group_chunks),
+      stat("agent", count(group.agents), ticks(group.agents, WORDS.ticks), group.agents),
+    ];
+    const about = el("p", { className: "group-description", id: id("about"), dir: "auto", text: group.description });
+    const long = group.description.length > LONG || group.description.includes("\n");
     const lines = this.#notes.get(group.id) ?? [];
+    const label = (words) => fill(words, { name: group.name });
     return el("li", { className: "group", id: id("item") },
-      el("h3", { dir: "auto", text: group.name }),
-      el("p", { className: "group-description", dir: "auto", text: group.description }),
-      el("p", { className: "agent-meta", text: counts }),
-      el("p", { className: "actions" }, button(id("upload"), WORDS.upload, () => this.#pick(group)),
-        button(id("edit"), WORDS.editGroup, () => this.#open(group)),
-        button(id("delete"), WORDS.deleteGroup, () => this.#ask(group, null), "danger")),
-      el("ul", { className: "group-notes", id: id("notes"), role: "status" },
-        ...lines.map((line) => el("li", { dir: "auto", text: line }))),
-      group.documents.length === 0 ? el("p", { className: "muted", text: WORDS.noDocuments })
+      el("div", { className: "group-head" }, icon("folder"),
+        el("h3", { className: "group-name", dir: "auto", text: group.name }),
+        el("p", { className: "group-actions" },
+          iconed(id("upload"), WORDS.upload, () => this.#pick(group), { glyph: "upload" }),
+          iconed(id("edit"), null, () => this.#open(group), { glyph: "edit", label: label(WORDS.editGroupTitle) }),
+          iconed(id("delete"), null, () => this.#ask(group, null), { glyph: "trash", label: label(WORDS.deleteGroupLabel), className: "danger" }))),
+      el("div", { className: "group-body" },
+        el("div", { className: "group-about" }, about, ...(long ? [more(about, id("more"), this.#expanded.has(group.id),
+          (on) => (on ? this.#expanded.add(group.id) : this.#expanded.delete(group.id)))] : [])),
+        el("ul", { className: "stats", "aria-label": WORDS.groupStats }, ...stats),
+        el("ul", { className: "group-notes", id: id("notes"), role: "status" },
+          ...lines.map((line) => el("li", { dir: "auto", text: line })))),
+      n === 0 ? el("p", { className: "empty" }, icon("file"),
+        el("span", { text: WORDS.noDocuments }), el("small", { text: caps(limits) }))
         : el("ul", { className: "document-list" }, ...group.documents.map((doc) => this.#document(group, doc))));
   }
 
+  // A document's row: its type's badge, its name, its size, its status, its Delete; a failed
+  // one's why on a line under it.
   #document(group, doc) {
-    const status = doc.status === "failed" ? fill(WORDS.notIndexed, { why: doc.why || WORDS.unread })
-      : WORDS.statuses[doc.status] ?? "";
+    const status = doc.status === "failed" ? WORDS.notIndexed : WORDS.statuses[doc.status] ?? "";
     const pages = Array.isArray(doc.reversed_pages) ? doc.reversed_pages : [];
-    const reversed = pages.length > 0 ? [el("small", { text: fill(WORDS.reversed, { pages: pages.join(", ") }) })] : [];
-    return el("li", { className: "document", id: `document-${doc.id}` },
-      el("span", { className: "document-name", dir: "auto", text: doc.name }),
-      el("span", { className: "mark", "data-light": LIGHTS[doc.status] ?? "wait", dir: "auto", text: status }),
-      el("span", { className: "agent-meta", text: [TYPES[doc.type], bytes(doc.size)].filter(Boolean).join(" · ") }),
-      ...reversed, button(`document-${doc.id}-delete`, WORDS.deleteDocument, () => this.#ask(group, doc), "danger"));
+    const reversed = pages.length > 0
+      ? [el("small", { className: "document-reversed" }, icon("warn"), fill(WORDS.reversed, { pages: pages.join(", ") }))] : [];
+    const why = doc.status === "failed"
+      ? [el("p", { className: "document-why", id: `document-${doc.id}-why`, dir: "auto", text: doc.why || WORDS.unread })] : [];
+    const ready = doc.status === "ready";
+    const type = doc.type ?? EXTENSIONS[doc.name.split(".").pop().toLowerCase()];
+    return el("li", { className: "document", id: `document-${doc.id}`, "data-status": doc.status },
+      el("span", { className: "type", "data-type": type, title: TYPES[type] ?? null, text: BADGES[type] ?? "FILE" }),
+      el("span", { className: "document-main" }, el("span", { className: "document-name", dir: "auto", text: doc.name }), ...reversed),
+      el("span", { className: "document-size", text: doc.size > 0 ? bytes(doc.size) : "" }),
+      el("span", { className: "mark status", "data-light": LIGHTS[doc.status] ?? "wait", title: ready ? status : null },
+        el("span", { className: ready ? "sr" : null, text: status })),
+      iconed(`document-${doc.id}-delete`, null, () => this.#ask(group, doc),
+        { glyph: "trash", label: fill(WORDS.deleteDocumentLabel, { name: doc.name }), className: "danger" }),
+      ...why);
   }
 
   // The file picker opened for an upload to `group`.
@@ -257,19 +293,7 @@ function ticks(n, words) {
   return fill(n === 1 ? words.one : n > 0 ? words.many : words.none, { n: count(n) });
 }
 
-function button(id, text, action, className = null) {
-  const made = el("button", { type: "button", id, text, className });
-  made.addEventListener("click", action);
-  return made;
-}
-
-function count(n) {
-  return Number.isFinite(n) ? n.toLocaleString("en-GB") : "";
-}
-
-// `n` bytes in KB, MB or GB, to one decimal place at most.
-function bytes(n) {
-  if (!Number.isFinite(n)) return "";
-  const [unit, size] = n >= 1024 ** 3 ? ["GB", 1024 ** 3] : n >= 1024 ** 2 ? ["MB", 1024 ** 2] : ["KB", 1024];
-  return `${count(Number((n / size).toFixed(1)))} ${unit}`;
+// The files an upload takes, from the caps among `limits`.
+function caps(limits) {
+  return fill(WORDS.uploadCaps, { size: bytes(limits.document_bytes), pages: count(limits.pdf_pages) });
 }

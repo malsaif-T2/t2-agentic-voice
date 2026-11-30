@@ -113,7 +113,7 @@ class Embedding:
             if app.embedding_base_url is None:
                 log.warning("documents_embedder_not_started", embedder="t2", reason="no_base")
                 return cls("t2", why=_NO_BASE)
-            return cls("t2", embedder=T2Embedder(app.embedding_base_url))
+            return cls("t2", embedder=T2Embedder(app.embedding_base_url, live=live))
         began = time.perf_counter()
 
         async def loaded() -> Embedder:

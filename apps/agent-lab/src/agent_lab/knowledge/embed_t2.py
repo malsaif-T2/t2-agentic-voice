@@ -11,7 +11,10 @@ mcp/pool.py's `lab_client` makes one: no proxy read from the environment, no red
   passage's request.
 - **Indexing** (`documents`): one passage a request and a `PAUSE_S` pause after each, so no
   request holds the shared service long while the Ole5 app's live search uses it; no request
-  starts while a query is in flight (one under way finishes).
+  starts while a query is in flight (one under way finishes), nor while a call is live (`live`,
+  given; checked every `LIVE_WAIT_S`), since a passage's request beside a call's search made the
+  query's embedding late and the search fell back to keywords (plan 013's smoke; the owner's
+  ruling of 2026-11-30): a document uploaded during a call is indexed after it.
 - **Failures**: each a `ProviderError`, its details the step (`query` or `index`), the failure's
   class name and the HTTP status, never a text or a vector; raised outside the handler, so no
   chain leads to httpx2's error, which holds the request. A timeout, a lost connection, a 408, a
@@ -34,12 +37,13 @@ from agent_lab.knowledge.embed import Matrix, Searches, Vector, failure_details,
 if TYPE_CHECKING:
     import httpx2
 
-__all__ = ["DIMENSION", "KEEP_OPEN_S", "NAME", "PAUSE_S", "T2Embedder"]
+__all__ = ["DIMENSION", "KEEP_OPEN_S", "LIVE_WAIT_S", "NAME", "PAUSE_S", "T2Embedder"]
 
 NAME: Final = "t2"
 DIMENSION: Final = 1024
 KEEP_OPEN_S: Final = 20.0
 PAUSE_S: Final = 0.25
+LIVE_WAIT_S: Final = 1.0
 # A query's request is bounded by the search's own wait (1.0 s); a passage's ran 0.6 s at most
 # in the probe of T2's service, 2.4 s for four.
 _QUERY_TIMEOUT: Final = (3.0, 2.0)
@@ -60,7 +64,8 @@ class _Embedded(BaseModel):
 
 class T2Embedder:
     """T2's embedder at `base_url` (the module's docstring); `transport` a test's, for both
-    clients; `sleep` takes the pause after each passage's request."""
+    clients; `sleep` takes the pause after each passage's request and the waits while `live`
+    says a call is live."""
 
     name: Final = NAME
     dimension: Final = DIMENSION
@@ -72,11 +77,12 @@ class T2Embedder:
         transport: httpx2.AsyncBaseTransport | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         pause_s: float = PAUSE_S,
+        live: Callable[[], bool] = lambda: False,
     ) -> None:
         import httpx2
 
         self._url = base_url.rstrip("/") + "/embed"
-        self._sleep, self._pause_s = sleep, pause_s
+        self._sleep, self._pause_s, self._live = sleep, pause_s, live
         self._searches = Searches()
         kept = httpx2.Limits(max_connections=4, keepalive_expiry=KEEP_OPEN_S)
         self._queries = httpx2.AsyncClient(
@@ -103,6 +109,8 @@ class T2Embedder:
     async def documents(self, texts: Sequence[str]) -> Matrix:
         rows: list[Vector] = []
         for text in texts:
+            while self._live():
+                await self._sleep(LIVE_WAIT_S)
             await self._searches.cleared()
             rows.append((await self._embedded(self._bulk, "index", text))[0])
             await self._sleep(self._pause_s)

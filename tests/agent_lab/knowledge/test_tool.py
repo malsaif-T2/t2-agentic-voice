@@ -111,6 +111,14 @@ def test_its_description_names_each_ticked_group_held_and_what_it_holds() -> Non
     assert "deleted" not in tool.description  # a missing group is left out
 
 
+def test_it_is_told_to_search_each_new_question_before_saying_it_does_not_know() -> None:
+    # The owner's try (2026-11-30): told "once for any question", the model answered a later
+    # question "I don't have that" from an earlier search's passages, without searching it.
+    assert "once for any question" not in TOLD
+    assert "Search for each new question, even when an earlier search did not cover it" in TOLD
+    assert "say you do not know only after searching for that question" in TOLD
+
+
 def test_a_search_is_of_the_ticked_ids_with_the_query_alone() -> None:
     documents = FakeDocuments(HELD, [LIQUIDS])
     result = _searched(documents_tool(TICKED, documents))

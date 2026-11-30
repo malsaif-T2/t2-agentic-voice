@@ -1,14 +1,15 @@
-// The builder's Documents section (for builder.js; plan 013): a tick for each of the lab's groups
-// (documents.js' list, `GET api/groups`), at most 10 ticked, each with what it holds and its
-// state from its documents (ready, still indexing, or nothing to search yet), so the agent
-// searches the ticked ones through its one tool; a ticked group the lab does not list (deleted,
-// or an agent imported from another server) shown as "Not on this server: <name>", by the name
-// it was ticked with, with its Untick, and every ticked one by its name alone while the lab's
-// groups cannot be read. A tick adds the group's id and its name as it is now to the draft's
-// `document_groups`; unticking the last leaves the field out, as a definition with none; the
-// builder then checks the draft again, and shows its problems at the section. The section is
-// drawn again only when what it shows changed, so the lab's groups asked again every 2 s while
-// one indexes never take the focus from a tick. Every text is set as text.
+// The builder's Documents section (for builder.js; plan 013): a compact row for each of the lab's
+// groups (documents.js' list, `GET api/groups`), at most 10 ticked: its tick and name, its state
+// from its documents as a short lit mark (Ready, Indexing, Empty; the whole state in its tooltip
+// and for screen readers), and what it holds on one clamped line (documents.css; whole in its
+// tooltip), so the agent searches the ticked ones through its one tool; a ticked group the lab
+// does not list (deleted, or an agent imported from another server) shown as "Not on this
+// server: <name>", by the name it was ticked with, with its Untick, and every ticked one by its
+// name alone while the lab's groups cannot be read. A tick adds the group's id and its name as it
+// is now to the draft's `document_groups`; unticking the last leaves the field out, as a
+// definition with none; the builder then checks the draft again, and shows its problems at the
+// section. The section is drawn again only when what it shows changed, so the lab's groups asked
+// again every 2 s while one indexes never take the focus from a tick. Every text is set as text.
 
 import { BUSY } from "./documents.js";
 import { el } from "./form.js";
@@ -71,8 +72,9 @@ export class Groups {
     const state = stateOf(group);
     return el("li", { className: "group-tick" },
       el("label", { className: "box", for: id }, box, el("span", { dir: "auto", text: group.name })),
-      el("small", { className: "group-description", dir: "auto", text: group.description }),
-      el("span", { className: "mark", "data-light": LIGHTS[state], text: WORDS.groupMarks[state] }));
+      el("span", { className: "mark", "data-light": LIGHTS[state], "data-state": state, title: WORDS.groupTips[state] },
+        el("span", { "aria-hidden": "true", text: WORDS.groupMarks[state] }), el("span", { className: "sr", text: WORDS.groupTips[state] })),
+      el("small", { className: "group-description", dir: "auto", title: group.description, text: group.description }));
   }
 
   // A ticked group the lab does not list (`known`: its groups were read), with its Untick.

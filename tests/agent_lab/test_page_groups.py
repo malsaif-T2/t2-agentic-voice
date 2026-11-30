@@ -2,10 +2,11 @@
 Lab's page (apps/agent-lab/web/groups.js, builder.js, form.js, ready.js, lights.js, captions.js;
 plan 013), run in the fake browser (tests/browser.py) behind a fake of the document routes
 (documents_support.py): a loaded agent's groups kept in its draft, so Save stays off until it
-changes and its put still ticks them; each of the lab's groups with what it holds and its state,
-a tick adding it to the draft and an untick leaving the field out; at most 10 ticked; a ticked
-group the lab does not list shown as not on this server, with its Untick, and every ticked one by
-its name alone while the groups cannot be read; Add a mock tool off at 7 while a group is ticked;
+changes and its put still ticks them; each of the lab's groups a row with what it holds, whole in
+its tooltip, and its state as a short word whose whole sentence screen readers read; a tick
+adding it to the draft and an untick leaving the field out; at most 10 ticked; a ticked group the
+lab does not list shown as not on this server, with its Untick, and every ticked one by its name
+alone while the groups cannot be read; Add a mock tool off at 7 while a group is ticked;
 each ticked group's light from the prepare answer's `groups`, Call left on; and a finished
 search's titles in its tool row, whole, in rank order, as text, or that it found nothing."""
 
@@ -24,7 +25,9 @@ from tests.agent_lab.documents_support import (
     document,
     group,
     listed,
+    of_class,
     prepared,
+    read_aloud,
 )
 from tests.agent_lab.drafts import mock
 from tests.agent_lab.page_support import (
@@ -97,18 +100,22 @@ def test_each_group_is_ticked_with_what_it_holds_and_its_state(tmp_path: Path) -
     shown = page(tmp_path, steps, given)
     (seen,) = shown["snapshots"]
     rows = at(seen, "groups")["children"]
-    marks = [
-        next(e for e in descendants(row) if "mark" in e["attrs"].get("class", "")) for row in rows
+    marks = [of_class(row, "mark")[0] for row in rows]
+    words = [text(e) for m in marks for e in m["children"] if e["attrs"].get("aria-hidden")]
+    assert words == ["Ready", "Indexing", "Empty"]
+    assert [(read_aloud(m), m["attrs"]["title"], m["attrs"]["data-light"]) for m in marks] == [
+        (["Ready"], "Ready", "ready"),
+        (
+            ["Still indexing: a call searches what is ready"],
+            "Still indexing: a call searches what is ready",
+            "wait",
+        ),
+        (["Nothing to search yet"], "Nothing to search yet", "fault"),
     ]
-    assert [(text(m), m["attrs"]["data-light"]) for m in marks] == [
-        ("Ready", "ready"),
-        ("Still indexing: a call searches what is ready", "wait"),
-        ("Nothing to search yet", "fault"),
-    ]
-    assert ABOUT in text(rows[0]) and POLICIES in text(rows[0])
+    (about,) = of_class(rows[0], "group-description")
+    assert (text(about), about["attrs"]["title"]) == (ABOUT, ABOUT) and POLICIES in text(rows[0])
     assert text(at(seen, "groups-note")) == (
-        "Tick up to 10: the agent searches them all with one tool, which takes one of its tool "
-        "slots."
+        "Tick up to 10. The agent searches them with one tool, which takes a tool slot."
     )
     *_, ticking, unticking = _checks(shown)
     assert ticking["document_groups"] == TICKS

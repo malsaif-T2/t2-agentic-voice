@@ -1299,6 +1299,33 @@ Ordered by expected value; written again at the close.
   - **Noted, not fixed**: the builder's tools line says "0 of 8 tools" with groups ticked,
     though the search takes a slot (Add a mock tool turns off at 7, as built): Block 2's
     wording. The fallback while indexing (the third call) is put to the owner before try 1.
+- 2026-11-30: the owner's ruling on the smoke's fallback: "Yes, pause it". Then the owner tried
+  the lab themself (six calls on the smoke's folder, every search dense on `t2`, none fell
+  back) and asked: "The document section should have more separation in it. Also if we can
+  enhance the UI/UX by removing unneeded text with more visual indicators. Generally enhance
+  the UI/UX. Also sometimes the model gives up and says it doesn't know before even
+  searching." Done, each with a failing test first:
+  - **The pause**: `T2Embedder.documents` sends no passage while a call is live (`live`, the
+    lab's `LiveCalls`, checked every `LIVE_WAIT_S` 1.0 s), as the local model already waits; a
+    document uploaded during a call is indexed after it.
+  - **"I don't know" before searching**: the try's calls show it on follow-up turns (the drinks'
+    prices twice, until the owner said "can you search?"; a misheard "Boeing fee"), the model
+    judging from an earlier search's passages. The tool's words no longer say "once for any
+    question": search each new question, even when an earlier search did not cover it, and say
+    "you do not know" only after searching for it. A replay of three of the try's scenes (real
+    model and search, `p013/replay/`, 5 runs each wording) moved little: no search before "I
+    don't know" 5 of 15 before, 3 of 15 after; kept, as no worse.
+  - **Found beside it**: "Sidra Coffee opening hours" searched in every run and still missed:
+    the café's "Opening hours" passage never names Sidra, only its heading does, and the index
+    embeds a passage's text alone (as K1 measured), so passages naming Sidra outrank it (0.64
+    against 0.54); embedded with its heading path it ranks first (0.70). Put to the owner, to
+    measure on K1's dev questions before any change.
+  - **The page**: the Documents area as one card a group (a header band with its actions as
+    icon buttons, the description clamped to two lines with More, the counts as chips with a
+    meter, each document a row with a type badge, its size and a status dot, a spinner while
+    busy, a failed one's reason in words), the area's intro, its caps and the open-lab sentence
+    behind an (i); the builder's rows one line each with a state dot. Every icon and dot has
+    words for a screen reader and a title; the only motion stops when motion is reduced.
 
 ## Decision log
 

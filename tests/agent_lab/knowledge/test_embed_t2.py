@@ -14,7 +14,7 @@ import httpx2
 import numpy as np
 import pytest
 from agent_lab.knowledge.embed import Embedder
-from agent_lab.knowledge.embed_t2 import DIMENSION, KEEP_OPEN_S, PAUSE_S, T2Embedder
+from agent_lab.knowledge.embed_t2 import DIMENSION, KEEP_OPEN_S, LIVE_WAIT_S, PAUSE_S, T2Embedder
 from t2_agentic_voice import ProviderError
 
 from tests.leaks import holding, shown
@@ -91,6 +91,26 @@ def test_indexing_sends_one_passage_a_request_with_the_pause_after_each() -> Non
     assert matrix.shape == (3, DIMENSION)
     assert service.inputs == [["one"], ["two"], ["three"]]
     assert slept == [PAUSE_S] * 3 and PAUSE_S == 0.25
+
+
+def test_no_passage_is_sent_while_a_call_is_live() -> None:
+    # The owner's ruling after plan 013's smoke: a passage's request beside a call's search made
+    # the query's embedding late, so the search fell back to keywords and missed its answer.
+    service, sent_at_each_wait = Recorded(), list[tuple[float, int]]()
+    live_checks = [True, True]
+
+    async def sleep(seconds: float) -> None:
+        sent_at_each_wait.append((seconds, len(service.inputs)))
+
+    embedder = T2Embedder(
+        BASE,
+        transport=httpx2.MockTransport(service),
+        sleep=sleep,
+        live=lambda: live_checks.pop(0) if live_checks else False,
+    )
+    asyncio.run(embedder.documents(["one", "two"]))
+    assert sent_at_each_wait == [(LIVE_WAIT_S, 0), (LIVE_WAIT_S, 0), (PAUSE_S, 1), (PAUSE_S, 2)]
+    assert service.inputs == [["one"], ["two"]] and LIVE_WAIT_S == 1.0
 
 
 def test_no_passage_is_sent_while_a_query_is_in_flight() -> None:

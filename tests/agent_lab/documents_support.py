@@ -2,8 +2,9 @@
 the document routes, each answer made by the routes' own shapes (agent_lab/documents_shapes.py's
 models, dumped as the routes dump them), so the page and the routes cannot drift apart while the
 routes are built beside it (test_page_real_routes.py holds the real routes' answers equal to
-them); a group, a document, `GET /api/groups`' answer, an upload's and the prepare route's; and
-the steps of an upload, a file input given files by name and size alone."""
+them); a group, a document, `GET /api/groups`' answer, an upload's and the prepare route's; the
+steps of an upload, a file input given files by name and size alone; and the elements of a
+class within a snapshot, and the words a chip or a mark keeps for screen readers alone."""
 
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ from typing import Any, Final
 from agent_lab.documents_shapes import DocumentView, GroupsAnswer, GroupView, UploadAnswer
 
 from tests.agent_lab.page_support import click
-from tests.browser import Step
+from tests.browser import Shown, Step, descendants, text
 
 # The groups and documents the tests hold: made-up ids in their patterns.
 GROUP: Final = "grp-p0l1c1e5"
@@ -85,3 +86,14 @@ def upload(group_id: str, *files: tuple[str, int]) -> list[Step]:
         {"do": "files", "id": "upload-file", "files": picked},
         {"do": "change", "id": "upload-file"},
     ]
+
+
+def of_class(seen: Shown, name: str) -> list[Shown]:
+    """The elements of the class `name` within `seen`, in document order."""
+    return [e for e in descendants(seen) if name in e["attrs"].get("class", "").split()]
+
+
+def read_aloud(seen: Shown) -> list[str]:
+    """The words within `seen` kept for screen readers alone (the class `sr`), in order: a
+    chip's whole sentence, a mark's whole state."""
+    return [text(e) for e in of_class(seen, "sr")]

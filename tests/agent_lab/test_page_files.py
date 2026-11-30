@@ -41,8 +41,9 @@ def test_the_page_holds_no_inline_script_or_style_and_nothing_from_elsewhere() -
 
 
 def test_every_url_the_scripts_use_is_relative() -> None:
+    """The SVG namespace (lights.js' icons) is a name, never fetched: the one absolute form."""
     for name, script in SCRIPTS.items():
-        code = _code(script)
+        code = _code(script).replace('const SVG = "http://www.w3.org/2000/svg";', "")
         assert re.findall(r"https?://", code) == [], name
         for found in re.findall(r"""(?:fetch|request)\(\s*[`"']([^`"']*)""", code):
             assert not found.startswith("/"), (name, found)
@@ -168,6 +169,23 @@ def test_the_documents_area_follows_the_bench_outside_the_grid_whose_columns_sti
     assert re.findall(r"\b(left|right)\b", own) == []
     links = re.findall(r'<link rel="stylesheet" href="([^"]+)">', PAGE)
     assert links == ["app.css", "documents.css"]
+
+
+def test_the_documents_look_moves_only_while_busy_and_its_icons_are_hidden_from_readers() -> None:
+    """The Documents area's redesign after the owner's try of plan 013 (cards, chips, icons): a
+    busy status's ring turns, and nothing else moves, and it stands still where motion is
+    reduced; the words kept for screen readers alone are clipped, never `display: none`; every
+    icon is an element made in the SVG namespace, hidden from screen readers, its words beside
+    it or its button's aria-label; and the (i) is a disclosure in the markup, named."""
+    own = re.sub(r"/\*.*?\*/", "", DOCUMENTS_STYLE, flags=re.DOTALL)
+    assert own.count("animation:") == 2 and "@media (prefers-reduced-motion: reduce)" in own
+    still = own[own.index("@media (prefers-reduced-motion: reduce)") :]
+    assert "animation: none;" in still
+    assert ".sr { position: absolute;" in own and "clip-path: inset(50%);" in own
+    lights = SCRIPTS["lights.js"]
+    assert 'document.createElementNS(SVG, "svg")' in lights and '"aria-hidden": "true"' in lights
+    assert '<details id="documents-about" class="about">' in PAGE
+    assert '<summary aria-label="About documents" title="About documents"></summary>' in PAGE
 
 
 def test_a_list_hidden_while_empty_is_written_with_nothing_in_it() -> None:

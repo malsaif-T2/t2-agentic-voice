@@ -82,12 +82,16 @@ TIMEOUT_S: Final = 3.0
 NOT_REACHABLE: Final = "The documents are not reachable just now."
 # What the model is told of the tool before the groups (the module's docstring), worded as Ole5's
 # measured search is (ole5_voice/agent.py's `SEARCH_DESCRIPTION`).
+# "Once for any question" made the model answer a later question from an earlier search's
+# passages, "I don't have that", without searching it (the owner's try, 2026-11-30).
 _TOLD: Final = (
-    "Search the documents uploaded to {where}. Call it once for any question about "
+    "Search the documents uploaded to {where}. Call it once a question for any question about "
     "what they hold, with the caller's question in a few words, in the caller's language; it "
     "searches every group at once, and each passage's title names its group and its document. "
-    "Answer from the passages in your own words; when none answers the question, say you do not "
-    "know. Do not call it for a greeting, thanks or small talk."
+    "Search for each new question, even when an earlier search did not cover it: earlier "
+    "passages answer only what they say. Answer from the passages in your own words, and say "
+    "you do not know only after searching for that question found nothing that answers it. Do "
+    "not call it for a greeting, thanks or small talk."
 )
 TOLD: Final = _TOLD.format(where="the groups below")
 # What it is told when the lab holds none of the groups ticked, so no group follows.

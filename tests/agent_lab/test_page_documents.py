@@ -1,15 +1,17 @@
 """The Documents area on Agent Lab's page (apps/agent-lab/web/documents.js; plan 013), run in the
 fake browser (tests/browser.py) on the page's markup, behind a fake of the document routes whose
-answers are their shapes' own (documents_support.py): each group with what it holds, its counts
-against its caps and how many saved agents tick it, each document's status, type, size and
-reversed pages, as text, a name holding markup among them; why the search runs on keywords
-alone, when it does; a new group posted and an edited one put, a refusal at its field or in the
-form; an upload one request a file, the raw body sent as `application/octet-stream` with its
-name percent-encoded in `X-Document-Name`, never in the address, a file past the cap said and
-not sent, and each refusal in the lab's words; a document's status asked again every 2 s from
-reading to indexing to ready, then no more (real time: repeated 5 times at the merge); and a
-document and a group deleted only after the question that names them, a gone one said in its
-own words."""
+answers are their shapes' own (documents_support.py): each group a card with what it holds,
+clamped with More when it is long, its counts against its caps and how many saved agents tick
+it as chips whose whole sentences screen readers read, each document's status (a dot whose word
+screen readers read for ready, its word while busy, "Not indexed" with why under it), type
+badge, size and reversed pages, as text, a name holding markup among them, its icon buttons
+named; the totals as chips; why the search runs on keywords alone, when it does; a new group
+posted and an edited one put, a refusal at its field or in the form; an upload one request a
+file, the raw body sent as `application/octet-stream` with its name percent-encoded in
+`X-Document-Name`, never in the address, a file past the cap said and not sent, and each refusal
+in the lab's words; a document's status asked again every 2 s from reading to indexing to ready,
+then no more (real time: repeated 5 times at the merge); and a document and a group deleted only
+after the question that names them, a gone one said in its own words."""
 
 from __future__ import annotations
 
@@ -24,11 +26,14 @@ from tests.agent_lab.documents_support import (
     ABOUT,
     DOC,
     GROUP,
+    OTHER,
     POLICIES,
     SECOND_DOC,
     document,
     group,
     listed,
+    of_class,
+    read_aloud,
     upload,
     uploaded,
 )
@@ -57,12 +62,13 @@ def _given(*groups: dict[str, Any], **routes: Any) -> dict[str, Any]:
 
 
 def _mark(seen: Shown, doc_id: str) -> Shown:
-    (mark,) = [
-        e
-        for e in descendants(at(seen, f"document-{doc_id}"))
-        if "mark" in e["attrs"].get("class", "")
-    ]
+    (mark,) = of_class(at(seen, f"document-{doc_id}"), "mark")
     return mark
+
+
+def _name(seen: Shown, group_id: str = GROUP) -> str:
+    (name,) = of_class(at(seen, f"group-{group_id}-item"), "group-name")
+    return text(name)
 
 
 def test_each_group_shows_its_documents_their_status_and_the_caps_as_text(tmp_path: Path) -> None:
@@ -77,23 +83,47 @@ def test_each_group_shows_its_documents_their_status_and_the_caps_as_text(tmp_pa
     given = answers() | {"GET groups": listed(held, originals_bytes=5 * 1024 * 1024)}
     (seen,) = page(tmp_path, [whole()], given)["snapshots"]
     item = at(seen, f"group-{GROUP}-item")
-    assert text(item["children"][0]) == MARKUP and text(item["children"][1]) == MARKUP
+    (about,) = of_class(item, "group-description")
+    assert _name(seen) == MARKUP and text(about) == MARKUP
     assert not any(e["tag"] in {"b", "script"} for e in descendants(at(seen, "documents")))
-    assert (
-        text(item["children"][2])
-        == "3 of 50 documents · 340 of 2,000 passages · 2 saved agents tick it"
-    )
+    (counts,) = of_class(item, "stats")
+    assert read_aloud(counts) == [
+        "3 of 50 documents",
+        "340 of 2,000 passages",
+        "2 saved agents tick it",
+    ]
+    assert [e["attrs"]["title"] for e in counts["children"]] == read_aloud(counts)
+    (meter,) = [e for e in descendants(counts) if e["tag"] == "meter"]
+    assert (meter["attrs"]["value"], meter["attrs"]["max"]) == ("340", "2000")
     assert (text(_mark(seen, DOC)), _mark(seen, DOC)["attrs"]["data-light"]) == ("Reading…", "wait")
     ready = at(seen, f"document-{SECOND_DOC}")
-    assert (text(_mark(seen, SECOND_DOC)), _mark(seen, SECOND_DOC)["attrs"]["data-light"]) == (
-        "Ready",
+    assert (
+        read_aloud(_mark(seen, SECOND_DOC)),
+        _mark(seen, SECOND_DOC)["attrs"]["data-light"],
+    ) == (
+        ["Ready"],
         "ready",
     )
-    assert "Word · 3 MB" in text(ready)
+    (badge,) = of_class(ready, "type")
+    assert (text(badge), badge["attrs"]["title"], badge["attrs"]["data-type"]) == (
+        "DOCX",
+        "Word",
+        "docx",
+    )
+    assert [text(e) for e in of_class(ready, "document-size")] == ["3 MB"]
     assert "Its Arabic reads reversed on pages 3, 4: indexed as it came." in text(ready)
     failed = _mark(seen, "doc-sc4nned0")
-    assert (text(failed), failed["attrs"]["data-light"]) == (f"Not indexed. {SCANNED}", "fault")
-    assert text(at(seen, "documents-totals")) == "1 of 30 groups; 5 MB of 1 GB kept for documents."
+    assert (text(failed), failed["attrs"]["data-light"]) == ("Not indexed", "fault")
+    assert text(at(seen, "document-doc-sc4nned0-why")) == SCANNED
+    labels = {
+        f"group-{GROUP}-edit": f"Edit {MARKUP}",
+        f"group-{GROUP}-delete": f"Delete the group {MARKUP}",
+        f"document-{DOC}-delete": f"Delete {MARKUP}",
+    }
+    for name, label in labels.items():  # an icon button is named for screen readers
+        assert (at(seen, name)["attrs"]["aria-label"], text(at(seen, name))) == (label, "")
+    totals = at(seen, "documents-totals")
+    assert read_aloud(totals) == ["1 of 30 groups", "5 MB of 1 GB kept for documents"]
     assert text(at(seen, "upload-caps")) == (
         "PDF, Word (.docx), plain text or Markdown, up to 10 MB a file; a PDF up to 300 pages."
     )
@@ -101,6 +131,21 @@ def test_each_group_shows_its_documents_their_status_and_the_caps_as_text(tmp_pa
     assert [text(e) for e in names] == [MARKUP, "baggage.docx", "scan.pdf"]
     assert all(e["attrs"]["dir"] == "auto" for e in names)
     assert "hidden" in at(seen, "keywords-alone")["attrs"]
+
+
+def test_a_long_description_is_clamped_and_more_shows_it_all_in_place(tmp_path: Path) -> None:
+    long = "Refunds, baggage, changes to a booking, seats, meals, lounges and upgrades, " * 2
+    given = answers() | {
+        "GET groups": listed(group(GROUP, POLICIES, long), group(OTHER, "Short", ABOUT))
+    }
+    more = f"group-{GROUP}-more"
+    (shut, opened) = page(tmp_path, [whole(), click(more), whole()], given)["snapshots"]
+    for seen, words, state in ((shut, "More", "false"), (opened, "Less", "true")):
+        assert (text(at(seen, more)), at(seen, more)["attrs"]["aria-expanded"]) == (words, state)
+        assert at(seen, more)["attrs"]["aria-controls"] == f"group-{GROUP}-about"
+    assert "open" not in at(shut, f"group-{GROUP}-about")["attrs"]["class"].split()
+    assert "open" in at(opened, f"group-{GROUP}-about")["attrs"]["class"].split()
+    assert of_class(at(shut, f"group-{OTHER}-item"), "more") == []  # a short one has none
 
 
 def test_the_area_says_why_the_search_runs_on_keywords_alone(tmp_path: Path) -> None:
@@ -136,7 +181,7 @@ def test_a_new_group_is_posted_with_its_name_and_what_it_holds(tmp_path: Path) -
     )
     assert text(at(seen, "documents-note")) == "Policies was made: upload its documents."
     assert "hidden" in at(seen, "group-form")["attrs"]
-    assert text(at(seen, f"group-{GROUP}-item")["children"][0]) == POLICIES
+    assert _name(seen) == POLICIES
 
 
 @pytest.mark.parametrize("code", ["invalid_request", "group_name_taken", "groups_full"])

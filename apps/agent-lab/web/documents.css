@@ -1,22 +1,155 @@
 /* The Documents area (index.html's #documents, documents.js) and the builder's Documents section
-   (groups.js), apart from app.css, which is near its 300 lines, on its tokens and its marks: each
-   group a box as a server's is, its documents flat rows, each with its status a lit mark; each
-   group the builder may tick a row of its own; and a search's titles in a call's tool row,
-   numbered. Logical properties alone, no url. The area follows the bench outside its grid, so
-   the columns held to the window never cover it; its gutter is the bench's. */
+   (groups.js), apart from app.css, which is near its 300 lines, on its tokens, its edges and its
+   lit marks. The area follows the bench outside its grid, so the columns held to the window never
+   cover it; its gutter is the bench's. Its header is a panel as the columns are: the title with an
+   (i) that opens what the area is for and what an upload takes, a one-line lead, the totals as
+   chips with meters, New group. Each group is a card of its own on the page's ground, in a grid
+   of as many columns as fit 30rem: a header band with its name and its actions, what it holds
+   clamped to two lines (More opens it), its counts as chips, then its documents as rows, each a
+   type badge (the one colourful thing: PDF red, Word blue, Markdown violet, text grey), the name,
+   the size, the status (ready a dot alone, busy a turning ring and its word, not indexed a red
+   pill with why under the row) and a quiet Delete. A card narrower than 26rem stacks a row on
+   two lines and keeps its actions' icons alone. In the builder each group is a compact row: its
+   tick and name, its short mark, what it holds on one line. A search's titles in a call's tool
+   row, numbered. Logical properties alone, no url; motion only while busy, none if reduced. */
 
-.documents { margin-inline: 16px; margin-block-end: 16px; }
-.group-list, .group-ticks { display: flex; flex-direction: column; gap: 12px; }
-.group { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--edge); border-radius: 10px; }
-.group-description { white-space: pre-line; }
-.group-notes { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 0.875rem; }
-.document-list { display: flex; flex-direction: column; }
-.document { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding-block: 8px; border-block-start: 1px solid var(--rule); }
-.document-name { flex: 1 1 12rem; min-width: 0; font-weight: 600; }
-.document > button { min-block-size: 32px; padding-block: 2px; }
-.group-tick { display: grid; gap: 2px; }
-.group-tick > .box { font-weight: 600; }
+:root {
+  --pdf: #b3261e;
+  --pdf-wash: #fdeceb;
+  --word: #1d4ed8;
+  --word-wash: #e6edfd;
+  --markdown: #6d28d9;
+  --markdown-wash: #f0e9fd;
+  --plain: #4c5170;
+  --plain-wash: #e9ebf2;
+  --wait-wash: #fff4db;
+  --fault-wash: #fdeceb;
+  --ready-wash: #dcf2e4;
+  --lift: 0 1px 2px rgb(24 27 51 / 0.06), 0 4px 14px rgb(24 27 51 / 0.06);
+  --float: 0 12px 32px rgb(24 27 51 / 0.2);
+}
+
+/* Shared: text for screen readers alone, and the icons, stroked in the text's colour. */
+.sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.icon { flex: none; inline-size: 1.15em; block-size: 1.15em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The area: its header panel, then its notes, its form and its question, then the cards. */
+.documents { display: flex; flex-direction: column; gap: 16px; margin-inline: 16px; margin-block-end: 24px; }
+.documents-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "heading actions" "lead lead" "totals totals"; align-items: center; gap: 8px 20px; padding: 16px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel); }
+.documents-heading { grid-area: heading; position: relative; display: flex; align-items: center; gap: 10px; }
+.documents h2 { font-size: 1.25rem; font-weight: 750; line-height: 1.3; letter-spacing: -0.01em; }
+.documents-lead { grid-area: lead; color: var(--muted); font-size: 0.9375rem; }
+.documents-head > .stats { grid-area: totals; }
+.documents-head > .actions { grid-area: actions; justify-self: end; }
+#new-group::before { margin-inline-end: 6px; font-weight: 700; content: "+"; }
+
+@media (min-width: 760px) {
+  .documents-head { grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "heading totals actions" "lead totals actions"; }
+}
+
+/* The (i): a round toggle; open, what it says floats under the title. */
+.about > summary { display: inline-grid; place-items: center; inline-size: 28px; block-size: 28px; border: 1px solid var(--control); border-radius: 50%; color: var(--muted); font: italic 700 0.9375rem/1 Georgia, "Times New Roman", serif; list-style: none; cursor: pointer; }
+.about > summary::-webkit-details-marker { display: none; }
+.about > summary::before { content: "i"; }
+.about > summary:hover { background: var(--hover); }
+.about[open] > summary { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.about-body { position: absolute; inset-block-start: calc(100% + 8px); inset-inline-start: 0; z-index: 4; display: grid; gap: 8px; inline-size: min(28rem, calc(100vw - 64px)); padding-block: 12px; padding-inline: 14px; border: 1px solid var(--edge); border-radius: 10px; background: var(--panel); box-shadow: var(--float); font-size: 0.875rem; line-height: 1.45; }
+
+/* Counts as chips: an icon, the number against its cap, a meter where one is kept. */
+.stats { display: flex; flex-wrap: wrap; gap: 6px; }
+.stat { display: inline-flex; align-items: center; gap: 6px; min-block-size: 28px; padding-block: 3px; padding-inline: 8px 10px; border: 1px solid var(--rule); border-radius: 999px; background: var(--band); font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat > .icon { color: var(--muted); }
+.stat[data-none] { color: var(--muted); }
+.stat:not([data-none]) > .icon-agent { color: var(--accent); }
+.stat meter { inline-size: 3rem; block-size: 6px; border: 0; border-radius: 3px; background: var(--rule); appearance: none; }
+.stat meter::-webkit-meter-bar { block-size: 6px; border: 0; border-radius: 3px; background: var(--rule); }
+.stat meter::-webkit-meter-optimum-value { border-radius: 3px; background: var(--accent); }
+.stat meter::-webkit-meter-suboptimum-value { border-radius: 3px; background: var(--wait); }
+.stat meter::-webkit-meter-even-less-good-value { border-radius: 3px; background: var(--fault); }
+.stat meter::-moz-meter-bar { border-radius: 3px; background: var(--accent); }
+
+/* Why the search runs on keywords alone: an amber band. */
+.banner { padding-block: 10px; padding-inline: 14px; border: 1px solid var(--wait); border-inline-start-width: 4px; border-radius: 10px; background: var(--wait-wash); color: var(--wait-ink); font-size: 0.9375rem; }
+
+/* The form and the question as panels; the question held in view while the area scrolls. */
+.documents > :is(.menu, .ask) { background: var(--panel); }
+.documents > .ask { position: sticky; inset-block-start: 12px; z-index: 3; box-shadow: var(--float); }
+.documents > .note:empty { display: none; }
+
+/* The groups: a card each, as many columns as fit 30rem. */
+.group-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); align-items: start; gap: 16px; }
+.group { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--panel); box-shadow: var(--lift); }
+.group-head { display: flex; align-items: center; gap: 10px; padding-block: 10px; padding-inline: 16px 10px; border-block-end: 1px solid var(--rule); border-start-start-radius: var(--radius); border-start-end-radius: var(--radius); background: var(--band); }
+.group-head > .icon { inline-size: 1.3em; block-size: 1.3em; color: var(--accent); }
+.group-name { min-width: 0; font-size: 1.0625rem; font-weight: 700; line-height: 1.3; }
+.group-actions { display: flex; flex: none; gap: 6px; margin-inline-start: auto; }
+.group-actions > button, .document > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.group-actions > button[aria-label], .document > button { inline-size: 38px; padding-inline: 0; }
+.group-body { display: grid; gap: 10px; padding-block: 12px; padding-inline: 16px; }
+.group-about { display: grid; justify-items: start; gap: 2px; }
+.group .group-description { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: pre-line; font-size: 0.9375rem; }
+.group .group-description.open { display: block; overflow: visible; }
+.more { min-block-size: 28px; padding-block: 0; padding-inline: 4px; margin-inline-start: -4px; border: 0; background: none; color: var(--accent); font-size: 0.875rem; font-weight: 600; }
+.group-notes { display: flex; flex-direction: column; gap: 2px; padding-block: 6px; padding-inline: 10px; border-radius: 8px; background: var(--band); color: var(--muted); font-size: 0.8125rem; }
 :is(.group-notes, .group-ticks):empty { display: none; } /* no gap held for a list with nothing in it yet */
+
+/* A group's documents: rows under a rule. */
+.document-list { border-block-start: 1px solid var(--rule); }
+.document { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "type main size status delete" ". why why why why"; align-items: center; gap: 2px 12px; padding-block: 7px; padding-inline: 16px 10px; }
+.document + .document { border-block-start: 1px solid var(--rule); }
+.document-main { grid-area: main; display: grid; min-width: 0; }
+.document-name { font-weight: 600; }
+.document-reversed { display: flex; align-items: center; gap: 4px; color: var(--wait-ink); }
+.document-size { grid-area: size; color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.document > .status { grid-area: status; justify-self: end; }
+.document > button { grid-area: delete; min-block-size: 34px; inline-size: 34px; }
+.document > button.danger { border-color: transparent; background: none; color: var(--muted); }
+.document > button.danger:is(:hover, :focus-visible) { border-color: var(--fault); background: var(--fault-wash); color: var(--fault); }
+.document-why { grid-area: why; color: var(--fault); font-size: 0.8125rem; }
+
+/* A type's badge: a page with its corner folded, in its type's colours. */
+.type { grid-area: type; display: inline-grid; place-items: center; inline-size: 2.6rem; block-size: 2rem; border-radius: 4px; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); background: linear-gradient(225deg, var(--type-ink) 0 6px, var(--type-wash) 6px); color: var(--type-ink); font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.03em; --type-ink: var(--plain); --type-wash: var(--plain-wash); }
+.type[data-type="pdf"] { --type-ink: var(--pdf); --type-wash: var(--pdf-wash); }
+.type[data-type="docx"] { --type-ink: var(--word); --type-wash: var(--word-wash); }
+.type[data-type="markdown"] { --type-ink: var(--markdown); --type-wash: var(--markdown-wash); }
+
+/* A status: ready a dot alone in a soft ring; busy an amber pill whose dot turns; failed a red
+   pill. (0,3,1) and more: outranks the marks' dots in app.css. */
+.documents .status { display: inline-flex; align-items: center; min-block-size: 24px; padding-inline: 8px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+.documents .status[data-light="ready"] { padding-inline: 6px; }
+.documents .status[data-light="ready"]::before { margin: 0; box-shadow: 0 0 0 4px var(--ready-wash); }
+.documents .status[data-light="wait"] { background: var(--wait-wash); color: var(--wait-ink); }
+.documents .status[data-light="fault"] { background: var(--fault-wash); color: var(--fault); }
+:is(.documents .status, .group-tick .mark)[data-light="wait"]::before { border: 2px solid var(--wait); border-block-start-color: transparent; background: none; animation: turn 0.9s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.documents .status, .group-tick .mark)[data-light="wait"]::before { border-block-start-color: var(--wait); animation: none; }
+}
+
+/* Empty: a dashed place to fill, with its icon. */
+.documents .empty { display: grid; justify-items: center; gap: 4px; margin-block: 0 16px; margin-inline: 16px; padding-block: 18px; padding-inline: 16px; border: 1.5px dashed var(--edge); border-radius: 10px; color: var(--muted); text-align: center; }
+.documents .empty > .icon { inline-size: 28px; block-size: 28px; color: var(--control); }
+.group-list > .empty { grid-column: 1 / -1; margin: 0; background: var(--panel); }
+
+/* A narrow card: a row on two lines, its actions' icons alone (their words read still). */
+@container (max-width: 26rem) {
+  .document { grid-template-columns: auto auto minmax(0, 1fr) auto; grid-template-areas: "type main main delete" "type size status delete" ". why why why"; }
+  .document > .status { justify-self: start; }
+  .group-actions .button-text { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .group-actions > button { inline-size: 38px; padding-inline: 0; }
+}
+
+/* The builder's section: one short line and a link to the area, then a row a group. */
+.groups-lead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.manage { color: var(--accent); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.group-ticks { display: flex; flex-direction: column; border: 1px solid var(--edge); border-radius: 10px; }
+.group-tick { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name mark" "about about"; align-items: center; gap: 0 12px; padding-block: 8px; padding-inline: 12px; }
+.group-tick + .group-tick { border-block-start: 1px solid var(--rule); }
+.group-tick > .box { grid-area: name; font-weight: 600; }
+.group-tick > .box > input { accent-color: var(--accent); }
+.group-tick > .box + .mark { grid-area: mark; white-space: nowrap; }
+.group-tick > .group-description { grid-area: about; max-inline-size: none; padding-inline-start: 1.55rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .log .tool-titles { padding-inline-start: 1.5em; list-style: decimal; }
 .log .tool-titles li { padding-block: 2px; }

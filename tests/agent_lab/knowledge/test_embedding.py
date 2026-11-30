@@ -64,6 +64,20 @@ def test_t2_with_its_base_runs_dense_on_t2s_embedder() -> None:
     asyncio.run(run())
 
 
+def test_t2s_indexing_is_told_whether_a_call_is_live() -> None:
+    live = LiveCalls()
+
+    async def run() -> None:
+        held = Embedding.started(_app(embedding_base_url=BASE), Path("made-up"), live=live)
+        try:
+            embedder = held.current()
+            assert isinstance(embedder, T2Embedder) and embedder._live is live
+        finally:
+            await held.aclose()
+
+    asyncio.run(run())
+
+
 def test_local_is_loaded_in_the_background_from_the_labs_models_folder(tmp_path: Path) -> None:
     asked: list[tuple[Path, bool]] = []
     gate = asyncio.Event

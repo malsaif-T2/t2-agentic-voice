@@ -22,6 +22,7 @@
 // body, a file sent as the body as {file, size}, and an upload's X-Document-Name header as its
 // `name`, when it has one), the microphone steps' track states, every console.error, and the localStorage left,
 // then exits, whatever timers the page left running.
+// An element made in a namespace (an icon's svg) is one as any other.
 // Writing markup (innerHTML, outerHTML, insertAdjacentHTML, document.write) throws, so a page
 // that tried would fail its test.
 
@@ -168,6 +169,10 @@ class FakeDocument extends EventTarget {
   }
 
   createElement(tag) {
+    return new FakeElement(tag);
+  }
+
+  createElementNS(_, tag) {
     return new FakeElement(tag);
   }
 

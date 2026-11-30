@@ -126,8 +126,7 @@
       </section>
       <section class="builder-part" aria-labelledby="groups-title">
         <h3 id="groups-title" class="builder-part-title">Documents</h3>
-        <small id="groups-note"></small>
-        <small>The agent searches the ticked groups when the caller asks about them, and answers from what it finds. Groups are made and filled in the Documents area.</small>
+        <p class="groups-lead"><small id="groups-note"></small> <a class="manage" href="#documents">Manage groups</a></p>
         <small id="document_groups-problem" class="fault" hidden></small>
         <ul id="groups" class="group-ticks" aria-labelledby="groups-title"></ul>
       </section>
@@ -180,11 +179,24 @@
   </section>
 </div>
 
-  <section id="documents" class="part documents" aria-labelledby="documents-title">
-    <h2 id="documents-title">Documents</h2>
-    <p class="muted">Groups of uploaded documents, which an agent searches once a group is ticked in its builder. Anyone who opens Agent Lab may upload to, edit or delete any group, and read any group's text through an agent that ticks it.</p>
-    <p id="keywords-alone" class="note" hidden></p>
-    <p class="actions"><button type="button" id="new-group" aria-expanded="false" aria-controls="group-form">New group</button></p>
+  <section id="documents" class="documents" aria-labelledby="documents-title">
+    <div class="documents-head">
+      <div class="documents-heading">
+        <h2 id="documents-title">Documents</h2>
+        <details id="documents-about" class="about">
+          <summary aria-label="About documents" title="About documents"></summary>
+          <div class="about-body">
+            <p>An agent searches a group once it is ticked in the agent's builder, and answers from what it finds.</p>
+            <p id="upload-caps"></p>
+            <p>Anyone who opens Agent Lab may upload to, edit or delete any group, and read any group's text through an agent that ticks it.</p>
+          </div>
+        </details>
+      </div>
+      <p class="documents-lead">Files your agents search, in groups.</p>
+      <ul id="documents-totals" class="stats" aria-label="Totals"></ul>
+      <p class="actions"><button type="button" id="new-group" class="primary" aria-expanded="false" aria-controls="group-form">New group</button></p>
+    </div>
+    <p id="keywords-alone" class="banner" hidden></p>
     <div id="group-form" class="menu" hidden>
       <h3 id="group-form-title">New group</h3>
       <p class="field"><label for="group-name">Name</label>
@@ -206,8 +218,6 @@
       </p>
     </div>
     <p id="documents-note" class="note" role="status"></p>
-    <p id="documents-totals" class="note"></p>
-    <small id="upload-caps"></small>
     <input type="file" id="upload-file" multiple accept=".pdf,.docx,.txt,.md,.markdown" hidden>
     <ul id="group-list" class="group-list"></ul>
   </section>
