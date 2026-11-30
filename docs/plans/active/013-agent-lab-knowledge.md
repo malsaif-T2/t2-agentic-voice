@@ -1326,6 +1326,29 @@ Ordered by expected value; written again at the close.
     busy, a failed one's reason in words), the area's intro, its caps and the open-lab sentence
     behind an (i); the builder's rows one line each with a state dot. Every icon and dot has
     words for a screen reader and a title; the only motion stops when motion is reduced.
+- 2026-11-30: the owner's ask: "I got access to a docling service ... Try it, make a very quick
+  comparison to what we use now, then if it is better use it as the main one, and what we have
+  now as the backup". T2's Docling Serve 1.38.2 at `DOCLING_URL` (HTTP Basic sign-in at its
+  nginx, `DOCLING_USERNAME` and `DOCLING_PASSWORD` in the owner's `.env`; its synchronous
+  convert gives up after about 2 s, so a task is started, polled and fetched). Compared on the
+  set's six documents as PDF and as Word and on two scanned pages made for it (scratch
+  `p013/docling/`), each text against the written Markdown with its marks taken off:
+  - **Word**: both whole (text 1.0, every heading and table row); ours 0.07 to 0.11 s a file,
+    Docling's about 1.1 s.
+  - **English PDFs** (baggage, cafe, guide): both keep the text (0.999 to 1.0) and every heading;
+    Docling also keeps each table row as a row (6 to 9 of 6 to 9), ours as lines of text; ours
+    0.25 to 0.35 s, Docling's 6.2 to 7.3 s.
+  - **Arabic PDFs** (clinic, hr, warranty): ours whole (1.0); Docling's 0.78 to 0.82, its words
+    reordered across a line's breaks (أعدّت إدارة as "أعّ ظ م ... دت إدارة") and 0.87 to 0.92 of
+    the headings; 4.2 to 10.4 s.
+  - **Scanned pages**: ours refuses them, as built; Docling read neither: the English page came
+    back as an image placeholder, and on the Arabic page its Arabic engines (EasyOCR and
+    Tesseract with `ocr_lang` ar) fail with "Internal processing error" while RapidOCR and auto
+    give 20 characters of noise.
+  - **Kept as it is**: Docling is not better as the main parser (it garbles Arabic PDFs, which
+    the lab's callers' documents most often are, and is 15 to 30 times slower); nothing changed
+    in the lab. Its one gain, a PDF's table rows kept whole, and Arabic OCR, which would need
+    T2's service to enable an Arabic engine, are future improvements to measure if asked.
 
 ## Decision log
 
