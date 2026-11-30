@@ -1243,6 +1243,62 @@ Ordered by expected value; written again at the close.
   instead of 0.2 s, since three gates in a row failed a different case each, no request reaching
   the fake (the SDK's first request under the gate's load), as GC round 2's fix of GroqChat's
   deadline test; kept.
+- 2026-11-30: **the lead's smoke** at 0ff84725, under both locks, in the browser pane, on the
+  integration worktree's own `var/p013-smoke` (the voices' phrases copied from plan 012's
+  `var/g17`); `T2V_ENV=dev`, the main `.env` by path, and a join key of the smoke's own from a
+  file in the scratch folder, since the `.env` holds none since the owner removed its malformed
+  line that day (scratch `p013/smoke/`). The fake microphone played Orpheus clips of two dev
+  questions across languages, saudi-37 (the English baggage rules) and english-42 (the Arabic
+  staff handbook); uploads went through the page's own file input (a `DataTransfer`, the picker
+  stubbed). One fault, fixed (below); the rest held.
+  - **The start** on `t2`: no `documents_embedder_not_started`, `keywords_alone` None, the note
+    hidden; 427 MB committed and a 230 MB working set (426.5 and 229.9 with `none`). K2's start
+    window: nothing to record, K1 kept no local arm.
+  - **Groups and uploads**: the set's three groups made with the page's form (an Arabic name
+    and description among them), two documents each picked at once, the 2 s poll from reading
+    to indexing to ready; 72 passages, as K1's; each `document_indexed` on `t2`, none failed,
+    about 80 s for the six (K3's 0.87 passages a second).
+  - **The layout** at 390, 1024 and 1440 px, scrolled to the end: no overlap of the area by
+    either column; at 1024 and 1440 both stick over the bench (48 px from the top half way
+    down it); at 390 nothing scrolls sideways.
+  - **The builder**: the set's recording agent imported, its three groups (the set's ids)
+    shown "Not on this server" with Untick; unticked, the lab's three ticked, saved: each group
+    "1 saved agent ticks it", the lights ready; after a reload the ticks kept; the prepare 871
+    ms on `t2`, its warm-up within.
+  - **Deletes**: two queued documents (the lead's upload into the wrong group); a group's
+    question names its documents and the agents ticking it ("1 saved agent ticks the group: its
+    calls will no longer find what you delete"), Keep it kept it; a group of 50 notes deleted
+    while they indexed, its originals gone, no error logged.
+  - **A 9 MB upload into a full group** (50 documents): the page said the 409's words, not a
+    lost connection. A body cut short (a 400 with no problem) was not tried: a browser does not
+    send one.
+  - **The restart**: the lab's process killed while the 100-page document indexed (a kill: a
+    background process here cannot be sent a Ctrl+C; Track D's test holds the child apart from
+    the console); at the next start it was `reading` and indexed whole, 259 passages in 295 s,
+    none failed. Memory meanwhile, no call live: 435 MB committed, a 240 MB peak working set.
+  - **K5 at the smoke**, one turn each (from each call's feed file shaped as the console's
+    export, `first_audio_report.py`). While the 100-page document indexed on `t2`: english-42
+    found and right (800 riyals), the search 510 ms (its embedding 506 ms, dense), first audio
+    5,084 ms; saudi-37 right (two pieces of 23 kg), its search dense (527 ms), but its turn ended
+    at the clip's comma pause and was cut off by the rest of the question, whose turn heard first
+    audio at 3,277 ms; saudi-37 again, as one phrase: the embedding 1,002 ms, past the 1.0 s
+    bound, the search on keywords alone (`embedding_late`), one passage, and the agent said it
+    did not have the information, wrong; first audio 5,749 ms. With `none`: saudi-37 three
+    searches, no answer, 7,522 ms; english-42 three searches, right, 4,893 ms. Each turn's end
+    825 to 882 ms. The search turns' first audio, 4.9 to 7.5 s, is past try 1's 3.4 s target
+    (K5 is read at try 1): the model's two requests at effort high (first token 1.5 to 2.9 s)
+    and speech-to-text (0.7 to 1.2 s) lead; the search 0.5 to 1.0 s on `t2` while indexing, 1 to
+    10 ms on keywords. The working line was said in four of the five search turns (2.5 to 3.4 s).
+  - **K3, the memory** after the calls: 590 MB committed and a 350 MB working set on `t2` (three
+    calls), 585 and 344 with `none` (two): `t2` adds nothing measurable; the calls add about
+    160 MB.
+  - **Fixed**, a failing test first: the keywords-alone note said its lead-in twice ("The search
+    runs on keywords alone: The documents are searched by keywords alone: ..."), the page's
+    words before the server's whole sentence; the page now shows the server's sentence as it is,
+    and the page test's fake sends one, as the server does.
+  - **Noted, not fixed**: the builder's tools line says "0 of 8 tools" with groups ticked,
+    though the search takes a slot (Add a mock tool turns off at 7, as built): Block 2's
+    wording. The fallback while indexing (the third call) is put to the owner before try 1.
 
 ## Decision log
 

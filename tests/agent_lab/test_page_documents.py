@@ -104,12 +104,14 @@ def test_each_group_shows_its_documents_their_status_and_the_caps_as_text(tmp_pa
 
 
 def test_the_area_says_why_the_search_runs_on_keywords_alone(tmp_path: Path) -> None:
-    why = "No embedder is set."
+    # The server's words are a whole sentence (knowledge/embedding.py), shown as they are: the
+    # smoke saw a lead-in of the page's own say it twice.
+    why = "The documents are searched by keywords alone: AGENT_LAB_EMBEDDER is none."
     given = answers() | {"GET groups": listed(group(), keywords_alone=why)}
     (seen,) = page(tmp_path, [whole()], given)["snapshots"]
     alone = at(seen, "keywords-alone")
     assert "hidden" not in alone["attrs"]
-    assert text(alone) == f"The search runs on keywords alone: {why}"
+    assert text(alone) == why
 
 
 def test_a_new_group_is_posted_with_its_name_and_what_it_holds(tmp_path: Path) -> None:

@@ -19,9 +19,10 @@ down before either so that the routes and the page that calls them build on one 
 - **The routes**, each answering JSON in answers.py's one error shape, never cached:
   - `GET /api/groups` -> `GroupsAnswer`: every group with its documents, the counts against
     the caps (the groups against `groups`, each group's documents and `chunks` against its own,
-    `originals_bytes` against `originals_bytes`), and `keywords_alone`, our words for why the
-    search runs on keywords alone (no embedder set, T2's service's base unset, the local model
-    not loaded), which the page shows, None while it runs dense;
+    `originals_bytes` against `originals_bytes`), and `keywords_alone`, a whole sentence in
+    our words saying the search runs on keywords alone and why (no embedder set, T2's
+    service's base unset, the local model not loaded), which the page shows as it is, None
+    while it runs dense;
   - `POST /api/groups` (`GroupAsk`) -> 201 `GroupView`; 400 with its problems, 409
     `group_name_taken`, 409 `groups_full`;
   - `PUT /api/groups/{id}` (`GroupAsk`) -> 200 `GroupView`, the last save kept (no revision);

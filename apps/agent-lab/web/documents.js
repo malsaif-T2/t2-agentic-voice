@@ -87,7 +87,7 @@ export class Documents {
     const why = this.#answer?.keywords_alone;
     const alone = this.$("keywords-alone");
     alone.hidden = typeof why !== "string" || why === "";
-    alone.textContent = alone.hidden ? "" : fill(WORDS.keywordsAlone, { why });
+    alone.textContent = alone.hidden ? "" : why;
     this.$("documents-totals").textContent = this.list === null ? "" : fill(WORDS.documentsTotals, {
       groups: count(this.list.length), most: count(limits.groups),
       used: bytes(this.#answer?.originals_bytes ?? 0), total: bytes(limits.originals_bytes) });

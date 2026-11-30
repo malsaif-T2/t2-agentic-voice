@@ -164,7 +164,6 @@ export const WORDS = {
   // The Documents area (documents.js)
   noGroups: "No groups yet: press New group to make one.",
   groupsReadFailed: "The groups could not be read just now: {why}",
-  keywordsAlone: "The search runs on keywords alone: {why}",
   documentsTotals: "{groups} of {most} groups; {used} of {total} kept for documents.",
   uploadCaps: "PDF, Word (.docx), plain text or Markdown, up to {size} a file; a PDF up to {pages} pages.",
   newGroupTitle: "New group",
