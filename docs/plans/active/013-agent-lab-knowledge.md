@@ -671,6 +671,11 @@ first commit, behind a fake of Track D's routes.
   and the vectors local (the lab's SQLite file and numpy, in the project's folder, in the lab's own
   process), the embedding T2's bge-m3 at `EMBEDDING_BASE_URL` or a local model in that process,
   both measured (K1), nothing outside T2.
+- 2026-11-30, after the dev run and K7, asked together with their numbers (the progress log):
+  on the arm, "T2 dense, D-T2 (Recommended)", over the rule's L, so the search ships on D-T2,
+  `AGENT_LAB_EMBEDDER`'s default `t2`, and held-out runs once on D-T2; on K7's miss, "Fewer
+  passages (registered fix)", K7's own rule: the limit or `passage_chars` lowered, each step its
+  own replay, until it holds.
 
 ## The measurement, registered before any result
 
@@ -1096,6 +1101,9 @@ Ordered by expected value; written again at the close.
   result carried. K7's rule (the limit or `passage_chars` lowered until it holds) would cut
   what each search reads (hit@3 is 0.819 on D-T2, 0.723 on L, against 0.916 and 0.807 at
   5), so the remedy goes to the owner first.
+- 2026-11-30: the owner's two answers ("The owner's decisions"). Deviation: the kept arm is
+  D-T2, the owner's, not the rule's L ("T2 dense, D-T2 (Recommended)"); held-out runs once on
+  it. K7's steps follow its rule on D-T2.
 
 ## Decision log
 
