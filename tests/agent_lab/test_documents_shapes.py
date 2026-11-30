@@ -2,13 +2,15 @@
 a group's ask, its name one line of 1 to 60 characters and its description 1 to 400; an upload's
 name, the file's base name alone, refused with a path's parts (`../`, `..\\`, `C:`), a control
 character or a character that turns the text's direction, and taken as a display string
-otherwise (`CON`, `NUL`, Arabic), never repeated in a refusal; the answers as they dump, which a
-page test's fake answers with, their ids by their patterns; and the new codes' statuses, the caps
-in their words (answers.py)."""
+otherwise (`CON`, `NUL`, Arabic), never repeated in a refusal, each of the twelve characters
+that turn the direction refused by its name; the answers as they dump, which a page test's fake
+answers with, the search's keywords alone among them, their ids by their patterns; and the new
+codes' statuses, the caps in their words (answers.py)."""
 
 from __future__ import annotations
 
 import json
+import unicodedata
 
 import pytest
 from agent_lab.answers import CODES, Code
@@ -73,6 +75,28 @@ def test_an_uploads_name_is_the_files_base_name_alone(name: str) -> None:
 
 
 @pytest.mark.parametrize(
+    "turning",
+    [
+        "ARABIC LETTER MARK",
+        "LEFT-TO-RIGHT MARK",
+        "RIGHT-TO-LEFT MARK",
+        "LEFT-TO-RIGHT EMBEDDING",
+        "RIGHT-TO-LEFT EMBEDDING",
+        "POP DIRECTIONAL FORMATTING",
+        "LEFT-TO-RIGHT OVERRIDE",
+        "RIGHT-TO-LEFT OVERRIDE",
+        "LEFT-TO-RIGHT ISOLATE",
+        "RIGHT-TO-LEFT ISOLATE",
+        "FIRST STRONG ISOLATE",
+        "POP DIRECTIONAL ISOLATE",
+    ],
+)
+def test_no_character_that_turns_the_direction_is_in_a_name(turning: str) -> None:
+    (found,) = _refused(UploadAsk, {"name": f"notes{unicodedata.lookup(turning)}.pdf"})
+    assert found.path == "name"
+
+
+@pytest.mark.parametrize(
     "name", ["CON", "NUL", "NUL.docx", "..", "تقرير الرحلات.pdf", "x" * 120, "notes v2.md"]
 )
 def test_a_name_that_is_a_display_string_alone_is_taken(name: str) -> None:
@@ -133,10 +157,16 @@ def test_the_answers_dump_as_the_page_reads_them() -> None:
             }
         ],
         "originals_bytes": 2058,
+        "keywords_alone": None,
     }
     answer = UploadAnswer(id="doc-a1b2c3d4", status="reading")
     assert answer.model_dump(mode="json") == {"id": "doc-a1b2c3d4", "status": "reading"}
-    assert GroupsAnswer().model_dump(mode="json") == {"groups": [], "originals_bytes": 0}
+    said = "No embedder is set: the search runs on keywords alone."
+    assert GroupsAnswer(keywords_alone=said).model_dump(mode="json") == {
+        "groups": [],
+        "originals_bytes": 0,
+        "keywords_alone": said,
+    }
 
 
 @pytest.mark.parametrize(

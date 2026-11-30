@@ -11,15 +11,17 @@ down before either so that the routes and the page that calls them build on one 
   are: everyone sees, edits and deletes every one (TD-170).
 - **A document** (`DocumentView`): its `id` (`DOCUMENT_ID`, `doc-` and 8), its `name` as uploaded,
   a display string alone that never reaches a path (its original is kept by its id), its `type`
-  (parsed.py's `Format`; None until it is read), its `size` in bytes, its `status`
+  (knowledge/parsed.py's `Format`; None until it is read), its `size` in bytes, its `status`
   (`DocumentStatus`: `uploading`, `reading`, `indexing`, `ready` or `failed`), `why`, our words
   for a failed one (None otherwise), the pages whose Arabic reads reversed (`reversed_pages`,
   flagged on the page, the text indexed as it came) and when it was added (`added_at`, ISO 8601
   in UTC, as a saved agent's time).
 - **The routes**, each answering JSON in answers.py's one error shape, never cached:
-  - `GET /api/groups` -> `GroupsAnswer`: every group with its documents, and the counts against
+  - `GET /api/groups` -> `GroupsAnswer`: every group with its documents, the counts against
     the caps (the groups against `groups`, each group's documents and `chunks` against its own,
-    `originals_bytes` against `originals_bytes`);
+    `originals_bytes` against `originals_bytes`), and `keywords_alone`, our words for why the
+    search runs on keywords alone (no embedder set, T2's service's base unset, the local model
+    not loaded), which the page shows, None while it runs dense;
   - `POST /api/groups` (`GroupAsk`) -> 201 `GroupView`; 400 with its problems, 409
     `group_name_taken`, 409 `groups_full`;
   - `PUT /api/groups/{id}` (`GroupAsk`) -> 200 `GroupView`, the last save kept (no revision);
@@ -38,8 +40,12 @@ down before either so that the routes and the page that calls them build on one 
   line, with no control character, no character that turns the text's direction (a bidi override
   can show `cod.exe` as `exe.doc`), and no `/`, `\\` or `:`; unique in its group (the store's).
 - **A ticked group's state for a call** (`GroupState`): what the prepare route reports for each
-  group an agent ticks, by its id, beside its MCP servers' states: `ready`, `indexing`, `empty`
-  or `missing`. A group still indexing never refuses a call.
+  group an agent ticks, as its answer's `groups` (`{<group id>: <state>}`) beside its MCP
+  servers' `servers`: `ready`, `indexing`, `empty` or `missing`. A group still indexing never
+  refuses a call.
+- **A search on the watch** (watch.py, web/watch.js): a finished line of `search_documents`
+  carries `titles` beside its cut `result`, the passages' titles in rank order, each whole (a
+  list, empty when nothing came back); no other tool's line carries it.
 - **The caps** (the owner's of 2026-11-30), definition_fields.py's `Limits`, which
   `GET /api/defaults` serves: 10 MB a file (`document_bytes`), a PDF of at most 300 pages
   (`pdf_pages`, parse_pdf.py's `PAGES_CAP`), 50 documents (`group_documents`) and 2,000 chunks
@@ -88,7 +94,7 @@ DocumentStatus = Literal["uploading", "reading", "indexing", "ready", "failed"]
 GroupState = Literal["ready", "indexing", "empty", "missing"]
 # The characters that turn text's direction (the Arabic letter mark, the marks, embeddings,
 # overrides and isolates), which no document's name holds, and those a path is parted by.
-_BIDI: Final = frozenset("؜‎‏‪‫‬‭‮⁦⁧⁨⁩")
+_BIDI: Final = frozenset("\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069")
 _PARTED: Final = frozenset("/\\:")
 
 
@@ -159,10 +165,12 @@ class GroupView(_View):
 
 
 class GroupsAnswer(_View):
-    """`GET /api/groups`' answer: every group, and the originals' bytes in all."""
+    """`GET /api/groups`' answer: every group, the originals' bytes in all, and why the search
+    runs on keywords alone, when it does (the module's docstring)."""
 
     groups: tuple[GroupView, ...] = ()
     originals_bytes: int = Field(default=0, ge=0)
+    keywords_alone: str | None = None
 
 
 class UploadAnswer(_View):

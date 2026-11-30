@@ -1166,6 +1166,16 @@ Ordered by expected value; written again at the close.
   tick it, which the page's question before a delete names, and `chunks`, against its cap;
   `DocumentView.type` None until the document is read; the store's place on `Lab` alone,
   `Running` holding it through `lab`.
+- 2026-11-30: Block 1's first commit reviewed by an agent that did not write it. Fixed, so that
+  Tracks D and W build on one shape: `GroupsAnswer.keywords_alone`, our words for why the search
+  runs on keywords alone (None while dense), since the page says so ("Fused", "The embedder") and
+  no shape carried it; `documents_shapes.py`'s docstring names the prepare answer's `groups`
+  (`{<group id>: GroupState}`, beside `servers`) and a finished `search_documents` watch line's
+  `titles` (whole, in rank order), the two answers outside the document routes that both tracks
+  read; the name rule's direction characters written as escapes, not as the invisible characters
+  themselves, with a test of all twelve by name. Found for Track D: in `dense`, a chunk with no
+  vector of the active embedder is not found (index.py's docstring holds for `hybrid`), so while
+  a change of embedder indexes again, a group's searches find only what is indexed again.
 
 ## Decision log
 
