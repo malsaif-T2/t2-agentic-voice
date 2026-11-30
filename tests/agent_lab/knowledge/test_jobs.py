@@ -1,10 +1,11 @@
 """The documents' indexing in the background (agent_lab/knowledge/jobs.py, store.py; D-149), on
 a scratch folder alone, with made-up embedders: a document going reading, indexing and ready,
-each chunk's text alone embedded and searchable once in, named by its group and document; each
-refusal failed with why; a group past its cap on chunks; an embedder's failure tried again at the
-next start; a document stopped while indexing indexed again once from its original, then failed;
-a change of chunker or embedder indexed again, and none for an embedder that could not start;
-and the query NFKC-folded before its embedding. Every group, document and text is made up."""
+each chunk embedded with its heading path before its text and searchable once in, named by its
+group and document; each refusal failed with why; a group past its cap on chunks; an
+embedder's failure tried again at the next start; a document stopped while indexing indexed
+again once from its original, then failed; a change of chunker or embedder indexed again, and
+none for an embedder that could not start; and the query NFKC-folded before its embedding.
+Every group, document and text is made up."""
 
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
-from agent_lab.knowledge.chunk import chunk, passage_source, passage_title
+from agent_lab.knowledge.chunk import VERSION, chunk, passage_source, passage_title
 from agent_lab.knowledge.embed import FakeEmbedder
 from agent_lab.knowledge.embedding import Embedding
 from agent_lab.knowledge.index import INDEX_FILE
@@ -48,14 +49,16 @@ async def _search(store: KnowledgeStore, group: str, query: str) -> list[str]:
     return [each.title for each in found]
 
 
-def test_a_document_goes_reading_indexing_ready_its_chunks_text_alone_embedded(
+def test_a_document_goes_reading_indexing_ready_its_chunks_embedded_under_their_headings(
     tmp_path: Path,
 ) -> None:
     gated = Gated()
 
     async def run() -> None:
-        texts = [each.text for each in chunk("doc-texts000", await in_process(TWO, "md"))]
-        given = {texts[0]: [1, 0, 0, 0], texts[1]: [0, 1, 0, 0], "made-up bag": [1, 0, 0, 0]}
+        # A passage's heading path first: the owner's measurement of 2026-11-30 (plan 013).
+        fees = "Fees\nA made-up bag costs 40 riyals."
+        hours = "Hours\nThe desk opens at seven."
+        given = {fees: [1, 0, 0, 0], hours: [0, 1, 0, 0], "made-up bag": [1, 0, 0, 0]}
         embedder = FakeEmbedder(given, dimension=4)
         store = await opened(tmp_path, embedder=embedder, parser=gated)
         try:
@@ -70,7 +73,7 @@ def test_a_document_goes_reading_indexing_ready_its_chunks_text_alone_embedded(
             (shown,) = view.documents
             assert (shown.status, shown.type, shown.why) == ("ready", "markdown", None)
             chunks = chunk(document, await in_process(TWO, "md"))
-            assert embedder.asked == [("passage", each.text) for each in chunks]
+            assert embedder.asked == [("passage", fees), ("passage", hours)]
             titles = await _search(store, group, "made-up bag")
             assert titles[0] == passage_title(BAGS.name, "made-up-fees.md", chunks[0])
             found = await store.searches.searching([group]).search(
@@ -248,7 +251,7 @@ def test_a_change_of_embedder_or_chunker_indexes_again_one_not_started_none(
 
     asyncio.run(run())
     embedders = rows(tmp_path, "SELECT embedder, chunker_version FROM indexed")
-    assert embedders == [("none", 1)]
+    assert embedders == [("none", VERSION)] and VERSION == 2
 
 
 def test_no_log_line_names_a_document_its_text_or_a_query(

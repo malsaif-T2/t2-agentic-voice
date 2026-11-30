@@ -1349,6 +1349,23 @@ Ordered by expected value; written again at the close.
     the lab's callers' documents most often are, and is 15 to 30 times slower); nothing changed
     in the lab. Its one gain, a PDF's table rows kept whole, and Arabic OCR, which would need
     T2's service to enable an Arabic engine, are future improvements to measure if asked.
+- 2026-11-30: the owner's ruling, "Yes, measure it": a passage embedded with its heading path
+  (`›`-joined, the document's title first, then a line break, then its text) against its text
+  alone, as indexed now. Registered before the run: on K1's dev questions, the set chunked as
+  the arms chunk it, D-T2's search (dense on T2, top 5 over the set's three groups), both
+  variants on the same chunk ids and the same query vectors; hit@5 on the model's recorded
+  queries decides, the questions as asked reported beside it. Headings are kept when their
+  hit@5 is at least the text alone's and the library's sign test by item does not put them
+  beyond the noise below it (p of 0.05 or more, or better); otherwise the text alone stays.
+  Held-out is not read again.
+- 2026-11-30: headings measured (scratch `p013/heads/`): the text alone gave K1's D-T2 figures
+  again, 76 of 83 on the model's queries and 77 as asked; with the heading path, **80 of 83
+  (0.964)** on the model's queries (6 items better, 2 worse, p = 0.289) and 82 of 83 as asked (5
+  better, 0 worse, p = 0.063). Kept by the registered rule: `chunk.embedded_text` (the heading
+  path joined by ` › `, a line break, the text), which `jobs.py` embeds; `chunk.VERSION` 2, so
+  every document indexed before is indexed again at the next start (about 80 s for the set's
+  six on `t2`). The arms' runner still embeds a chunk's text alone, as K1 registered it: a later
+  run of `poe lab-knowledge` measures the arms as Block 0 did, not the shipped indexing.
 
 ## Decision log
 

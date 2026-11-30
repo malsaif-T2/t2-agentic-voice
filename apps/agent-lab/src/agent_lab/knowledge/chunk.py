@@ -15,10 +15,13 @@ gains its group's name: the group's, the document's and the heading path, joined
 at most `MAX_TITLE` characters (`passage_title`, the outer headings dropped first); its source
 is the group's and the document's (`passage_source`); and its steps are its procedure's items,
 as the Ole5 app's passages give theirs. The search tool reads each passage whole (`MAX_CHARS`),
-so no chunk is ever cut. `VERSION` is recorded with each document indexed: a change of it
-indexes every document again from its kept original. A chunk's id is its document's, the
-version and its order: the same at each chunking of the same document by the same `VERSION`,
-and unique in the lab, as a document's id is.
+so no chunk is ever cut. A chunk is embedded with its heading path before its text
+(`embedded_text`): a passage under "Opening hours" in a café's document rarely names the café,
+and its headings do (the owner's measurement of 2026-11-30: D-T2's hit@5 on K1's dev, the
+model's queries, 80 of 83 against 76 with its text alone). `VERSION` is recorded with each
+document indexed: a change of it indexes every document again from its kept original. A
+chunk's id is its document's, the version and its order: the same at each chunking of the same
+document by the same `VERSION`, and unique in the lab, as a document's id is.
 """
 
 from __future__ import annotations
@@ -38,12 +41,14 @@ __all__ = [
     "VERSION",
     "Chunk",
     "chunk",
+    "embedded_text",
     "passage_source",
     "passage_title",
 ]
 
-# The chunker's version, recorded with each document indexed.
-VERSION: Final = 1
+# The chunker's version, recorded with each document indexed: 2 since a chunk is embedded under
+# its heading path (`embedded_text`), so a document indexed before is indexed again.
+VERSION: Final = 2
 # The most characters a chunk holds, and the most a passage's title holds.
 MAX_CHARS: Final = 2_000
 MAX_TITLE: Final = 200
@@ -109,6 +114,14 @@ def passage_title(group: str, document: str, chunked: Chunk) -> str:
         path.pop(0)
         title = SEPARATOR.join([group, document, _ELIDED, *path, *tail])
     return title if len(title) <= MAX_TITLE else title[: MAX_TITLE - 1].rstrip() + _ELIDED
+
+
+def embedded_text(chunk: Chunk) -> str:
+    """What an embedder reads of `chunk`: its heading path joined by `SEPARATOR`, then a line
+    break, then its text; its text alone when it has no heading."""
+    if not chunk.heading_path:
+        return chunk.text
+    return SEPARATOR.join(chunk.heading_path) + "\n" + chunk.text
 
 
 def passage_source(group: str, document: str) -> str:

@@ -3,8 +3,9 @@ order queued; no call and no route waits on it.
 
 - **A document** goes `reading` (its start counted in `attempts`): its original read and parsed
   in a child process within its limit (parse_child.py); then `indexing`: chunked (chunk.py),
-  checked against its group's cap on chunks, each chunk's text alone embedded (the embedder the
-  lab runs, embedding.py; none, keywords alone), `SLICE` chunks at a time, the document's row
+  checked against its group's cap on chunks, each chunk embedded under its heading path
+  (chunk.py's `embedded_text`) by the embedder the lab runs (embedding.py; none, keywords
+  alone), `SLICE` chunks at a time, the document's row
   asked for again before each slice so a delete stops its embedding; then `ready` in the one
   transaction that writes its chunks, keyword rows and vectors (index.py), once its row is still
   there, so its chunks are searchable once its vectors are in. Its work is dropped when it was
@@ -34,7 +35,7 @@ import numpy as np
 from t2_agentic_voice import ProviderError, get_logger
 
 from agent_lab.definition_fields import Limits
-from agent_lab.knowledge.chunk import VERSION, chunk
+from agent_lab.knowledge.chunk import VERSION, chunk, embedded_text
 from agent_lab.knowledge.embed import Embedder, Matrix
 from agent_lab.knowledge.embedding import NONE, Embedding
 from agent_lab.knowledge.index import IndexEntry, KnowledgeIndex
@@ -189,7 +190,9 @@ class Jobs:
         vectors: dict[str, Matrix] = {}
         if embedder is not None:
             try:
-                embedded = await self._embedded(embedder, document, [c.text for c in chunks])
+                embedded = await self._embedded(
+                    embedder, document, [embedded_text(c) for c in chunks]
+                )
             except ProviderError as error:
                 log.warning("document_embedding_failed", document_id=document, kind=error.kind)
                 await self._failed(document, EMBEDDER_FAILED, retry=True)
