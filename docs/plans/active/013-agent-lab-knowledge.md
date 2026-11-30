@@ -1205,6 +1205,44 @@ Ordered by expected value; written again at the close.
   Windows, its own session elsewhere), since a Ctrl+C that stops the lab reached the child, which
   exited with no answer, so the document being read was failed "It could not be read" for good
   before the lab's stop could leave it to the next start.
+- 2026-11-30: Track W built on `plan-013-track-w`: `documents.js` (the Documents area: each
+  group's counts against its caps, its documents' statuses as lit marks, the groups asked for
+  again every 2 s while one is busy, `keywords_alone` said when set, New group and Edit in one
+  form, uploads one raw request a file, deletes after their question), `groups.js` (the
+  builder's ticks, at most 10, a missing group with its Untick), `form.js`'s `canonical` keeping
+  `document_groups` and `request`'s file body, `ready.js` reading the prepare answer's `groups`,
+  `lights.js`'s group lights, `captions.js`'s "Found" list from a finished line's `titles`.
+  Chosen where the plan is silent, for the lead: the editors' helpers in `form.js`, not a new
+  file; each list redrawn only when what it shows changed, so the poll takes no focus; a file
+  past its cap refused on the page and never sent, and a proxy's bare 413 on an upload told as
+  `file_too_large`; uploads one at a time in the order picked; Edit of a group included; the
+  builder's group state worked out from its documents, the call's lights from the prepare
+  answer; indexing a wait light, empty and missing a fault, none turning Call off; a missing
+  group or document in sentences of its own; the draft keeping a group's name as ticked; the
+  Documents area not locked during a call; the picker taking parse.py's extensions.
+- 2026-11-30: Track W reviewed by an agent that did not build it. Fixed, with a failing test
+  first: the Documents area follows the three columns outside their grid (`<main>` holds `.lab`
+  then the area), since a sticky column is held within the whole grid, so at 1024 and 1440 px the
+  call and agents columns stayed over the area, its Upload, Edit and Delete among it (measured
+  in headless Chrome on a static copy). The builder's first choice, a last row of the grid, is
+  replaced; its other choices hold.
+- 2026-11-30: Tracks D then W merged into `plan-013-integration` (e9be8480, ac7e79c7, fe4bc3bf),
+  no conflict, each gated, D's real-thread files and W's real-clock poll 5 of 5. Added: a test of
+  the page on Track D's real routes (`test_page_real_routes.py`: the page's own group and upload
+  requests, an Arabic name, the real search tool through a real `Watch`, the page drawn on the
+  real answers), which found the fake's upload answering `uploading` where the route answers
+  `reading`, fixed in `documents_support.py`. Gate at fe4bc3bf: 12,949 passed, 3 skipped. The
+  lead's rulings on the reviews: `keywords_alone`, the prepare answer's `groups` and the watch's
+  `titles` kept as named; in `dense`, a chunk with no vector of the running embedder found only
+  by the keywords' fallback while a change of the embedder indexes again, accepted (only at a
+  change of the setting; HOSTING.md says so in Block 2); a document failed by one T2 failure
+  while indexing, tried again only at the next start, left, the smoke and try 1 counting
+  `document_embedding_failed`; a failed re-index keeping its earlier rows, and the worker not
+  started again after an unforeseen error, left (not call-breaking). Outside the plan:
+  `test_groq_stt.py`'s `test_each_failure_asked_once` given 1.0 s for the adapter's deadline
+  instead of 0.2 s, since three gates in a row failed a different case each, no request reaching
+  the fake (the SDK's first request under the gate's load), as GC round 2's fix of GroqChat's
+  deadline test; kept.
 
 ## Decision log
 
