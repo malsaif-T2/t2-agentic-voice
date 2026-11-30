@@ -13,6 +13,10 @@ embeds nothing.
   its parse is cancelled (the lab stopping), and the parse is `ParseStoppedError`; so is a child
   that ends with no answer that reads. Its standard error is never read: a parser's warning may
   quote the document.
+- **The stop**: the child is spawned apart from the console's Ctrl+C (its own process group on
+  Windows, its own session elsewhere), which reaches every process of the lab's console or
+  terminal group; one it ended would give no answer, failing its document as unreadable before
+  the lab's stop cancelled the parse and left the document to the next start (jobs.py).
 """
 
 from __future__ import annotations
@@ -44,6 +48,8 @@ CHILD: Final = "agent_lab.knowledge.parse_child"
 # What parses a document's bytes by its type's extension: its parse, or its ParseError, or
 # ParseStoppedError.
 Parser = Callable[[bytes, str], Awaitable[ParsedDocument]]
+# The child's own process group on Windows (its own session elsewhere, `start_new_session`).
+_APART: Final[int] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 
 
 class ParseStoppedError(Exception):
@@ -110,8 +116,14 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _spawned(argv: list[str]) -> subprocess.Popen[bytes]:
+    """The child, apart from the console's Ctrl+C (the module's docstring, the stop)."""
     return subprocess.Popen(  # noqa: S603 - this interpreter, with arguments built here
-        argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+        argv,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        creationflags=_APART,
+        start_new_session=True,
     )
 
 

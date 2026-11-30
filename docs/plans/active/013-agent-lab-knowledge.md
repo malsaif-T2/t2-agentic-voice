@@ -1200,6 +1200,11 @@ Ordered by expected value; written again at the close.
   not), queued after the resumed ones; a document started twice and stopped failed; a
   failed-only group `empty`; the registry's re-put prepares nothing again; the index's rows of a
   deleted document removed in a second transaction, any left by a stop removed at the start.
+- 2026-11-30: Track D reviewed by an agent that did not build it. Fixed, with a failing test
+  first: the parse's child is spawned apart from the console's Ctrl+C (its own process group on
+  Windows, its own session elsewhere), since a Ctrl+C that stops the lab reached the child, which
+  exited with no answer, so the document being read was failed "It could not be read" for good
+  before the lab's stop could leave it to the next start.
 
 ## Decision log
 
