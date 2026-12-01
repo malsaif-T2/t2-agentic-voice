@@ -9,10 +9,11 @@ nothing more of that reply plays: what its talker gives is kept, in order, as th
 keeps it (a clause asked for before plays on), its Smart Turn hold included. Heard with words,
 the turn stops it, as talking.py's `answer` stops a reply in progress to an earlier turn (or its
 early start's `release`); a stop or pause request said whole stops it (interrupter.py); heard as
-nothing (an empty transcript, or the filter's text from silence) or failed, the turn lets it go
-on: what was kept plays in order, each event guarded, and the rest as it comes. Once its reply
-was stopped, or the call has ended or is ending, nothing kept plays. While kept, the reply has no
-audio, so the client is shown `thinking`.
+nothing (an empty transcript, or the filter's text from silence), or failed, or for an agent with
+a brain heard as listening sounds only (interrupter.py, D-150), the turn lets it go on: what was
+kept plays in order, each event guarded, and the rest as it comes. Once its reply was stopped,
+or the call has ended or is ending, nothing kept plays. While kept, the reply has no audio, so
+the client is shown `thinking`.
 """
 
 from __future__ import annotations

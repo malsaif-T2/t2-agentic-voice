@@ -729,6 +729,39 @@ branches) stay until this plan closes, and their removal is offered then.
     rejects on every later turn. A run that ends with steps still due now says
     `BrainPause(None)`, and the next turn gives each open call the "Stopped" result. Test:
     `test_a_static_interrupt_is_a_pause_and_the_next_turn_closes_it`, which failed before.
+- 2026-12-01: Post-merge on `plan-014-post-a`: the owner's ruling on "hold on", `after_stop`
+  after a run that ended, a listening sound before the first waiting line, and whole calls.
+  - **"Hold on" said alone breaks the join as a stop does** (the owner's ruling). Block 1's
+    review fix for a pause said alone is taken out: `asks_pause` in `domain/interruptions.py`,
+    `rule_words` and the words the join rule and `team_talkers` carried, and their tests. A
+    command turn of any kind between breaks the chain. The client's Stop fix stays.
+  - **`after_stop` means a stop came since the last run's turn, whether or not that run ended**
+    (`agent/team_turns.py`): a command turn after it, or the client's Stop since. Before, it was
+    set only while a cancelled run was open. `earlier` stays empty when it is set. So a brain can
+    close a question their agent still waits on after a stop.
+  - **A listening sound never touches the run.** Before the first waiting line, a turn of only
+    listening sounds ("uh huh", «اها») went to the kept reply's path and restarted their run. Now,
+    for an agent with a brain under `two_step`, a turn said while a reply is in progress whose
+    words are all the call's `backchannel` words is not answered: its fate is `went_on`, and the
+    kept reply plays on with its run (`voice/session/interrupter.py`). Tests before and after the
+    first waiting line, in English and Saudi Arabic; the two before it failed without the change.
+  - **Whole calls** (`tests/t2_agentic_voice/team_agent/test_brain_calls.py`): a `TextCall` of a
+    `VoiceAgent` with `TeamAgent` over `create_agent` on the fake agent, its model and tools
+    waiting on the call's virtual clock. A restart while their model writes (the next model call
+    reads only the joined words); a restart after a finished tool (the tool ran once, and the next
+    model call reads the call, its result, then the new words); the client's Stop, and "hold on"
+    said alone, then new words (sent alone); a listening sound before the first waiting line (one
+    model call); waiting lines while a slow tool runs after their "let me check"; and a static
+    interrupt (the fixed line, then the next turn answered, the write never run). The file passed
+    5 times in a row.
+  - Deviation: the listening-sound rule holds only under `two_step`, whose words it reads; under
+    `drop` every turn said while the agent is silent is still answered. It records a `listening`
+    line on the call's timeline and gives no `Interrupted`, since nothing of the reply had played.
+  - Deviation: `tests/t2_agentic_voice/domain/test_whole_commands.py` is back as it was before
+    `asks_pause`, its tests of it removed with it.
+  - Note for their questions: a repeat request said while no reply is in progress is the
+    session's replay, a command turn, so the next turn has `after_stop` set. A brain that closes a
+    question their agent waits on at `after_stop` would close it after "say that again" too.
 
 ## Decision log
 

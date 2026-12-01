@@ -7,8 +7,8 @@ given; `Wait(seconds)`, a wait on the call's clock, as their agent's model or to
 (`turns`), the words of each turn whose run was cancelled (`cancelled`), and how many times the
 call's brain was closed (`closed`). `BrainTextCall` is a `TextCall` of an agent with it, which
 tells the brain the call's clock and lets the caller say a turn at once, whatever the agent is
-doing, a reply still being written among it (`say`), where `user` first waits for it to be
-silent."""
+doing, a reply still being written among it (`say`, `say_now` for any text call), where `user`
+first waits for it to be silent."""
 
 from __future__ import annotations
 
@@ -110,21 +110,26 @@ class BrainTextCall(TextCall):
 
     async def say(self, words: str) -> TextTurn:
         """The caller says `words` now, with no wait for the agent to be silent."""
-        side, session = self._parts()
-        turn_id = self._next_turn
-        self._next_turn += 1
-        self._said[turn_id] = await hand_typed(
-            side,
-            session,
-            self._drive(),
-            self._time,
-            turn_id=turn_id,
-            text=words,
-            chars_per_second=self.chars_per_second,
-        )
-        await self._drive().quiet()
-        self._failed()
-        return TextTurn(self._reads(), turn_id)
+        return await say_now(self, words)
+
+
+async def say_now(call: TextCall, words: str) -> TextTurn:
+    """In `call`, the caller says `words` now, with no wait for the agent to be silent."""
+    side, session = call._parts()
+    turn_id = call._next_turn
+    call._next_turn += 1
+    call._said[turn_id] = await hand_typed(
+        side,
+        session,
+        call._drive(),
+        call._time,
+        turn_id=turn_id,
+        text=words,
+        chars_per_second=call.chars_per_second,
+    )
+    await call._drive().quiet()
+    call._failed()
+    return TextTurn(call._reads(), turn_id)
 
 
 def words_of(turn: TextTurn) -> list[str]:

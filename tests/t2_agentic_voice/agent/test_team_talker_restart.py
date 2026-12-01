@@ -1,19 +1,20 @@
 """The restart with a brain (agent/team_talker.py, agent/team_turns.py; D-150), in a `TextCall` of
 a scripted brain on the virtual clock. New words while the brain works cancel its run, and the
 next run carries the cancelled turn's words to join (a chain of them, oldest first), until a run
-ends; a stop said alone between keeps them apart. Before the first waiting line any heard word
-restarts; once it played, the two-step rule judges, so one word ("hello?") or a listening sound
-goes on and the run with it, while more words restart."""
+ends; a stop between keeps them apart, a command said alone ("stop", "hold on", the owner's
+ruling) or the client's Stop, and the next turn is told of it whether or not the run had ended.
+A listening sound never touches the run. Before the first waiting line any other heard word
+restarts; once it played, the two-step rule judges, so one word ("hello?") goes on and the run
+with it, while more words restart."""
 
 from __future__ import annotations
 
 import asyncio
 
-from t2_agentic_voice import Phrases, TeamTurn
-from t2_agentic_voice.agent.team_turns import TurnChain, rule_words
+import pytest
+from t2_agentic_voice import TeamTurn
+from t2_agentic_voice.agent.team_turns import TurnChain
 from t2_agentic_voice.core.conversation import Conversation, PastTurn, TalkerTurn
-from t2_agentic_voice.core.settings.words import WordSettings
-from t2_agentic_voice.domain.words import PRESET_WORDS
 
 from tests.t2_agentic_voice.agent.brain_support import (
     WORKING,
@@ -21,7 +22,6 @@ from tests.t2_agentic_voice.agent.brain_support import (
     ScriptedBrain,
     Step,
     Wait,
-    brain_agent,
     phrases_of,
     text,
     words_of,
@@ -118,7 +118,7 @@ def test_the_clients_stop_keeps_the_new_words_apart() -> None:
     assert (last.words, last.earlier, last.after_stop) == ("When do you open?", (), True)
 
 
-def test_a_pause_said_alone_keeps_the_stopped_words_for_the_next_turn() -> None:
+def test_hold_on_said_alone_keeps_the_new_words_apart_as_a_stop_does() -> None:
     brain = ScriptedBrain(_slow)
 
     async def scene() -> None:
@@ -134,7 +134,34 @@ def test_a_pause_said_alone_keeps_the_stopped_words_for_the_next_turn() -> None:
     asyncio.run(scene())
     assert brain.cancelled == [ASKED]
     last = brain.turns[-1]
-    assert (last.words, last.earlier, last.after_stop) == (MORE, (ASKED,), False)
+    assert (last.words, last.earlier, last.after_stop) == (MORE, (), True)
+
+
+def test_a_stop_after_a_run_that_ended_still_comes_before_the_next_turn() -> None:
+    brain = ScriptedBrain(lambda turn: text("We open at 9."))
+
+    async def scene() -> None:
+        async with BrainTextCall(brain, language="en") as call:
+            await call.user("When do you open?")
+            await call.advance(5.0)
+            stop = await call.user("stop")
+            assert stop.fate == "command"
+            await call.user("And on Friday?")
+            await call.advance(5.0)
+            await call.stop()
+            await call.user("And on Saturday?")
+            await call.advance(5.0)
+            await call.user("Thanks")
+            await call.advance(5.0)
+
+    asyncio.run(scene())
+    assert brain.cancelled == []
+    assert [(turn.earlier, turn.after_stop) for turn in brain.turns] == [
+        ((), False),
+        ((), True),
+        ((), True),
+        ((), False),
+    ]
 
 
 def test_a_listening_sound_over_the_answer_leaves_the_run_going() -> None:
@@ -147,6 +174,33 @@ def test_a_listening_sound_over_the_answer_leaves_the_run_going() -> None:
             await call.advance(10.0)
             assert sound.fate == "went_on"
             assert words_of(turn) == [ANSWER, "Filed on Monday."]
+
+    asyncio.run(scene())
+    assert len(brain.turns) == 1 and brain.cancelled == []
+
+
+@pytest.mark.parametrize(
+    ("language", "sound", "answer", "after_s"),
+    [
+        ("en", "uh huh", ANSWER, 1.0),  # before the first waiting line: nothing played yet
+        ("en", "uh huh", ANSWER, 3.0),  # after it, an overlap the two-step rule judges
+        ("ar-SA", "اها", "تذكرتك مفتوحة.", 1.0),  # aha; your ticket is open
+    ],
+)
+def test_a_listening_sound_while_the_brain_works_leaves_its_run_going(
+    language: str, sound: str, answer: str, after_s: float
+) -> None:
+    brain = ScriptedBrain(lambda turn: [Wait(5.0), *text(f"{answer} ")])
+
+    async def scene() -> None:
+        async with BrainTextCall(brain, language=language) as call:
+            first = await call.user(ASKED)
+            await call.advance(after_s)
+            assert bool(first.clauses) == (after_s > 2.5)  # the working line plays from 2.5 s
+            heard = await call.say(sound)
+            assert heard.fate == "went_on" and heard.clauses == ()
+            await call.advance(10.0)
+            assert words_of(first) == [answer]
 
     asyncio.run(scene())
     assert len(brain.turns) == 1 and brain.cancelled == []
@@ -213,27 +267,23 @@ def test_the_join_rule_reads_the_talkers_own_records_and_a_command_between() -> 
     del first, second
 
 
-def test_a_pause_said_alone_joins_and_the_clients_stop_breaks() -> None:
-    chain = TurnChain(PRESET_WORDS["ar"])
-    chain.start(_turn(1, "a"))
-    pause = PastTurn(turn_id=2, words="لحظه لو سمحت", fate="command")  # lahza, please
-    assert chain.start(_turn(3, "b", pause))[1:] == (("a",), False)
+def test_any_command_or_the_clients_stop_since_the_last_runs_turn_is_a_stop() -> None:
+    chain = TurnChain()
+    chain.stopped()  # no run yet: nothing to come after
+    assert chain.start(_turn(1, "a"))[1:] == ((), False)
+    hold = PastTurn(turn_id=2, words="hold on", fate="command")  # a pause alone: a stop too
+    assert chain.start(_turn(3, "b", hold))[1:] == ((), True)
     chain.stopped()  # the client's Stop, which records no turn
     assert chain.start(_turn(4, "c"))[1:] == ((), True)
-    assert chain.start(_turn(5, "d"))[1:] == (("c",), False)  # once only
-    stop = PastTurn(turn_id=6, words="لحظه وقف", fate="command")  # lahza, wagif (stop)
-    assert chain.start(_turn(7, "e", stop))[1:] == ((), True)
-    ended = TurnChain(PRESET_WORDS["ar"])
-    ended.ended(ended.start(_turn(1, "a"))[0])
-    ended.stopped()  # nothing open: nothing to keep apart
-    assert ended.start(_turn(2, "b"))[1:] == ((), False)
-
-
-def test_the_rule_words_are_every_language_of_the_agents_with_its_teams_additions() -> None:
-    agent = brain_agent(ScriptedBrain(_slow)).model_copy(
-        update={"phrases": Phrases.defaults().extend(wait={"en": ["one sec"]})}
-    )
-    words = rule_words(agent, WordSettings(wait={"ar": ("ثانيه",)}))
-    for wait in ("hold on", "لحظه", "one sec", "ثانيه"):
-        assert wait in words.wait
-    assert {"stop", "وقف"} <= set(words.stop)
+    fourth, earlier, stopped = chain.start(_turn(5, "d"))
+    assert (earlier, stopped) == (("c",), False)  # once only
+    chain.ended(fourth)
+    repeat = PastTurn(turn_id=6, words="say that again", fate="command")
+    fifth, earlier, stopped = chain.start(_turn(7, "e", repeat))
+    assert (earlier, stopped) == ((), True)  # after a run that ended too
+    chain.ended(fifth)
+    chain.stopped()
+    sixth, earlier, stopped = chain.start(_turn(8, "f"))
+    assert (earlier, stopped) == ((), True)
+    chain.ended(sixth)
+    assert chain.start(_turn(9, "g"))[1:] == ((), False)
