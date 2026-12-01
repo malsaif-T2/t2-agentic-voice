@@ -1,0 +1,21 @@
+[project]
+name = "t2-agentic-voice-team-agent-example"
+version = "0.1.0"
+description = "A team's own LangGraph agent given a voice by T2 Agentic Voice (D-150): a help desk built with LangChain's create_agent, plugged in as TeamAgent(graph)."
+requires-python = ">=3.12"
+dependencies = [
+    "langchain>=1.4.6",
+    "langchain-groq>=1.1.3",
+    "langgraph>=1.2.22",
+    "t2-agentic-voice",
+]
+
+[tool.uv.sources]
+t2-agentic-voice = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11.31,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "team_agent_example"

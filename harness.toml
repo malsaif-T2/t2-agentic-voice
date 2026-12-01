@@ -384,7 +384,7 @@ fix = "The session never imports Pipecat (the design's 12.2): exchange the event
 [[bans]]
 modules = ["pipecat", "aiortc"]
 allowed = []
-within = ["ole5_voice", "minimal_example", "flight_voice", "agent_lab"]
+within = ["ole5_voice", "minimal_example", "flight_voice", "agent_lab", "team_agent_example"]
 fix = "An app builds on the library's public API, never on Pipecat or aiortc (the design's 12.5): run calls through what the library exports, and when something is missing, change the library rather than work around it in the app."
 
 # Packages built on the library, as a teammate's app would be (ARCH-PUBLIC, D-013): each imports
@@ -409,6 +409,10 @@ root = "apps/flight-voice-agent/src"
 name = "agent_lab"
 root = "apps/agent-lab/src"
 may_import = ["flight_voice"]
+
+[[apps]]
+name = "team_agent_example"
+root = "examples/team-agent/src"
 
 # Narrower import rules for a subpackage inside a layer (ARCH-LAYER). Example:
 #
@@ -634,6 +638,7 @@ source = [
     "minimal_example",
     "flight_voice",
     "agent_lab",
+    "team_agent_example",
     "scripts",
 ]
 # Line coverage on Python 3.12's sys.monitoring costs almost nothing; branch coverage falls back

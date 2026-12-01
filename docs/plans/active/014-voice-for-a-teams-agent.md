@@ -834,6 +834,52 @@ branches) stay until this plan closes, and their removal is offered then.
     reply cut while the answer works lands at once, and `turn("make it urgent", "yes")` answers
     with "yes make it urgent", the write run once (with `turn.words` it got "make it urgent"); an
     async `answer` is awaited (before, its coroutine was the resume value and the run failed).
+- 2026-12-01: Block 4's example and guide on `plan-014-block-4`: `examples/team-agent`, its
+  task and its tests, and the guide's page for teams; the owner's call waits for Block 3.
+  - **The example** (`team_agent_example`, a workspace member with its own `pyproject.toml`: the
+    library, langgraph, langchain and langchain-groq, added offline from the uv cache). The
+    team's part (`helpdesk.py`): a help desk built with `create_agent` on the chat model given,
+    its prompt written for the ear (no markdown, short sentences, the caller's language, no
+    second greeting), three tools (`search_guides`, 6 s through the sleep given;
+    `ticket_status`; `create_ticket`, the one write, on a made-up desk in memory) and
+    `HumanInTheLoopMiddleware(interrupt_on={"create_ticket": True})`, compiled with no
+    checkpointer. Its `on_pause` (`approval.py`) says the pending ticket in plain words, in
+    Arabic when its summary is written in Arabic letters, and its answer asks the example's own
+    model whether the caller agreed: approve, else reject with the caller's words as the
+    message, a judge that fails counting as no; labelled the example team's own rule (D-150).
+    `app.py` plugs it in with `brain=TeamAgent(graph, on_pause=...)` in Saudi Arabic and
+    English, on gpt-oss-120b at effort low through `ChatGroq`, its key from the library's
+    settings and never logged; the judge is a second `ChatGroq` with a 5 s timeout and no
+    retry. `uv run poe team-agent` serves it on 127.0.0.1:7865 with the dev page, from `.env`
+    passed to the app's own loader (`server.py`), its folder under `<var_dir>/team-agent`.
+    Wired as the minimal example is: an `[[apps]]` row, the app ban's `within`, `poe types`,
+    mypy's path, coverage's source, the root's members, and a row in CLAUDE.md's task table.
+  - **Tests** (`tests/team_agent_example/`, 28, offline on the fake chat model of
+    `tests/t2_agentic_voice/team_agent/`): a `TextCall` says the graph's answer; the search
+    waits 6 s through the sleep given and its result reaches the model; the ticket status by its
+    number in any digits; the HITL pause carries `create_ticket`, and the hook's answer approves
+    it (the write runs once) or rejects it with the caller's words; the judge's decisions, two
+    tickets at once, an Arabic line, a failing judge, and pauses it leaves to the library; the
+    runtime, the missing key, and the server's start; and `ChatGroq` on groq 1.7.0 through an
+    httpx mock transport. Each file passed 5 times in a row.
+  - **The guide** (`docs/guide/team-agents.md`, "Voice for your LangGraph agent", linked from
+    the guide's index): the one line, the example, what the library does around their agent,
+    what stays theirs, the switches, the versions tested and the floor, and what is not
+    supported.
+  - Deviation: langchain-groq 1.1.3, the only one in the uv cache, declares `groq<1.0.0`, and
+    the library needs `groq>=1.7.0`, so the example could not be added as the block asked. The
+    root's `[tool.uv]` now has `override-dependencies = ["groq>=1.7.0"]`: langchain-groq calls
+    only groq's `Groq` and `AsyncGroq` chat completions, which 1.7.0 keeps, and a test runs
+    `ChatGroq`'s stream and its whole answer on 1.7.0. The guide tells teams on uv to do the
+    same. The other ways were a newer langchain-groq (a download) or langchain-openai over
+    Groq's OpenAI-compatible address (a dependency the block did not allow); for the lead.
+  - Deviation: the port's `PauseVoice.answer` is a plain function, so the example's judge is a
+    blocking request on the call's loop, kept to 5 s with no retry; an awaitable answer in the
+    port would remove the block. (Settled at the merge: Block 3's review fix runs `on_pause` and
+    `answer` on a thread.)
+  - Merge fixes, from Block 4's review: the guide says listening sounds never restart (post-a's
+    rule); the judge is asked to reply in English whatever language the caller answered in, so
+    an Arabic "yes" is not read as a refusal; the guide says the hooks run on a thread.
 
 ## Decision log
 

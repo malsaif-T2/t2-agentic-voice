@@ -1,0 +1,177 @@
+# Voice for your LangGraph agent
+
+You already have an agent: a LangChain `create_agent` agent or a compiled LangGraph `StateGraph`.
+This page shows how to give it a voice with one line, what the library then does around it, and
+what stays yours. The decisions are D-150 (a team's agent as the call's brain) and D-151
+(LangGraph stays your dependency, never the library's).
+
+**Status.** Built and tested on fake models (plan 014): your agent's words spoken as they come,
+the restart on new words, the waiting lines, and the clean-up at hang-up. Speaking your agent's
+own questions (its pauses and `on_pause`) is being built beside this page, and the owner's first
+live call with the example comes last.
+
+## One line
+
+Give your graph, unchanged, to `TeamAgent`, and that to your `VoiceAgent` as its `brain`. From
+the example, [app.py](../../examples/team-agent/src/team_agent_example/app.py):
+
+```python
+    graph = build_helpdesk(model, desk=desk, sleep=sleep)
+    return VoiceAgent(
+        name="team-agent-helpdesk",
+        languages=[
+            Language.saudi_arabic(greeting=SAUDI_GREETING),
+            Language.english(greeting=ENGLISH_GREETING),
+        ],
+        brain=TeamAgent(graph, on_pause=ticket_approval(model if judge is None else judge)),
+    )
+```
+
+An agent with a brain declares no `instructions` and no `tools`: your prompt and your tools live
+in your agent. `TeamAgent` checks at once, when it is made, that LangGraph is installed and at
+least 1.2.16, and that it can copy your graph; a wrong object fails at your app's start, never
+during a call. Serve the agent as any other ([serving.md](serving.md)).
+
+For another library, `brain=` also takes an async function that gets the turn (`TeamTurn`) and
+yields the text to say, as it comes.
+
+## The example
+
+[examples/team-agent](../../examples/team-agent/) is a help desk built with `create_agent` on
+gpt-oss-120b through LangChain's `ChatGroq`, in Saudi Arabic and English:
+- [helpdesk.py](../../examples/team-agent/src/team_agent_example/helpdesk.py) is the team's
+  part: its prompt, three tools (a guides' search that takes 6 s, a ticket's status, and
+  `create_ticket`, its one write) and LangChain's `HumanInTheLoopMiddleware` before the write;
+- [approval.py](../../examples/team-agent/src/team_agent_example/approval.py) speaks that
+  approval step and decides, with the team's own model, whether the caller agreed;
+- [app.py](../../examples/team-agent/src/team_agent_example/app.py) plugs it in, with the Groq
+  key from the library's settings (`T2V_GROQ__API_KEY`).
+
+Run it with `uv run poe team-agent`: it reads `.env`, serves on 127.0.0.1:7865 under `env` dev,
+and its test console is at `http://127.0.0.1:7865/voice/dev`. Its tests run on a fake chat model
+with no key ([test_helpdesk.py](../../tests/team_agent_example/test_helpdesk.py)), through the
+same `TextCall` as any agent ([testing.md](testing.md)).
+
+## What the library does around your agent
+
+- **Turns.** The caller's turn ends as for any agent ([concepts.md](concepts.md)), then your
+  agent runs once over the caller's words, sent as one user message. It starts only once the
+  turn has ended: the early start is off for a brain, so a guess never calls your tools.
+- **What is said.** Only what your model writes as its answer, as it streams: the first sentence
+  plays before your agent has finished. Never said: a tool call, a tool's result, a model inside
+  a tool or a sub-graph, a model tagged `nostream`, and LangChain's own model calls (such as a
+  summary of the history). What your model writes before a tool call ("let me check that") is
+  said: it fills the wait.
+- **Plain speech, by rules only.** Markdown marks, list bullets, headings, table bars, code marks
+  and emoji are taken out; a link becomes its words and a bare URL is dropped. Nothing else of
+  your text changes: no prompt is added, no translation, no number guard.
+- **The voice by script.** A sentence with an Arabic letter is said in the call's Arabic voice; a
+  sentence in Latin letters only, in the English voice when your agent speaks English.
+- **Barge-in and stop.** The caller can speak over your agent at any moment: its voice is
+  lowered at once, and a stop, or real words, stops it. A stop said alone ("stop", "wait",
+  "hold on") cancels your agent's run, and the stopped words are never joined to the next turn's.
+- **The restart.** When the caller says new words while your agent still works, its run is
+  cancelled and started again:
+  - if none of its tools had finished, your agent's memory goes back to before that run, and the
+    next run gets both turns' words as one message;
+  - if a tool had finished, its result is kept and only the new words are sent, so the restart
+    never runs a tool twice. A tool call still without a result gets one: "Stopped: the caller
+    spoke before this returned. It may have run; check before running it again."
+
+  Before the first waiting line plays, any words but listening sounds ("uh huh") restart. After
+  it, the two-step rule judges, as over any reply: one word ("hello?") goes on, two or more
+  words, or a "no" first, restart.
+- **Waiting lines.** When nothing was said 2.5 s after the caller's turn, a short line plays
+  ("One moment."); then, while your agent still works, a "still working" line 10 s after the
+  last thing said, at most three times. The call does not end on its idle limit while your agent
+  works.
+- **Failures.** An error in your agent, or 90 s with nothing from it, says the error notice and
+  the call goes on. A failed run is never retried.
+- **"Say that again"**, said while your agent is silent, replays what the caller heard without
+  asking your agent again.
+- **A cut answer.** When the caller cuts your agent's finished answer while it plays, the answer
+  stays whole in your agent's memory.
+- **Hang-up.** The run still going is cancelled and the call's memory is deleted.
+
+## What stays yours
+
+The library never decides these for your agent:
+- **The answer's language and register.** Tell your model in its prompt to answer in the
+  caller's language. `TeamTurn.language` holds the turn's language if your `inputs` want it.
+- **Numbers and facts.** Your agent's numbers are said as written, with no guard.
+- **Writes and their confirmation.** Ask before a write with LangChain's
+  `HumanInTheLoopMiddleware` and say the step through `on_pause` (below). Whether the caller
+  agreed is your rule: the library's yes rule does not apply to your agent.
+- **Tools safe to run twice.** The restart keeps a finished tool's result, but a sync tool
+  cancelled half way runs on in its thread and may finish. Make writes idempotent.
+- **Writing for the ear.** Short plain sentences, no lists or links, one or two steps at a time
+  ([writing-for-voice.md](writing-for-voice.md)). The example's prompt is in
+  [helpdesk.py](../../examples/team-agent/src/team_agent_example/helpdesk.py).
+- **No blocking calls in async steps.** Your agent runs on the call's event loop, so an async
+  step or tool that blocks (a sync HTTP client, `time.sleep`) holds the caller's audio too. Put
+  slow sync work in a sync step or tool, which LangGraph runs on a thread.
+- **No second greeting.** The call opens with your `Language` greeting, which is not written in
+  your agent's memory: your agent's first message is the caller's first words, so tell it not
+  to greet again.
+
+**Memory.** Each call runs a copy of your graph on the library's own in-memory checkpointer, one
+thread a call, deleted at hang-up. Your checkpointer and your threads are never read or written;
+your graph's `store` is kept, for memory across calls. Continuing an existing thread is not
+supported.
+
+## The switches you have
+
+All are arguments of `TeamAgent(graph, ...)` unless said otherwise:
+- **`nostream`**: tag a model whose words must stay silent (a router, a grader) with
+  `model.with_config(tags=["nostream"])`.
+- **`speak_nodes`**: the root steps whose model writes the answer. By default `model` for a
+  `create_agent` agent, and every root step for a hand-built `StateGraph`.
+- **`speak="final"`**: say only the last AI message each run adds, whole, for a graph that writes
+  a draft and then checks it. It answers later, since nothing plays before the run ends.
+- **`inputs`**: `inputs(turn)` returns your graph's input for a turn, for a state of your own;
+  required for a graph with no `messages` channel. The default is
+  `{"messages": [{"role": "user", "content": words}]}`.
+- **`config`**: merged into each run's config; the library sets the thread itself.
+- **A line of your own**: from any step or tool, `get_stream_writer()({"say": "..."})` says a
+  line apart from the answer.
+- **`on_pause`**: says a pause the library cannot say by itself. A pause whose value is text, or
+  a mapping with a text `question`, is said as it is, and the caller's next words resume it.
+  Any other, such as `HumanInTheLoopMiddleware`'s request, goes to `on_pause(value)`, which
+  returns `PauseVoice(line, answer)`: `line` is said, and `answer(words)` turns the caller's
+  heard words into the value your agent resumes with. Return None, or give no hook, and the
+  library says "I can't finish that on this call." and closes the pause. `on_pause` and a plain
+  `answer` run on a thread, so a model call in them never holds the caller's audio; an async
+  `answer` is awaited. The call waits on the answer, so keep it quick. The example's
+  [approval.py](../../examples/team-agent/src/team_agent_example/approval.py), the example
+  team's own rule:
+
+  ```python
+          def answer(words: str) -> object:
+              if agreed(judge, line, words):
+                  return {"decisions": [{"type": "approve"} for _ in summaries]}
+              return {"decisions": [{"type": "reject", "message": words} for _ in summaries]}
+  ```
+
+- **`timeout_s`**: how long a run may stay silent before the error notice (90 s).
+- **The waiting lines' words**: `Language.saudi_arabic(greeting=..., progress={"working": ...,
+  "still": ...})`, each a line or a list of lines said in turn.
+- **One-word restarts**: `T2V_INTERRUPTIONS__MIN_WORDS=1` (`interruptions.min_words`) lets one
+  word ("Jeddah") restart a run after the first waiting line, for every agent of the runtime.
+
+## Versions
+
+Tested on langgraph 1.2.22, langchain 1.4.6 and langchain-core 1.6.12. `TeamAgent` needs
+langgraph 1.2.16 or newer, and says so in one line otherwise. The library does not install
+LangGraph: you install your own.
+
+langchain-groq 1.1.3 declares groq below 1.0, while the library needs groq 1.7.0 or newer.
+langchain-groq calls only groq's chat completions, which 1.7.0 keeps, so under uv add
+`override-dependencies = ["groq>=1.7.0"]` to your root `pyproject.toml`'s `[tool.uv]`, as this
+repository does.
+
+## Not supported
+
+- A hosted agent (LangGraph's `RemoteGraph`, a LangSmith deployment): `TeamAgent` refuses it at
+  start, since a local cancel does not stop a server's run.
+- Continuing a thread of your own, such as a caller's chat history.
+- Your agent on a thread or event loop of its own.

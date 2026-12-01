@@ -14,11 +14,18 @@ dependencies = [
     "flight-voice-agent",
     "agent-lab",
     "t2-agentic-voice-minimal-example",
+    "t2-agentic-voice-team-agent-example",
 ]
 
 [tool.uv]
 # `uv sync` installs every member, editable, and builds nothing for the root.
 package = false
+# langchain-groq 1.1.3, the team-agent example's model (D-150), declares groq below 1.0, while the
+# library needs groq 1.7.0 or newer; langchain-groq calls only `Groq` and `AsyncGroq`'s chat
+# completions, which groq 1.x keeps (tests/team_agent_example/test_groq_model.py runs it on
+# 1.7.0). uv reads this only at the workspace's root, so a team with the same pair adds it to
+# its own (docs/guide/team-agents.md).
+override-dependencies = ["groq>=1.7.0"]
 
 [tool.uv.workspace]
 members = ["packages/*", "apps/*", "examples/*"]
@@ -29,6 +36,7 @@ ole5-voice-agent = { workspace = true }
 flight-voice-agent = { workspace = true }
 agent-lab = { workspace = true }
 t2-agentic-voice-minimal-example = { workspace = true }
+t2-agentic-voice-team-agent-example = { workspace = true }
 # On Linux, torch and torchaudio (the library's `ecapa` extra, D-086) come from
 # PyTorch's CPU index, whose wheels bring no CUDA package, so this workspace's lock holds none
 # (tests/harness/test_install.py). uv reads an index only inside its own workspace: a team that
@@ -82,7 +90,7 @@ ignore_fail = "return_non_zero"
 
 [tool.poe.tasks.types]
 help = "Static type check (mypy strict) of the members, scripts/, and tests/"
-cmd = "mypy packages/t2-agentic-voice/src apps/ole5-voice-agent/src apps/flight-voice-agent/src apps/agent-lab/src examples/minimal/src scripts tests"
+cmd = "mypy packages/t2-agentic-voice/src apps/ole5-voice-agent/src apps/flight-voice-agent/src apps/agent-lab/src examples/minimal/src examples/team-agent/src scripts tests"
 
 [tool.poe.tasks.arch]
 help = "Enforce the layers and module rules of harness.toml (a FIX line for every violation)"
@@ -195,6 +203,10 @@ env = { FLIGHT_VOICE_AGENT = "lean", FLIGHT_VOICE_FLIGHT_DATA = "serpapi" }
 help = "Serve Agent Lab, the page to build and try any voice agent (D-142), on 127.0.0.1:7863, its keys from .env (extra arguments go to the server, e.g. --host 0.0.0.0 or --port 7864)"
 cmd = "python -m agent_lab.server --env-file .env"
 
+[tool.poe.tasks.team-agent]
+help = "Serve the team-agent example, a help desk built with LangChain's create_agent given a voice by TeamAgent (D-150), with the dev page, on 127.0.0.1:7865, its keys from .env (extra arguments go to the server, e.g. --port 7866)"
+cmd = "python -m team_agent_example.server --env-file .env"
+
 [tool.poe.tasks.lab-mcp]
 help = "Serve Agent Lab's demo MCP server, notes tools to try an MCP tool, a token and a write with no outside service, on 127.0.0.1:7864 (extra arguments go to the server: --token-file names the token's file, --notes-file the notes' file)"
 cmd = "python -m agent_lab.demo_mcp"
@@ -266,6 +278,7 @@ mypy_path = [
     "apps/flight-voice-agent/src",
     "apps/agent-lab/src",
     "examples/minimal/src",
+    "examples/team-agent/src",
 ]
 explicit_package_bases = true
 
