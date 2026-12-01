@@ -18,12 +18,14 @@ read on routes.py's `Lab`, as its `knowledge`, and the agents' searches through 
   worker lets go of them (any left removed at the next start); a document being indexed is
   dropped when its work would be written (jobs.py), and a running call's search leaves a group
   no longer held out (base.py).
+- **An original** is served as it was uploaded (`original`, documents_routes.py), once whole.
 - **The prepare route** reads each ticked group's state (`states`) and warms the search
   (`warm`): the embedder's query connection opened and the groups' vectors held.
 """
 
 from __future__ import annotations
 
+import asyncio
 import sqlite3
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Mapping, Sequence
 from pathlib import Path
@@ -178,6 +180,17 @@ class KnowledgeStore:
             return False
         await self._dropped(group, document)
         return True
+
+    async def original(self, group: str, document: str) -> tuple[DocumentRow, Path] | None:
+        """The document of `group`'s row and where its original is kept, to be served; None when
+        it is not kept, or its original is not whole yet (still uploading)."""
+        found = await self.index.read(
+            lambda c: document_rows(c, "id = ? AND group_id = ?", document, group)
+        )
+        if not found or found[0].status == "uploading":
+            return None
+        path = self._originals.path(group, document)
+        return (found[0], path) if await asyncio.to_thread(path.is_file) else None
 
     async def states(self, ids: Sequence[str]) -> dict[str, GroupState]:
         """Each of `ids`' state for a call: `missing` when it is not kept, `indexing` while a

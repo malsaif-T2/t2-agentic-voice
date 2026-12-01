@@ -14,6 +14,10 @@ runs (routes.py's `Lab`: the groups and documents its `knowledge`, knowledge/sto
   streamed to disk (knowledge/originals.py), 400 when it ends short of its stated length or runs
   past it, its row and file removed; then 202 with its id and status, and it is indexed in the
   background (knowledge/jobs.py).
+- **An original** (`GET .../documents/{id}/file`) is served as it was uploaded, its name in its
+  `Content-Disposition`: a PDF, a text or a Markdown file shown in the browser (`inline`; a
+  text or Markdown one as plain text, in a sandbox, so nothing in it runs), a Word file
+  downloaded (`attachment`); `nosniff`, no referrer, never cached; 404 while it is uploading.
 - **An id** is matched against its pattern before any lookup, and a group or a document not
   kept is 404 in words of its own; every route answers 503 `not_started` until the lifespan has
   opened the store. No log line names a group, a document or a file's name.
@@ -29,6 +33,7 @@ from typing import Final
 from urllib.parse import unquote
 
 from fastapi import APIRouter, Request, Response
+from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
 from agent_lab.answers import NO_STORE, OCTET_TYPE, RefusedError, answered, json_answer, read_json
@@ -57,11 +62,26 @@ ROUTES: Final = (
     ("/api/groups/{group_id}", "DELETE"),
     ("/api/groups/{group_id}/documents", "POST"),
     ("/api/groups/{group_id}/documents/{document_id}", "DELETE"),
+    ("/api/groups/{group_id}/documents/{document_id}/file", "GET"),
 )
 # A group's body with room: 60 + 400 characters, each up to 6 bytes escaped as \uXXXX.
 MAX_GROUP_BYTES: Final = 8 * 1024
 NO_GROUP: Final = "There is no such group: it may have been deleted."
 NO_DOCUMENT: Final = "There is no such document: it may have been deleted."
+# How an original is served, by its extension: its media type and whether it is shown in the
+# browser (else downloaded), and the headers of a text shown, a sandbox where nothing runs.
+_SERVED: Final = {
+    "pdf": ("application/pdf", True),
+    "txt": ("text/plain; charset=utf-8", True),
+    "md": ("text/plain; charset=utf-8", True),
+    "markdown": ("text/plain; charset=utf-8", True),
+    "docx": ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", False),
+}
+_FILE_HEADERS: Final = NO_STORE | {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
+_TEXT_HEADERS: Final = {"Content-Security-Policy": "sandbox; default-src 'none'"}
 _CUT: Final = "The upload ended before its stated length, or ran past it: upload the file again."
 _NO_NAME: Final = FieldProblem(
     path="name",
@@ -147,6 +167,24 @@ def documents_router(running: Callable[[], Lab | None]) -> APIRouter:
             raise RefusedError("not_found", message=NO_DOCUMENT)
         return Response(status_code=204, headers=NO_STORE)
 
+    async def document_file(request: Request) -> Response:
+        held = lab()
+        group = _id(request, "group_id", GROUP_ID, NO_GROUP)
+        document = _id(request, "document_id", DOCUMENT_ID, NO_DOCUMENT)
+        found = await held.knowledge.original(group, document)
+        if found is None:
+            raise RefusedError("not_found", message=NO_DOCUMENT)
+        row, path = found
+        kind, shown = _SERVED.get(row.extension, (OCTET_TYPE, False))
+        headers = _FILE_HEADERS | (_TEXT_HEADERS if kind.startswith("text/") else {})
+        return FileResponse(
+            path,
+            media_type=kind,
+            filename=row.name,
+            content_disposition_type="inline" if shown else "attachment",
+            headers=headers,
+        )
+
     endpoints = (
         groups_listed,
         group_made,
@@ -154,6 +192,7 @@ def documents_router(running: Callable[[], Lab | None]) -> APIRouter:
         group_deleted,
         document_uploaded,
         document_deleted,
+        document_file,
     )
     for (path, method), route in zip(ROUTES, endpoints, strict=True):
         router.add_api_route(path, answered(route), methods=[method], include_in_schema=False)

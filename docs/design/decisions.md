@@ -5161,13 +5161,20 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
      scope argument on the port, which would change every base, Ole5's included.
   4. Built in Block 0 by Track K, with the lab's side of the tool, so K1's recorded queries run
      on the prompt and the tool that ship; the guide's "Knowledge" section names what is built.
+- **As built** (Track K, c3a59545, merged in Block 0; its review found no problem): the three
+  options, each default today's; the lab's `search_documents` made with them (`timeout_s` 3.0,
+  `progress_after_s` the lab's 1.5 s, `limit` 5, `passage_chars` 2,000), its passages titled and
+  sourced by the lab's base (D-149). K1's 150 recorded queries ran on that tool and its prompt,
+  and the owner's try of 2026-11-30 on the same; after the try its description's words changed,
+  in the lab alone (D-149, "As built and measured", item 5).
 - **Consequences:** an app may name its knowledge tool and time it; with the options left out
-  nothing moves (K6: Ole5's prompts and its knowledge tool's schema byte for byte as before).
-  Narrowing by group lives in the base an app builds, not in the port. Completed at Track K's
-  merge.
+  nothing moves (K6: Ole5's prompts and its knowledge tool's schema byte for byte as before, and
+  the 16 saved agents' prompts, the reviewer taking the digests again from e4e39850's sources).
+  Narrowing by group lives in the base an app builds, not in the port.
 - **Evidence:** plan 013's "What exists" (`actions/knowledge.py:35`, :52-76, :89-115;
   `actions/tools.py:83-85`) and K6, counts in code run in `poe check`
-  (`tests/t2_agentic_voice/actions/test_knowledge.py`, `tests/ole5_voice/test_baselines.py`).
+  (`tests/t2_agentic_voice/actions/test_knowledge.py`, `tests/ole5_voice/test_baselines.py`,
+  `tests/agent_lab/knowledge/test_tool.py`); plan 013's progress log of 2026-11-29 to 30.
 
 ## D-149 · Agent Lab's knowledge bases: document groups from uploads, searched by one `search_documents` tool over an agent's ticked groups, hybrid (FTS5 and an embedder fused by RRF), with no rerank · 2026-11-29 · Accepted (the owner's approval of plan 013, 2026-11-29; written from the plan's design at the approval, completed by the lead at the merges)
 
@@ -5204,11 +5211,70 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
      dropped from the dump when empty), the query its only argument; each passage titled
      `<group> › <document> › <heading path>`, its source `<group> › <document>`; on D-148's
      options, its name reserved. Set aside: any narrowing argument, and one tool a group.
+- **As built and measured** (Block 0's tracks, then Block 1's D and W, merged into
+  `plan-013-integration`, each reviewed by an agent that did not build it):
+  1. **The arm kept: D-T2**, dense on T2's bge-m3, by the owner's pick of 2026-11-30 ("T2 dense,
+     D-T2 (Recommended)") over the registered rule's L. On dev (83 answerable, the model's
+     queries) hit@5 was L 0.807, D-local 0.735, H-local 0.795, D-T2 0.916, H-T2 0.892; K2's p95
+     L 1.2 ms, the local arms about 10 ms, the T2 arms 448 ms, past the 400 ms gate, nearly all
+     of it T2's service. Across languages L found 3 of 15, D-T2 14. Held out, once, on D-T2:
+     hit@5 **0.965** (55 of 57) against 0.90, met; the search's p95 447.9 ms against 400 ms,
+     past. `AGENT_LAB_EMBEDDER`'s default stays `t2`, and the search ships dense (`SHIPPED`),
+     falling back to keywords alone when the query's embedding is late past its 1.0 s bound or
+     fails, and with `none`; hybrid is built and measured, not shipped. No local arm was kept,
+     so no model is loaded by default.
+  2. **What is carried** (K7, on L): four turns' results carried cost +406 ms at the first
+     clause's median, a miss; the owner chose "Accept the cost for now" over fewer passages
+     (2 a search would have held, at 0.675 of dev against 0.916), so the tool keeps 5 passages
+     of 2,000 characters.
+  3. **The caps**, open question 3 (the owner, 2026-11-30): PDF, Word, text and Markdown; 10 MB
+     a file, a PDF of at most 300 pages (against 500 proposed, the parser's 60 s in view), 50
+     documents and 2,000 chunks a group, 30 groups, 1 GB of originals.
+  4. **Indexing pauses during calls.** The smoke found a search while a document indexed on T2
+     wait 1,002 ms for its embedding, fall back to keywords and miss its answer; by the owner's
+     "Yes, pause it", T2's indexing sends no passage while a call is live (checked every
+     `LIVE_WAIT_S`, 1.0 s), so a document uploaded during a call is indexed after it, as the
+     local model already waited. The query's connection is kept 20 s, under the service's own
+     idle close at about 30 s.
+  5. **The tool's words.** In the owner's try a follow-up question was answered "I don't know"
+     from an earlier search's passages, unsearched; the description now says to search each new
+     question, even when an earlier search did not cover it, and to say it does not know only
+     after searching. A replay of three of the try's scenes moved little (no search before "I
+     don't know" in 5 of 15 runs, then 3 of 15), and it was kept as no worse.
+  6. **Headings in the embedding.** A café's "Opening hours" passage never named the café, only
+     its heading did, and it ranked below others. Measured by a rule registered before the run, on
+     K1's dev with D-T2's search: each chunk embedded under its heading path gave **80 of 83**
+     (0.964) on the model's queries against 76 with its text alone (6 items better, 2 worse,
+     p = 0.289), and 82 of 83 as asked against 77 (p = 0.063). Kept: `chunk.embedded_text`,
+     with `chunk.VERSION` 2, so every document indexed before is indexed again from its original
+     at the next start (about 80 to 95 s for the set's six on `t2`). The arms' runner still
+     embeds a chunk's text alone, as K1 registered it.
+  7. **Docling compared, ours kept.** At the owner's ask, T2's Docling Serve read the set's six
+     documents as PDF and Word and two scanned pages: on Word both whole; on English PDFs both
+     whole, Docling keeping table rows as rows; on Arabic PDFs ours whole and Docling's 0.78 to
+     0.82, its words reordered across line breaks; scanned pages read by neither; Docling 15 to
+     30 times slower. The lab's parsers stay; a PDF's table rows and Arabic OCR are future
+     improvements.
+  8. **The originals served back**, as uploaded, on a route of their own, and files dropped on a
+     group's card uploaded to it ("Documents an agent searches" in
+     [agent-lab.md](agent-lab.md)); the parse's child spawned apart from the console's Ctrl+C,
+     so a stop leaves its document to the next start rather than failing it.
 - **Consequences:** with no group ticked every agent reads as before; open groups (TD-170); a
   document or a description that may steer the model toward a write (TD-171); documents in plain
-  files (TD-172); with `t2` every document's text and query go to T2, with `local` about 0.97 GB
-  committed in the lab's process (the probe; K3). Completed at the merges, with K1's kept arm.
+  files (TD-172); with `t2`, the default, every document's text and each query go to T2's
+  service, within T2, and add nothing measurable to the lab's memory (the smoke: 427 MB committed
+  at the start, 435 MB while the 100-page PDF indexed); with `local`, about 0.97 GB committed in
+  the lab's process (the probe). A search's time is T2's service's (about 0.3 s at the median,
+  0.45 s at p95), so its p95 target is missed; the smoke's search turns heard first audio at 4.9
+  to 7.5 s against try 1's 3.4 s target, led by the model's two requests at effort high and the
+  speech-to-text, the search 0.5 to 1.0 s of it.
 - **Evidence:** the probes of 2026-11-29 (`p013/dense_probe.py`, 2.1 ms at the median for 10,000
   chunks of 1,024 dimensions; `p013/t2_embed_probe.py`, 249 and 286 ms at the median and p95;
   `p013/local_embed/`, 5.7 and 6.2 ms, 11 of 12 questions at rank 1); BM25's recall@100 across
-  languages 18.9 against bge-m3's 71.1 (kb/report3.md); K1 to K7, registered before any result.
+  languages 18.9 against bge-m3's 71.1 (kb/report3.md); K1 to K7, registered before any result,
+  their runs in `var/runs/p013-k1-dev`, `p013-k1-held-out` and `p013-k7-carried`, checked by
+  three agents (`p013/k1-recheck/`, `p013/t2-latency/`, `p013/refute/`); the smoke
+  (`p013/smoke/`), the replay (`p013/replay/`), Docling's comparison (`p013/docling/`) and the
+  headings' run (`p013/heads/`); plan 013's progress and decision logs; the tests under
+  `tests/agent_lab/knowledge/`, `test_routes_documents.py`, `test_routes_groups.py`,
+  `test_page_documents.py`, `test_page_groups.py` and `test_page_real_routes.py`.

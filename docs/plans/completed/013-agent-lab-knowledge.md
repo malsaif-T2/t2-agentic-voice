@@ -1,6 +1,6 @@
 # 013 · Agent Lab: knowledge bases from uploaded documents
 
-Status: active · Milestone: M12 · Started: 2026-11-29
+Status: completed · Milestone: M12 · Started: 2026-11-29 · Completed: 2026-12-01
 
 *Drafted on 2026-11-29 at the owner's request of that day ("The owner's decisions"), from the
 lead's design brief and four readers' reports, each fact with its file and line (the lead's
@@ -35,13 +35,13 @@ live in Agent Lab first, as the MCP client did (plan 012's future improvement 10
 The owner checks each one by voice on `uv run poe lab` (`http://127.0.0.1:7863`) in try 1; the
 tests named prove the rest offline.
 
-- [ ] **Groups and uploads** (try 1, and tests). The owner makes a group (a name, at most 60
+- [x] **Groups and uploads** (try 1, and tests). The owner makes a group (a name, at most 60
   characters on one line, and a description, at most 400), uploads one or more files of each first
   type to it, and watches each one go from reading to indexing to ready on the page; a scanned PDF
   is refused in plain words ("it looks scanned"), as are a file past its cap and a type not taken;
   a document and a group are deleted after a question. Everything shows as text, every URL is
   relative (`tests/agent_lab/test_page_files.py`).
-- [ ] **An agent answers from its documents** (try 1). An agent with two groups ticked answers a
+- [x] **An agent answers from its documents** (try 1). An agent with two groups ticked answers a
   question from each, in Saudi Arabic and in English, one of them an Arabic question about an
   English document; says it does not know when the documents hold no answer; never mentions a
   screen; the page's watch row shows the search's query and the titles of what came back.
@@ -53,13 +53,13 @@ tests named prove the rest offline.
   every search turn of try 1 with their count given, is at or under 3.4 s (plan 012's G18 target
   for a mock tool turn, 2.9 s, plus 0.5 s), by the lead's script over the console's Export JSON
   (K5).
-- [ ] **A restart keeps everything** (try 1, and tests). After `poe lab` is stopped and started,
+- [x] **A restart keeps everything** (try 1, and tests). After `poe lab` is stopped and started,
   every group, document and status is listed as before, and a document stopped while indexing is
   indexed again from its kept original with nothing uploaded again.
-- [ ] **An agent as a file** (tests). Export carries the groups' ids and names, never a document;
+- [x] **An agent as a file** (tests). Export carries the groups' ids and names, never a document;
   imported where a group is missing, the agent shows it as missing and its calls still start; the
   16 agents in `apps/agent-lab/saved-agents/` import and dump byte for byte as before.
-- [ ] **Uploads keep the lab's rules** (tests). An upload is refused with 415 before a byte is read
+- [x] **Uploads keep the lab's rules** (tests). An upload is refused with 415 before a byte is read
   unless it is sent as `application/octet-stream`, with 411 without a stated length and with 413
   past its cap; its row is reserved against every cap before a byte is read, so two uploads at the
   last free slot leave one, and a cut upload leaves no file; a hostile Word file (an external
@@ -69,10 +69,10 @@ tests named prove the rest offline.
   name while `logging.content` is off (invariant 8); a search's span holds its query and passages
   under `tracing.include_transcripts`, as D-079 rules, and its events reach the watch alone, in
   memory, to the page that claimed the call; the caps are counted and refused in our words.
-- [ ] **Nothing else moves.** With no group ticked, every agent's prompt and tools read byte for
+- [x] **Nothing else moves.** With no group ticked, every agent's prompt and tools read byte for
   byte as before; Ole5's prompts (`tests/ole5_voice/test_baselines.py`) and its knowledge tool's
   schema are unchanged, and the flight, Ole5 and minimal suites pass unchanged.
-- [ ] `uv run poe check` passes, and the docs this plan touched are updated (the spec, README,
+- [x] `uv run poe check` passes, and the docs this plan touched are updated (the spec, README,
   HOSTING.md, SECURITY.md's rows for the embedder, the knowledge base, the storage folder and the
   document routes, the guide's knowledge section).
 
@@ -929,7 +929,8 @@ Ordered by expected value; written again at the close.
    sparse query beside its dense one (plan 006's first named amendment; plan 010, :682).
 8. A context line written for each chunk at indexing (Anthropic's contextual retrieval, a 49% cut
    in failed searches with keywords, kb/report3.md), measured on K1's set.
-9. A document's text shown on the page, and a group's revisions with a restore (TD-170).
+9. A document's indexed text shown on the page (its original is shown or saved since
+   2026-12-01), and a group's revisions with a restore (TD-170).
 
 ## Progress log
 
@@ -1366,6 +1367,53 @@ Ordered by expected value; written again at the close.
   every document indexed before is indexed again at the next start (about 80 s for the set's
   six on `t2`). The arms' runner still embeds a chunk's text alone, as K1 registered it: a later
   run of `poe lab-knowledge` measures the arms as Block 0 did, not the shipped indexing.
+- 2026-12-01: the owner tried the lab again and asked, before the close: "Add drag-and-drop to
+  the documents uploads. Add a way to view or at least download the uploaded documents." Done,
+  each with its tests:
+  - **Drag and drop**: files dropped on a group's card are uploaded to it as picked ones are,
+    one request a file in turn; the card is outlined while files are over it, with "Drop to
+    upload to <group>" over it; a drag of anything but files is left alone, and a drop anywhere
+    else on the page is let go of, never opened in place of the lab (`web/rows.js`'
+    `droppable`; the fake browser gains a `drag` step).
+  - **View and download**: `GET /api/groups/{group}/documents/{doc}/file` serves the original as
+    uploaded, its name in `Content-Disposition`: a PDF, a text or a Markdown file shown in the
+    browser (`inline`; text and Markdown as `text/plain` in a CSP sandbox, so nothing in them
+    runs), a Word file downloaded; `nosniff`, no referrer, never cached; 404 while it uploads or
+    for another group's id. On the page a document's name opens it in a new tab (PDF, text,
+    Markdown) and a download icon saves any type. Checked live on the try's folder: a dropped
+    file indexed ready in under 10 s, the Markdown shown as text in its sandbox; the browser
+    pane downloads a PDF where Chrome shows it (the pane has no PDF viewer).
+  - **The tools line**: the check's `counts.tools` counts the search of documents when a group
+    is ticked, as the save's rule and the hints already did ("1 of 8 tools" with a group and no
+    other tool).
+  - documents.js passed the page files' 300-line cap with them: a document's row and a card's
+    drop moved to `web/rows.js`, served beside it.
+  - **The review** (a fresh reader of the day's diff) found one bug, fixed: the page-wide guard
+    cancelled every drop, so text dragged into a field no longer dropped; only a drag of files
+    is let go of now (`rows.js`' `letGoOfFiles`).
+- 2026-12-01: **closed**, at the owner's word ("Then do a final check to finalize"). Where each
+  acceptance criterion stands:
+  - **Met**: groups and uploads (the smoke and the owner's tries; a scanned PDF, a file past its
+    cap and a type not taken refused in words); an agent answers from its documents (the
+    owner's calls in Saudi Arabic and English, an Arabic question on an English document among
+    them; "I don't know" before a search cut, not gone: 3 of 15 in the replay); a restart keeps
+    everything (the smoke's kill while a 100-page document indexed); an agent as a file, the
+    uploads' rules and nothing else moving (the tests, the 16 saved agents byte for byte); the
+    gate, and the docs (the spec, the README, HOSTING.md, SECURITY.md, D-148 and D-149).
+  - **Half met, the search measured**: held-out hit@5 0.965 against 0.90, met; its search time
+    p95 447.9 ms against 400 ms, past: T2's embedding service's own time over the network.
+  - **Missed, fast enough in a call**: K5 over the owner's nine calls of 2026-11-30 and
+    2026-12-01 (their feed files shaped as the console's export, `first_audio_report.py`): 17
+    search turns, mean first audio **5,519 ms** (worst 8,589) against 3.4 s; the 14 turns with
+    no tool 2,876 ms. The medians of the calls' steps: the model's first token 2,041 ms (two
+    requests on a search turn, effort high), speech to text 912 ms, the turn's end 969 ms, the
+    voice's first audio 250 ms; the working line was said on all 15 turns with a fast search
+    (at 2,705 ms, median), so no search turn was silent. The search itself is not the cost
+    (0.5 to 1.0 s on `t2`). Future improvement 6 (the search on the caller's words as the turn
+    ends) is the measured way down.
+  - **Never run live**: a hostile Word file and a PDF that hangs its parser (tests alone); a
+    body cut short (a browser does not send one); the `local` arm (not shipped: `t2` is the
+    default, `local` and `none` stay as settings); Docling (compared, not integrated).
 
 ## Decision log
 

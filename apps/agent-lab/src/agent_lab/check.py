@@ -120,7 +120,8 @@ class ToolHint(_Frozen):
 
 class Counts(_Frozen):
     """What a draft costs each request: its instructions' characters and about how many tokens
-    they make, its tools and their descriptions' and schemas' characters."""
+    they make, its tools (the search of documents among them when it ticks a group, as it takes
+    a slot) and their descriptions' and schemas' characters."""
 
     instructions_characters: int
     instructions_tokens: int
@@ -182,7 +183,7 @@ def check(raw: object) -> Checked:
     counts = Counts(
         instructions_characters=characters,
         instructions_tokens=math.ceil(characters / 4),
-        tools=len(listed),
+        tools=len(listed) + searched,
         tool_characters=sum(characters_of(tool) for _, tool in parsed),
     )
     told = None

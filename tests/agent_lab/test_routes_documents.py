@@ -3,7 +3,8 @@ the lifespan run, on a scratch folder, a made-up embedder and a parser in the te
 group made, listed, saved and deleted in its shapes, with how many saved agents tick it; an
 upload refused before a byte is read (415, 411, 413, a name refused at `name`), then reserved
 against every cap (409), indexed in the background and listed ready; a cut upload leaving no
-row and no file; a document deleted; everything kept through a restart; 404 for an id outside
+row and no file; a document's original served as uploaded, shown or downloaded; a document
+deleted; everything kept through a restart; 404 for an id outside
 its pattern; 503 before the lifespan; an allowed origin sending a document's name; the caps
 among the defaults; and the page's files served. Every group, document and text is made up."""
 
@@ -261,6 +262,41 @@ def test_a_document_is_deleted_with_its_original(tmp_path: Path) -> None:
             assert answer.json()["message"] == NO_DOCUMENT
         assert listed(lab.client)["groups"][0]["documents"] == []
     assert rows(tmp_path) == [] and files(tmp_path) == []
+
+
+def test_a_documents_original_is_served_as_uploaded_shown_or_downloaded(lab: Lab) -> None:
+    group, other = made(lab.client)["id"], made(lab.client, name="Made-up cafe")["id"]
+    given = {"مستند.md": TEXT, "made-up.pdf": b"%PDF made up", "made-up.docx": b"PK made up"}
+    ids = {name: upload(lab.client, group, name, data).json()["id"] for name, data in given.items()}
+    listed(lab.client, until="reading")  # the PDF and the Word file fail: still served
+
+    def served(name: str) -> httpx2.Response:
+        answer = lab.client.get(f"/api/groups/{group}/documents/{ids[name]}/file")
+        assert answer.status_code == 200 and answer.content == given[name], name
+        kept = ("x-content-type-options", "referrer-policy", "cache-control")
+        assert [answer.headers[h] for h in kept] == ["nosniff", "no-referrer", "no-store"]
+        return answer
+
+    text = served("مستند.md")
+    assert text.headers["content-type"] == "text/plain; charset=utf-8"
+    assert text.headers["content-disposition"] == f"inline; filename*=utf-8''{quote('مستند.md')}"
+    assert text.headers["content-security-policy"] == "sandbox; default-src 'none'"
+    pdf = served("made-up.pdf")
+    assert pdf.headers["content-type"] == "application/pdf"
+    assert pdf.headers["content-disposition"] == 'inline; filename="made-up.pdf"'
+    word = served("made-up.docx")
+    assert word.headers["content-disposition"] == 'attachment; filename="made-up.docx"'
+    assert word.headers["content-type"].startswith("application/vnd.openxmlformats")
+    gone = ids["made-up.pdf"]
+    lab.client.delete(f"/api/groups/{group}/documents/{gone}")
+    for path in (
+        f"/api/groups/{other}/documents/{ids['made-up.docx']}/file",  # not of this group
+        f"/api/groups/{group}/documents/{gone}/file",
+        f"/api/groups/{group}/documents/doc-UPPER123/file",
+        f"/api/groups/grp-a1b2c3d4/documents/{ids['made-up.docx']}/file",
+    ):
+        answer = lab.client.get(path)
+        assert refusal(answer, 404, "not_found") == [], path
 
 
 def test_a_restart_keeps_every_group_document_and_status(tmp_path: Path) -> None:

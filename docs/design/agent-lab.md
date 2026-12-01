@@ -3,17 +3,20 @@
 Agent Lab is the app where anyone builds a voice agent on a page and talks to it at once: its
 title, languages, greetings, instructions, voice and tools are saved on the server, and each call
 picks its agent while the server runs (D-142, on the library's per-call agent, D-141). This page
-is its spec as built when plan 012 closed (2026-11-29): each part, the file that holds it, and the
+is its spec as built when plan 012 closed (2026-11-29), with the knowledge bases plan 013 added
+(D-148, D-149; "Documents an agent searches", below): each part, the file that holds it, and the
 decision or ruling it rests on. Read it before changing the app. The reasons are in
-[decisions.md](decisions.md) (D-140 to D-147, and D-103 as amended on 2026-11-26); the history
-and the measurements (G1 to G22) in plan 012; the files one by one in the app's
+[decisions.md](decisions.md) (D-140 to D-149, and D-103 as amended on 2026-11-26); the history
+and the measurements (G1 to G22) in plan 012, and the documents' (K1 to K7) in plan 013; the
+files one by one in the app's
 [README](../../apps/agent-lab/README.md); the library's side of a per-call agent in
 [serving.md](../guide/serving.md) ("One server, several agents"). A module's path below is from
 `apps/agent-lab/src/agent_lab/`, a `web/` path from `apps/agent-lab/`, a test's from the
 repository's root, and a path named as the library's from its package, `t2_agentic_voice/`.
 
 - **Status:** built, and tried by the owner by voice in five tries on this laptop (2026-11-24 to
-  2026-11-26, plan 012's progress log). It serves on 127.0.0.1:7863 alone; nothing is deployed.
+  2026-11-26, plan 012's progress log), its documents in the owner's try of 2026-11-30 (plan
+  013's progress log). It serves on 127.0.0.1:7863 alone; nothing is deployed.
   Hosting it openly is a plan of its own, for when the server is available (D-142, item 6):
   TD-160 and TD-161 are what that plan lifts first ("The limits, by ruling", below), and
   [HOSTING.md](../../apps/agent-lab/HOSTING.md) lists what the step needs.
@@ -75,20 +78,24 @@ uv run poe lab-mcp    # the demo notes MCP server, on 127.0.0.1:7864
   runs one worker on a selector loop (aioice's sockets stop receiving on Windows's proactor
   loop), with no access log and proxy headers trusted only from `server.forwarded_allow_ips`.
 - **Its settings** (`settings.py`, the only module that reads the environment): its own under
-  `AGENT_LAB_` (`AGENT_LAB_MAX_AGENTS`, 100; `AGENT_LAB_FLIGHT_AGENT`, on), the library's under
+  `AGENT_LAB_` (`AGENT_LAB_MAX_AGENTS`, 100; `AGENT_LAB_FLIGHT_AGENT`, on; `AGENT_LAB_EMBEDDER`,
+  `t2`, beside the general `EMBEDDING_BASE_URL`, "Documents an agent searches"), the library's under
   `T2V_` with `T2V_JOIN__CURRENT_KID` required, and, for the built-in flight agent, the flight
   app's own under `FLIGHT_VOICE_`, from the same `--env-file`. A failure is one
   ConfigurationError naming each setting, never a value.
 - **Its folder** is `agent-lab` under `T2V_STORAGE__VAR_DIR` (`voice_profile.py`'s
   `APP_FOLDER`): the runtime's lock, used tokens and phrase files, and the saved agents
-  (`agents.sqlite3`), apart from the flight app's, since the runtime's lock allows one process a
-  folder and both servers start on one `.env`.
+  (`agents.sqlite3`), and the documents (`knowledge.sqlite3`, the originals under `documents/`),
+  apart from the flight app's, since the runtime's lock allows one process a folder and both
+  servers start on one `.env`.
 - **The lifespan** (`lifespan.py`), in order: the store opened (one saved by a newer Agent Lab
-  stops the start, the file untouched); the MCP SDK imported off the loop, its loggers silenced;
-  the pool of MCP links opened; every saved agent that builds put (`registry.py`); the built-in
-  agents put; then the runtime started. As it ends: the registry's tasks cancelled, the runtime
-  stopped, every link closed in its owner task, the store closed, then what each built-in agent
-  holds open closed. The join never awaits the pool.
+  stops the start, the file untouched); the knowledge store opened, its indexing resumed and the
+  embedder started in the background (`knowledge/store.py`'s `lab_knowledge`); the MCP SDK
+  imported off the loop, its loggers silenced; the pool of MCP links opened; every saved agent
+  that builds put (`registry.py`); the built-in agents put; then the runtime started. As it ends:
+  the registry's tasks cancelled, the runtime stopped, every link closed in its owner task, the
+  knowledge store and then the store closed, then what each built-in agent holds open closed.
+  The join never awaits the pool.
 - **The runtime's own agent** is `starter.py`'s `STARTER` (`agent-lab`): it greets with, and
   answers every turn with, the line that no agent was chosen. It speaks all three of the
   library's languages, since D-141 puts an agent only in languages the runtime's own agent
@@ -121,7 +128,9 @@ Three parts, wired by `app.js`: the saved agents, the builder and the call. From
 side by side (3 : 4 : 5), the list and the call held to the window's height; from 980 to 1279 px
 the agents become a select row above the builder, the call beside both, so Call is on the first
 screen; under 980 px one column, the call before the builder (`web/app.css`; D-142, as built at
-Blocks 2b and 2c). A light workbench, the call a dark stage.
+Blocks 2b and 2c). A light workbench, the call a dark stage. Under the three columns, outside their
+grid, the Documents area (`web/documents.js`, `documents.css`; "Documents an agent searches",
+below).
 
 - **Agents** (`web/agents.js`): the built-in agents first, then the saved ones, newest first,
   each by its title, languages, tool count and time saved, one that needs a fix or was saved by
@@ -132,8 +141,9 @@ Blocks 2b and 2c). A light workbench, the call a dark stage.
   deletes only on "Delete it".
 - **The builder** (`web/builder.js`), in titled sections with Save at its foot: Agent (title,
   languages, a greeting for each, prefilled from `GET /api/defaults`), Instructions (with their
-  count and "What the model is told", `web/told.js`), Tools (mock tools, `web/tools.js`) and MCP
-  servers (`web/servers.js`, their tools `web/found.js`). The draft is checked on each change and
+  count and "What the model is told", `web/told.js`), Tools (mock tools, `web/tools.js`), MCP
+  servers (`web/servers.js`, their tools `web/found.js`) and Documents (the groups it searches,
+  `web/groups.js`). The draft is checked on each change and
   250 ms after typing stops (`POST /api/agents/check`, nothing saved, the latest answer winning);
   each problem shows at its field, hints beside their tool, never blocking. Save is off while the
   draft has problems, is unchanged, is saving, or a call runs. A save carries the revision it
@@ -143,8 +153,9 @@ Blocks 2b and 2c). A light workbench, the call a dark stage.
   summary names its three picks in short words: Hear (speech-to-text) and Think (model), per
   call, and the voice, the agent's own and saved with it (`web/choices.js`); the language to
   start in; the readiness lights (`web/lights.js`: the voice getting ready, ready or refused, and
-  each MCP server connected, not reachable or needing a token, which leaves Call on, since the
-  call still starts); the conversation filling the column (`web/captions.js`: what was heard and
+  each MCP server connected, not reachable or needing a token, and each ticked group ready,
+  indexing, empty or missing, none of which turns Call off, since the call still starts); the
+  conversation filling the column (`web/captions.js`: what was heard and
   said, at most 200 lines, a progress line its own small line, D-147, and each tool call one
   folded row from the watch, `web/watch.js`); and under it the dock: Call, or Save and talk for
   an unsaved draft (one press saves, prepares and calls), the button to the agent's talk page
@@ -186,7 +197,8 @@ Agent Lab's own routes (`routes.py`, `watch_routes.py`, `discovery.py`; their an
 - `DELETE /api/agents/{id}`: its row and its tokens, and the agent removed from the registry; 204.
 - `POST /api/agents/{id}/prepare`, `{"voice": <offer id or null>}`: its phrases made on that voice
   and each MCP server's link opened, each server's state in the answer (`connected`,
-  `not_reachable`, `needs_token`); 200 ready, or 202 preparing after 20 s
+  `not_reachable`, `needs_token`), and the search of its ticked groups warmed, each group's state
+  beside them (`groups`); 200 ready, or 202 preparing after 20 s
   (`PREPARE_ANSWER_S`); 409 `needs_fix`, 400 for a voice the server cannot use, 503
   `voice_unavailable`.
 - `POST /api/mcp/tools`: an MCP server's tools, discovered, nothing saved.
@@ -195,9 +207,12 @@ Agent Lab's own routes (`routes.py`, `watch_routes.py`, `discovery.py`; their an
   address).
 - `POST /api/watch`, `POST /api/calls/{call_id}/watch`, `GET /api/calls/{call_id}/events`: the
   watch ("The watch", below).
+- `/api/groups` and under it: the document groups, their uploads and their originals
+  (`documents_routes.py`; "Documents an agent searches", below).
 
 How every route reads and refuses (`answers.py`): a body not sent as `application/json` is 415
-before a byte is read; a body past its cap is 413 before it is parsed (a definition 320 KB, a
+before a byte is read (an upload alone is sent as `application/octet-stream`, a second kind
+that, like JSON, no plain form on another site posts); a body past its cap is 413 before it is parsed (a definition 320 KB, a
 prepare 256 bytes, a discovery 8 KB); every refusal is one shape, `{code, message, reference,
 problems}` (GP-19), its message ours and never a value the request sent, its problems by field;
 any other exception a 500 logged by its kind alone. An id or a slug is matched against its pattern
@@ -216,11 +231,12 @@ page shows beside each field):
 - `languages`, 1 or 2: at most one Arabic, Saudi Najdi (`ar-SA`) or formal (`ar`, MSA), and `en`;
   `greetings`, one a language, 1 to 200 characters on one line, no unseen character;
 - `instructions`, 1 to 6,000 characters (about 1,500 tokens); `voice`, an offer id or none;
-- `tools`, at most 8, mock and MCP, names unique, descriptions and schemas together at most 24,000
+- `tools`, at most 8, mock and MCP, 7 when the agent ticks a document group (its search takes the
+  eighth slot), names unique, descriptions and schemas together at most 24,000
   characters (16,000 until the owner's "Raise it" of 2026-11-25, when a real server's seven tools
   took 20,433);
 - a mock tool: a name by the library's rule and not one of its own (`switch_language`,
-  `search_knowledge`), a description of 1 to 400 characters, up to 8 parameters (string, number,
+  `search_knowledge`) nor the lab's (`search_documents`, `LAB_TOOLS`), a description of 1 to 400 characters, up to 8 parameters (string, number,
   integer or boolean, each with whether it is required and a description), a reply of up to 2,000
   characters, a delay of 0 to 10 s, and `changes_things`;
 - `mcp_servers`, at most 3: a `key` (lowercase letters, digits, `_` and `-`, at most 32), a
@@ -232,6 +248,9 @@ page shows beside each field):
   snapshot of at most 20 properties and 8,192 characters whose references stay within it and
   make at most 100 copies once inlined (a fan-out froze the server, the whole-plan review of
   2026-11-29), so an agent builds at start with no network;
+- `document_groups` (plan 013), at most 10: each a group's `id` (`grp-` and 8 lowercase letters
+  or digits, each once) and its `name` as it was ticked (1 to 60 characters, one line), shown
+  when the group is missing and never read for a lookup; never a document;
 - a token sent with a save (`{"set": ...}` or `{"clear": true}`): trimmed, then visible ASCII
   alone, 1 to 4,096 characters, held in memory alone and never in a dump.
 
@@ -284,7 +303,10 @@ is rebuilt at start whatever its servers are doing:
   (`mcp/tools.py`'s `read_tool`), and a write of either kind (`writes.py`). An MCP tool's server
   is called only when the model calls the tool; an agent composed with no pool (the check's
   preview, `lab-check`) is wired to `UNLINKED`, whose every call says its server is not
-  reachable.
+  reachable. An agent that ticks a document group gains `search_documents` after them, on the
+  lab's documents (`Wiring.documents`, held in memory, so building does no IO), or on
+  `NO_DOCUMENTS` for an agent composed to be shown or checked, whose every search says the
+  documents are not reachable.
 - **A tool's parameters** (`bridge.py`): its JSON schema made a pydantic model at runtime, each
   property an alias, so `user-id` or `model_config` pass; the model is shown the schema as given,
   values are checked only to be present, and the tool or its server checks their types.
@@ -317,7 +339,9 @@ the save drops, or a deleted agent, loses its token at once. The pool reads a to
 every saved agent that builds is put with its register, and one that does not build, or that the
 library refuses, is listed as `needs_fix` with the field at fault and not put; on a save the agent
 is built and put again, replacing its earlier revision, then prepared on its voice in the
-background (the save never waits); on a delete it is removed. After each, the pool is told the MCP
+background (the save never waits); on a delete it is removed. When a document group is renamed,
+described again or deleted, every agent that ticks it is put again (`regrouped`), so its next
+call's search names the group as it now is. After each, the pool is told the MCP
 servers the registered agents name (`Pool.keep`), so a link no agent names closes. `prepare` runs
 one task an agent's revision and voice, shared by a page that asks again.
 
@@ -448,6 +472,123 @@ An agent answering its own question and acting on it (try 2) is avoided by runni
 at effort high (D-145), not designed out; the root fix proposed, the hold, is parked, and
 [self-answers.md](self-answers.md) holds the investigation and what is left to build.
 
+## Documents an agent searches
+
+Anyone uploads documents into named groups and ticks, in an agent's builder, the groups it may
+search through one tool (D-149, plan 013; the owner, 2026-11-29: "I want the users to be able to
+upload documents which can be grouped and offered as a tool for the agents"). Every route's body,
+answer and refusal, the shapes and the caps are listed once, in `documents_shapes.py`'s
+docstring; this section says how the parts fit. Its modules are under `knowledge/`.
+
+- **Groups and documents.** A group has an id (`grp-` and 8 lowercase letters or digits), a name
+  (1 to 60 characters, one line, unique in the lab whatever its case) and a description of what
+  it holds (1 to 400), which the model reads; a save keeps the last one, with no revision. Groups
+  are shared as agents are: everyone sees, edits and deletes every group (TD-170). A document has
+  an id (`doc-` and 8), its name as uploaded (a base name of 1 to 120 characters, one line, no
+  control or direction-turning character, no `/`, `\` or `:`, unique in its group whatever its
+  case), a display string that never reaches a path; its type read from the content, its
+  extension matching (`.pdf`, `.docx`, `.txt`, `.md`, `.markdown`); and its status, `uploading`,
+  `reading`, `indexing`, `ready`, or `failed` with why in our words.
+- **The routes** (`documents_routes.py`): `GET /api/groups` (every group with its documents, the
+  counts against the caps and how many saved agents tick each, and `keywords_alone`, the
+  sentence the page shows when the search runs on keywords alone); `POST /api/groups`;
+  `PUT` and `DELETE /api/groups/{group_id}`; `POST /api/groups/{group_id}/documents`;
+  `DELETE /api/groups/{group_id}/documents/{document_id}`; and
+  `GET /api/groups/{group_id}/documents/{document_id}/file`. A renamed, re-described or deleted
+  group puts its agents again (the registry, above). An id is matched against its pattern before
+  any lookup (404 otherwise), every route answers 503 `not_started` until the lifespan opened
+  the store, and no log line names a group, a document or a file's name.
+- **An upload** is the file as the raw body, sent as `application/octet-stream`, its name in the
+  `X-Document-Name` header, percent-encoded UTF-8, never in the address (a proxy's access log
+  keeps a query); a type and a header no page on another site sends without a preflight (D-149).
+  Before a byte is read: 415 for another type, 411 without a stated length, 413 past 10 MB, 400
+  at `name`; then its row is reserved with that size inside `BEGIN IMMEDIATE` against every cap
+  (409 `document_name_taken`, `group_full` or `storage_full`), so two uploads at the last free
+  slot leave one. The body is streamed to `<document id>.part`, never held whole, and renamed
+  once it holds the stated size; one that ends short or runs past is 400, its row and file
+  removed (`originals.py`). Then 202, `reading`, and it is indexed in the background.
+- **An original** (`.../file`) is served as it was uploaded, its name in its
+  `Content-Disposition`: a PDF, a text or a Markdown file shown in the browser (`inline`), a text
+  or Markdown one as `text/plain; charset=utf-8` under `Content-Security-Policy: sandbox;
+  default-src 'none'`, so nothing in it runs; a Word file downloaded (`attachment`); every one
+  with `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer` and never cached. A
+  document still uploading, like one not kept, is 404.
+- **The store** (`store.py`, `store_rows.py`, `index.py`, `index_file.py`, `originals.py`):
+  `knowledge.sqlite3` beside `agents.sqlite3`, its schema version read before any write, as the
+  agents' store's; in WAL mode, a search reading on a connection of its own and the one write
+  connection kept for short transactions, so a search never waits on indexing. Its tables: the
+  groups, the documents, their chunks (each with its heading path and steps), an FTS5 table over
+  the chunks' normalized text, and the vectors, keyed by chunk and embedder, so two embedders'
+  vectors never meet in one search. Each original is kept under
+  `<storage.var_dir>/agent-lab/documents/<group id>/<document id>`, named by its ids alone, so it
+  can be indexed again. The groups' names and descriptions and the documents' names are held in
+  memory, read again after each write. At the start: a document left `uploading` removed, its
+  part too; index rows and originals no document names removed; the indexing resumed. A delete
+  removes the rows at once and the originals once the worker lets go of them (Windows refuses to
+  remove a file held open), any left removed at the next start.
+- **Indexing** (`jobs.py`), one worker, one document at a time in the order queued; no call and
+  no route waits on it. `reading`: the original parsed in a child process (`parse_child.py`: the
+  extension its one argument, the bytes on its input, its answer one JSON object), killed past 60
+  s and spawned apart from the console's Ctrl+C; PDF by pypdf (refused when it looks scanned, has
+  a password or passes 300 pages, before its text is read), Word by python-docx (no external
+  entity resolved, its parts at most 100 MB unpacked and `word/document.xml` 20 MB by the zip's
+  declared sizes), text and Markdown as UTF-8 or UTF-16 by its mark; every text NFKC-folded;
+  pages whose Arabic reads reversed flagged (`parse.py`). `indexing`: chunked by headings, then
+  paragraphs, then sentences, to 1,200 to 2,000 characters, a procedure kept whole up to 2,000, a
+  table row whole, no overlap (`chunk.py`); each chunk embedded under its heading path
+  (`embedded_text`: the path joined by ` › `, a line break, the text; D-149's measurement), 8 at
+  a time, its row asked for again before each slice so a delete stops it; then `ready` in the
+  one transaction that writes its chunks, keyword rows and vectors. A document left `reading` or
+  `indexing` by a stop is queued again from its original once, then failed "It could not be
+  read"; one failed by its embedder is tried again at the next start. Each document records the
+  chunker's `VERSION` (2) and its embedder: at the start, every `ready` document of another is
+  indexed again from its original.
+- **The search** (`index.py`, `ranking.py`, `vectors.py`, `normalize.py`, `embedding.py`) runs as
+  the measurement kept it (D-T2, the owner's pick of 2026-11-30, `base.py`'s `SHIPPED`): dense,
+  the query NFKC-folded and embedded by `AGENT_LAB_EMBEDDER` (`t2`, T2's bge-m3 at
+  `EMBEDDING_BASE_URL`, by default; `local`, multilingual-e5-small in the lab's process; `none`),
+  ranked by brute force in numpy over the ticked groups' vectors, held in memory by group and
+  embedder. The embedding is waited for at most 1.0 s from the search's start; past it, when it
+  fails, and with `none`, the search answers from keywords: FTS5's BM25 (`porter unicode61`) over
+  the text normalized by the library's `normalize_arabic` and three steps of the lab's, each
+  query word quoted, its answer saying why. Hybrid (RRF) is built and measured, not shipped. With
+  `t2`, indexing pauses while a call is live ([HOSTING.md](../../apps/agent-lab/HOSTING.md), "The
+  documents' embedder").
+- **The tool** (`tool.py`, on D-148's options): `search_documents`, one an agent that ticks a
+  group, over every ticked group at once, the query its only argument, so the model never narrows
+  it; a read, cancelled by a barge-in, 3 s at most, the agent's own working line (D-147) at the
+  lab's 1.5 s; at most 5 passages, best first, each read whole (`passage_chars` 2,000). Each
+  passage's title is `<group> › <document> › <heading path>` (at most 200 characters, the outer
+  headings dropped first) and its source `<group> › <document>`; passages are framed as data and
+  are the output guard's evidence (invariant 4), while the ticked groups' names and descriptions
+  reach the tool's description unframed (TD-171). The description tells the model to search each
+  new question, even when an earlier search did not cover it, and to say it does not know only
+  after searching (the owner's try of 2026-11-30). A ticked group not kept when the search runs
+  is left out, with no error, so an imported agent's calls start; the builder shows it "Not on
+  this server: <name>".
+- **A call's readiness:** the prepare route opens the embedder's query connection, loads the
+  ticked groups' vectors, and reports each ticked group `ready`, `indexing`, `empty` or
+  `missing`; none refuses a call. The watch's line of a finished search carries `titles`, the
+  passages' titles whole in rank order, which the call column shows as what was found.
+- **The page** (`web/documents.js`, `web/groups.js`, `web/documents.css`): the Documents area, one
+  card a group (its name; Upload, Edit and Delete; what it holds clamped with More; its counts as
+  chips against the caps; each document a row with its type, size and status, a failed one's
+  reason in words), asked for again every 2 s while one is on its way. Upload sends each file
+  picked as one request, in turn; files dragged and dropped onto a group's card are uploaded to
+  that group the same way, the card lit while they are over it, and a drop anywhere else is let
+  go of, never opened in place of the lab. A file past its cap is said and never sent. A
+  document's name opens its original in a new tab (PDF, text, Markdown) and its download icon
+  saves any type, Word included. A document or a group is deleted only after a question naming
+  the agents that tick it. In the builder, the Documents section ticks at most 10 groups, each
+  with its state and what it holds.
+- **The caps** (the owner's of 2026-11-30, `definition_fields.py`'s `Limits`, which
+  `GET /api/defaults` serves and the page shows): 10 MB a file, a PDF of at most 300 pages, 50
+  documents and 2,000 chunks a group, 30 groups, and 1 GB of originals in all; each counted and
+  refused in our words.
+
+The measurement (plan 013's K1 to K7): held-out hit@5 0.965 on the model's queries against 0.90,
+the search's p95 447.9 ms against 400 ms, past by T2's service's own time (D-149).
+
 ## The menus
 
 `choices.py`'s `CALL_OPTIONS` is given to the library's runtime (`VoiceRuntime(call_options=)`)
@@ -569,7 +710,8 @@ call's tool lines: what each tool call was given, what came back, and its outcom
 - **What it observes:** `ToolStarted` and `CallEnded` alone (`WATCHED`); a `ToolFinished` is a
   `ToolStarted`, told apart by `isinstance`, so each finish is kept once.
 - **What it keeps,** in memory alone on an injectable clock: at most 400 lines a call, each
-  argument and result text cut at 2,000 characters with a cut flag, the last 20 calls (past them
+  argument and result text cut at 2,000 characters with a cut flag (a finished
+  `search_documents` line also carries its passages' `titles`, whole), the last 20 calls (past them
   the oldest ended call dropped first, a running one only when none has ended), each dropped 10
   minutes after it ended. Nothing is written to disk, and its logs name a call's ID and
   counts alone.
@@ -671,6 +813,15 @@ the owner ruled:
 - **TD-169:** found here, the flight app's: its call log stamps its schema version down on every
   open, which Agent Lab's store never does.
 
+Plan 013 added three, by the same rulings:
+
+- **TD-170:** document groups are open as agents are: anyone uploads to, reads through an agent,
+  renames or deletes any group, fills the caps, and loads T2's shared embedding service.
+- **TD-171:** a document's text reaches the model inside the data frame alone, and a group's name
+  and description reach the search tool's description unframed, as TD-166's MCP descriptions:
+  either can steer the model toward a write tool of the same agent.
+- **TD-172:** the originals and the chunks are kept in plain files under the lab's folder.
+
 Known and kept as built, each with its source: Saad's differences inside the lab (D-146); the
 self-answer avoided at effort high, not designed out, and the flight line at medium (D-145); 2 of
 39 writes missed with the agent's own line on, a yes turn whose reasoning ran out of its 2,048
@@ -698,5 +849,9 @@ and ID read aloud, and a failed write's silence (plan 012's future improvement 2
 - **The page** stays within `test_page_files.py`'s rules (above); a test that hangs on real time,
   a port or a thread is run 5 times when it is added or changed, a page test once
   ([WORKING-RULES.md](../../WORKING-RULES.md)).
+- **What a chunk is, or what is embedded,** changes with `chunk.py`'s `VERSION`, so every kept
+  document is indexed again at the next start; a change of the search's ranking is measured on
+  plan 013's set (`poe lab-knowledge`, which still embeds a chunk's text alone, as K1 registered
+  it) before it is kept.
 - **A new setting of the lab's** is an `AGENT_LAB_` field in `settings.py`, listed in
   `.env.example` by `uv run poe settings-ref` (`tests/agent_lab/test_env_example_app.py`).

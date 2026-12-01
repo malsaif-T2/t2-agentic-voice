@@ -226,6 +226,14 @@ def test_the_talk_pages_look_fits_a_phone_by_its_own_rules() -> None:
     assert "this.#node.dataset.level = String(shown);" in SCRIPTS["orb.js"]
 
 
+def test_only_files_dropped_beside_a_card_are_let_go_of_text_drops_in_its_field() -> None:
+    # The review of 2026-12-01: a page-wide preventDefault cancelled text dragged into a field.
+    assert "document.addEventListener(name, letGoOfFiles)" in SCRIPTS["documents.js"]
+    assert 'includes("Files")) e.preventDefault();' in SCRIPTS["rows.js"]
+    cancelled = "document.addEventListener(name, (e) => e.preventDefault())"
+    assert cancelled not in SCRIPTS["documents.js"]
+
+
 def test_a_save_carries_the_revision_it_edited() -> None:
     assert "?revision=${editing.revision}`" in SCRIPTS["app.js"]
 

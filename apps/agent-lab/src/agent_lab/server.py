@@ -127,6 +127,7 @@ FILES: Final = {
     "/choices.js": ("choices.js", _JS),
     "/texts.js": ("texts.js", _JS),
     "/documents.js": ("documents.js", _JS),
+    "/rows.js": ("rows.js", _JS),
     "/groups.js": ("groups.js", _JS),
     "/documents.css": ("documents.css", "text/css; charset=utf-8"),
     "/talk": ("talk.html", "text/html; charset=utf-8"),

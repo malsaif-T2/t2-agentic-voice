@@ -26,7 +26,7 @@ decisions (`D-NNN`), which are permanent. Living docs cite only milestones in th
 | M9 | The voice experience at the level of top-tier voice agents | in progress ([010](active/010-top-tier-voice-experience.md)) |
 | M10 | Real flights of the Saudi airlines, and a link to book them | in progress ([011](active/011-real-flights.md)) |
 | M11 | Agent Lab: build and try any voice agent | done ([012](completed/012-agent-lab.md)); its call panel moved to its Future improvements, the hosting its own plan |
-| M12 | Agent Lab: knowledge bases from uploaded documents | in progress ([013](active/013-agent-lab-knowledge.md)) |
+| M12 | Agent Lab: knowledge bases from uploaded documents | done ([013](completed/013-agent-lab-knowledge.md)); its search turns' first audio past target, in its closing entry |
 
 Status is `planned`, `in progress` (with links to its active plans) or `done` (with links to
 its completed plans). Between milestones, [garbage-collection rounds](../harness/garbage-collection.md)
@@ -443,6 +443,9 @@ day.
 - *Library:* the knowledge tool's optional name and timings, their defaults unchanged.
 
 *Done when* plan 013's acceptance criteria hold and the owner's try passes.
+Done on 2026-12-01, by the owner's close ("Then do a final check to finalize"): the owner's
+tries passed; the search time's p95 (447.9 ms against 400) and the search turns' first audio
+(5.5 s against 3.4) are past their targets, as plan 013's closing entry says.
 
 ## The next phase, after M7
 

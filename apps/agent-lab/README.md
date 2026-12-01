@@ -11,9 +11,11 @@ chosen among the agents the app registers while it runs).
 Every agent runs on the library's public API with the voice settings the flight agent proved, so
 the page is a test bench of the package as much as a playground. Beside the saved agents it shows
 the flight app's own agent, Saad, built in (D-146): the one app it imports, and no app imports it.
+An agent may also search documents its users uploaded, gathered in groups (D-149).
 Why it is built so is D-142, in [decisions.md](../../docs/design/decisions.md); its spec is
 [agent-lab.md](../../docs/design/agent-lab.md); it was built by
-[plan 012](../../docs/plans/completed/012-agent-lab.md). It runs on this laptop alone; what hosting
+[plan 012](../../docs/plans/completed/012-agent-lab.md), its documents by plan 013. It runs on
+this laptop alone; what hosting
 it openly needs is [HOSTING.md](HOSTING.md).
 
 ## What is here
@@ -33,6 +35,7 @@ it openly needs is [HOSTING.md](HOSTING.md).
 | `src/agent_lab/writes.py`, `rail.py`, `store_tokens.py`, `discovery.py`, `lifespan.py` | The tools that change things, an MCP tool's or a mock one's, run behind the rail (a reply of the agent's ended and the caller spoke after it), each outcome told in one of four fixed lines, never sent twice; the saved tokens, write-only; the discovery route; and the lifespan that opens the store, imports the MCP SDK, opens the pool and puts the agents. |
 | `web/` | The page, plain HTML, CSS and JavaScript on the library's client, in English, every URL relative, a light workbench and the call a dark stage in the talk page's look: the saved agents (New from a blank agent, an example or a copy; Export, Import, Duplicate; Delete after its question), the builder in titled sections (Agent, Instructions with "What the model is told", Tools, MCP servers; each problem at its field, Save at its foot, off until none is left), and the call (one heading naming the agent; Hear, Think and the agent's own voice, saved with it, folded under Options, whose summary names the three picks; the readiness lights; the captions filling the column, each tool call folded under its turn, `watch.js`; then the dock under them: Call or Save and talk, the "Open talk page" button beside it, Hang up and Mute during a call, the setup locked meanwhile). Every text is our own (`texts.js`) and set as text. |
 | `src/agent_lab/checks/`, `evals/checks/` | The scenario checks, `poe lab-check`: a suite of scripted calls (a TOML file under `evals/checks/`, naming its agent: a shipped example or an exported agent's file) played through the library's `TextCall` on the lab's voice profile, each turn checked in code on what the caller heard and by a judge calibrated on `judge_cases.toml`; the write replay (`writes.toml`, six dialogues over the demo server's notes tools, its agent `notes_agent.json`), its writes counted in code. |
+| `src/agent_lab/documents_routes.py`, `documents_shapes.py`, `knowledge/` | The documents (D-149): the routes under `/api/groups` (groups made, edited and deleted; uploads as a raw body, refused before a byte is read past a cap; each original served back), their shapes and caps; the store (`knowledge.sqlite3` and the originals under `agent-lab/documents/`), the indexing in the background (each file parsed in a child process with a time limit, chunked by its headings, embedded), the search (dense on `AGENT_LAB_EMBEDDER`, keywords alone when the embedding is late or fails) and the agent's one tool, `search_documents`; and the measurement's runner, `poe lab-knowledge`, with its set in [evals/knowledge/](evals/knowledge/README.md). |
 | `HOSTING.md` | What the hosting step needs to serve the lab openly, and what it settles before a public link. |
 | `saved-agents/` | The owner's saved agents of 2026-11-29, each as the page's Export writes it (`<id>.agent.json`), never a token: imported on a new server with Import, their MCP tokens then entered on the page (HOSTING.md). |
 
@@ -51,7 +54,10 @@ token route signs with, without which the lab does not start); the Groq key (`T2
 the model, Whisper and the Orpheus voices); and ElevenLabs' (`T2V_ELEVENLABS__API_KEY`), for
 Scribe, the library's default speech-to-text (with `T2V_STT__PROVIDER=groq` calls hear on Whisper
 alone). OpenAI's and Telnyx's keys (`T2V_OPENAI__API_KEY`, `T2V_TELNYX__API_KEY`) add their
-offers to the menus, and SerpApi's (`FLIGHT_VOICE_SERPAPI_KEY`) gives Saad live flights. Then:
+offers to the menus, and SerpApi's (`FLIGHT_VOICE_SERPAPI_KEY`) gives Saad live flights. The
+documents' search embeds on T2's service at `EMBEDDING_BASE_URL` (`AGENT_LAB_EMBEDDER`, `t2` by
+default); without that address it runs on keywords alone, and the page says so
+([HOSTING.md](HOSTING.md), "The documents' embedder"). Then:
 
 ```bash
 uv run poe lab
@@ -93,6 +99,18 @@ nine (Orpheus in two voices, ElevenLabs v4 Turbo and v4, Telnyx's Bayan in four 
 Huda), each with its note of how soon it starts speaking. Hear and Think apply to one call. An
 offer is listed only when the server holds its provider's key, and the menus are locked during a
 call.
+
+**Documents** (D-149), in the area under the three columns, one card a group. New group asks
+for a name and a line saying what the group holds, which the agent reads. Upload picks one or
+more PDF, Word (`.docx`), text or Markdown files for the group, or drop them on the group's
+card; each goes from Reading to Indexing to Ready, and a scanned PDF, a file past its cap or a
+type not taken is refused in plain words. A document's name opens it in a new tab (a PDF, text or
+Markdown), and its download icon saves it (any type). Delete asks first, naming the agents that
+tick the group. In an agent's builder, Documents ticks the groups it may search (at most 10):
+in a call it searches them all through one tool and answers in its own words from what it
+found, in the caller's language. Groups are shared as agents are: anyone may upload, read
+through an agent, edit or delete any group (TD-170). The caps: 10 MB a file, a PDF of at most
+300 pages, 50 documents a group, 30 groups, 1 GB in all.
 
 **The talk page.** Each saved agent also has a talk page of its own,
 `http://127.0.0.1:7863/talk?agent=<its id>`, which the lab opens in a new tab from the "Open talk

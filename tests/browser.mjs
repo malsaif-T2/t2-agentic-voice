@@ -6,7 +6,9 @@
 //   page      its elements in document order, each {tag, attrs, parent, text}, parent an index;
 //   steps     what to do, in order, each {do, ...}: "click" an element, "set" an element's
 //             value, "check" a box (its checked to `value`), "change" it (its change event),
-//             "files" given to a file input (its `files`, each {name, size}), "wait" `ms`
+//             "files" given to a file input (its `files`, each {name, size}), "drag" an
+//             `event` (dragenter, dragover, dragleave or drop) on an element, carrying `files`
+//             (each {name, size}) or, with none, text, "wait" `ms`
 //             milliseconds of real time (a page's own timer, as a poll's), "microphone" (each
 //             microphone track's enabled, oldest first), "start" a
 //             VoiceClient with listeners on every event (its `options` spread into the
@@ -321,7 +323,12 @@ for (const step of input.steps) {
   else if (step.do === "set") element.value = step.value;
   else if (step.do === "check") element.checked = step.value === true;
   else if (step.do === "files") element.files = step.files.map((file) => new FakeFile(file));
-  else if (step.do === "wait") await new Promise((done) => setTimeout(done, step.ms));
+  else if (step.do === "drag") {
+    const event = new Event(step.event, { cancelable: true });
+    const files = (step.files ?? []).map((file) => new FakeFile(file));
+    event.dataTransfer = { types: step.files ? ["Files"] : ["text/plain"], files, dropEffect: "none" };
+    element.dispatchEvent(event);
+  } else if (step.do === "wait") await new Promise((done) => setTimeout(done, step.ms));
   else if (step.do === "microphone") out.microphone.push(tracks.map((track) => track.enabled));
   else if (step.do === "start") {
     const on = Object.fromEntries(EVENTS.map((name) => [name, (value) => out.events.push([name, value])]));

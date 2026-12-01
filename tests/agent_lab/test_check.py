@@ -147,6 +147,7 @@ def test_the_search_of_documents_counts_among_the_tools_a_model_picks() -> None:
     ticked = {**five, "document_groups": [{"id": "grp-k3m9x2pq", "name": "Made-up bags"}]}
     (hint,) = check(ticked).hints
     assert hint.path == "tools" and hint.message.startswith("6 tools")
+    assert (check(five).counts.tools, check(ticked).counts.tools) == (5, 6)  # it takes a slot
 
 
 def test_a_bad_group_id_is_refused_in_words_of_its_own() -> None:

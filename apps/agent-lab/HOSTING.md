@@ -43,6 +43,13 @@ question 10):
   owner's token, so it is entered only once the hosting plan settles who may call it. Every
   user's own Google waits for that plan too (accounts, each user's tokens, and a provider for
   them). "Notes helper" names the demo server on 127.0.0.1:7864, which a host does not run.
+- **Open documents (TD-170, TD-171, TD-172).** Anyone uploads to, opens, reads through an agent,
+  renames or deletes any document group, fills its caps, and, with `t2`, loads T2's shared
+  embedding service by uploading; a hostile document or group description can steer an agent
+  toward a write tool of its own; and the originals and chunks are plain files in the lab's
+  folder. The fix, with TD-161's: limits per address on uploads, a group's own access code as an
+  option, a deleted group kept a while with a restore, and the files encrypted at rest or kept on
+  the host's encrypted disk alone.
 - **Saad's searches.** With `FLIGHT_VOICE_SERPAPI_KEY` on the server, each flight search a
   visitor asks for spends one on the SerpApi key, and the lab has no daily cap where the flight
   line mints at most 200 join tokens a day (D-146's known differences).
@@ -167,8 +174,10 @@ password:
 
 A call needs no WebSocket: its set-up is HTTP, then its audio and messages go over WebRTC
 (serving.md, "The protocol `t2v/1`"). The page cannot be shown in another page's frame
-(`frame-ancestors 'none'`). The largest body the lab takes is an agent's definition, 320 KB
-(`routes.py`), under nginx's default `client_max_body_size` of 1 MB. As a commented shape for the
+(`frame-ancestors 'none'`). The largest body the lab takes is a document's upload, 10 MB
+(`definition_fields.py`'s `document_bytes`), past nginx's default `client_max_body_size` of 1 MB,
+so the proxy's limit is raised a little above it (a definition is at most 320 KB, `routes.py`); a
+proxy's own 413 is said on the page as the file's cap. As a commented shape for the
 hosting plan, never run, its names and numbers examples:
 
 ```nginx
@@ -186,6 +195,7 @@ location /agent-lab/ {
     proxy_set_header X-Forwarded-Prefix /agent-lab;   # as theirs; the lab reads none
     proxy_buffering off;                      # 4
     proxy_read_timeout 90s;                   # 4: above the longest held request
+    client_max_body_size 11m;                 # a document's upload, 10 MB at most
     # 1: the page's own Permissions-Policy, microphone=(self), passes as nginx gets it;
     # nothing here or at the load balancer may replace it.
 }
@@ -221,20 +231,50 @@ groups ticked for it by an embedding, dense, and on keywords alone when the quer
 late (past 1 s) or fails, the arm plan 013's measurement kept (D-T2, on T2's service, by the
 owner's ruling of 2026-11-30). `AGENT_LAB_EMBEDDER` picks the embedding: `t2`, T2's bge-m3
 service, the default; `local`, multilingual-e5-small in the lab's own process, which sends
-nothing anywhere; or `none`, the search on keywords alone. A change of the setting indexes every
-document again from its kept original. Until plan 013 routes the search, the lab uses neither
-setting, but it checks both at its start: an embedder not listed, or a base that is not an
-`https://` address with a host, stops the start, naming the setting and never its value.
+nothing anywhere; or `none`, the search on keywords alone. The lab checks both settings at its
+start: an embedder not listed, or a base that is not an `https://` address with a host, stops the
+start, naming the setting and never its value. An embedder that is set but cannot run (`t2` with
+no base, `local` with a file missing) never stops it: the search runs on keywords alone, and the
+Documents area says why.
 
 - **With `t2`:** `EMBEDDING_BASE_URL`, the service's base over HTTPS (the owner's,
   `https://ds.t2.sa/text_embed/v1`), and outbound HTTPS to ds.t2.sa. The lab posts to
   `{EMBEDDING_BASE_URL}/embed` with no sign-in, as the Ole5 app does: every chunk of every
   uploaded document once, as it is indexed, and each query as it is searched, so the documents'
-  text goes to T2's service, within T2. Indexing sends one passage a request with a 0.25 s pause
-  between, so that it shares the service with the Ole5 app's live search. Unset, `t2` is not
-  offered and the search runs on keywords alone.
+  text goes to T2's service, within T2. Queries and indexing use two clients, so a query never
+  waits behind a passage; the query's connection is kept 20 s (`embed_t2.py`'s `KEEP_OPEN_S`),
+  under the service's own idle close at about 30 s. Indexing sends one passage a request with a
+  0.25 s pause between, so that it shares the service with the Ole5 app's live search, starts no
+  request while a search is in flight, and **pauses while a call is live**, checking again every
+  second (`LIVE_WAIT_S`): a passage's request beside a call's search made the query's embedding
+  late and the search fell back to keywords (plan 013's smoke; the owner's "Yes, pause it" of
+  2026-11-30). So a document uploaded during a call is indexed after it. On this laptop T2
+  indexed about 0.87 passages a second, about 2.8 s a PDF page, and a search took 287 ms at the
+  median and 448 ms at p95, nearly all of it the service's.
 - **With `local`:** the model's two files on the server's disk and the memory they add to the
-  lab's process ("The local model's folder").
+  lab's process ("The local model's folder"); while a call is live, it waits after each batch
+  as long as the batch took.
+
+**Each chunk is embedded under its heading path** (`chunk.py`'s `embedded_text`: the document's
+title and headings joined by ` › `, a line break, then the text), since a passage under "Opening
+hours" rarely names its café and its headings do (D-149). Each document records the chunker's
+`VERSION` (2 since then) and the embedder it was indexed with. At the start, a document indexed
+by another `VERSION`, or for another embedder while the one set runs, is indexed again in the
+background from its kept original, nothing uploaded again: about 80 to 95 s for six documents
+(72 chunks) on `t2`. Meanwhile a document keeps its earlier chunks until its new ones are written,
+and calls start as usual; after a change of the embedder those chunks hold no vector of it, so
+they are found only when a search falls back to keywords. An embedder that could not start sends
+no document to be indexed again.
+
+**The originals** are kept under `<storage.var_dir>/agent-lab/documents/<group id>/<document
+id>`, each file named by its ids alone, never by its uploaded name, so that a change above can
+index it again; at most 1 GB of them in all (`originals_bytes`), beside 10 MB a file, 50
+documents and 2,000 chunks a group and 30 groups, each refused in our words. The lab serves each
+original back as it was uploaded (`GET /api/groups/{group_id}/documents/{document_id}/file`): a
+PDF, text or Markdown file shown in the browser, text and Markdown as plain text in a sandbox, a
+Word file downloaded; `nosniff`, no referrer, never cached. Anyone with the page's address may
+open any document so, as anyone may read any group's text by asking an agent that ticks it
+(TD-170).
 
 ## The local model's folder
 
@@ -308,6 +348,10 @@ Under `<storage.var_dir>/agent-lab`:
   (TD-164); and the clause cache, the agents' spoken clauses as audio, at most 512 MB
   (`tts.clause_cache_mb`), so whoever reads it can hear what the agents said in calls
   (SECURITY.md's storage row).
+- `knowledge.sqlite3`: the document groups, their documents' rows, chunks, keyword rows and
+  vectors, in plain text (TD-172), in WAL mode (its `-wal` and `-shm` files beside it while the
+  lab runs); and `documents/`, every original as it was uploaded, at most 1 GB ("The documents'
+  embedder"). A delete is real.
 - `models/multilingual-e5-small/`, with `AGENT_LAB_EMBEDDER=local`: the local model's two files
   ("The local model's folder"), which backups may leave out.
 
@@ -315,8 +359,9 @@ No call audio is recorded (the page's join tokens ask for none, `web/ready.js`, 
 `privacy.record_audio` is off by default: invariant 8), and there is no call log (plan 012's
 future improvement 3). When `T2V_TRACING__ENDPOINT` names a collector, its traces hold each
 turn's heard words and tool results while `tracing.include_transcripts` is on, its default
-([tracing-and-logs.md](../../docs/guide/tracing-and-logs.md)). Back the folder up, and keep it and
-its backups to the team: they hold every prompt and every token.
+([tracing-and-logs.md](../../docs/guide/tracing-and-logs.md)): each document search's query and
+the passages it returned among them. Back the folder up, and keep it and its backups to the team:
+they hold every prompt, every token and every uploaded document.
 
 ## Run
 

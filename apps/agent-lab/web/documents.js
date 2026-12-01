@@ -6,7 +6,10 @@
 // ready, a busy ring and its word on the way, "Not indexed" with why under it, in the server's
 // words; reversed Arabic pages said), asked again every 2 s while one is on its way; the totals
 // as chips; why the search runs on keywords alone, when it does; the (i) closed by Escape or a
-// press outside. New group and Edit open one form, posted or put with no revision. Upload sends
+// press outside. A document's name opens its original in a new tab (a PDF, a text or Markdown
+// file; the route shows it) and its download icon saves it, any type, once it is uploaded.
+// Files dropped on a group's card are uploaded to it as picked ones are, the card lit while they
+// are over it; a drop anywhere else on the page is let go of, never opened in place of the lab. New group and Edit open one form, posted or put with no revision. Upload sends
 // each file picked as one raw request, in turn (form.js' `request`); one past the cap is said and
 // not sent, as a server refusing a body it has not read may close the connection. A document or
 // a group is deleted only once the question naming it and its ticking agents is answered "Delete
@@ -16,16 +19,11 @@
 
 import { el, place, problemsOf, request, said } from "./form.js";
 import { bytes, count, icon, iconed, more, stat } from "./lights.js";
+import { documentRow, droppable, letGoOfFiles } from "./rows.js";
 import { REFUSALS, WORDS, fill } from "./texts.js";
 
 const POLL_MS = 2000; // and BUSY, a document's statuses on its way to ready
 export const BUSY = new Set(["uploading", "reading", "indexing"]);
-// Each status's light, wait for any other; each type's name (knowledge/parsed.py's `Format`),
-// its badge, and the type by the name's extension until the server has read it.
-const LIGHTS = { ready: "ready", failed: "fault" };
-const TYPES = { pdf: "PDF", docx: "Word", text: "Text", markdown: "Markdown" };
-const BADGES = { pdf: "PDF", docx: "DOCX", text: "TXT", markdown: "MD" };
-const EXTENSIONS = { pdf: "pdf", docx: "docx", txt: "text", md: "markdown", markdown: "markdown" };
 // What a group holds is clamped to two lines; one longer than this, or of more lines, has More.
 const LONG = 70;
 
@@ -55,6 +53,7 @@ export class Documents {
     $("upload-file").addEventListener("change", () => this.#upload());
     $("documents-no").addEventListener("click", () => this.#closeAsk());
     $("documents-yes").addEventListener("click", () => this.#delete());
+    for (const name of ["dragover", "drop"]) document.addEventListener(name, letGoOfFiles);
     const about = $("documents-about");
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") about.open = false; });
     document.addEventListener("click", (e) => { if (about.open && !about.contains(e.target)) about.open = false; });
@@ -125,7 +124,7 @@ export class Documents {
     const long = group.description.length > LONG || group.description.includes("\n");
     const lines = this.#notes.get(group.id) ?? [];
     const label = (words) => fill(words, { name: group.name });
-    return el("li", { className: "group", id: id("item") },
+    const item = el("li", { className: "group", id: id("item"), "data-drop": label(WORDS.dropHere) },
       el("div", { className: "group-head" }, icon("folder"),
         el("h3", { className: "group-name", dir: "auto", text: group.name }),
         el("p", { className: "group-actions" },
@@ -140,29 +139,9 @@ export class Documents {
           ...lines.map((line) => el("li", { dir: "auto", text: line })))),
       n === 0 ? el("p", { className: "empty" }, icon("file"),
         el("span", { text: WORDS.noDocuments }), el("small", { text: caps(limits) }))
-        : el("ul", { className: "document-list" }, ...group.documents.map((doc) => this.#document(group, doc))));
-  }
-
-  // A document's row: its type's badge, its name, its size, its status, its Delete; a failed
-  // one's why on a line under it.
-  #document(group, doc) {
-    const status = doc.status === "failed" ? WORDS.notIndexed : WORDS.statuses[doc.status] ?? "";
-    const pages = Array.isArray(doc.reversed_pages) ? doc.reversed_pages : [];
-    const reversed = pages.length > 0
-      ? [el("small", { className: "document-reversed" }, icon("warn"), fill(WORDS.reversed, { pages: pages.join(", ") }))] : [];
-    const why = doc.status === "failed"
-      ? [el("p", { className: "document-why", id: `document-${doc.id}-why`, dir: "auto", text: doc.why || WORDS.unread })] : [];
-    const ready = doc.status === "ready";
-    const type = doc.type ?? EXTENSIONS[doc.name.split(".").pop().toLowerCase()];
-    return el("li", { className: "document", id: `document-${doc.id}`, "data-status": doc.status },
-      el("span", { className: "type", "data-type": type, title: TYPES[type] ?? null, text: BADGES[type] ?? "FILE" }),
-      el("span", { className: "document-main" }, el("span", { className: "document-name", dir: "auto", text: doc.name }), ...reversed),
-      el("span", { className: "document-size", text: doc.size > 0 ? bytes(doc.size) : "" }),
-      el("span", { className: "mark status", "data-light": LIGHTS[doc.status] ?? "wait", title: ready ? status : null },
-        el("span", { className: ready ? "sr" : null, text: status })),
-      iconed(`document-${doc.id}-delete`, null, () => this.#ask(group, doc),
-        { glyph: "trash", label: fill(WORDS.deleteDocumentLabel, { name: doc.name }), className: "danger" }),
-      ...why);
+        : el("ul", { className: "document-list" }, ...group.documents.map((doc) => documentRow(group, doc, () => this.#ask(group, doc)))));
+    droppable(item, (files) => this.#send(group, files));
+    return item;
   }
 
   // The file picker opened for an upload to `group`.
@@ -171,13 +150,16 @@ export class Documents {
     this.$("upload-file").click?.();
   }
 
-  // The files picked sent to their group, one request each, in turn (the module's notes).
-  async #upload() {
+  // The files picked sent to their group.
+  #upload() {
     const input = this.$("upload-file");
     const files = [...(input.files ?? [])];
     input.value = "";
-    const group = this.#target;
-    if (group === null || files.length === 0) return;
+    if (this.#target !== null && files.length > 0) this.#send(this.#target, files);
+  }
+
+  // `files`, picked or dropped, sent to `group`, one request each, in turn (the module's notes).
+  async #send(group, files) {
     const most = this.hooks.defaults()?.limits?.document_bytes ?? Infinity;
     const lines = [];
     this.#notes.set(group.id, lines);
