@@ -782,6 +782,19 @@ branches) stay until this plan closes, and their removal is offered then.
     the cut, as an agent used as a tool does. LangGraph itself drops a cancelled sync tool's own
     result (it saves `CancelledError` instead), so only such a nested run writes late, and the
     test as Block 2 wrote it passed with the fence off.
+  - Review fix: the team's `answer` ran on the call's loop. Block 4's example judges a "yes" with
+    a blocking model request (up to its 5 s timeout), so every answer to the approval froze the
+    process for that long: the caller's audio, a barge-in, a stop and every other call. The
+    reviewer's probe showed a 0.80 s stall. `Asked.resume` is now async and runs the team's
+    `answer` on a thread (`asyncio.to_thread`), and awaits it when it gives an awaitable (an
+    async `answer`); the drive runs `on_pause` on a thread the same way. A cancel can now land
+    while the answer works, before any run began, so after a pause read to its end the next
+    answer gets the turns' words joined (`TeamTurn.text`): none of them reached their thread.
+    Tests (`test_langgraph_pause_answer.py`, each failed before the fix, 5 runs in a row): a slow
+    `answer` and a slow `on_pause` never stall the loop (0.61 s before, under 0.3 s now); the
+    reply cut while the answer works lands at once, and `turn("make it urgent", "yes")` answers
+    with "yes make it urgent", the write run once (with `turn.words` it got "make it urgent"); an
+    async `answer` is awaited (before, its coroutine was the resume value and the run failed).
 
 ## Decision log
 

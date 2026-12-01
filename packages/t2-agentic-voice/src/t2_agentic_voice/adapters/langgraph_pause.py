@@ -10,6 +10,10 @@ loaded by its literal name only to build a resume (D-151).
   lists the tool calls to approve (`action_requests`, `review_configs`), or, per call, is one
   call's `ToolApprovalRequest`. `on_pause` raising, or giving anything but a `PauseVoice` with a
   line to say, is no way to say it, as is a pause with no value at all (a static interrupt).
+- **Off the call's loop.** The team's `on_pause` and `answer` are plain functions that may wait
+  (a model that judges the words): each runs on a thread, so the caller's audio, a stop and
+  every other call go on meanwhile; an `answer` that gives an awaitable (an async function) is
+  awaited on the loop. A cancel while it works lands at once; the thread's result is dropped.
 - **One at a time.** When several pauses wait at once (two tools of one step, or a per-call
   approval of two calls), the first is said and answered alone, by its id, since LangGraph takes
   one value for several pauses only as a map of their ids; the others ask again as their agent
@@ -19,7 +23,9 @@ loaded by its literal name only to build a resume (D-151).
 
 from __future__ import annotations
 
+import asyncio
 import importlib
+import inspect
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
@@ -47,10 +53,14 @@ class Asked:
     answer: Callable[[str], object]
     target: str | None = None
 
-    def resume(self, words: str) -> Any:
-        """LangGraph's `Command` that resumes the pause with the caller's `words`; raises what
-        the team's `answer` raises."""
-        value = self.answer(words)
+    async def resume(self, words: str) -> Any:
+        """LangGraph's `Command` that resumes the pause with the caller's `words`, the team's
+        `answer` worked out off the loop (the module's docstring); raises what it raises."""
+        value: object = words
+        if self.answer is not _as_heard:
+            value = await asyncio.to_thread(self.answer, words)
+            if inspect.isawaitable(value):
+                value = await value
         types = importlib.import_module("langgraph.types")
         return types.Command(resume=value if self.target is None else {self.target: value})
 

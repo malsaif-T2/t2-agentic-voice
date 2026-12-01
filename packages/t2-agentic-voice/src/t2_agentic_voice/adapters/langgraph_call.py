@@ -15,10 +15,12 @@
   - it was read to its end: nothing to repair, and the new words go alone (an answer the caller
     cut as it played stays whole in their thread);
   - it ended at a pause the caller was asked: the words answer it, unless a stop said alone came
-    between or the team's `answer` failed. Then, as for a pause that could not be said, the pause
-    is closed: the thread is kept, and the input is the closing results (below), then the new
-    words, a new turn (a graph with no `messages` gets its `inputs` alone: any new input drops
-    the pause);
+    between or the team's `answer` failed. The team's `answer` works on a thread, so a cancel can
+    land while it does, before any run began: when the paused run was read to its end, the words
+    of the turns cut so are joined to the answer (`TeamTurn.text`), since none reached their
+    thread. Without an answer, as for a pause that could not be said, the pause is closed: the
+    thread is kept, and the input is the closing results (below), then the new words, a new turn
+    (a graph with no `messages` gets its `inputs` alone: any new input drops the pause);
   - a tool of the run finished: the thread is kept as it is, and the input is each finished
     result that is only a pending write, as it is, then a result saying it was stopped for each
     tool call still without one, then the new words alone (adapters/langgraph_threads.py's
@@ -177,7 +179,7 @@ class TeamCall:
         if not await last.wait(wait_s=ABANDON_WAIT_S):
             log.warning("team_agent_run_left_fenced", run_id=last.id)
         if last.paused:
-            return await self._answer(turn, last.asked)
+            return await self._answer(turn, last)
         if last.resumes is not None:
             return await self._after_resume(turn, last, last.resumes)
         if self._plan.messages:
@@ -188,10 +190,11 @@ class TeamCall:
         log.info("team_agent_rolled_back", run_id=last.id)
         return self._given(turn, _rejoined(turn, last.kept), last.prefix, last.kept)
 
-    async def _answer(self, turn: TeamTurn, asked: Asked | None) -> _Input:
-        """The input after a run that ended at a pause (the module's docstring)."""
-        if asked is not None and not turn.after_stop:
-            made = self._resumed(asked, turn.words)
+    async def _answer(self, turn: TeamTurn, last: QueuedRun) -> _Input:
+        """The input after `last`, a run that ended at a pause (the module's docstring)."""
+        if last.asked is not None and not turn.after_stop:
+            words = turn.text if last.clean else turn.words
+            made = await self._resumed(last.asked, words)
             if made is not None:
                 return made
         return await self._closed(turn)
@@ -208,16 +211,16 @@ class TeamCall:
         await fork_back(self._graph, self._thread, to=last.checkpoint)
         log.info("team_agent_rolled_back", run_id=last.id)
         if turn.earlier and not turn.after_stop:  # the caller's new words restarted it
-            made = self._resumed(asked.anew(), turn.text)
+            made = await self._resumed(asked.anew(), turn.text)
             if made is not None:
                 return made
         return await self._closed(turn)
 
-    def _resumed(self, asked: Asked, words: str) -> _Input | None:
+    async def _resumed(self, asked: Asked, words: str) -> _Input | None:
         """The input that answers `asked`'s pause with `words`; None when the team's `answer`
         fails (the pause is then closed)."""
         try:
-            command = asked.resume(words)
+            command = await asked.resume(words)
         except Exception as error:  # the team's answer: logged by its type only
             log.warning("team_agent_pause_answer_failed", error_type=type(error).__name__)
             return None

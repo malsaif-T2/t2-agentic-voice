@@ -6,18 +6,19 @@
   it. Each part goes through the stream reader (adapters/langgraph_stream.py) to the run.
 - **The end.** The thread is read once more: under `speak="final"`, the last AI message the run
   added is said whole; and when their agent ended the run waiting for an answer, the run says
-  the pause's question when it can be said (adapters/langgraph_pause.py), else
-  `BrainPause(line=None)`, and notes it with the way to answer it, so the next run answers or
-  closes the pause (adapters/langgraph_call.py). Both kinds of pause end the stream with no
-  error: a pending `interrupt()` (`state.interrupts`), and a static one (`interrupt_before` or
-  `interrupt_after`, seen only in `state.next`, the steps still due, which a run that ends has
-  none of), which has no value and is never said.
+  the pause's question when it can be said (adapters/langgraph_pause.py, the team's `on_pause`
+  on a thread), else `BrainPause(line=None)`, and notes it with the way to answer it, so the
+  next run answers or closes the pause (adapters/langgraph_call.py). Both kinds of pause end
+  the stream with no error: a pending `interrupt()` (`state.interrupts`), and a static one
+  (`interrupt_before` or `interrupt_after`, seen only in `state.next`, the steps still due,
+  which a run that ends has none of), which has no value and is never said.
 - **A failure** raises out of here, to the run's guard (adapters/agent_run.py): it is never
   retried.
 """
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 from collections.abc import Mapping
 from typing import Any, Final
@@ -60,6 +61,6 @@ async def drive(
             run.put(BrainText(text=answer))
     interrupts = tuple(getattr(state, "interrupts", None) or ())
     if interrupts or getattr(state, "next", None):
-        asked = asked_of(interrupts, on_pause)
+        asked = await asyncio.to_thread(asked_of, interrupts, on_pause)
         run.pause(asked)
         run.put(BrainPause(line=None if asked is None else asked.line))
