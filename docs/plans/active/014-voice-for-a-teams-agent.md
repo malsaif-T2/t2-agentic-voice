@@ -535,6 +535,9 @@ Then Block 3, then Block 4. The lead merges and runs the gate after each merge.
 - 2026-12-01, on Block 1's review fix that kept the question after "hold on" said alone while
   their agent works: chose "Drop it like a stop": a pause said alone breaks the join as a stop
   does, the plan as first written; the fix is taken out.
+- 2026-12-02, on "hold on" said alone after their agent asked the caller something and waits
+  (after Block 3): chose "Close it like a stop": the question is closed, the caller's next words
+  go in as new words, and their agent asks again. As built; nothing changes.
 
 ## Open questions (each asked when the work needs it, with its explanation)
 
