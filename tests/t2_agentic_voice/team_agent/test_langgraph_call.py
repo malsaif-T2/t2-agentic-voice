@@ -1,5 +1,7 @@
-"""One call's brain on a team's graph (adapters/langgraph_call.py, D-150): a pause of theirs, an
-`interrupt()` or a static interrupt, says `BrainPause(None)` and the next turn closes it; a run
+"""One call's brain on a team's graph (adapters/langgraph_call.py, D-150): a pause of theirs it
+cannot say, an `interrupt()` whose value is no text and goes to no `on_pause`, or a static
+interrupt, says `BrainPause(None)` and the next turn closes it (the pauses it says:
+test_langgraph_pause.py); a run
 that swallows its cancel is left fenced while the next starts within the wait; a graph with a
 state of its own gets its `inputs` and always rolls back, and on a graph with messages its input
 follows a kept restart's closing results; a run its reader never closed is cut when the next
@@ -45,6 +47,7 @@ from tests.t2_agentic_voice.team_agent.langgraph_support import (
     opened,
     said,
     state_of,
+    stored_text,
     stored_threads,
     texts_of,
     turn,
@@ -54,12 +57,12 @@ from tests.t2_agentic_voice.team_agent.langgraph_support import (
 
 @tool
 async def weather(day: str) -> str:
-    """The weather on `day`, in the city the caller names."""
-    city = interrupt("Which city?")
+    """The weather on `day`, in the city the caller picks."""
+    city = interrupt({"pick": "city", "options": ["Riyadh", "Jeddah"]})  # no text to say
     return f"Sunny in {city} on {day}"
 
 
-def test_a_pause_says_it_cannot_be_said_and_the_next_turn_closes_it() -> None:
+def test_a_pause_it_cannot_say_says_none_and_the_next_turn_closes_it() -> None:
     agent = FakeAgent(
         [FakeReply(calls=(FakeCall(name="weather", args={"day": "Friday"}),)), "Sorry, again?"],
         words_per_s=1000,
@@ -135,19 +138,20 @@ def test_a_run_that_swallows_its_cancel_is_fenced_and_the_next_starts_in_the_wai
     effects = Effects()
     call = opened(_swallowing(effects), speak="final")
 
-    async def scene() -> tuple[float, list[str]]:
+    async def scene() -> tuple[float, list[str], str]:
         await cut(call, turn("first words"), lambda seen: "started" in effects.done)
         began = time.monotonic()
         assert said(await collect(call, turn("new words", "first words"))) == "Fresh answer."
         took = time.monotonic() - began
         await until(lambda: "wrote late" in effects.done)
         await asyncio.sleep(0.1)
-        return took, await texts_of(call)
+        return took, await texts_of(call), stored_text(call)
 
-    took, texts = asyncio.run(scene())
+    took, texts, stored = asyncio.run(scene())
     assert ABANDON_WAIT_S - 0.05 <= took < 2.0  # the wait, never the 2.5 s the step swallows
     assert texts == ["human:first words new words", "ai:Fresh answer."]
     assert effects.done == ["started", "swallowed", "wrote late"]
+    assert "Fresh answer." in stored and "LATE answer." not in stored  # on no checkpoint at all
 
 
 def test_a_graph_of_its_own_state_gets_its_inputs_and_always_rolls_back() -> None:

@@ -3,7 +3,7 @@ and new enough, refuses what it cannot copy onto our saver (a hosted agent) and 
 messages that gives no `inputs` or speaks `final`; its speaking steps default to `model` for a
 `create_agent` agent and to every step otherwise; the talker reads its `timeout_s`; importing
 the library imports no LangGraph; and a `TextCall` of a `VoiceAgent` with it as its brain says
-their agent's answer."""
+their agent's answer, and its question, which the caller's next words answer."""
 
 from __future__ import annotations
 
@@ -16,12 +16,21 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from langchain.agents import create_agent
+from langchain_core.tools import tool
 from langgraph.pregel.remote import RemoteGraph
+from langgraph.types import interrupt
 from t2_agentic_voice import ConfigurationError, Language, PauseVoice, TeamAgent, VoiceAgent
 from t2_agentic_voice.evals import TextCall
 
 from tests.isolation import child_shell
-from tests.t2_agentic_voice.team_agent.fake_agent import FakeAgent, fake_graph
+from tests.t2_agentic_voice.team_agent.fake_agent import (
+    FakeAgent,
+    FakeCall,
+    FakeReply,
+    fake_chat_model,
+    fake_graph,
+)
 from tests.t2_agentic_voice.team_agent.langgraph_support import Turns, line_graph
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -150,3 +159,37 @@ def test_a_text_call_says_their_agents_answer() -> None:
 
     assert asyncio.run(scene()) == ["Open Settings, then press Reset."]  # whole sentences (D-077)
     assert agent.inputs == (("human:How do I reset my password?",),)
+
+
+def test_a_text_call_says_their_agents_question_and_the_next_words_answer_it() -> None:
+    async def at_once(seconds: float) -> None:
+        await asyncio.sleep(0)
+
+    @tool
+    async def weather(day: str) -> str:
+        """The weather on `day`, in the city the caller names."""
+        city = interrupt("Which city?")
+        return f"Sunny in {city} on {day}"
+
+    agent = FakeAgent(
+        [FakeReply(calls=(FakeCall(name="weather", args={"day": "Friday"}),)), "Sunny there."],
+        sleep=at_once,
+    )
+    voice = VoiceAgent(
+        name="team",
+        languages=[Language.english(greeting="Hello.")],
+        brain=TeamAgent(create_agent(fake_chat_model(agent), tools=[weather])),
+    )
+
+    async def scene() -> list[list[str]]:
+        heard = []
+        async with TextCall(voice, language="en") as call:
+            for words in ("What is the weather on Friday?", "Riyadh"):
+                turn = await call.user(words)
+                await call.advance(10.0)
+                assert turn.fate == "answered"
+                heard.append([clause.text for clause in turn.clauses])
+        return heard
+
+    assert asyncio.run(scene()) == [["Which city?"], ["Sunny there."]]
+    assert "tool:Sunny in Riyadh on Friday for=call-0-0" in agent.inputs[-1]

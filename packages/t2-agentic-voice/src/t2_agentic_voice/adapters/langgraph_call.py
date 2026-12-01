@@ -5,7 +5,8 @@
   (adapters/langgraph_drive.py), and what it says read from its queue as it comes. The input is
   the words as one user message (`{"messages": [{"role": "user", "content": ...}]}`), or the
   team's `inputs` of the turn, handed a turn whose `words` are the words to send and whose
-  `earlier` is empty.
+  `earlier` is empty; or, when the last run ended at a pause the caller was asked
+  (adapters/langgraph_pause.py), the turn's words as the answer, `Command(resume=...)`.
 - **A cancel** (the talker closed the stream before its end: the caller's new words, a stop, the
   watchdog) puts the run's tag on the fence and cancels its task, without waiting: the reply's
   cancel scope waits 0.1 s. A run that failed is left the same way. Nothing is repaired then.
@@ -13,16 +14,31 @@
   `ABANDON_WAIT_S`), from what was recorded of that run:
   - it was read to its end: nothing to repair, and the new words go alone (an answer the caller
     cut as it played stays whole in their thread);
-  - their agent waited for an answer (a pause), or a tool of the run finished: the thread is kept
-    as it is, and the input is each finished result that is only a pending write, as it is, then
-    a result saying it was stopped for each tool call still without one, then the new words
-    alone (adapters/langgraph_threads.py's `closing`): their agent never runs a tool twice for
-    our restart, and the thread a provider reads stays whole;
+  - it ended at a pause the caller was asked: the words answer it, unless a stop said alone came
+    between or the team's `answer` failed. Then, as for a pause that could not be said, the pause
+    is closed: the thread is kept, and the input is the closing results (below), then the new
+    words, a new turn (a graph with no `messages` gets its `inputs` alone: any new input drops
+    the pause);
+  - a tool of the run finished: the thread is kept as it is, and the input is each finished
+    result that is only a pending write, as it is, then a result saying it was stopped for each
+    tool call still without one, then the new words alone (adapters/langgraph_threads.py's
+    `closing`): their agent never runs a tool twice for our restart, and the thread a provider
+    reads stays whole;
   - otherwise the thread goes back to the checkpoint before that run (deleted when that was its
     start), and the input is the closing results that run's input began with, again, then the
     turns' words joined (`TeamTurn.text`; the new words alone after a stop said alone), less
     the earlier turns the thread already keeps;
   - a graph with no `messages` always goes back, and gets `inputs` of the joined words.
+- **A run that resumed a pause**, cut, is repaired by the same two rules, judged on that run:
+  - a tool finished in it (an approved write ran), or one had finished beside the pause when it
+    started: the thread is kept and closed as above, then the new words alone when a tool
+    finished in it, or the turns' words joined when not (the caller's answer never reached the
+    thread);
+  - otherwise the thread goes back to the paused checkpoint by a fork, never by streaming from
+    that checkpoint's own id, which would replay the earlier answer; then, when the caller's new
+    words restarted it, the pause is answered again with the turns' words joined, and when not
+    (a stop, a failure, the watchdog), the pause is closed. The plain rule would run an
+    approved write twice, and a fork would drop a result that finished beside the pause.
 - **`aclose`** fences every run of the call, cancels a live one, waits for it at most
   `ABANDON_WAIT_S`, and deletes the call's thread.
 """
@@ -36,6 +52,7 @@ from typing import Any, Final
 from t2_agentic_voice.adapters.agent_run import QueuedRun, RunBook, guarded, new_run_id
 from t2_agentic_voice.adapters.langgraph_drive import drive
 from t2_agentic_voice.adapters.langgraph_fence import RUN_TAG, Fence
+from t2_agentic_voice.adapters.langgraph_pause import Asked, OnPause
 from t2_agentic_voice.adapters.langgraph_stream import StreamReader
 from t2_agentic_voice.adapters.langgraph_threads import closing, fork_back, thread_now
 from t2_agentic_voice.core.logging import get_logger
@@ -53,14 +70,15 @@ type Inputs = Callable[[TeamTurn], Mapping[str, object]]
 @dataclass(frozen=True)
 class GraphPlan:
     """How every call runs a team's graph: `speak_nodes` (None: every root step), `final`
-    (`speak="final"`), whether the graph has `messages`, the team's `inputs`, and the team's
-    `config` merged into each run's."""
+    (`speak="final"`), whether the graph has `messages`, the team's `inputs`, the team's
+    `config` merged into each run's, and the team's `on_pause`."""
 
     speak_nodes: frozenset[str] | None
     final: bool
     messages: bool
     inputs: Inputs | None
     config: Mapping[str, Any]
+    on_pause: OnPause | None = None
 
 
 @dataclass(frozen=True)
@@ -68,6 +86,7 @@ class _Input:
     given: Any
     prefix: tuple[object, ...] = ()
     kept: tuple[str, ...] = ()
+    resumes: Asked | None = None
 
 
 def _rejoined(turn: TeamTurn, kept: tuple[str, ...]) -> str:
@@ -125,6 +144,9 @@ class TeamCall:
             before=now.message_ids,
             prefix=made.prefix,
             kept=made.kept,
+            resumes=made.resumes,
+            answered=now.answered,
+            beside=now.pending,
         )
         self._book.begin(run)
         plan = self._plan
@@ -137,6 +159,7 @@ class TeamCall:
             thread_id=self._thread,
             reader=reader,
             final=plan.final,
+            on_pause=plan.on_pause,
         )
         run.drive(guarded(run, work))
         return run
@@ -153,13 +176,60 @@ class TeamCall:
             return self._given(turn, turn.words)
         if not await last.wait(wait_s=ABANDON_WAIT_S):
             log.warning("team_agent_run_left_fenced", run_id=last.id)
+        if last.paused:
+            return await self._answer(turn, last.asked)
+        if last.resumes is not None:
+            return await self._after_resume(turn, last, last.resumes)
         if self._plan.messages:
             closed = await closing(self._graph, self._thread, before=last.before)
-            if last.paused or closed.finished:
+            if closed.finished:
                 return self._given(turn, turn.words, closed.messages, turn.earlier)
         await fork_back(self._graph, self._thread, to=last.checkpoint)
         log.info("team_agent_rolled_back", run_id=last.id)
         return self._given(turn, _rejoined(turn, last.kept), last.prefix, last.kept)
+
+    async def _answer(self, turn: TeamTurn, asked: Asked | None) -> _Input:
+        """The input after a run that ended at a pause (the module's docstring)."""
+        if asked is not None and not turn.after_stop:
+            made = self._resumed(asked, turn.words)
+            if made is not None:
+                return made
+        return await self._closed(turn)
+
+    async def _after_resume(self, turn: TeamTurn, last: QueuedRun, asked: Asked) -> _Input:
+        """The input after `last`, a run that resumed `asked`'s pause, was cut (the module's
+        docstring)."""
+        if self._plan.messages:
+            closed = await closing(self._graph, self._thread, before=last.before)
+            if closed.answered - last.answered:  # a tool finished in it
+                return self._given(turn, turn.words, closed.messages, turn.earlier)
+            if last.beside:
+                return self._given(turn, _rejoined(turn, ()), closed.messages)
+        await fork_back(self._graph, self._thread, to=last.checkpoint)
+        log.info("team_agent_rolled_back", run_id=last.id)
+        if turn.earlier and not turn.after_stop:  # the caller's new words restarted it
+            made = self._resumed(asked.anew(), turn.text)
+            if made is not None:
+                return made
+        return await self._closed(turn)
+
+    def _resumed(self, asked: Asked, words: str) -> _Input | None:
+        """The input that answers `asked`'s pause with `words`; None when the team's `answer`
+        fails (the pause is then closed)."""
+        try:
+            command = asked.resume(words)
+        except Exception as error:  # the team's answer: logged by its type only
+            log.warning("team_agent_pause_answer_failed", error_type=type(error).__name__)
+            return None
+        return _Input(command, resumes=asked)
+
+    async def _closed(self, turn: TeamTurn) -> _Input:
+        """The input that closes the pause the thread waits at: its closing results, then the
+        turn's words as a new turn (the module's docstring)."""
+        if not self._plan.messages:
+            return self._given(turn, _rejoined(turn, ()))
+        closed = await closing(self._graph, self._thread, before=frozenset())
+        return self._given(turn, _rejoined(turn, ()), closed.messages)
 
     def _given(
         self,

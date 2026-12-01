@@ -6,10 +6,12 @@
   it. Each part goes through the stream reader (adapters/langgraph_stream.py) to the run.
 - **The end.** The thread is read once more: under `speak="final"`, the last AI message the run
   added is said whole; and when their agent ended the run waiting for an answer, the run says
-  `BrainPause(line=None)` and notes it, so the next run closes the pause
-  (adapters/langgraph_call.py). Both kinds of pause end the stream with no error: a pending
-  `interrupt()` (`state.interrupts`), and a static one (`interrupt_before` or `interrupt_after`,
-  seen only in `state.next`, the steps still due, which a run that ends has none of).
+  the pause's question when it can be said (adapters/langgraph_pause.py), else
+  `BrainPause(line=None)`, and notes it with the way to answer it, so the next run answers or
+  closes the pause (adapters/langgraph_call.py). Both kinds of pause end the stream with no
+  error: a pending `interrupt()` (`state.interrupts`), and a static one (`interrupt_before` or
+  `interrupt_after`, seen only in `state.next`, the steps still due, which a run that ends has
+  none of), which has no value and is never said.
 - **A failure** raises out of here, to the run's guard (adapters/agent_run.py): it is never
   retried.
 """
@@ -22,6 +24,7 @@ from typing import Any, Final
 
 from t2_agentic_voice.adapters.agent_run import QueuedRun
 from t2_agentic_voice.adapters.langgraph_fence import run_config
+from t2_agentic_voice.adapters.langgraph_pause import OnPause, asked_of
 from t2_agentic_voice.adapters.langgraph_stream import StreamReader, final_answer
 from t2_agentic_voice.domain.ports.brain import BrainPause, BrainText
 
@@ -38,6 +41,7 @@ async def drive(
     thread_id: str,
     reader: StreamReader,
     final: bool,
+    on_pause: OnPause | None = None,
 ) -> None:
     """Run their graph once for `run`, from `given` (the module's docstring)."""
     stream = graph.astream(
@@ -54,6 +58,8 @@ async def drive(
         answer = final_answer(values, before=run.before) if isinstance(values, Mapping) else None
         if answer:
             run.put(BrainText(text=answer))
-    if getattr(state, "interrupts", None) or getattr(state, "next", None):
-        run.pause()
-        run.put(BrainPause(line=None))
+    interrupts = tuple(getattr(state, "interrupts", None) or ())
+    if interrupts or getattr(state, "next", None):
+        asked = asked_of(interrupts, on_pause)
+        run.pause(asked)
+        run.put(BrainPause(line=None if asked is None else asked.line))
