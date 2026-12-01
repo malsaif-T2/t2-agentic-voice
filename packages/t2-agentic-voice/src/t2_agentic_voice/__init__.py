@@ -77,6 +77,7 @@ from t2_agentic_voice.core.settings.words import WordSettings
 from t2_agentic_voice.domain.action_declaration import Claims, ReadBack, Say, Spoken
 from t2_agentic_voice.domain.cards import Card, CardLink, CardRow
 from t2_agentic_voice.domain.declaration import Language, VoiceAgent
+from t2_agentic_voice.domain.ports.brain import PauseVoice, TeamTurn
 from t2_agentic_voice.domain.talker_declaration import DeclaredTool, Vocabulary
 from t2_agentic_voice.domain.words import Phrases, Words
 
@@ -124,6 +125,7 @@ __all__ = [
     "NabrahSettings",
     "NotFoundError",
     "OpenAISettings",
+    "PauseVoice",
     "Phrases",
     "PrivacySettings",
     "ProviderError",
@@ -141,6 +143,7 @@ __all__ = [
     "StructuredLogger",
     "SttSettings",
     "T2VoiceError",
+    "TeamTurn",
     "TelnyxSettings",
     "Tool",
     "ToolError",

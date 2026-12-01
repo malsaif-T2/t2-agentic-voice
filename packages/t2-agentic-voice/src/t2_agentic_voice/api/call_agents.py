@@ -12,9 +12,9 @@ api/choice_calls.py), so two calls of one server may run two agents at once.
     agent is a page's choice, and its talker runs in the place of the runtime agent's;
   - a name that is not also an offer id (`[a-z][a-z0-9-]{0,39}`, the agent name rule within
     `OfferId`, since a page's choice names it), or is the runtime agent's;
-  - an agent that does not run the talker (no `instructions`), or declares an `Action`: an
-    agent with actions is served as a runtime's own, since each action needs its runner and its
-    outbox in an agent folder, reconciled at the runtime's start;
+  - an agent that does not run the talker (no `instructions` and no brain), or declares an
+    `Action`: an agent with actions is served as a runtime's own, since each action needs its
+    runner and its outbox in an agent folder, reconciled at the runtime's start;
   - a language the runtime's own agent does not speak: the classifier of each turn's language is
     loaded for the runtime agent's languages at the start, `tts.languages` gives each of them a
     voice, and a call's language is the join's tag, which the runtime agent resolves, held to
@@ -151,10 +151,11 @@ class CallAgents:
                 details={"setting": name},
             )
         mode = settings.env_name("session", "mode")
-        if not own.instructed or settings.session.mode_for(instructed=True) != "talker":
+        if not own.talks or settings.session.mode_for(instructed=True) != "talker":
             raise ConfigurationError(
                 "The runtime's own agent does not run the talker, so no chosen agent can. FIX: "
-                f"give the runtime an agent with instructions, and leave {mode} unset or talker.",
+                f"give the runtime an agent with instructions or a brain, and leave {mode} unset "
+                "or talker.",
                 details={"setting": mode},
             )
         if not CHOSEN_NAME.fullmatch(agent.name):
@@ -162,8 +163,8 @@ class CallAgents:
             raise _refused("name", "its name is not one a choice names", f"{fix} characters")
         if agent.name == own.name:
             raise _refused("name", "it has the runtime agent's name", "give it a name of its own")
-        if not agent.instructed:
-            fix = "give it its instructions"
+        if not agent.talks:
+            fix = "give it its instructions, or a brain"
             raise _refused("instructions", "it runs no talker, which a chosen agent runs", fix)
         if any(isinstance(tool, Action) for tool in agent.tools):
             fix = "serve an agent with actions as a runtime's own agent"

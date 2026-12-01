@@ -53,7 +53,7 @@ async def open_voices(
     spoken = tts
     mode = None
     if settings.tts.cache_clauses:
-        mode = settings.session.mode_for(instructed=agent.instructed, prefix=settings.prefix)
+        mode = settings.session.mode_for(instructed=agent.talks, prefix=settings.prefix)
     if mode == "talker":
         from t2_agentic_voice.adapters.clause_cache import ClauseCache
 

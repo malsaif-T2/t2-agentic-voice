@@ -109,7 +109,7 @@ def setup_of(agent: VoiceAgent, settings: VoiceSettings) -> dict[str, JsonValue]
     tools = [tool.name for tool in agent.tools if not isinstance(tool, DeclaredAction)]
     actions = [tool.name for tool in agent.tools if isinstance(tool, DeclaredAction)]
     library = resource_attributes(settings, agent=agent.name, models=(), consent_version=None)
-    mode = settings.session.mode_for(instructed=agent.instructed, prefix=settings.prefix)
+    mode = settings.session.mode_for(instructed=agent.talks, prefix=settings.prefix)
     groups: dict[str, JsonValue] = {
         group: getattr(settings, group).model_dump(mode="json") for group in SETUP_GROUPS
     }

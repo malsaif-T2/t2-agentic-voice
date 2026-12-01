@@ -103,6 +103,14 @@ modules = ["torch", "torchaudio", "speechbrain"]
 layers = ["adapters"]
 fix = "torch, torchaudio and SpeechBrain come only with the library's ecapa extra, which the base install does not hold: only adapters/ecapa_language.py loads them, inside its load and by importlib.import_module with literal names; elsewhere take the LanguageClassifier port, injected, and never import torch."
 
+# LangGraph and LangChain run a team's own agent as the call's brain (D-150): never a dependency
+# of the library (D-151), only `adapters/` loads them, inside its functions and by
+# importlib.import_module with literal names, from whatever the team installed.
+[[owners]]
+modules = ["langgraph", "langchain_core", "langchain"]
+layers = ["adapters"]
+fix = "LangGraph and LangChain are the team's, never the library's dependencies (D-151): only adapters/ loads them, inside a function and by importlib.import_module with literal names; elsewhere take the Brain port (domain/ports/brain.py) and never import them."
+
 [[owners]]
 modules = ["jwt"]
 layers = ["adapters"]

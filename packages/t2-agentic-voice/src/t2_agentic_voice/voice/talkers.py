@@ -27,7 +27,7 @@ def talks(agent: VoiceAgent, settings: VoiceSettings, factory: TalkerFactory | N
     """Whether `agent`'s calls run the talker; ConfigurationError, naming the setting, when they
     do but no factory builds one (no chat model was given), or when `session.mode` is talker for
     an agent with no instructions."""
-    mode = settings.session.mode_for(instructed=agent.instructed, prefix=settings.prefix)
+    mode = settings.session.mode_for(instructed=agent.talks, prefix=settings.prefix)
     if mode == "talker" and factory is None:
         raise ConfigurationError(
             f"The agent {agent.name} runs the talker, but no chat model was given. FIX: give the "

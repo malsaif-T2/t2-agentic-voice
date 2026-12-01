@@ -42,6 +42,7 @@ from pydantic import (
 )
 
 from t2_agentic_voice.core.settings.tts import LanguageTag
+from t2_agentic_voice.domain.brain_declaration import a_brain, brain_alone
 from t2_agentic_voice.domain.declaration_errors import Declared
 
 # A language is apart, each module within the size a module may have (ARCH-SIZE); its names are
@@ -51,6 +52,7 @@ from t2_agentic_voice.domain.declared_language import SPOKEN_NOTICES as SPOKEN_N
 from t2_agentic_voice.domain.declared_language import Language as Language
 from t2_agentic_voice.domain.declared_language import NoticeKind as NoticeKind
 from t2_agentic_voice.domain.declared_phrases import DeclaredPronunciations
+from t2_agentic_voice.domain.ports.brain import Brain, BrainFunction
 from t2_agentic_voice.domain.talker_declaration import (
     DeclaredTool,
     Instructions,
@@ -123,8 +125,11 @@ class VoiceAgent(Declared):
     `instructions_as_evidence`, whether its own instructions count as evidence for the output
     guard's rule on numbers (False; on, a phone number or a price its team wrote in them is
     said, a `Dated` function's as it writes them for the call's day: agent/speech_guard.py).
-    It runs the talker when it declares instructions (`instructed`). Frozen, with no IO; built
-    once and handed to the runtime."""
+    Or, in place of the talker's parts, a `brain` (D-150): a team's own agent, a `TeamAgent` or
+    an async function (domain/ports/brain.py), which then writes every word the agent says and
+    stands alone, with no `instructions` and no `tools`. It runs the talker when it declares
+    instructions or a brain (`talks`). Frozen, with no IO; built once and handed to the
+    runtime."""
 
     name: str
     # Given as any sequence (a list, as the design writes it), kept as a tuple.
@@ -140,6 +145,7 @@ class VoiceAgent(Declared):
     time_zone: Annotated[timedelta, BeforeValidator(_offset_of), Field(strict=True)] = timedelta(0)
     framing: Literal["support", "general"] = "support"
     instructions_as_evidence: bool = False
+    brain: Annotated[Brain | BrainFunction | None, PlainValidator(a_brain)] = None
 
     @field_validator("name")
     @classmethod
@@ -175,6 +181,14 @@ class VoiceAgent(Declared):
         lines = {each.tag: each.progress for each in info.data.get("languages", ())}
         return tools_for(value, lines)
 
+    @field_validator("brain")
+    @classmethod
+    def _alone(
+        cls, value: Brain | BrainFunction | None, info: ValidationInfo
+    ) -> Brain | BrainFunction | None:
+        brain_alone(value, info.data)
+        return value
+
     @field_validator("time_zone")
     @classmethod
     def _zoned(cls, value: timedelta) -> timedelta:
@@ -191,8 +205,14 @@ class VoiceAgent(Declared):
 
     @property
     def instructed(self) -> bool:
-        """Whether it declares instructions: its calls run the talker (`session.mode`)."""
+        """Whether it declares instructions, the library's talker's own."""
         return self.instructions is not None
+
+    @property
+    def talks(self) -> bool:
+        """Whether its calls run a talker (`session.mode`): it declares instructions, or a brain
+        that writes its words (D-150)."""
+        return self.instructions is not None or self.brain is not None
 
     def call_language(self, requested: LanguageTag | None, *, locale: str | None) -> Language:
         """The language a call is held in, fixed when it joins and kept to its end (the echo

@@ -96,7 +96,7 @@ def text_session(
     clock: Clock,
     side: TextSide,
     talker: WatchedTalker | None,
-    llm: ChatModel,
+    llm: ChatModel | None,
     jobs: RecordingJobs | None,
     emit: Callable[[Event], None],
 ) -> CallSession:

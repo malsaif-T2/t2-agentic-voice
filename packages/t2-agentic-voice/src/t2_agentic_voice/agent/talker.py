@@ -84,6 +84,7 @@ from t2_agentic_voice.agent.events import (
     _Event,
 )
 from t2_agentic_voice.agent.speech_guard import instruction_evidence
+from t2_agentic_voice.agent.team_talker import team_talkers
 from t2_agentic_voice.agent.tool_calls import Memory
 from t2_agentic_voice.agent.turn import Turn
 from t2_agentic_voice.core.clock import Clock
@@ -193,8 +194,12 @@ def chat_talkers(
     point then refuses an agent that runs the talker, saying so). A ConfigurationError naming
     `session.mode` under the settings' prefix when it is talker for an agent with no
     instructions."""
-    mode = settings.session.mode_for(instructed=agent.instructed, prefix=settings.prefix)
-    if mode != "talker" or chat is None:
+    mode = settings.session.mode_for(instructed=agent.talks, prefix=settings.prefix)
+    if mode != "talker":
+        return None
+    if agent.brain is not None:  # a team's own agent writes its words, with no chat model (D-150)
+        return team_talkers(agent)
+    if chat is None:
         return None
     return talker_factory(agent, settings, chat, actions, runner=runner)
 
@@ -209,7 +214,10 @@ def talker_factory(
 ) -> Callable[[TalkerCall, Clock], Talker]:
     """The factory of each call's `ChatTalker` of an agent whose calls run the talker: on
     `model`, with `runner` (one of the talker's tools unless given: actions/agent_tools.py's
-    `talker_tools`) and `actions`, the agent's action runner, for every call."""
+    `talker_tools`) and `actions`, the agent's action runner, for every call. For an agent with
+    a brain, each call's `TeamTalker` instead (agent/team_talker.py), and `model` goes unused."""
+    if agent.brain is not None:
+        return team_talkers(agent)
     tools = runner if runner is not None else ToolRunner(talker_tools(agent, settings))
 
     def build(call: TalkerCall, clock: Clock) -> Talker:

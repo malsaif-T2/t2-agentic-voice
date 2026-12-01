@@ -65,6 +65,7 @@ from t2_agentic_voice.actions.agent_tools import action_runner, actions_of, talk
 from t2_agentic_voice.actions.memory_outbox import MemoryOutbox
 from t2_agentic_voice.actions.record import ActionRecord
 from t2_agentic_voice.agent.talker import Talker, TalkerCall, talker_factory
+from t2_agentic_voice.agent.team_talker import team_talkers
 from t2_agentic_voice.core.clock import SYSTEM_CLOCK, Clock
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.events import Event
@@ -103,7 +104,8 @@ _OUTSIDE = "A text call is used inside `async with`. FIX: enter it first."
 
 
 class TextCall:
-    """A call of `agent` held in text (the module's docstring), its talker on `llm`; each of
+    """A call of `agent` held in text (the module's docstring), its talker on `llm` (none for an
+    agent with a brain, which writes its words itself, D-150, unless its overlaps ask one); each of
     `settings` (`env` test, the library's defaults), `caller` (a made-up one), `language` (the
     agent's first), `clock` (virtual, or `system`), `today` (in the agent's time zone) and
     `outbox` (in memory) as given, else as said. Enter it (`async with`) to connect, greeted."""
@@ -112,7 +114,7 @@ class TextCall:
         self,
         agent: VoiceAgent,
         *,
-        llm: ChatModel,
+        llm: ChatModel | None = None,
         settings: VoiceSettings | None = None,
         caller: Caller | None = None,
         language: LanguageTag | None = None,
@@ -143,6 +145,10 @@ class TextCall:
     def _talker(self, call: TalkerCall, settings: VoiceSettings, clock: Clock) -> Talker:
         """The call's talker, built as the runtime builds it (agent/talker.py's `talker_factory`):
         the test's model, the tools through the recording runner, and the actions' runner."""
+        if self.agent.brain is not None:
+            return team_talkers(self.agent)(call, clock)
+        if self.llm is None:
+            raise TypeError("A text call of an agent with no brain needs its chat model: llm=...")
         build = talker_factory(self.agent, settings, self.llm, self._actions, runner=self._runner)
         return build(call, clock)
 
@@ -160,7 +166,7 @@ class TextCall:
             self._actions = action_runner(agent, settings, outbox=self.outbox, record=self._record)
             self._jobs = RecordingJobs(self._actions)
         talker: WatchedTalker | None = None
-        mode = settings.session.mode_for(instructed=agent.instructed, prefix=settings.prefix)
+        mode = settings.session.mode_for(instructed=agent.talks, prefix=settings.prefix)
         if mode == "talker":
             call = TalkerCall(call_id=CALL_ID, caller=caller, language=language.tag)
             self._runner = RecordingRunner(talker_tools(agent, settings))

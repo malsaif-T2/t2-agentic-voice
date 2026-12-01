@@ -46,6 +46,9 @@ explicit = true
 dev = [
     "aiortc>=1.15.0",
     "coverage>=7.17.0",
+    "langchain==1.4.6",
+    "langchain-core==1.6.12",
+    "langgraph==1.2.22",
     "mypy>=2.3.1",
     "poethepoet>=0.48.0",
     "pytest>=9.1.1",
@@ -291,7 +294,16 @@ warn_required_dynamic_aliases = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-addopts = ["-ra", "--strict-markers", "--strict-config", "--import-mode=importlib"]
+# LangSmith, which langchain-core brings into the dev group for the team-agent tests (D-151),
+# registers a pytest plugin that loads before conftest; it stays off.
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+    "--import-mode=importlib",
+    "-p",
+    "no:langsmith_plugin",
+]
 # A test still running after this many seconds prints every thread's stack, so a hang shows
 # where it waits (the recorder's, plan 004's close, TD-040).
 faulthandler_timeout = 120

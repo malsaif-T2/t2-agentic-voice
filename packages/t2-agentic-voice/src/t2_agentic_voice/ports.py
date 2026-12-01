@@ -2,8 +2,19 @@
 design's 6.1, 6.3, 6.4 and 6.5). Stable (D-021), `UsedTokens`, `KnowledgeBase` and `Outbox`
 provisional (the design's 5.1), as are `LanguageClassifier` and `LanguageScores` (D-086), and
 `StreamingTextToSpeech` and `SpeechStream` (D-121), and `StreamingSpeechToText` and
-`TranscriptStream` (plan 010's 5.1). A facade: it only re-exports (ARCH-FACADE)."""
+`TranscriptStream` (plan 010's 5.1), and the brain's (`Brain` and its types, D-150). A facade:
+it only re-exports (ARCH-FACADE)."""
 
+from t2_agentic_voice.domain.ports.brain import (
+    Brain,
+    BrainCall,
+    BrainEvent,
+    BrainFunction,
+    BrainLine,
+    BrainPause,
+    BrainText,
+    CallBrain,
+)
 from t2_agentic_voice.domain.ports.chat_model import (
     ChatEvent,
     ChatMessage,
@@ -32,6 +43,14 @@ from t2_agentic_voice.domain.ports.transcript_stream import StreamingSpeechToTex
 __all__ = [
     "AudioChunk",
     "AudioClip",
+    "Brain",
+    "BrainCall",
+    "BrainEvent",
+    "BrainFunction",
+    "BrainLine",
+    "BrainPause",
+    "BrainText",
+    "CallBrain",
     "ChatEvent",
     "ChatMessage",
     "ChatModel",

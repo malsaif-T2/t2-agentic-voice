@@ -194,7 +194,7 @@ three are ours.
 ```python
 from t2_agentic_voice import Language, TeamAgent, VoiceAgent, VoiceRuntime, VoiceSettings
 
-graph = build_helpdesk_agent()          # the team's create_agent(...) or compiled StateGraph
+graph = build_helpdesk_agent()  # the team's create_agent(...) or compiled StateGraph
 
 agent = VoiceAgent(
     name="helpdesk",
@@ -585,6 +585,35 @@ branches) stay until this plan closes, and their removal is offered then.
 - 2026-12-01: approved by the owner; open question 1 answered (the `dev` group only, no extra);
   the approval commit holds this file, the roadmap's M13 row, and D-150 and D-151. Block 0
   starts on `plan-014-integration` (worktree `.claude/worktrees/plan-014`, from main 733f5e4a).
+- 2026-12-01: Block 0 built by the lead.
+  - **Packaging.** langgraph 1.2.22, langchain-core 1.6.12 and langchain 1.4.6 in the root's `dev`
+    group, offline from the uv cache. The `[[owners]]` row (`langgraph`, `langchain_core`,
+    `langchain` in `adapters/`) and ARCHITECTURE.md's adapters row. LangSmith's pytest plugin off.
+  - **The brain port** (`domain/ports/brain.py`): `Brain`, `CallBrain`, `BrainCall`, the events
+    `BrainText`, `BrainLine` and `BrainPause`, `BrainFunction`, `TeamTurn` and `PauseVoice`.
+  - **The declaration.** `VoiceAgent.brain`, read by shape (`domain/brain_declaration.py`), alone
+    with no instructions and no tools; a bare graph is refused, naming `TeamAgent(graph)`.
+    `VoiceAgent.talks` now picks the talker at the five `mode_for` sites and in the chosen agents'
+    checks.
+  - **A first `TeamTalker`** (`agent/team_talker.py`), reached from `chat_talkers` and
+    `talker_factory` with no chat model: the brain's text through the clause splitter, its lines
+    and pauses said apart, `ReplyDone`, an error raised. An async function is a brain with no
+    memory (`function_brain`). `TextCall` takes no chat model for a brain agent. Block 1 builds
+    the rest on it.
+  - **The public API.** `TeamTurn` and `PauseVoice` from the root, the brain's types from the
+    `ports` facade. SECURITY.md's row for a team's agent run as a brain.
+  - **Tests.** The declaration, a `TextCall` of a brain end to end, and the fake LangGraph agent
+    in the tests (`tests/t2_agentic_voice/team_agent/fake_agent.py`, ported from
+    `plan-009-track-a`, with a tool's wait and a model that does not stream). Nine fact tests on
+    the installed LangGraph, each passing 5 times out of 5:
+    - the stream's shape;
+    - `ls_model_type` and `nostream`;
+    - `lc_internal_call`;
+    - the copy;
+    - two cancels;
+    - a finished parallel result;
+    - the fork back;
+    - a pause.
 
 ## Decision log
 
