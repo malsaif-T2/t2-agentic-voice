@@ -2,7 +2,9 @@
 plan 005's session review): stop or pause words, or a spelling only Whisper writes for the stop
 word, with only polite words and listening sounds beside them, ask it to stop; repeat words
 with only those beside them ask for the last reply again; anything else asks nothing, a
-sentence holding one of the words included. What follows the stop or repeat request a turn opens
+sentence holding one of the words included. A stop request whose words ask only to pause
+(`asks_pause`: a pause word, no stop word) is told apart from one that asks to stop (D-150's join
+rule). What follows the stop or repeat request a turn opens
 with (`after_command`, plan 005's whole-plan review) is the rest as written. A lone word is built
 from the lists, so no test writes an item's text."""
 
@@ -12,7 +14,12 @@ import pytest
 from t2_agentic_voice import Phrases
 from t2_agentic_voice.core.settings.words import LanguageCode
 from t2_agentic_voice.domain.interruption_words import NOISY_SPELLINGS, NOISY_WORDS
-from t2_agentic_voice.domain.interruptions import WholeCommand, after_command, whole_command
+from t2_agentic_voice.domain.interruptions import (
+    WholeCommand,
+    after_command,
+    asks_pause,
+    whole_command,
+)
 from t2_agentic_voice.domain.words import PRESET_WORDS
 
 # A polite word and a listening sound of each language, which may stand beside a command.
@@ -90,6 +97,32 @@ def test_a_teams_words_are_read_too() -> None:
     words = Phrases.defaults().extend(stop={"en": ["made-up halt"]}).words("en")
     assert whole_command("made-up halt, please", words=words) == "stop"
     assert whole_command("made-up halt", words=PRESET_WORDS["en"]) is None
+
+
+@pytest.mark.parametrize(
+    ("language", "word"),
+    [(code, word) for code, words in PRESET_WORDS.items() for word in words.wait],
+)
+def test_a_pause_word_said_whole_asks_only_to_pause(language: LanguageCode, word: str) -> None:
+    words = PRESET_WORDS[language]
+    assert asks_pause(word, words=words)
+    assert asks_pause(f"{LISTENING[language]} {word} {POLITE[language]}", words=words)
+    assert not asks_pause(f"{word} {words.stop[0]}", words=words)
+
+
+@pytest.mark.parametrize(
+    ("text", "language"),
+    [
+        *((word, code) for code, words in PRESET_WORDS.items() for word in words.stop),
+        *((word, code) for code, words in PRESET_WORDS.items() for word in words.repeat),
+        *((spelling, _language(spelling)) for spelling in sorted(NOISY_SPELLINGS)),
+        ("", "en"),
+    ],
+)
+def test_a_stop_a_repeat_or_a_misheard_stop_word_asks_more_than_a_pause(
+    text: str, language: LanguageCode
+) -> None:
+    assert not asks_pause(text, words=PRESET_WORDS[language])
 
 
 def _after(text: str, command: WholeCommand, language: LanguageCode = "en") -> str:

@@ -31,7 +31,9 @@ command answered by nothing; new words or a correction whose own transcript fail
 `error` notice, as with no talker, and so do those the whole overlap held after a window's stop
 or repeat request; what followed is not read apart, and the session never says the reply again
 (`_hand_over`). A repeat request said while the agent was silent is the talker's too; a stop or
-pause request said whole stays a command. The fixed repeat (D-064) is a session's with no talker.
+pause request said whole stays a command. The fixed repeat (D-064) is a session's with no talker,
+and for an agent with a brain a repeat request said while no reply is in progress: their agent is
+not asked again (D-150).
 
 **Over an action's read-back** a stop that cuts it is told to the call's confirming state first
 (`Confirming.cut_by`), and a repeat request over it, or said whole while it is confirming, has
@@ -97,6 +99,7 @@ class Interrupter(OverlapActs):
             speaker=speaker, turns=turns, over=over, answer=answer, words=words, min_words=min_words
         )
         self._talker = setup.talker is not None
+        self._brain = setup.agent.brain is not None  # D-150
         self.asks = OverlapAsks(setup, books, guarded=guarded, over=over, decide=self.model_said)
         self._held: dict[TurnId, tuple[TurnLog, HeardWords | None, Transcribed]] = {}
         self.yes_over = YesOverQuestion(
@@ -185,7 +188,10 @@ class Interrupter(OverlapActs):
             self._confirming.decline(turn.turn_id, "stopped")
             command = None
         read_back = self._confirming.read_back if command == "repeat" else None
-        if command is None or (command == "repeat" and self._talker and read_back is None):
+        replay = self._brain and not self._speaker.playback.in_progress()  # the session's (D-150)
+        if command is None or (
+            command == "repeat" and self._talker and not replay and read_back is None
+        ):
             await self._answer(turn, heard, event)
             return
         self._recorder.line(event.at, "command", turn_id=turn.turn_id, command=command)

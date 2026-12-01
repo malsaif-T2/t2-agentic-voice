@@ -187,10 +187,14 @@ class HeardHistory:
         return tuple(found)
 
     def last_reply(self) -> HeardReply | None:
-        """The last reply asked for that the caller heard any of, the one playing (once a stop
-        marked its clause cut) or the last played, which a repeat request says again; None
-        before any."""
-        heard = [reply for reply in self._replies.values() if reply.heard]
+        """The last reply asked for that the caller heard any of but its progress lines (a
+        brain's waiting lines, D-150), the one playing (once a stop marked its clause cut) or the
+        last played, which a repeat request says again; None before any."""
+        heard = [
+            reply
+            for reply in self._replies.values()
+            if any(clause.fate != "unplayed" and not clause.progress for clause in reply.clauses)
+        ]
         return max(heard, key=lambda reply: reply.reply_id, default=None)
 
     def _mark(self, reply_id: ReplyId, index: ClauseIndex, fate: ClauseFate, share: float) -> None:

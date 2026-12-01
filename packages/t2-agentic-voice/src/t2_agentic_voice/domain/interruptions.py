@@ -40,7 +40,8 @@ since Whisper may spell the one heard back otherwise.
 or pause request, or a repeat request, said whole, with only polite words and listening sounds
 beside it; a sentence that holds such a word asks nothing. `after_command` gives what a turn
 says after the stop or repeat request it opens with (plan 005's whole-plan review). `holds_stop`
-says whether a transcript holds a stop or wait word, read as step 2 reads it.
+says whether a transcript holds a stop or wait word, read as step 2 reads it, and `asks_pause`
+whether a stop or pause request asks only to pause (the join rule of a brain's talker, D-150).
 """
 
 from __future__ import annotations
@@ -179,6 +180,17 @@ def holds_stop(text: str, *, words: Words) -> bool:
     tokens = phrase_tokens(rule_form(text).split(), lists)
     kinds = [lists.get(token, frozenset()) for token in tokens]
     return bool(_of_kinds(tokens, kinds, "stop", "wait"))
+
+
+def asks_pause(text: str, *, words: Words) -> bool:
+    """Whether `text`, a stop or pause request said whole, asks only to pause: it holds a word
+    asking the agent to pause, and no stop word nor a spelling only Whisper writes for it, read
+    as `judge` reads an overlap's, with `words`. A brain's talker keeps the words such a request
+    stopped for the caller's next turn (agent/team_turns.py, D-150)."""
+    lists = _lists(words)
+    tokens = phrase_tokens(rule_form(text).split(), lists)
+    kinds = [lists.get(token, frozenset()) for token in tokens]
+    return _held(kinds, "wait") and not _held(kinds, "stop", "noisy")
 
 
 def whole_command(text: str, *, words: Words) -> WholeCommand | None:

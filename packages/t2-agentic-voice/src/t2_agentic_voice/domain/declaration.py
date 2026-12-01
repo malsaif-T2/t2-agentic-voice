@@ -29,7 +29,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from datetime import timedelta, timezone
-from typing import Annotated, Literal, final
+from typing import Annotated, Literal, Self, final
 
 from pydantic import (
     BeforeValidator,
@@ -39,10 +39,12 @@ from pydantic import (
     ValidationError,
     ValidationInfo,
     field_validator,
+    model_validator,
 )
 
 from t2_agentic_voice.core.settings.tts import LanguageTag
 from t2_agentic_voice.domain.brain_declaration import a_brain, brain_alone
+from t2_agentic_voice.domain.brain_lines import with_waiting_lines
 from t2_agentic_voice.domain.declaration_errors import Declared
 
 # A language is apart, each module within the size a module may have (ARCH-SIZE); its names are
@@ -127,7 +129,9 @@ class VoiceAgent(Declared):
     said, a `Dated` function's as it writes them for the call's day: agent/speech_guard.py).
     Or, in place of the talker's parts, a `brain` (D-150): a team's own agent, a `TeamAgent` or
     an async function (domain/ports/brain.py), which then writes every word the agent says and
-    stands alone, with no `instructions` and no `tools`. It runs the talker when it declares
+    stands alone, with no `instructions` and no `tools`; each of its languages then has the
+    waiting lines its brain's talker says while their agent works, the library's wording of each
+    its team gave none of (domain/brain_lines.py). It runs the talker when it declares
     instructions or a brain (`talks`). Frozen, with no IO; built once and handed to the
     runtime."""
 
@@ -188,6 +192,12 @@ class VoiceAgent(Declared):
     ) -> Brain | BrainFunction | None:
         brain_alone(value, info.data)
         return value
+
+    @model_validator(mode="after")
+    def _waiting_lines(self) -> Self:
+        if self.brain is not None:  # the languages are frozen tuples: set once, as built
+            object.__setattr__(self, "languages", with_waiting_lines(self.languages))
+        return self
 
     @field_validator("time_zone")
     @classmethod

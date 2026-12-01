@@ -51,7 +51,9 @@ class WatchedTalker:
     """A `Talker` that hands on `inner`'s events unchanged, keeping each turn's last reply in
     `talks`, timed on `clock`, and the first AssertionError a reply raised (`failure`: a fake
     model's script that ran out), which the session would tell as its `error` notice; `inner`'s
-    stream is closed in the reply's own task, even when it is cancelled."""
+    stream is closed in the reply's own task, even when it is cancelled. Its `stopped`, at the
+    client's Stop, and its `aclose`, at the call's end, are `inner`'s when it has them (a
+    brain's talker, agent/team_talker.py)."""
 
     def __init__(self, inner: Talker, clock: Clock) -> None:
         self.inner, self.clock = inner, clock
@@ -76,6 +78,16 @@ class WatchedTalker:
             close = getattr(stream, "aclose", None)  # an async generator's, as a talker's is
             if close is not None:
                 await close()
+
+    def stopped(self) -> None:
+        stop = getattr(self.inner, "stopped", None)
+        if stop is not None:
+            stop()
+
+    async def aclose(self) -> None:
+        close = getattr(self.inner, "aclose", None)
+        if close is not None:
+            await close()
 
 
 def plans_of(watched: WatchedTalker | None) -> tuple[ReadBackPlan, ...]:

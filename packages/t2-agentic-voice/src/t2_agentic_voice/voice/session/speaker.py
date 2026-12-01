@@ -259,13 +259,17 @@ class Speaker:
 
     async def repeat(self, at: float, *, turn_id: TurnId) -> Reply | None:
         """Say again the last reply the caller heard any of (the heard history's), all its
-        clauses, as the reply answering `turn_id`: a fixed phrase from the phrase cache, the
-        rest through text-to-speech as each was sent; None when no reply was heard."""
+        clauses but a progress line (a brain's waiting line, D-150: only a brain's call has both
+        the session's repeat and progress lines), as the reply answering `turn_id`: a fixed
+        phrase from the phrase cache, the rest through text-to-speech as each was sent; None when
+        no reply was heard."""
         last = self._history.last_reply()
         reply = None if last is None else self.playback.reply(last.reply_id)
         if reply is None:
             return None
-        clauses = [(c.caption, c.sent, c.language, c.cached) for c in reply.clauses]
+        clauses = [
+            (c.caption, c.sent, c.language, c.cached) for c in reply.clauses if not c.progress
+        ]
         lines = again(self._setup, clauses, reply_id=self.playback.next_id, turn_id=turn_id)
         return await self.say("repeat", lines, at, turn_id=turn_id) if lines else None
 

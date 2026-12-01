@@ -2,7 +2,8 @@
 (the speaker, the turns, the overlaps) as one: each model's usage (usage.py), the call's traces
 (core/tracing_tts.py), its recorder (recording.py), its public events (report.py) and what the
 caller heard (history.py), its progress lines out of the talker's context under
-`session.model_progress_line`.
+`session.model_progress_line`, and for an agent with a brain, whose join rule never reads a
+waiting line as heard (D-150).
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ class CallBooks:
         """A call's books, empty, built cheaply and with no IO: its traces carry the settings,
         the agent, the models it speaks with and the consent version as their resource."""
         settings, tag = setup.settings, setup.language.tag
+        lines = settings.session.model_progress_line
         usage = Usage(settings, tag, setup.stt_model)
         models = (usage.stt_model, usage.model(tag))
         resource = resource_attributes(
@@ -42,5 +44,5 @@ class CallBooks:
             trace=CallTrace(setup.tracing, call_id=setup.call_id, resource=resource),
             recorder=CallRecorder(setup),
             events=CallEvents(setup),
-            history=HeardHistory(progress_heard=not settings.session.model_progress_line),
+            history=HeardHistory(progress_heard=not (lines or setup.agent.brain is not None)),
         )
