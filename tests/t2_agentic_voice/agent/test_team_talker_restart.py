@@ -2,10 +2,10 @@
 a scripted brain on the virtual clock. New words while the brain works cancel its run, and the
 next run carries the cancelled turn's words to join (a chain of them, oldest first), until a run
 ends; a stop between keeps them apart, a command said alone ("stop", "hold on", the owner's
-ruling) or the client's Stop, and the next turn is told of it whether or not the run had ended.
-A listening sound never touches the run. Before the first waiting line any other heard word
-restarts; once it played, the two-step rule judges, so one word ("hello?") goes on and the run
-with it, while more words restart."""
+ruling) or the client's Stop, and the next turn is told of it whether or not the run had ended;
+the session's replay of "say that again" is no stop. A listening sound never touches the run.
+Before the first waiting line any other heard word restarts; once it played, the two-step rule
+judges, so one word ("hello?") goes on and the run with it, while more words restart."""
 
 from __future__ import annotations
 
@@ -267,7 +267,7 @@ def test_the_join_rule_reads_the_talkers_own_records_and_a_command_between() -> 
     del first, second
 
 
-def test_any_command_or_the_clients_stop_since_the_last_runs_turn_is_a_stop() -> None:
+def test_a_command_with_no_reply_or_the_clients_stop_since_the_last_run_is_a_stop() -> None:
     chain = TurnChain()
     chain.stopped()  # no run yet: nothing to come after
     assert chain.start(_turn(1, "a"))[1:] == ((), False)
@@ -278,8 +278,8 @@ def test_any_command_or_the_clients_stop_since_the_last_runs_turn_is_a_stop() ->
     fourth, earlier, stopped = chain.start(_turn(5, "d"))
     assert (earlier, stopped) == (("c",), False)  # once only
     chain.ended(fourth)
-    repeat = PastTurn(turn_id=6, words="say that again", fate="command")
-    fifth, earlier, stopped = chain.start(_turn(7, "e", repeat))
+    stop = PastTurn(turn_id=6, words="stop", fate="command")
+    fifth, earlier, stopped = chain.start(_turn(7, "e", stop))
     assert (earlier, stopped) == ((), True)  # after a run that ended too
     chain.ended(fifth)
     chain.stopped()
@@ -287,3 +287,34 @@ def test_any_command_or_the_clients_stop_since_the_last_runs_turn_is_a_stop() ->
     assert (earlier, stopped) == ((), True)
     chain.ended(sixth)
     assert chain.start(_turn(9, "g"))[1:] == ((), False)
+
+
+def test_the_sessions_replay_is_no_stop() -> None:
+    chain = TurnChain()
+    first, _, _ = chain.start(_turn(1, "a"))
+    chain.ended(first)
+    # a repeat request the session answered with its replay: a command turn with a reply
+    replay = PastTurn(turn_id=2, words="say that again", fate="command", reply_id=3)
+    assert chain.start(_turn(3, "yes", replay))[1:] == ((), False)
+
+
+def test_an_answer_after_say_that_again_comes_after_no_stop() -> None:
+    question = "Shall I file a ticket for the printer?"
+    brain = ScriptedBrain(lambda turn: text(f"{question} " if turn.words == ASKED else "Filed. "))
+
+    async def scene() -> None:
+        async with BrainTextCall(brain, language="en") as call:
+            first = await call.user(ASKED)
+            await call.advance(5.0)
+            assert words_of(first) == [question]
+            again = await call.user("can you repeat that")
+            await call.advance(5.0)
+            assert again.fate == "command" and words_of(again) == [question]
+            await call.user("Yes please")
+            await call.advance(5.0)
+
+    asyncio.run(scene())
+    assert [(turn.words, turn.earlier, turn.after_stop) for turn in brain.turns] == [
+        (ASKED, (), False),
+        ("Yes please", (), False),
+    ]

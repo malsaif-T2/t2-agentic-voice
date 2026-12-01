@@ -6,12 +6,16 @@ earlier turns' words a turn's `TeamTurn` carries (`earlier`), and whether a stop
   caller's new words (the session stops a reply in progress before it answers a newer turn), is
   kept; a chain of such turns joins, oldest first. A run that ended, its answer whole or its
   agent failed, ends the chain, its own turn and every one before it.
-- **A stop breaks it.** A turn of the caller's taken as a command (a stop or a pause said alone,
-  "hold on" as much as "stop", or a repeat request the session answered: none reaches the
-  talker) that lies between the last run's turn and the new one in the call as heard
-  (`TalkerTurn.conversation`), or the client's Stop since that turn (`stopped`: it records no
-  turn), is a stop: nothing is joined, and the new turn says so (`after_stop`), whether or not
-  the last run had ended, so a brain can close a question their agent still waits on.
+- **A stop breaks it.** A turn of the caller's taken as a command with no reply (a stop or a
+  pause said alone, "hold on" as much as "stop": neither reaches the talker) that lies between
+  the last run's turn and the new one in the call as heard (`TalkerTurn.conversation`), or the
+  client's Stop since that turn (`stopped`: it records no turn), is a stop: nothing is joined,
+  and the new turn says so (`after_stop`), whether or not the last run had ended, so a brain can
+  close a question their agent still waits on.
+- **The session's replay is no stop.** A repeat request said while no reply is in progress is a
+  command turn too, but the session answers it with its replay of what was heard (its reply):
+  the question it says again still waits for the caller's answer. A chain open then was already
+  broken by a stop, since only a stop ends a reply in progress before its run ends.
 - **Never by the turns' fates** `rolled_back` or `cut`: a waiting line that played makes a
   cancelled turn's fate `cut`, though their agent's run never ended.
 """
@@ -63,5 +67,9 @@ class TurnChain:
 
 
 def _command_after(turn: TalkerTurn, turn_id: TurnId) -> bool:
-    """Whether a turn taken as a command lies after `turn_id`, before `turn`."""
-    return any(t.fate == "command" and t.turn_id > turn_id for t in turn.conversation.turns)
+    """Whether a turn taken as a command with no reply, not the session's replay, lies after
+    `turn_id`, before `turn`."""
+    return any(
+        t.fate == "command" and t.reply_id is None and t.turn_id > turn_id
+        for t in turn.conversation.turns
+    )

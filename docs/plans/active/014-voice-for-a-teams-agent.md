@@ -733,12 +733,13 @@ branches) stay until this plan closes, and their removal is offered then.
   after a run that ended, a listening sound before the first waiting line, and whole calls.
   - **"Hold on" said alone breaks the join as a stop does** (the owner's ruling). Block 1's
     review fix for a pause said alone is taken out: `asks_pause` in `domain/interruptions.py`,
-    `rule_words` and the words the join rule and `team_talkers` carried, and their tests. A
-    command turn of any kind between breaks the chain. The client's Stop fix stays.
+    `rule_words` and the words the join rule and `team_talkers` carried, and their tests. A stop
+    or a pause said alone between breaks the chain. The client's Stop fix stays.
   - **`after_stop` means a stop came since the last run's turn, whether or not that run ended**
-    (`agent/team_turns.py`): a command turn after it, or the client's Stop since. Before, it was
-    set only while a cancelled run was open. `earlier` stays empty when it is set. So a brain can
-    close a question their agent still waits on after a stop.
+    (`agent/team_turns.py`): a stop or a pause said alone after it, or the client's Stop since,
+    but not the session's replay (the review fix below). Before, it was set only while a
+    cancelled run was open. `earlier` stays empty when it is set. So a brain can close a question
+    their agent still waits on after a stop.
   - **A listening sound never touches the run.** Before the first waiting line, a turn of only
     listening sounds ("uh huh", «اها») went to the kept reply's path and restarted their run. Now,
     for an agent with a brain under `two_step`, a turn said while a reply is in progress whose
@@ -759,9 +760,14 @@ branches) stay until this plan closes, and their removal is offered then.
     line on the call's timeline and gives no `Interrupted`, since nothing of the reply had played.
   - Deviation: `tests/t2_agentic_voice/domain/test_whole_commands.py` is back as it was before
     `asks_pause`, its tests of it removed with it.
-  - Note for their questions: a repeat request said while no reply is in progress is the
-    session's replay, a command turn, so the next turn has `after_stop` set. A brain that closes a
-    question their agent waits on at `after_stop` would close it after "say that again" too.
+  - Review fix: **the session's replay is no stop.** A repeat request said while no reply is in
+    progress is a command turn too, so "say that again" after their agent's question set
+    `after_stop` on the caller's answer, and a brain that closes a waiting question at
+    `after_stop` would have dropped the answer ("Shall I file it?", "say that again", "yes").
+    The join rule now counts only a command turn with no reply: the session's replay has one
+    (`agent/team_turns.py`). A chain still open at a replay was already broken by the stop that
+    ended its reply. Tests: `test_the_sessions_replay_is_no_stop` and
+    `test_an_answer_after_say_that_again_comes_after_no_stop`, which failed before.
 
 ## Decision log
 
