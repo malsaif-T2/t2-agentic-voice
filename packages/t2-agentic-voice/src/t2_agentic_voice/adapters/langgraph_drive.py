@@ -5,9 +5,11 @@
   `subgraphs=True`, inside `aclosing`, so a cancel closes the stream and nothing is written after
   it. Each part goes through the stream reader (adapters/langgraph_stream.py) to the run.
 - **The end.** The thread is read once more: under `speak="final"`, the last AI message the run
-  added is said whole; and when their agent ended the run waiting for an answer (a pending
-  `interrupt()`, which ends the stream with no error), the run says `BrainPause(line=None)` and
-  notes it, so the next run closes the pause (adapters/langgraph_call.py).
+  added is said whole; and when their agent ended the run waiting for an answer, the run says
+  `BrainPause(line=None)` and notes it, so the next run closes the pause
+  (adapters/langgraph_call.py). Both kinds of pause end the stream with no error: a pending
+  `interrupt()` (`state.interrupts`), and a static one (`interrupt_before` or `interrupt_after`,
+  seen only in `state.next`, the steps still due, which a run that ends has none of).
 - **A failure** raises out of here, to the run's guard (adapters/agent_run.py): it is never
   retried.
 """
@@ -52,6 +54,6 @@ async def drive(
         answer = final_answer(values, before=run.before) if isinstance(values, Mapping) else None
         if answer:
             run.put(BrainText(text=answer))
-    if getattr(state, "interrupts", None):
+    if getattr(state, "interrupts", None) or getattr(state, "next", None):
         run.pause()
         run.put(BrainPause(line=None))

@@ -1,10 +1,10 @@
-"""One call's brain on a team's graph (adapters/langgraph_call.py, D-150): a pause of theirs says
-`BrainPause(None)` and the next turn closes it; a run that swallows its cancel is left fenced
-while the next starts within the wait; a graph with a state of its own gets its `inputs` and
-always rolls back, and on a graph with messages its input follows a kept restart's closing
-results; a run its reader never closed is cut when the next starts; the team's config reaches
-each run with our thread and tag; `aclose` cancels a live run and deletes the call's thread; and
-the team's own graph, saver and store are never touched."""
+"""One call's brain on a team's graph (adapters/langgraph_call.py, D-150): a pause of theirs, an
+`interrupt()` or a static interrupt, says `BrainPause(None)` and the next turn closes it; a run
+that swallows its cancel is left fenced while the next starts within the wait; a graph with a
+state of its own gets its `inputs` and always rolls back, and on a graph with messages its input
+follows a kept restart's closing results; a run its reader never closed is cut when the next
+starts; the team's config reaches each run with our thread and tag; `aclose` cancels a live run
+and deletes the call's thread; and the team's own graph, saver and store are never touched."""
 
 from __future__ import annotations
 
@@ -79,6 +79,32 @@ def test_a_pause_says_it_cannot_be_said_and_the_next_turn_closes_it() -> None:
         "ai: calls=['call-0-0']",
         f"tool:{STOPPED} for=call-0-0",
         "human:Riyadh",
+    )
+
+
+def test_a_static_interrupt_is_a_pause_and_the_next_turn_closes_it() -> None:
+    agent = FakeAgent(
+        [
+            FakeReply(text="Let me look. ", calls=(FakeCall(name="search", args={"q": "x"}),)),
+            "Second answer.",
+        ],
+        tools={"search": "found"},
+        words_per_s=1000,
+    )
+    call = opened(fake_graph(agent, interrupt_before=["tools"]))
+
+    async def scene() -> tuple[list[Any], str]:
+        paused = await collect(call, turn("look it up"))
+        return paused, said(await collect(call, turn("hello?")))
+
+    paused, answer = asyncio.run(scene())
+    assert paused[-1] == BrainPause(line=None) and said(paused) == "Let me look."
+    assert answer == "Second answer." and agent.seen == ()
+    assert agent.inputs[-1] == (
+        "human:look it up",
+        "ai:Let me look.  calls=['call-0-0']",
+        f"tool:{STOPPED} for=call-0-0",
+        "human:hello?",
     )
 
 

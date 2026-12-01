@@ -638,7 +638,7 @@ branches) stay until this plan closes, and their removal is offered then.
     joined. With a finished tool, the thread is kept; each result that is only a pending write is
     sent again, each open call gets the "Stopped" result, then the new words. A pause is closed
     the same way. `aclose` cancels a live run and deletes the call's thread.
-  - **Tests** (`tests/t2_agentic_voice/team_agent/`, 59 on fake models): the fence, the run
+  - **Tests** (`tests/t2_agentic_voice/team_agent/`, 60 on fake models): the fence, the run
     handle, what is said, the restart (with no tool, after a finished tool, two parallel tools
     with one finished, a chained restart, a late sync tool fenced, a stop, a failure), a pause,
     `aclose`, the team's objects untouched, the checks at making, the root importing no
@@ -654,6 +654,13 @@ branches) stay until this plan closes, and their removal is offered then.
     before the messages it returns.
   - Deviation: a model call whose text ends with no space is followed by one, so two calls'
     words never run together ("Let me check thatYour ticket").
+  - Review fix: a static interrupt (`interrupt_before` or `interrupt_after`, LangGraph's classic
+    approval) is a pause too. It leaves no `state.interrupts`, only steps still due in
+    `state.next`, so the run counted as clean: the caller heard the preamble, then silence, and
+    the next turn's words went on top of a tool call with no result, which a real provider
+    rejects on every later turn. A run that ends with steps still due now says
+    `BrainPause(None)`, and the next turn gives each open call the "Stopped" result. Test:
+    `test_a_static_interrupt_is_a_pause_and_the_next_turn_closes_it`, which failed before.
 
 ## Decision log
 
