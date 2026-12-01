@@ -526,6 +526,10 @@ Then Block 3, then Block 4. The lead merges and runs the gate after each merge.
   right away with one clear message, such as "TeamAgent needs langgraph 1.2.16 or newer; you have
   X". This also makes D-151 smaller: we no longer need to teach our dependency check about
   extras." The check runs when a `TeamAgent` is made, at the app's start, before any call.
+- 2026-12-01, on open question 3 (before Block 1): chose "Off for now (Recommended)": a team's
+  agent starts only once the turn has ended.
+- 2026-12-01, on building Blocks 1 and 2 at once: chose "Parallel, Ultracode on" (two builders
+  in their own worktrees, then a merge, a review and the gate).
 
 ## Open questions (each asked when the work needs it, with its explanation)
 
@@ -550,7 +554,8 @@ Then Block 3, then Block 4. The lead merges and runs the gate after each merge.
      may already have called a tool.
 
    Holding their tools until the turn is confirmed, as Deepgram's `defer_until_eot` does, would
-   make "on" safe; it is in "Not in this plan". **Recommended:** off now.
+   make "on" safe; it is in "Not in this plan". **Recommended:** off now. Answered on 2026-12-01:
+   off ("The owner's decisions").
 
 ## Not in this plan
 
