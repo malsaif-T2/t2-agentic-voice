@@ -530,6 +530,11 @@ Then Block 3, then Block 4. The lead merges and runs the gate after each merge.
   agent starts only once the turn has ended.
 - 2026-12-01, on building Blocks 1 and 2 at once: chose "Parallel, Ultracode on" (two builders
   in their own worktrees, then a merge, a review and the gate).
+- 2026-12-01, on open question 2 (before Block 3): chose "Keep it whole (Recommended)": a finished
+  answer the caller cut stays whole in their agent's memory; nothing is built for it.
+- 2026-12-01, on Block 1's review fix that kept the question after "hold on" said alone while
+  their agent works: chose "Drop it like a stop": a pause said alone breaks the join as a stop
+  does, the plan as first written; the fix is taken out.
 
 ## Open questions (each asked when the work needs it, with its explanation)
 
@@ -546,7 +551,8 @@ Then Block 3, then Block 4. The lead merges and runs the gate after each merge.
      is our own rule for our talker (D-064). The probe showed it works by replacing the message by
      its id. It is a little more code, and it rewrites their message in our spoken form.
 
-   **Recommended:** keep it whole, and revisit if the owner hears the problem in a call.
+   **Recommended:** keep it whole, and revisit if the owner hears the problem in a call. Answered
+   on 2026-12-01: keep it whole ("The owner's decisions").
 3. **The early start (before Block 1).**
    - **Off (recommended).** Each turn waits out the 600 ms hold before their run starts, but a guess
      on held words never calls their tools.

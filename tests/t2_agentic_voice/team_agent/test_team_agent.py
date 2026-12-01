@@ -148,5 +148,5 @@ def test_a_text_call_says_their_agents_answer() -> None:
             assert turn.fate == "answered"
             return [clause.text for clause in turn.clauses]
 
-    assert asyncio.run(scene()) == ["Open Settings,", "then press Reset."]
+    assert asyncio.run(scene()) == ["Open Settings, then press Reset."]  # whole sentences (D-077)
     assert agent.inputs == (("human:How do I reset my password?",),)
