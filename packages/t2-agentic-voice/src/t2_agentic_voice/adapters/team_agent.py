@@ -13,7 +13,8 @@ by literal names when it is needed, so the library imports and runs without it. 
 `create_agent` agent (its steps `model` and `tools`), else every root step. `speak="final"` says
 only the last AI message each run adds, whole. `inputs(turn)` shapes a state of the team's own;
 `config` is merged into each run's config; `timeout_s` is how long the talker waits on a silent
-run; `on_pause` says a pause of theirs we cannot say ourselves (kept for the talker).
+run; `on_pause(value)` says a pause of theirs we cannot say ourselves, such as LangChain's
+approval step, as a `PauseVoice` (adapters/langgraph_pause.py).
 
 `for_call` opens one call (adapters/langgraph_call.py): its own copy of their graph on a fenced
 in-memory saver (adapters/langgraph_fence.py), with their saver's serializer when they compiled it
@@ -118,6 +119,7 @@ class TeamAgent:
             messages=messages,
             inputs=inputs,
             config=dict(config or {}),
+            on_pause=on_pause,
         )
         self.on_pause = on_pause
         self.timeout_s = timeout_s

@@ -2,8 +2,9 @@
 repaired when the next one starts. With no tool finished, the thread goes back to the checkpoint
 before it and the turns' words go in joined; with a tool finished, its result is kept, never run
 again, each call still open gets a result saying it was stopped, and the new words go alone; a
-chained restart carries the closing results again; a late write of a cut run is fenced; a stop
-said alone joins nothing; a failure is raised and the next turn works."""
+chained restart carries the closing results again; a late write of a cut run is fenced, on no
+checkpoint of the thread at all; a stop said alone joins nothing; a failure is raised and the next
+turn works."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from typing import Any
 
 import pytest
 from langchain.agents import create_agent
+from langchain_core.runnables import RunnableConfig
 from langchain_core.tools import StructuredTool
 from t2_agentic_voice.adapters.langgraph_threads import STOPPED
 from t2_agentic_voice.domain.ports.brain import BrainText
@@ -30,8 +32,10 @@ from tests.t2_agentic_voice.team_agent.langgraph_support import (
     a_tool_finished,
     collect,
     cut,
+    line_graph,
     opened,
     said,
+    stored_text,
     texts_of,
     turn,
     until,
@@ -160,10 +164,15 @@ def test_a_chained_restart_carries_the_closing_results_again() -> None:
 
 def test_a_sync_tool_that_ends_after_the_cut_cannot_write_into_the_thread() -> None:
     effects, release = Effects(), threading.Event()
+    # An inner graph the tool runs with its own config, as an agent used as a tool runs: it saves
+    # its steps on the call's saver, under the tool's namespace, after the cut. (LangGraph drops
+    # the cancelled tool's own result, so only such a nested run writes late.)
+    inner = line_graph(("note", lambda state: {"turns": ["LATE result"]}))
 
-    def look(q: str) -> str:
+    def look(q: str, config: RunnableConfig) -> str:
         effects.add("look started")
         release.wait(10)
+        inner.invoke({"turns": []}, config)
         effects.add("look ended")
         return "LATE result"
 
@@ -178,19 +187,20 @@ def test_a_sync_tool_that_ends_after_the_cut_cannot_write_into_the_thread() -> N
     )
     call = opened(create_agent(fake_chat_model(agent), tools=[tool]))
 
-    async def scene() -> list[str]:
+    async def scene() -> tuple[list[str], str]:
         await collect(call, turn("turn one"))
         await cut(call, turn("look it up"), lambda seen: "look started" in effects.done)
         release.set()
         await until(lambda: "look ended" in effects.done)
         await asyncio.sleep(0.1)
-        assert "tool:LATE result" not in await texts_of(call)
+        assert "LATE result" not in stored_text(call)  # on no checkpoint, the cut run's own too
         await collect(call, turn("new words", "look it up"))
-        return await texts_of(call)
+        return await texts_of(call), stored_text(call)
 
-    texts = asyncio.run(scene())
+    texts, stored = asyncio.run(scene())
     assert agent.inputs[-1] == ("human:turn one", "ai:Answer one.", "human:look it up new words")
     assert "LATE result" not in str(texts)
+    assert "Joined answer." in stored and "LATE result" not in stored
 
 
 def test_a_stop_said_alone_joins_nothing() -> None:

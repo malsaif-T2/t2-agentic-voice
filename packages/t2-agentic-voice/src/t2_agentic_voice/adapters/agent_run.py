@@ -6,8 +6,12 @@ run lives apart from whoever reads what it says.
   stop apart. `abandon` drops every later event and cancels the task at once, never waiting (a
   reply's cancel scope waits 0.1 s); `wait` then waits for the task, at most the seconds given.
   It keeps what the run started from: the checkpoint before it, the ids of the thread's messages
-  then (`before`), the messages its input gave before the caller's words (`prefix`), and the
-  earlier turns' words its thread already held (`kept`), for the repair a restart makes.
+  then (`before`), the messages its input gave before the caller's words (`prefix`), the
+  earlier turns' words its thread already held (`kept`), the pause it answers when it resumes
+  one (`resumes`), the tool calls the thread had a result for (`answered`), and whether one of
+  those results was only a pending write of the step still open (`beside`: a tool that finished
+  beside a pause), for the repair a restart makes. A run that ends at a pause notes it, with the
+  way to ask the caller when there is one (`pause`, `asked`), unless it was abandoned first.
 - **`guarded`** runs a run's work: a cancel goes through, any other exception is kept on the run
   for its reader to raise (their failure, never retried) and logged by its type only, never its
   message, and the run always ends.
@@ -23,6 +27,7 @@ import secrets
 from collections.abc import Coroutine
 from typing import Any
 
+from t2_agentic_voice.adapters.langgraph_pause import Asked
 from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.domain.ports.brain import BrainEvent
 
@@ -50,12 +55,17 @@ class QueuedRun:
         before: frozenset[str] = frozenset(),
         prefix: tuple[object, ...] = (),
         kept: tuple[str, ...] = (),
+        resumes: Asked | None = None,
+        answered: frozenset[str] = frozenset(),
+        beside: bool = False,
     ) -> None:
         self.id, self.checkpoint, self.before = id, checkpoint, before
         self.prefix, self.kept = prefix, kept
+        self.resumes, self.answered, self.beside = resumes, answered, beside
         self._queue: asyncio.Queue[BrainEvent | None] = asyncio.Queue()
         self._task: asyncio.Task[None] | None = None
         self._ended = self._abandoned = self._read = self._paused = False
+        self._asked: Asked | None = None
         self._error: Exception | None = None
 
     @property
@@ -73,6 +83,11 @@ class QueuedRun:
         return self._paused
 
     @property
+    def asked(self) -> Asked | None:
+        """How the caller is asked the pause the run ended at; None when it cannot be said."""
+        return self._asked
+
+    @property
     def clean(self) -> bool:
         """Whether the run was read to its end, with no failure and no abandon."""
         return self._read and self._error is None and not self._abandoned
@@ -82,9 +97,11 @@ class QueuedRun:
         if not (self._ended or self._abandoned):
             self._queue.put_nowait(event)
 
-    def pause(self) -> None:
-        """Note that their agent waits for an answer."""
-        self._paused = True
+    def pause(self, asked: Asked | None = None) -> None:
+        """Note that their agent waits for an answer, asked by `asked` (None: no way to say
+        it); not once the run was abandoned, since its reader never told the caller."""
+        if not self._abandoned:
+            self._paused, self._asked = True, asked
 
     def fail(self, error: Exception) -> None:
         """Keep their failure, for the reader to raise once what came before it is read."""

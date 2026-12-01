@@ -149,6 +149,22 @@ def blocking_sync(effects: Effects, release: threading.Event, *, name: str) -> C
     return node
 
 
+def stored_text(call: Any) -> str:
+    """Everything the call's in-memory saver holds of its thread, as text: every value of every
+    checkpoint, and every pending write on any checkpoint, one already forked past or deleted
+    included (a late write of a cancelled run lands on the checkpoint it started from, which the
+    newest state never shows)."""
+    saver = call._graph.checkpointer
+    found: list[str] = []
+    for (thread_id, *_), typed in saver.blobs.items():
+        if thread_id == call._thread and typed[0] != "empty":
+            found.append(repr(saver.serde.loads_typed(typed)))
+    for (thread_id, *_), writes in saver.writes.items():
+        if thread_id == call._thread:
+            found.extend(repr(saver.serde.loads_typed(typed)) for _, _, typed, _ in writes.values())
+    return "\n".join(found)
+
+
 def stored_threads(saver: Any) -> dict[str, list[str]]:
     """Each thread the in-memory saver holds a checkpoint or a write of, with its namespaces."""
     found: dict[str, set[str]] = {}

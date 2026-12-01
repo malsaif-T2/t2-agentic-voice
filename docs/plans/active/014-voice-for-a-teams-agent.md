@@ -768,6 +768,72 @@ branches) stay until this plan closes, and their removal is offered then.
     (`agent/team_turns.py`). A chain still open at a replay was already broken by the stop that
     ended its reply. Tests: `test_the_sessions_replay_is_no_stop` and
     `test_an_answer_after_say_that_again_comes_after_no_stop`, which failed before.
+- 2026-12-01: Block 3 built on `plan-014-block-3`: their questions, in the LangGraph backend.
+  - **What is asked** (`adapters/langgraph_pause.py`). A pause whose value is text, or a mapping
+    with a text `question`, says `BrainPause(line=that text)`. Any other goes to the team's
+    `on_pause(value)`, and its `PauseVoice` says `line`; LangChain's approval step is one, its
+    request batched or one call's `ToolApprovalRequest` per call. An `on_pause` that raises, or
+    gives no `PauseVoice` with a line, is no way to say it, as is a static interrupt: then
+    `BrainPause(None)`, as before.
+  - **The answer** (`adapters/langgraph_call.py`). The caller's next turn resumes a pause it was
+    asked: `Command(resume=words)`, or `answer(words)` for an `on_pause` one; what the resumed
+    run says is said as usual. With no way to say it, after a stop said alone, or when the team's
+    `answer` raises, the pause is closed as a cut run with finished steps is (each open call gets
+    the "Stopped" result) and the words go as a new turn.
+  - **A restart during a resumed run.** With a tool finished in it (an approved write ran), the
+    finished-tool rule on the latest state: the thread kept, only the new words sent. With none,
+    and none finished beside the pause when it started, a fork back to the paused checkpoint
+    (`__copy__`) and the pause answered again with `TeamTurn.text`; never streamed from the
+    paused checkpoint's own id. The run records the calls answered when it starts
+    (`QueuedRun.answered`) and whether a result was then only a pending write (`beside`).
+  - **The fence, proven at the call level.** Both fence tests now read everything the call's
+    saver holds of its thread (`stored_text`: every checkpoint's values and every pending write,
+    a deleted checkpoint's too). With `Fence.holds` turned off for the check, both fail (the
+    swallowed step's "LATE answer." is a pending write on the deleted first checkpoint; the
+    inner graph's "LATE result" is saved under the tool's namespace); with it on, both pass.
+  - **Tests** (`tests/t2_agentic_voice/team_agent/`): `test_langgraph_pause.py` (a text pause and
+    a `question` mapping, a stop between, the approval step through `on_pause`, approved and
+    rejected, and without one, four `on_pause` that give no voice, an `answer` that raises,
+    several pauses one at a time, a graph of its own state) and `test_langgraph_pause_restart.py`
+    (approve, the write runs, the caller speaks during the confirmation, and the write has still
+    run once, which fails under the plain pause rule; new words or a stop before the write
+    finished; a text pause restarted before its tool finished; a tool finished beside the pause
+    never run again; a failed resumed run), and a `TextCall` that hears the question and answers
+    it. Each file with real time passed 5 times in a row.
+  - Deviation: several pauses at once (two tools of one step, a per-call approval of two calls)
+    are asked one at a time: the first is answered by its id (LangGraph refuses one value for
+    several), and the others ask again as their agent goes on. A fork gives the pauses new ids,
+    so a pause answered again after one goes by its value alone, to the first that asks.
+  - Deviation: a cut resumed run that the caller's new words did not restart (`TeamTurn.earlier`
+    empty: a failure, the watchdog, a stop) is forked back and its pause closed, never answered
+    again, so a failed approved step is never retried.
+  - Deviation: when a tool had finished beside the pause but none in the resumed run, the kept
+    thread gets the turns' words joined, not the new words alone: the caller's answer never
+    reached their thread.
+  - Deviation: the team's `answer` raising closes the pause (logged by its type), so a broken
+    rule never leaves every later turn failing on the same pause.
+  - Deviation: on a graph with no `messages`, a pause is closed by sending its `inputs` on the
+    thread as it is (any new input drops a pause, probed on 1.2.22), where Block 2 rolled the
+    paused run back.
+  - Deviation: a run abandoned before its reader got its pause is not noted as paused: the caller
+    never heard the question, so the run is repaired as a cut one.
+  - Deviation: the sync tool of the fence test now runs an inner graph with its own config after
+    the cut, as an agent used as a tool does. LangGraph itself drops a cancelled sync tool's own
+    result (it saves `CancelledError` instead), so only such a nested run writes late, and the
+    test as Block 2 wrote it passed with the fence off.
+  - Review fix: the team's `answer` ran on the call's loop. Block 4's example judges a "yes" with
+    a blocking model request (up to its 5 s timeout), so every answer to the approval froze the
+    process for that long: the caller's audio, a barge-in, a stop and every other call. The
+    reviewer's probe showed a 0.80 s stall. `Asked.resume` is now async and runs the team's
+    `answer` on a thread (`asyncio.to_thread`), and awaits it when it gives an awaitable (an
+    async `answer`); the drive runs `on_pause` on a thread the same way. A cancel can now land
+    while the answer works, before any run began, so after a pause read to its end the next
+    answer gets the turns' words joined (`TeamTurn.text`): none of them reached their thread.
+    Tests (`test_langgraph_pause_answer.py`, each failed before the fix, 5 runs in a row): a slow
+    `answer` and a slow `on_pause` never stall the loop (0.61 s before, under 0.3 s now); the
+    reply cut while the answer works lands at once, and `turn("make it urgent", "yes")` answers
+    with "yes make it urgent", the write run once (with `turn.words` it got "make it urgent"); an
+    async `answer` is awaited (before, its coroutine was the resume value and the run failed).
 
 ## Decision log
 
