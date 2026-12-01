@@ -26,7 +26,8 @@ ROOT = Path(__file__).resolve().parents[2]
 # declaration (`Say`, `ReadBack`, `Claims`, `Spoken`), and `ActionRejected` and `ActionNotSent`.
 # Plan 010 adds the key groups of the providers measured beside Groq (D-100), and the warm-up's
 # group (TD-089); plan 011 a card's links (`CardLink`, D-126); plan 014 what a team's brain gets
-# and gives (`TeamTurn`, `PauseVoice`, D-150).
+# and gives (`TeamTurn`, `PauseVoice`, D-150), and the brain of a team's LangGraph agent
+# (`TeamAgent`, D-151).
 ROOT_NAMES = {
     "TelnyxSettings",
     "NabrahSettings",
@@ -58,6 +59,7 @@ ROOT_NAMES = {
     "JoinSettings",
     "Language",
     "PauseVoice",
+    "TeamAgent",
     "TeamTurn",
     "LimitSettings",
     "LlmSettings",
