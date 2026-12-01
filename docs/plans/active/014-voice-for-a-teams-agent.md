@@ -665,6 +665,22 @@ branches) stay until this plan closes, and their removal is offered then.
   - The still lines count from the reply's start plus 2.5 s, since the talker does not know when
     the caller's speech ended: a first still line comes up to the transcript's delay later than
     10 s after the working line.
+  - Review fixes, each with a test that failed before it:
+    - **The client's Stop** (the dev console's button) cancelled their agent's run, but the next
+      turn still joined the stopped words, since it records no `command` turn. The session now
+      tells a brain's talker (`Talking.stopped` calls the talker's `stopped`, which
+      `WatchedTalker` forwards), and the join rule keeps the runs it cut from the next turn
+      (`after_stop`), as a stop said alone does.
+    - **A pause said alone** ("hold on", lahza) is a stop command, so it made the next turn
+      `after_stop` with nothing joined, and their agent lost the question it stopped (Block 2
+      rolls the thread back and sends the new words alone). Our own talker keeps that question.
+      Now a command whose words only ask to pause (`asks_pause` in `domain/interruptions.py`:
+      a wait word, no stop word nor a spelling Whisper writes for one) still stops the reply and
+      the run, but does not break the chain: the stopped words join the next turn's. The words
+      are every word the rule reads in the call, in each of the agent's languages
+      (`rule_words`). The reviewer's other option, a pause that leaves the reply going, was not
+      taken: "wait" would then no longer stop the agent while it speaks. For the owner to
+      confirm in the try; reverting it is one line in `_stop_after`.
 
 ## Decision log
 

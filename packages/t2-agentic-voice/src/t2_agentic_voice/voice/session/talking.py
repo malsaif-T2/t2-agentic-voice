@@ -69,7 +69,8 @@ voice/session/call.py.
 
 At the call's end, the talker of an agent with a brain is closed (its `aclose`: the brain's run
 cancelled, its memory of the call forgotten), awaited at most `CLOSE_WAIT_S` on the call's clock,
-one still running then left to end on its own (D-150).
+one still running then left to end on its own (D-150). It is told of the client's stop too (its
+`stopped`), which records no turn its join rule would read (agent/team_turns.py).
 
 Every event the talker gives is played as one step of the session's (`guarded`, under its lock,
 in the order they came), so it never interleaves with one the Pipecat side hands; the client is
@@ -243,10 +244,14 @@ class Talking(KeptReplies):
 
     async def stopped(self) -> None:
         """The client's `stop`: the work of every early start still held is cancelled, so
-        nothing it kept plays, and its turn is answered by nothing (`answer`)."""
+        nothing it kept plays, and its turn is answered by nothing (`answer`); a brain's talker
+        is told, since it records no turn, so the words it stopped join no later turn (D-150)."""
         await self.yes.stopped()
         for talk in [talk for talk in self._talks.values() if talk.reply is None]:
             await self._runner.cancel(talk)
+        stop = getattr(self._talker, "stopped", None)
+        if self._brain and stop is not None:
+            stop()
 
     async def end(self) -> None:
         """The call ended: every early start still held, and every kept reply, is cancelled (a

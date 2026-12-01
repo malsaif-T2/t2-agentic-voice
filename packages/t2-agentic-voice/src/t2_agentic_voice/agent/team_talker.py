@@ -11,7 +11,8 @@ words and asks it again.
   a line of the brain's own (`BrainLine`) and the question of a pause (`BrainPause`) are said
   apart. Nothing is added: no prompt, no output guard, no question limit.
 - **The restart.** A turn's `TeamTurn` carries the words of the turns whose run new words
-  cancelled, and whether a stop said alone came between (agent/team_turns.py's join rule).
+  cancelled, or a pause said alone, and whether a stop said alone or the client's Stop came
+  between (agent/team_turns.py's join rule; the session tells the client's, `stopped`).
 - **Waiting lines.** Each reply first gives the `working` line, which the session says 2.5 s
   after the caller's turn if nothing was said by then; then, while the brain gives nothing more,
   the `still` line, 10 s after the last thing said (a clause, a line, or the waiting line before),
@@ -37,7 +38,7 @@ from t2_agentic_voice.actions.runner import within
 from t2_agentic_voice.agent.events import ProgressDue, ReplyDone, ReplyScope, SpokenClause
 from t2_agentic_voice.agent.language import call_register, reply_language, tag_of
 from t2_agentic_voice.agent.team_speech import TeamSpeech
-from t2_agentic_voice.agent.team_turns import BrainRun, TurnChain
+from t2_agentic_voice.agent.team_turns import BrainRun, TurnChain, rule_words
 from t2_agentic_voice.core.clock import Clock
 from t2_agentic_voice.core.conversation import TalkerTurn
 from t2_agentic_voice.core.logging import get_logger
@@ -56,6 +57,7 @@ from t2_agentic_voice.domain.ports.brain import (
     CallBrain,
     TeamTurn,
 )
+from t2_agentic_voice.domain.words import Words
 
 if TYPE_CHECKING:  # agent/talker.py builds this module's talkers, so only for the types
     from t2_agentic_voice.agent.talker import Talker, TalkerCall, TalkerEvent
@@ -165,7 +167,8 @@ class TeamTalker:
     """The talker of one call of an agent with a brain (the module's docstring): `brain`, the
     call's brain; `call`, the call; `spoken`, the tags of the agent's languages; `clock`, the
     call's; `words`, the settings the caller's Arabic register is read by; `timeout_s`, the
-    brain's silence that fails a reply. A `Talker`."""
+    brain's silence that fails a reply; `rule`, every word the interruption rule reads in the
+    call, which tells a pause said alone from a stop (agent/team_turns.py). A `Talker`."""
 
     def __init__(
         self,
@@ -176,11 +179,12 @@ class TeamTalker:
         clock: Clock,
         words: WordSettings | None = None,
         timeout_s: float = TIMEOUT_S,
+        rule: Words | None = None,
     ) -> None:
         self._brain, self._call, self._spoken = brain, call, spoken
         self._clock, self._words, self._timeout_s = clock, words, timeout_s
         self._arabic = tag_of("ar", call=call.language, spoken=spoken)
-        self._chain = TurnChain()
+        self._chain = TurnChain(rule)
 
     def reply(self, turn: TalkerTurn, *, scope: ReplyScope) -> AsyncIterator[TalkerEvent]:
         """The reply to `turn`: the working line, what the brain says, clause by clause, a still
@@ -266,6 +270,10 @@ class TeamTalker:
         _log.warning("brain_timed_out", call_id=call_id, turn_id=turn.turn_id, timeout_s=timeout_s)
         return BrainTimeoutError(f"the brain gave nothing for {timeout_s:g} s")
 
+    def stopped(self) -> None:
+        """The client's Stop: the words of the runs it cancelled join no later turn."""
+        self._chain.stopped()
+
     async def aclose(self) -> None:
         """Ends the call's brain (the call ended)."""
         await self._brain.aclose()
@@ -301,13 +309,20 @@ def team_talkers(
     brain = _as_brain(agent)
     spoken = tuple(language.tag for language in agent.languages)
     timeout_s = float(getattr(agent.brain, "timeout_s", TIMEOUT_S))
+    rule = rule_words(agent, words)
 
     def build(call: TalkerCall, clock: Clock) -> Talker:
         opened = brain.for_call(
             BrainCall(call_id=call.call_id, caller=call.caller, language=call.language)
         )
         return TeamTalker(
-            opened, call=call, spoken=spoken, clock=clock, words=words, timeout_s=timeout_s
+            opened,
+            call=call,
+            spoken=spoken,
+            clock=clock,
+            words=words,
+            timeout_s=timeout_s,
+            rule=rule,
         )
 
     return build
