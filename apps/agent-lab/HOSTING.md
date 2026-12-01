@@ -30,6 +30,15 @@ question 10):
   put in front of the model, but `agents.sqlite3` holds it as written, so whoever reads the folder
   or its backups reads every token. The fix: tokens encrypted with a key from a secret setting, or
   the system's keyring.
+- **The demo's Document assistant** (the owner, 2026-12-01: "They are great for a demo") is in
+  [saved-agents/](saved-agents/) too (`lab-1w3oy4lw.agent.json`), beside three groups of the
+  knowledge set's six documents ([evals/knowledge/documents/](evals/knowledge/documents/)):
+  "Al Waha clinic and Sidra Coffee" (`clinic.pdf`, `cafe.md`), which it ticks, "سياسات الموظفين
+  والسفر" (`baggage.pdf`, `hr.docx`) and "Product support" (`guide.docx`, `warranty.md`), ticked
+  on the page when a demo wants them. A group's id is
+  its server's, so on a new server the groups are made and the files uploaded (or dropped on
+  their cards) first, then the agent imported and its groups ticked again: imported first, it
+  shows them as missing.
 - **The owner's agents, and their Google.** The owner's 16 saved agents are in
   [saved-agents/](saved-agents/), each as the page's Export writes it, with no token (the owner,
   2026-11-29: "push everything excepts the private tokens, I will set them up on the host agent
