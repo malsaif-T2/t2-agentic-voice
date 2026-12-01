@@ -1,0 +1,118 @@
+"""The thread operations on our copy of their graph (D-150): what the thread holds when a run
+starts, a fork back to the checkpoint before a run, and what closes a cancelled run's tool calls.
+
+- **When a run starts** (`thread_now`): the thread's latest checkpoint id, or `THREAD_START` on a
+  thread nothing was written to yet, and the ids of its messages.
+- **A fork back** writes the state at a checkpoint again as the thread's newest one (an update of
+  no values, written as LangGraph's own `__copy__` step), so the turns after it are no longer the
+  thread's, however often it is done. Back to `THREAD_START`, the thread is deleted: empty.
+- **Closing a run's tool calls** (`closing`), read once its task has ended. A tool call is
+  answered by a tool's result in the saved thread, or by a finished tool's result that is only a
+  pending write of the step still open (`aget_state().tasks[*].result`), which a new input drops:
+  so the state's values, which show the pending writes as if saved, never decide it. The run
+  finished a tool when one of its own model's calls (a message not in the thread before it) has
+  either. The closing messages are each pending result, as it is, then a result saying it was
+  stopped for each call still without one.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass
+from typing import Any, Final
+
+from t2_agentic_voice.adapters.agent_run import Checkpoint
+from t2_agentic_voice.adapters.langgraph_fence import run_config
+
+# The checkpoint before a thread's first write; a fork back to it empties the thread.
+THREAD_START: Final[Checkpoint] = "thread-start"
+# LangGraph's step name for an update that copies a checkpoint forward.
+_COPY_NODE: Final = "__copy__"
+# The result a tool call still open at a cancel gets, so their model's provider takes the thread.
+STOPPED: Final = (
+    "Stopped: the caller spoke before this returned. It may have run; check before running it "
+    "again."
+)
+
+
+@dataclass(frozen=True)
+class ThreadNow:
+    """What a thread holds when a run starts: its latest `checkpoint` and its `message_ids`."""
+
+    checkpoint: Checkpoint
+    message_ids: frozenset[str]
+
+
+@dataclass(frozen=True)
+class Closing:
+    """What closes a cancelled run's tool calls (the module's docstring): whether a tool of the
+    run `finished`, and the `messages` to send before the caller's words."""
+
+    finished: bool
+    messages: tuple[object, ...]
+
+
+def _messages(state: object) -> list[Any]:
+    values = getattr(state, "values", None)
+    found = values.get("messages") if isinstance(values, Mapping) else None
+    return list(found) if isinstance(found, list) else []
+
+
+def _ids(messages: list[Any]) -> Iterator[str]:
+    for each in messages:
+        found = getattr(each, "id", None)
+        if isinstance(found, str):
+            yield found
+
+
+async def thread_now(graph: Any, thread_id: str) -> ThreadNow:
+    """What `thread_id` holds now (the module's docstring)."""
+    state = await graph.aget_state(run_config(thread_id))
+    configurable = (getattr(state, "config", None) or {}).get("configurable") or {}
+    checkpoint = configurable.get("checkpoint_id")
+    ids = frozenset(_ids(_messages(state)))
+    return ThreadNow(checkpoint if isinstance(checkpoint, str) else THREAD_START, ids)
+
+
+async def fork_back(graph: Any, thread_id: str, *, to: Checkpoint) -> None:
+    """Make the state at `to` the newest of `thread_id` (the module's docstring)."""
+    if to == THREAD_START:
+        await graph.checkpointer.adelete_thread(thread_id)
+        return
+    at = run_config(thread_id, checkpoint_ns="", checkpoint_id=to)
+    await graph.aupdate_state(at, None, as_node=_COPY_NODE)
+
+
+def _pending(state: object) -> Iterator[Any]:
+    """The tool results of the tasks of the step still open that finished."""
+    for task in getattr(state, "tasks", None) or ():
+        result = getattr(task, "result", None)
+        found = result.get("messages") if isinstance(result, Mapping) else None
+        for each in found if isinstance(found, list) else [found]:
+            if getattr(each, "type", None) == "tool":
+                yield each
+
+
+async def closing(graph: Any, thread_id: str, *, before: frozenset[str]) -> Closing:
+    """What closes the tool calls of the run that started on `before`'s messages (the module's
+    docstring)."""
+    state = await graph.aget_state(run_config(thread_id))
+    pending = list(_pending(state))
+    finished = {getattr(each, "tool_call_id", None) for each in pending}
+    messages = _messages(state)
+    tools = [each for each in messages if getattr(each, "type", None) == "tool"]
+    saved = {getattr(each, "tool_call_id", None) for each in tools} - finished
+    calls = [
+        (getattr(message, "id", None), call.get("id"))
+        for message in messages
+        if getattr(message, "type", None) == "ai"
+        for call in getattr(message, "tool_calls", None) or ()
+    ]
+    answered = saved | finished
+    ran = any(call in answered for message, call in calls if message not in before)
+    stopped = [
+        {"role": "tool", "tool_call_id": call, "content": STOPPED}
+        for _, call in calls
+        if call not in answered
+    ]
+    return Closing(finished=ran, messages=(*pending, *stopped))

@@ -29,6 +29,7 @@ from t2_agentic_voice.actions.tools import (
     from_caller,
     tool,
 )
+from t2_agentic_voice.adapters.team_agent import TeamAgent
 from t2_agentic_voice.agent.prompt import render_prompt
 from t2_agentic_voice.api.status import Status, status
 from t2_agentic_voice.core.config import VoiceSettings
@@ -143,6 +144,7 @@ __all__ = [
     "StructuredLogger",
     "SttSettings",
     "T2VoiceError",
+    "TeamAgent",
     "TeamTurn",
     "TelnyxSettings",
     "Tool",

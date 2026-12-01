@@ -681,6 +681,48 @@ branches) stay until this plan closes, and their removal is offered then.
       (`rule_words`). The reviewer's other option, a pause that leaves the reply going, was not
       taken: "wait" would then no longer stop the agent while it speaks. For the owner to
       confirm in the try; reverting it is one line in `_stop_after`.
+- 2026-12-01: Block 2 built on `plan-014-track-b`: the LangGraph backend, `TeamAgent`.
+  - **`TeamAgent`** (`adapters/team_agent.py`), exported from the root. Made, it checks that
+    LangGraph is installed and at least 1.2.16 (one line otherwise), refuses what it cannot copy
+    onto our saver (a `RemoteGraph` among them), and refuses a graph with no `messages` that
+    gives no `inputs` or speaks `final`. `speak_nodes` defaults to `model` for a `create_agent`
+    agent, else every root step. The talker reads its `timeout_s`; `on_pause` is kept for
+    Block 3.
+  - **One call** (`adapters/langgraph_call.py`): a copy of their graph on a fenced in-memory saver,
+    a fresh thread, the team's config merged with our thread and run tag. Each run is owned by
+    its own task and read through a queue (`adapters/agent_run.py`, ported and trimmed of the
+    asks and the resume); a cancel fences the run and cancels its task without waiting.
+  - **What is said** (`adapters/langgraph_stream.py`, `langgraph_drive.py`): the rules of "One
+    turn", step 2, and `{"say"}` as a line of its own. After the stream, a pending pause says
+    `BrainPause(None)`.
+  - **The restart** (`adapters/langgraph_threads.py`): at the next run's start, after at most 1 s
+    for the old task, a run with no finished tool is forked back and its turns' words sent
+    joined. With a finished tool, the thread is kept; each result that is only a pending write is
+    sent again, each open call gets the "Stopped" result, then the new words. A pause is closed
+    the same way. `aclose` cancels a live run and deletes the call's thread.
+  - **Tests** (`tests/t2_agentic_voice/team_agent/`, 60 on fake models): the fence, the run
+    handle, what is said, the restart (with no tool, after a finished tool, two parallel tools
+    with one finished, a chained restart, a late sync tool fenced, a stop, a failure), a pause,
+    `aclose`, the team's objects untouched, the checks at making, the root importing no
+    LangGraph, and a `TextCall` of a `VoiceAgent` with a `TeamAgent` brain. Each file passed 5
+    times in a row.
+  - Deviation: a rollback sends `TeamTurn.text`, except after a stop said alone (the new words
+    alone, as the port's `after_stop` says), and less the earlier turns the thread already keeps
+    from a kept restart, which a chained restart would otherwise send twice.
+  - Deviation: a run that failed is repaired at the next start as a cancelled one is, so a
+    failure in a tool never leaves a call without a result in their thread.
+  - Deviation: `inputs` gets a turn whose `words` are the words to send (joined on a rollback)
+    and whose `earlier` is empty; on a graph with `messages`, a kept restart's closing results go
+    before the messages it returns.
+  - Deviation: a model call whose text ends with no space is followed by one, so two calls'
+    words never run together ("Let me check thatYour ticket").
+  - Review fix: a static interrupt (`interrupt_before` or `interrupt_after`, LangGraph's classic
+    approval) is a pause too. It leaves no `state.interrupts`, only steps still due in
+    `state.next`, so the run counted as clean: the caller heard the preamble, then silence, and
+    the next turn's words went on top of a tool call with no result, which a real provider
+    rejects on every later turn. A run that ends with steps still due now says
+    `BrainPause(None)`, and the next turn gives each open call the "Stopped" result. Test:
+    `test_a_static_interrupt_is_a_pause_and_the_next_turn_closes_it`, which failed before.
 
 ## Decision log
 
