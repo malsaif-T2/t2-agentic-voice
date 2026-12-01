@@ -68,9 +68,9 @@ def test_a_function_brains_words_are_said_clause_by_clause() -> None:
         async with TextCall(_agent(answer), language="en") as call:
             turn = await call.user("How do I reset my password?")
             await call.advance(10.0)
+            # an English reply is said in whole sentences, as the library's talker says one (D-077)
             assert [c.text for c in turn.clauses] == [
-                "Open Settings,",
-                "then press Reset.",
+                "Open Settings, then press Reset.",
                 "Anything else?",
             ]
             assert turn.fate == "answered"

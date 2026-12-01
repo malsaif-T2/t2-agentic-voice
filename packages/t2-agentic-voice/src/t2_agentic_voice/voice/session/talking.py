@@ -47,7 +47,9 @@ voice/session/call.py.
   played). While a reply to an earlier turn is in progress there is no early start, since the
   talker would read the call before `answer` stops that reply (TD-117), unless
   `session.early_over_reply`: then the held words stop it first, as `answer` would, while the
-  call is not confirming, and the talker starts on the call as it then stands.
+  call is not confirming, and the talker starts on the call as it then stands. An agent with a
+  brain (D-150) has no early start: a guess on held words could have their agent call its tools
+  before the caller has finished.
 - **The kept reply** (plan 006, Q19). While a newer turn of the caller's is open and not yet
   taken, nothing more of a reply to an earlier turn plays, what its talker gives kept: kept_reply.py
   (`KeptReplies`, the base of `Talking`).
@@ -65,6 +67,10 @@ voice/session/call.py.
   stop cancels a chat model's word on it still awaited (yes_ask.py). The outcome of a confirmed
   action's write is said at a turn boundary (action_job.py's `flush`).
 
+At the call's end, the talker of an agent with a brain is closed (its `aclose`: the brain's run
+cancelled, its memory of the call forgotten), awaited at most `CLOSE_WAIT_S` on the call's clock,
+one still running then left to end on its own (D-150).
+
 Every event the talker gives is played as one step of the session's (`guarded`, under its lock,
 in the order they came), so it never interleaves with one the Pipecat side hands; the client is
 told what the agent is doing after each (`sync`). Each reply's run, what it keeps and lets out,
@@ -73,12 +79,14 @@ and its close are talk_runner.py's `TalkRunner`.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable
 
 from t2_agentic_voice.agent.language import reply_language
 from t2_agentic_voice.agent.talker import Talker, TalkerEvent
 from t2_agentic_voice.core.conversation import TalkerTurn, heard_language
 from t2_agentic_voice.core.events import TurnId
+from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.core.yes_inputs import HeardWords
 from t2_agentic_voice.voice.session.books import CallBooks
 from t2_agentic_voice.voice.session.io import CallSetup, Guarded
@@ -93,6 +101,10 @@ from t2_agentic_voice.voice.session.talker_play import Talk, TalkPlayer
 from t2_agentic_voice.voice.session.talker_progress import ProgressLines
 from t2_agentic_voice.voice.session.turn_book import TurnBook
 from t2_agentic_voice.voice.session.yes_turns import Receipt, YesTurns
+
+_log = get_logger(__name__)
+# How long the call's end waits for a brain's talker to close, on the call's clock (D-150).
+CLOSE_WAIT_S = 1.0
 
 
 class Talking(KeptReplies):
@@ -115,6 +127,7 @@ class Talking(KeptReplies):
         receipt: Receipt,
     ) -> None:
         self._setup, self._speaker, self._turns = setup, speaker, turns
+        self._talker, self._brain = talker, setup.agent.brain is not None  # D-150
         self._events, self._history = books.events, books.history
         self._guarded, self._sync, self._over = guarded, sync, over
         self._clock, self._confirming = setup.clock, confirming
@@ -147,6 +160,7 @@ class Talking(KeptReplies):
         self._talks: dict[TurnId, Talk] = {}
         self._holding: set[TurnId] = set()  # the turns whose hold began and has not resumed
         self._open: set[TurnId] = set()  # the turns open, no overlap, not yet taken (kept replies)
+        self._closing: asyncio.Future[None] | None = None  # a brain's talker's close (D-150)
 
     async def answer(self, turn: TurnLog, heard: HeardWords, at: float) -> None:
         """Answer `turn`, its words `heard`, with the talker, unless they answer an action's
@@ -195,6 +209,8 @@ class Talking(KeptReplies):
         to an earlier turn is in progress, or one is, stopped first (`session.early_over_reply`)."""
         if heard is None or self._over() or turn.overlap or turn.dropped or turn.closed:
             return
+        if self._brain:  # none for a team's agent (D-150)
+            return
         if self.yes.takes(heard, turn) or turn.turn_id not in self._holding:
             return
         if turn.turn_id in self._talks:
@@ -234,12 +250,31 @@ class Talking(KeptReplies):
 
     async def end(self) -> None:
         """The call ended: every early start still held, and every kept reply, is cancelled (a
-        reply's own scope is cancelled with the reply); an action's outcome due is never said."""
+        reply's own scope is cancelled with the reply); an action's outcome due is never said; a
+        brain's talker is closed (the module's docstring)."""
         await self.yes.end()
         self._open.clear()
         for talk in [talk for talk in self._talks.values() if talk.held]:
             talk.kept_for.clear()
             await self._dropped(talk)
+        close = getattr(self._talker, "aclose", None)
+        if self._brain and close is not None:
+            await self._closed(asyncio.ensure_future(close()))
+
+    async def _closed(self, closing: asyncio.Future[None]) -> None:
+        """Await the talker's `closing`, at most `CLOSE_WAIT_S` on the call's clock; a failure,
+        or a close still running then, logged by its kind alone, and kept to its end."""
+        self._closing = closing
+        timer = asyncio.ensure_future(self._clock.sleep(CLOSE_WAIT_S))
+        try:
+            await asyncio.wait((closing, timer), return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            timer.cancel()
+        call_id = self._setup.call_id
+        if not closing.done():
+            _log.warning("talker_close_left", call_id=call_id, wait_s=CLOSE_WAIT_S)
+        elif not closing.cancelled() and (error := closing.exception()) is not None:
+            _log.warning("talker_close_failed", call_id=call_id, failure=type(error).__qualname__)
 
     def _turn(self, turn: TurnLog, heard: HeardWords) -> TalkerTurn:
         """The turn as the talker reads it: its words whole, the language they were heard in,

@@ -198,7 +198,7 @@ def chat_talkers(
     if mode != "talker":
         return None
     if agent.brain is not None:  # a team's own agent writes its words, with no chat model (D-150)
-        return team_talkers(agent)
+        return team_talkers(agent, settings.words)
     if chat is None:
         return None
     return talker_factory(agent, settings, chat, actions, runner=runner)
@@ -217,7 +217,7 @@ def talker_factory(
     `talker_tools`) and `actions`, the agent's action runner, for every call. For an agent with
     a brain, each call's `TeamTalker` instead (agent/team_talker.py), and `model` goes unused."""
     if agent.brain is not None:
-        return team_talkers(agent)
+        return team_talkers(agent, settings.words)
     tools = runner if runner is not None else ToolRunner(talker_tools(agent, settings))
 
     def build(call: TalkerCall, clock: Clock) -> Talker:

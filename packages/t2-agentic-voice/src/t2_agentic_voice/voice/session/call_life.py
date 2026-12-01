@@ -4,7 +4,8 @@
   speech-to-text bridge is told the call's language (`ListenIn`), the caller is greeted (reply
   0), and its limits start (limits.py's timers, `limits.max_call_s` and `limits.idle_s`).
 - **A limit** plays the `ended` notice, then the call ends once it has played (or at once when
-  the cache does not hold it); `idle` holds off while the caller's turn is open.
+  the cache does not hold it); `idle` holds off while the caller's turn is open, and for an
+  agent with a brain while its reply is written or said (D-150): their agent may work longer.
 - **The end**, for whatever reason: its timers stop, every reply still asked for is cut, every
   turn not yet heard is unfinished, then the `ended` message when the caller is told, and the
   `HangUp` last (io.py's end).
@@ -119,17 +120,23 @@ class CallLife:
 
     async def _limit(self, limit: Limit) -> None:
         """At `limit`: the `ended` notice, then the call ends once it has played (or at once
-        when the cache does not hold it). `idle` holds off while the caller's turn is open."""
+        when the cache does not hold it). `idle` holds off while the caller's turn is open, or a
+        brain's reply is in progress."""
         now = self._setup.clock.now()
         if self.over() or not self.limits.passed(limit, now):
             return
-        if limit == "idle" and not self._turns.all_closed:
+        if limit == "idle" and (not self._turns.all_closed or self._answering()):
             self.limits.heard(now)
             return
         self.ending = limit
         if await self._speaker.notice("ended", now) is None:
             await self.end(limit, now, tell=True)
         await self._sync()
+
+    def _answering(self) -> bool:
+        """Whether an agent with a brain has a reply in progress, written or said (D-150)."""
+        replies = self._speaker.playback.in_progress()
+        return self._setup.agent.brain is not None and any(r.kind == "answer" for r in replies)
 
     async def finish(self) -> None:
         """The call's stream ended: its timers and its recording finish first, whatever comes

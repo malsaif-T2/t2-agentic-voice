@@ -146,7 +146,7 @@ class TextCall:
         """The call's talker, built as the runtime builds it (agent/talker.py's `talker_factory`):
         the test's model, the tools through the recording runner, and the actions' runner."""
         if self.agent.brain is not None:
-            return team_talkers(self.agent)(call, clock)
+            return team_talkers(self.agent, settings.words)(call, clock)
         if self.llm is None:
             raise TypeError("A text call of an agent with no brain needs its chat model: llm=...")
         build = talker_factory(self.agent, settings, self.llm, self._actions, runner=self._runner)

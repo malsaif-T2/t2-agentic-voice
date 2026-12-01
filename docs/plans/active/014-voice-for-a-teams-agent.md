@@ -619,6 +619,52 @@ branches) stay until this plan closes, and their removal is offered then.
     - a finished parallel result;
     - the fork back;
     - a pause.
+- 2026-12-01: Block 1 built on `plan-014-track-a`: the brain in the call.
+  - **The talker** (`agent/team_talker.py`). The brain's run is read on a task of the reply's
+    scope, so the reply can say a waiting line while it waits, and a cancel closes the run's
+    stream there. Every reply ends with `ReplyDone`; a brain's error is raised, and so is
+    `BrainTimeoutError` after the brain's `timeout_s` (90 s unless the brain object has its own)
+    with nothing from it, its run cancelled. `aclose` closes the call's brain.
+  - **The join rule** (`agent/team_turns.py`), from the talker's own records: the words of each
+    turn whose run did not end join the next turn's `earlier`, oldest first, unless a `command`
+    turn lies after the newest of them (`after_stop`, nothing joined). A run that ends, whole or
+    failed or timed out, ends the chain.
+  - **Waiting lines.** `working` with `after_s=2.5` at the start of each reply; `still` 10 s after
+    the last clause, line or still line, at most 3 a reply, timed on the call's clock and never
+    between the clauses of one piece. `domain/brain_lines.py` holds the library's wordings (the
+    owner's Agent Lab ones for `working`, the plan's for `still`); `VoiceAgent` fills each key a
+    brain agent's language lacks, the presets unchanged; `fixed_phrases` declares both keys for a
+    brain agent.
+  - **Plain speech** (`agent/markdown_speech.py`, `agent/team_speech.py`): `DotRuns`, then the
+    markdown, link, URL, emoji and character rules, then the clause splitter, then `spoken`. Only
+    the word not yet ended (or a link not yet whole) is held. Each clause is tagged by its script,
+    an Arabic one with the caller's register as `ChatTalker` reads it.
+  - **The session, brain only:** no early start (`Talking.held`); the idle limit holds while a
+    brain's answer is in progress (`call_life.py`); a repeat request said while no reply is in
+    progress gets the session's replay (`interrupter.py`); the brain's heard history leaves the
+    waiting lines out (`books.py`); `Talking.end` awaits the talker's `aclose` at most 1 s on the
+    call's clock, and `WatchedTalker` forwards it.
+  - **Tests** on `TextCall` with a scripted brain on the virtual clock (`agent/brain_support.py`):
+    the restart, a chain of two, a stop between, a listening sound, "hello?" before and after the
+    first waiting line, the waiting lines' times, the timeout, an empty reply, a markdown answer, a
+    mixed-script answer, the idle limit, the replay, the early start (on the session's fakes), the
+    heard history and the close at hang-up. Each new test file passed 5 times out of 5.
+  - Deviation: an English reply is cut in whole sentences, as the library's talker cuts one
+    (D-077); Block 0's test of the function brain now expects whole sentences.
+  - Deviation: a run counts as cancelled when its stream had not ended, rather than "before
+    `ReplyDone`": a cancel while the last clauses of a run that ended are said joins nothing,
+    since their agent's run is whole.
+  - Deviation: a reply's first clause with no letter of either script takes the reply's tag (the
+    turn's language, as the waiting lines and the session's notices use it), not the call's tag
+    at join; the two differ only for a turn heard in another language than the call's.
+  - Deviation: the session's replay leaves the progress lines out, and says the last reply heard
+    beyond its waiting lines (`speaker.py`, `history.py`), so "say that again" never replays "One
+    moment." first; only a brain's call has both the session's replay and progress lines.
+  - Deviation: `team_talkers` takes the settings' `words` (from `chat_talkers`, `talker_factory`
+    and `TextCall`), for the caller's register.
+  - The still lines count from the reply's start plus 2.5 s, since the talker does not know when
+    the caller's speech ended: a first still line comes up to the transcript's delay later than
+    10 s after the working line.
 
 ## Decision log
 
