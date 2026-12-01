@@ -1787,7 +1787,7 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   requests, audio and billed seconds, characters, cache hits, and the headers' `remaining_requests`
   and `remaining_tokens`; `requests_per_minute`), and plan 003's progress log, 2026-11-04.
 
-## D-050 · Voice for a team's existing agent: a second, agent-led mode, after the Ole5 Voice Agent · 2026-11-02 · Accepted (the owner, 2026-11-02, as the direction and the order; the mode's open choices are decided when its phase is planned)
+## D-050 · Voice for a team's existing agent: a second, agent-led mode, after the Ole5 Voice Agent · 2026-11-02 · Accepted (the owner, 2026-11-02, as the direction and the order; the mode's open choices are decided when its phase is planned; its order and its write rule amended by D-150)
 
 - **Context:** in a meeting the owner relayed on 2026-11-02, a manager set the library's
   ultimate goal: teams install it, plug in their existing LangChain or LangGraph agent, and talk
@@ -5278,3 +5278,73 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   headings' run (`p013/heads/`); plan 013's progress and decision logs; the tests under
   `tests/agent_lab/knowledge/`, `test_routes_documents.py`, `test_routes_groups.py`,
   `test_page_documents.py`, `test_page_groups.py` and `test_page_real_routes.py`.
+
+## D-150 · A team's own agent as the call's brain: `VoiceAgent(brain=...)`, a LangGraph agent through `TeamAgent` or an async function for any other library; their words spoken as they stream, made speakable by rules only; new words while their agent works restart its run with the words joined; their answer's language, numbers and writes are the team's · 2026-12-01 · Accepted (the owner's approval of plan 014, 2026-12-01; written from the plan's design at the approval, completed by the lead at the merges)
+
+- **Context:** the owner, 2026-11-30: "my team want to use the package to easily integrate there
+  Langsmith/Langraph agents (maybe other libraries too) and use our package as a way to add the
+  voice experience to theirs. The integration should be simple, easy, reliable and stable." A
+  ranked study of eleven ways followed, with the owner's questions on interruptions, language and
+  "hello?" during a run answered. Then, on 2026-12-01: "Lets start with W2 (restart), with W13 in
+  mind if we want to improve the voice experience later. [...] Also I would like to ignore the
+  priority of the yes rule, and the guard of no hallucinated number or even the language of their
+  model since it's the Langchain/Langraph agent developer responsibility and we shouldn't get
+  involved. Also due to time constraints, drop any time extensive evaluations with no real
+  value."; approving plan 014: "I approve the plan, start implementing."
+- **Decision** (plan 014, "The design"):
+  1. `VoiceAgent.brain` (optional) takes the brain port (start a turn's run, cancel it, close it at
+     the call's end) or an async function `(TeamTurn) -> AsyncIterator[str]`. A brain excludes
+     `instructions` and `tools`; `VoiceAgent.talks` (instructions or a brain) picks the talker.
+  2. `TeamAgent(graph, ...)`, an adapter exported from the package root, runs a team's
+     `create_agent` agent or compiled `StateGraph` on a copy on our in-memory checkpointer, one
+     thread per call, deleted at hang-up; their object, checkpointer and threads are never touched.
+     A hosted agent (`RemoteGraph`) is refused at start.
+  3. Their model's text is spoken as it streams, from the speaking steps of the root graph (`model`
+     in `create_agent`), the text before a tool call included; never a tool call, a tool's result,
+     a message a step returns, a `nostream` model or LangChain's own internal calls. Rules alone
+     make it speakable (markdown, links, emoji, odd characters), and a clause with any Arabic letter
+     is spoken in the call's Arabic voice, one in Latin letters only in English (D-139's one-way
+     rule).
+  4. New words while their agent works (the session's restart, unchanged) cancel its run. If no
+     tool had finished in it, their thread goes back to the checkpoint before the run and the next
+     run gets the turns' words joined; if one had, its result is kept, each open tool call is given
+     a result, and only the new words are sent, so our restart never makes their agent run a tool
+     twice. A fence drops every later write of a cancelled run.
+  5. Their pauses (`interrupt()`): text is spoken and answered with the caller's words; any other
+     pause goes through the team's `on_pause`, else a fixed line is said and the pause closed.
+  6. Fixed waiting lines (2.5 s, then every 10 s, at most 3), the idle limit held while their agent
+     works, the session's own replay of "say that again" said while the agent is silent, and no
+     early start for a brain (plan 014's open question 3). Every change to a shared part applies
+     only to an agent with a brain (GP-18).
+  7. We add nothing to their text: no prompt, no yes rule, no number guard (rules A and B), no
+     question limit, no translation. Their answer's language and register, its numbers, how a
+     write is confirmed, and whether a tool is safe to run twice are the team's.
+- **Amends:** D-050's order (this mode now, not after M7) and its write rule ("writes run only
+  through a pause our yes rule releases"): for an agent with a brain, their agent confirms its own
+  writes. Invariant 1 holds for the library's own talker and its `@action` writes; it does not reach
+  the writes of a team's brain, which are theirs.
+- **Set aside:** W13, our talker answering "hello?" and "how long?" while their run goes on (the
+  later step the owner named); our talker as the middle-man; a rewriting model; hosted agents; their
+  agent on its own event loop (a loop per call broke the async HTTP clients a team's model shares
+  across calls in the checker's probe); a measurement suite (tests and the owner's try instead).
+- **Evidence:** the ranked study and the six readers' reports of 2026-11-30 and 2026-12-01, and the
+  three checkers' reports and LangGraph probes on 1.2.22 (the lead's scratch, `w2/`); plan 014.
+
+## D-151 · LangGraph is never a dependency of the library: `TeamAgent` loads the team's own LangGraph by literal names in `adapters/` and checks it is 1.2.16 or newer when it is made; our tests pin it in the root's `dev` group · 2026-12-01 · Accepted (the owner's answer to plan 014's open question 1, 2026-12-01)
+
+- **Context:** plan 014 asked whether the library should gain an optional `langgraph` extra. The
+  owner, 2026-12-01: "Dev group only, no extra (my recommendation). Teams install t2-agentic-voice
+  exactly as today. TeamAgent uses whatever LangGraph the team already has. When the call starts,
+  it checks that LangGraph is installed and at least 1.2.16. If not, it fails right away with one
+  clear message, such as "TeamAgent needs langgraph 1.2.16 or newer; you have X". This also makes
+  D-151 smaller: we no longer need to teach our dependency check about extras."
+- **Decision:** the library's `[project]` dependencies and extras do not change, so D-018's
+  answer 2 (one install) stands. `adapters/` alone loads LangGraph and langchain-core, inside its
+  functions and by `importlib.import_module` with literal names, as D-086's ECAPA adapter loads
+  torch; an `[[owners]]` row in `harness.toml` holds them there. `TeamAgent(...)` checks the
+  installed version first and raises `ConfigurationError` with one clear line when LangGraph is
+  missing or older than 1.2.16, at the app's start, before any call. The root's `dev` group pins
+  the versions in the uv cache (langgraph 1.2.22, langchain-core 1.6.12, langchain 1.4.6) for the
+  tests; the example team agent declares its own. ARCH-DEPS is unchanged.
+- **Consequences:** a team's own LangGraph version is used, untested above what our tests pin; the
+  version check names the floor, and the guide names the versions tested.

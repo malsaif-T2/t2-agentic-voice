@@ -1,0 +1,603 @@
+# 014 · Voice for a team's own agent: their words, restarted on new words
+
+Status: active · Milestone: M13 · Started: 2026-12-01
+
+*Drafted on 2026-12-01 at the owner's word ("Lets start with W2 (restart), with W13 in mind if we
+want to improve the voice experience later"). It follows the ranked study of 2026-11-30 (the page
+"Voice for team agents": W2 first of eleven ways, W13 second) and six readers' reports of
+2026-12-01: Pipecat and NVIDIA, LiveKit, OpenAI with LangChain's own voice guide, seven other open
+projects, the unmerged team's-agent branches (`plan-009-integration`, `plan-009-track-a`), and
+today's main (733f5e4a). Three checkers then went over this draft. One checked it against our code.
+One ran 14 small scripts on the installed LangGraph 1.2.22, LangChain 1.4.6 and langchain-core
+1.6.12 with fake models; the scripts are in the lead's scratch, `w2/probe/`. One checked it
+against the owner's rulings. Their findings are folded in. The owner approved it on 2026-12-01
+("I approve the plan, start implementing") and answered open question 1 the same day: LangGraph
+comes in the dev group only, never as a dependency or extra of the library ("The owner's
+decisions"). The approval commit landed D-150 and D-151, written from the plan's design, beside
+this file and the roadmap's M13 row.*
+
+*Paths below are under `packages/t2-agentic-voice/src/t2_agentic_voice/` unless they start with
+`docs/`, `apps/`, `examples/` or a branch name. Every name in "The design" is PROPOSED, and every
+number is the agent's proposal unless it cites a decision or a measurement (GP-16).*
+
+## Goal
+
+A team hands the library its own LangGraph agent object, unchanged. That is a `create_agent` agent
+or a compiled `StateGraph`; any other library comes in through one small async function. The team's
+callers then get our call around it:
+- taking turns, and being interrupted the two-step way;
+- a stop at any moment;
+- Saudi Arabic, MSA and English heard;
+- each sentence spoken in the voice of its script;
+- short waiting lines while the agent works.
+
+What the caller hears is the agent's own words, made speakable by rules only. When the caller says
+new words while the agent is still working, its run is cancelled and started again with the
+caller's words joined (the owner's "W2, restart"). The agent's answer language, its numbers and its
+writes stay the team's responsibility (the owner's ruling of 2026-12-01). The LangGraph part is
+built so that W13, our talker answering "hello?" and "how long?" while their run goes on, can be
+added later without rebuilding it.
+
+## Acceptance criteria
+
+Each one is proved by a test on a fake model, named in the block that builds it. The last is the
+owner's try.
+
+- [ ] **One line to plug in.** A team writes `brain=TeamAgent(their_graph)` in its `VoiceAgent`,
+  and its calls reach their agent instead of our talker. Their object is never changed. The same
+  `brain=` takes an async function that yields text, for any other library.
+- [ ] **Their words, as they come.** The first sentence plays before their agent has finished.
+  Only what their model writes as the answer is said: never a tool call, a tool's result, a
+  model the team marked as internal, or LangChain's own background calls. Markdown, links and
+  emoji are turned into plain speech. A sentence with Arabic letters is spoken in the Arabic voice
+  of the call; a sentence in Latin letters only goes to the English voice when the agent speaks
+  English.
+- [ ] **A restart.** Real new words while their agent works cancel its run.
+  - If none of its tools had finished, the next run gets both turns' words as one message, and
+    nothing of the cancelled run stays in their agent's memory.
+  - If a tool had finished, its result is kept and only the new words are sent, so our restart
+    never makes their agent run a tool twice.
+  - Before the first waiting line plays, any heard words restart. After it, the two-step rule
+    judges, as it does over any reply: a single word such as "hello?" goes on, while two or more
+    words, or a "no" first, restart.
+- [ ] **What does not restart.** A listening sound or a cough does not touch the run. A stop said
+  alone cancels it, and the words that follow are not joined to the stopped ones. "Say that again"
+  said while the agent is silent replays what the caller heard, without asking their agent again.
+- [ ] **Waiting is never silent.** A waiting line plays 2.5 s after the caller's turn when nothing
+  was said. A "still working" line then plays 10 s after the last thing said, at most 3 times.
+  The call does not end on the idle limit while their agent works.
+- [ ] **Their questions.** When their agent pauses to ask the caller something, the question is
+  spoken and the caller's answer goes back to it. A pause we cannot speak by ourselves (LangChain's
+  approval step) goes through the team's own hook. Without a hook, a fixed line is said and the
+  pause is closed, so the next turn still works.
+- [ ] **Failures are said, never retried.** An error in their agent says the error notice, and the
+  call goes on. So does an agent silent for 90 s.
+- [ ] **Clean at hang-up.** Their run is cancelled and the call's memory is deleted when the call
+  ends.
+- [ ] **The rest of the library does not move.** Every change to a shared part applies only to an
+  agent with a `brain` (GP-18), and the existing tests pass unchanged.
+- [ ] **The owner's try.** The example team agent answers by voice in Saudi Arabic and English. It
+  is a help desk built with `create_agent` on gpt-oss-120b. It restarts on a correction during a
+  search, takes a stop, and asks before its write through its own approval step. The owner judges
+  it in one short call. No measurement suite is run.
+- [ ] Always: `uv run poe check` passes. The guide gains a page for teams ("Voice for your
+  LangGraph agent"). CLAUDE.md, ARCHITECTURE.md, SECURITY.md and the roadmap are current.
+
+## Plan
+
+### In short
+
+- **Main already restarts.** The session cancels a pending or speaking reply when the caller says
+  real new words, and then asks the brain again. A stop said alone cancels and never reaches the
+  brain (`voice/session/talking.py:151-176, 277-286`; `voice/session/interrupter.py:176-198`). So
+  W2 is mostly a new brain behind the existing `Talker` seam (`agent/talker.py:129-134`), not new
+  session code.
+- **The hard part is their agent's memory.** A cancelled run can leave behind in their thread:
+  - the caller's words;
+  - half-finished steps;
+  - a tool call with no result, which a model provider rejects on every later turn.
+
+  None of the projects we read handles this: Pipecat, NVIDIA, LiveKit, OpenAI's SDK and
+  LangChain's demo. We do what LangChain's hosted server calls "rollback", but in process and with
+  the turns joined. We also keep a finished tool's result, as its "interrupt" option does.
+- **Most of the code exists.** The unmerged branch `plan-009-track-a` holds a tested LangGraph
+  backend: a run handle, a fence against late writes, a rollback, a stream reader and a fake agent.
+  About 1,000 of its 2,470 source lines port after trimming. The rest is the read-only gate,
+  sub-agent pauses and middleware walking, which W2 does not need.
+- **Small.** About 1,200 to 1,500 lines of library source and 1,800 to 2,200 of tests (the agent's
+  estimate), in five blocks, two of them in parallel. Tests prove the behaviour, and the owner's
+  one call judges the feel.
+
+### Words used here
+
+- **Their agent, their graph**: the team's LangGraph object. A **run** is one pass of it over one
+  turn, through `astream`. Its **thread** is its memory of one call. A **checkpointer** saves the
+  thread after each step, and each save is a **checkpoint**. We note the checkpoint saved last
+  before a run starts, called **the checkpoint before the run**.
+- **Brain**: whatever writes the agent's words in a call. Today that is our talker; here it is
+  their agent.
+- **Restart**: cancel their run and start it again with the caller's words joined. **Roll back**:
+  put their thread back to the checkpoint before the run. **The fence**: our checkpointer's list
+  of cancelled runs. Any later write from one of them is dropped.
+- **A pause**: their agent waiting for a person's answer. In LangGraph that is `interrupt()`,
+  which is not our barge-in. **HITL**: LangChain's `HumanInTheLoopMiddleware`, a pause before
+  chosen tools, often used to approve a write.
+- **The speaking node**: the graph step whose model writes the answer (`model` in `create_agent`).
+  **`nostream`**: LangGraph's tag that keeps a model's words out of the stream.
+- **W13**: the later step in which our talker answers "hello?" and "how long?" while their run
+  goes on.
+
+### What already exists on main
+
+- **The brain seam.** It is `Talker.reply(turn, *, scope) -> AsyncIterator[TalkerEvent]`
+  (`agent/talker.py:120-134`). The turn carries the heard words and their language, the reply it
+  was said over, the reply it cut, and the call as the caller heard it
+  (`core/conversation.py:130-151`).
+- **Talkers are built in eight places.** They are `chat_talkers`, `talker_factory`, the call's
+  set-up, the chosen agents, `TextCall`, `AudioCall`, the clause cache and the dev console. Each
+  asks `session.mode_for(instructed=agent.instructed)` whether the agent talks
+  (`core/settings/session.py:97-112`; `domain/declaration.py:193-195`; `voice/talkers.py:26-37`;
+  `voice/calls.py:129`; `api/call_agents.py:154, 165`; `testing/text_call.py:115, 163-167`). A
+  brain agent with no instructions would otherwise run the echo.
+- **The restart, for any brain.** Before answering a turn, the session stops the newest reply to an
+  earlier turn and cancels its scope (`voice/session/talking.py:151-176, 277-286`). Which caller
+  speech counts depends on whether the reply has started playing:
+  - Before the reply's first sound, the new turn waits for its own transcript, and any heard words
+    restart (`voice/session/kept_reply.py:40-71`).
+  - From the first sound on, a waiting line included, every caller turn is an overlap. The
+    two-step rule judges it (`voice/session/playback.py:128-133, 221-229`;
+    `domain/interruptions.py:28-33`). Under `interruptions.min_words` (2), a one-word turn goes on
+    and is not answered (`voice/session/interrupter.py:265-273`).
+- **A stop said alone** stops every reply in progress and is never handed to the brain. It is
+  recorded as a `command` turn (`voice/session/interrupter.py:176-198`;
+  `domain/interruptions.py:184-198`).
+- **The cancel scope** cancels its tasks and waits at most 0.1 s (`voice/session/scope.py:30-33,
+  64-85`). Work in worker threads runs on.
+- **What every spoken clause gets anyway.** The session applies the speaking rules (numbers,
+  keys), the pronunciation map, the cut at the voice's length, and the voice of the clause's
+  language tag (`voice/session/open_reply.py:81-138`). Some steps run only inside our talker's
+  turn, so their text will not get them: the leak check, the question limit, guard rules A and B,
+  and the stray-script filter (`agent/turn_answer.py:110-135`; `agent/clause_gate.py:136-178`).
+- **Plain-speech rules exist** (D-111, `agent/plain_speech.py:1-17`): dot runs, `*` and backticks
+  taken out, invisible characters removed. Markdown headings, lists, links and URLs are not yet
+  handled.
+- **Several progress lines per reply already play.** A line with `after_s=0` plays at once,
+  whatever was said before (`voice/session/talker_progress.py:66-101`). But a key plays only if a
+  declared tool names it (`domain/fixed_phrases.py:47`). The owner's wordings for the working line
+  exist in Agent Lab (`apps/agent-lab/src/agent_lab/compose.py:88-92`).
+- **Gaps this plan closes:**
+  - A brain must end with `ReplyDone`, or a silent run is never reported
+    (`voice/session/talker_play.py:173-176`).
+  - The idle limit counts only the caller's turns (`voice/session/call_life.py:120-132`).
+  - With any brain, "say that again" goes to the brain (`voice/session/interrupter.py:188`).
+  - Nothing tells a talker that its call ended (`voice/session/talking.py:235-242`).
+
+### What we take from the others
+
+| Source | We copy | We avoid |
+| --- | --- | --- |
+| Pipecat 1.15 (`pipecat/processors/frameworks/langchain.py`, `strands_agents.py`) | The stream read inside the task the barge-in cancels. A named exit node (Strands' `graph_exit_node`). | Keeping only the newest message. No repair of their memory. Its processor stays banned (`harness.toml:285`). |
+| NVIDIA's voice agent examples (Hugging Face space) | One thread per call. The clean-up of quotes, dashes and spaces before TTS. Progress spoken from LangGraph's custom stream. | Speaking the last AI message of the state, which is silent on `create_agent`. Errors swallowed in silence. A run per unfinished transcript. A server run never cancelled. |
+| LiveKit `livekit-plugins-langchain` 1.9 | The run in its own task, cancelled and awaited. A cancel only after real words. A failed run never retried. | The whole chat history sent every turn. Tool results spoken. Heard text matched by `startswith`. The graph run early on guessed words. |
+| OpenAI Agents SDK voice pipeline | "Text in, an async stream of text out" as the shape for any other library. | Turns queued while a run works. The microphone muted. |
+| LangChain's voice guide and demo | One thread per call. Only the new message sent each turn. `stream_mode="messages"`. | The whole reply held before TTS. No barge-in. |
+| LangSmith's "double texting" | "Rollback" as the meaning of a restart. Waiting for the cancel before the next run. | "Interrupt", which keeps half steps, as the default. |
+| Others: `dqbd/langgraph-livekit-agents`, `langgraph-openai-serve`, deepagents' `PatchToolCallsMiddleware`, `Smart-Health-Assistant` | Text pauses spoken and resumed with the caller's words. Unanswered tool calls closed with a result. A run number, so a late piece of a cancelled run is never spoken. A stall watchdog. | Pauses read only when their value is text, which leaves a structured pause silent. |
+
+None of them joins the turns, rolls back a local thread or keeps a finished tool's result. Those
+three are ours.
+
+### The design
+
+#### The way in
+
+```python
+from t2_agentic_voice import Language, TeamAgent, VoiceAgent, VoiceRuntime, VoiceSettings
+
+graph = build_helpdesk_agent()          # the team's create_agent(...) or compiled StateGraph
+
+agent = VoiceAgent(
+    name="helpdesk",
+    languages=(Language.saudi_arabic(greeting="..."), Language.english(greeting="...")),
+    brain=TeamAgent(graph),
+)
+runtime = VoiceRuntime(agent, settings=VoiceSettings.from_env())
+```
+
+- **The brain port.** A small port in `domain/ports/brain.py` with three calls: start a turn's
+  run, cancel it, close it at the call's end. `VoiceAgent.brain` (new, optional) takes either that
+  port or an async function `(TeamTurn) -> AsyncIterator[str]` for any other library (the shape of
+  OpenAI's `VoiceWorkflowBase.run`).
+- **How a brain agent is set up.**
+  - A `brain` excludes `instructions` and `tools`: their prompt and tools live in their agent.
+  - `VoiceAgent.talks`, which is true with instructions or a brain, replaces `instructed` at the
+    eight sites that pick the talker.
+  - A chosen agent may have a brain.
+  - `TextCall` needs no chat model for one.
+- **`TeamAgent`** is the LangGraph adapter that fills the port. It lives in `adapters/`, loads
+  LangGraph inside its functions by literal names (`importlib.import_module`, as the ECAPA
+  classifier loads torch), and is exported from the package root, which may import every layer. So
+  the agent, voice and testing layers never import LangGraph, and the library works without it.
+  Its signature is
+  `TeamAgent(graph, *, speak="stream", speak_nodes=None, inputs=None, on_pause=None, config=None,
+  timeout_s=90.0)`:
+  - `speak="final"` speaks only the last AI message the run added to `messages`, whole. That suits
+    a graph that writes a draft and then checks it.
+  - `speak_nodes` names the steps whose model writes the answer. The default is `("model",)` for a
+    `create_agent` agent, and every step of the root graph for a hand-built `StateGraph`.
+  - `inputs(turn) -> dict` shapes a state of the team's own. The default is
+    `{"messages": [{"role": "user", "content": words}]}`.
+  - `on_pause` speaks a pause we cannot speak ourselves (see "Their questions").
+  - `config` is merged into each run's config.
+- **What is refused at start.** A graph without a `messages` channel must use `speak="stream"` and
+  give `inputs`. Its restart always rolls back, and it gets no tool-call closing. `TeamAgent`
+  refuses at declaration any other combination, and any object it cannot copy onto our
+  checkpointer. That includes a hosted agent (`RemoteGraph`, a LangSmith deployment), which is not
+  in this plan. A wrong object therefore fails at start, never during a call.
+- **The public names.** `TeamTurn` is the heard `words` (joined on a restart), their `language`
+  tag, the `call_id`, the verified `caller`'s fields, and `restarted`. The language is there for
+  teams that want it; we never add it to their prompt. `PauseVoice` is `on_pause`'s answer. The
+  three names are added to the root's `__all__` and to `ROOT_NAMES` (`tests/t2_agentic_voice/
+  test_facades.py`).
+- **Packaging (the owner's answer to open question 1).** LangGraph is never a dependency or an
+  extra of the library: teams install `t2-agentic-voice` exactly as today, and `TeamAgent` uses
+  whatever LangGraph the team already has. When a `TeamAgent` is made, it checks that LangGraph is
+  installed and at least 1.2.16, and otherwise fails at once with one clear message ("TeamAgent
+  needs langgraph 1.2.16 or newer; you have 1.2.9"). An `[[owners]]` row keeps LangGraph and
+  langchain-core in `adapters/`. Our tests pin the cached versions in the root's `dev` group, and
+  the example declares its own. ARCH-DEPS stays as it is.
+
+#### One turn
+
+1. **Start.** We make one copy of their graph per call on our own in-memory checkpointer
+   (`graph.copy(update={"checkpointer": ...})`). Their object, their checkpointer and their
+   threads are never touched; their `store` is kept. The turn's words go in as one user message on
+   the call's thread. Before each run we note the checkpoint before the run. The call opens with
+   our greeting, as today. The greeting is not written into their thread, so the guide tells teams
+   that their agent's first message is the caller's first words.
+2. **What is spoken.** We read `astream(..., stream_mode=["messages", "custom", "updates"],
+   version="v2", subgraphs=True)`. The probes show each rule below on 1.2.22.
+   - A piece of an AI message is spoken only when it comes from the root graph (`ns == ()`), from
+     a speaking node, and has text. That leaves out tool-call pieces, tool results and the words of
+     an agent used as a tool.
+   - A whole AI message is spoken only when its metadata has `ls_model_type`, which means it came
+     from a non-streaming model. A message a step returns, or a model tagged `nostream`, has no such
+     mark and stays silent.
+   - A piece marked `lc_internal_call` is never spoken. That is LangChain's own call, such as
+     summarizing the history.
+   - Text their model writes before a tool call ("let me check that") is spoken: it is theirs, and
+     it fills the wait.
+   - A custom event `{"say": "..."}` from any step or tool is spoken as its own line.
+3. **Plain speech.** The text then goes through one set of rules, built on `agent/plain_speech.py`
+   (`DotRuns`, `spoken`):
+   - Out: markdown marks, list bullets, headings, table bars, code marks and emoji.
+   - A link becomes its words, and a bare URL is dropped.
+   - Curly quotes, long dashes, ellipses and odd spaces are made plain (NVIDIA's map).
+
+   Next comes today's streaming clause splitter (`domain/text/clauses.py:117-147`).
+4. **The voice of each clause.** A clause holding any Arabic letter gets the call's Arabic tag
+   (`tag_of`, `agent/language.py:124-133`, gives `ar-SA` or `ar`). A clause with Latin letters and
+   no Arabic letter gets `en` when the agent speaks English. A clause with neither keeps the last
+   clause's tag. This follows D-139's rule that an English voice never reads Arabic letters, and
+   it keeps a Latin product name inside an Arabic sentence in the Arabic voice.
+5. **Late pieces are dropped.** Every piece carries its run's number, and a piece of a cancelled run
+   is never spoken.
+6. **The end of a run.** When the stream ends, we check for a pending pause, because a pause ends
+   the stream quietly. Then comes `ReplyDone`. The run's last checkpoint becomes the next
+   checkpoint before the run.
+
+#### New words while their agent works: the restart
+
+The session already cancels the reply and asks the brain again. The brain decides what reaches
+their thread. It decides from its own records: whether its last run ended before `ReplyDone`, and
+whether a `command` turn lies between that turn and the new one. It never relies on our `rolled_back`
+or `cut` marks, because a waiting line that played turns a cancelled turn into `cut`. For the same
+reason, a brain's view of the call leaves the waiting lines out of what was heard
+(`HeardHistory(progress_heard=False)`, `voice/session/books.py:45`). Repairs happen at the start of
+the next turn, never inside the cancel, which must finish within the scope's 0.1 s.
+
+- **The cancel.** The run's number goes on the fence, then its task is cancelled. The next run
+  waits for it to end, at most 1 s (`ABANDON_WAIT_S` on `plan-009-track-a`), so two runs never
+  write one thread at once. A sync step or tool runs on in its worker thread. Whatever it saves
+  later is dropped by the fence (`test_langgraph_fence.py`, `test_langgraph_rollback.py` on that
+  branch).
+- **No tool had finished in the cancelled run.** Their thread goes back to the checkpoint before
+  the run, by a fork (`aupdate_state(..., None, as_node="__copy__")`). The next run gets the
+  earlier words and the new words as one message. The probe saw a clean model input: the earlier
+  turns, then the joined words, and nothing of the cancelled run.
+- **A tool had finished.** A finished result counts only when it is in the saved thread, or in
+  `aget_state().tasks[*].result`. With parallel tools, the snapshot's values show a result that
+  new input would throw away. The next run's input is, in order:
+  1. each finished result, sent again as it is;
+  2. a result for each tool call that has none: "Stopped: the caller spoke before this returned.
+     It may have run; check before running it again.";
+  3. the new words.
+
+  Their agent keeps the earlier words as its own message, so it still reads both turns. If this run
+  is itself rolled back later, the joined input carries these closing results again.
+- **A stop said alone came between.** The stopped words are not joined, and the same two rules
+  decide what their thread keeps.
+- **Their run had finished,** and the caller cut its answer while it played. The new words are an
+  ordinary new turn, and the answer stays whole in their thread unless the owner chooses otherwise
+  (open question 2).
+- **What the caller hears while it waits.** Before the first waiting line, "hello?" restarts the
+  run, and on a slow agent each one starts the wait again. After it, a one-word turn goes on
+  without a restart, and so does a one-word correction ("Jeddah"). The guide tells teams that
+  `interruptions.min_words=1` makes one word restart. W13 is the real fix. The owner chose W2
+  first, with W13 "if we want to improve the voice experience later" (2026-12-01).
+
+#### Waiting, the open line, the repeat, the end
+
+- **Waiting lines** (brain only). The brain yields today's `ProgressDue`:
+  - The first line has `after_s=2.5` and plays only when nothing was said. Our tool line waits
+    2.6 s (`actions/tools.py:83`).
+  - Each "still working" line is `after_s=0`, timed by the brain itself: 10 s after the last thing
+    said, at most 3 times. So a long tool after a spoken "let me check" is not silent either.
+  - The default wordings come from a validator that fills only the missing keys of a brain agent's
+    languages. The presets stay unchanged.
+    - "working": the owner's Agent Lab wordings («لحظة من فضلك.», «خلني أشوف.», «ثواني بس.»;
+      «لحظة من فضلك.», «دعني أتحقق.», «ثوانٍ فقط.»; "One moment.", "Let me check.", "Just a
+      second.").
+    - "still" (new, PROPOSED): «لسّا أشيك لك، شكراً على صبرك.»; «ما زلت أتحقق، شكراً لانتظارك.»;
+      "Still on it, thanks for waiting."
+  - A team replaces the wordings with `Language(progress={"working": ..., "still": ...})`.
+  - No model of ours runs in W2, so these lines are fixed. D-147's line written from context needs
+    our model. Their model's own words, or a `{"say"}` line, are what a team uses for lines in
+    context. Lines in context of ours come with W13, and the owner judges the fixed lines in the
+    try.
+- **The idle limit** waits while a brain's reply is pending or playing.
+- **"Say that again"** said while the agent is silent, with no reply in progress, gets the
+  session's own replay of what was heard (D-064). The brain's agent is not asked again. Said while
+  their agent works, it is new words: two words or more restart, as above.
+- **The early start** starts the brain on held words before the turn ends. It is off for a brain,
+  because a guess run can call their tools before the caller has finished (open question 3).
+- **The end of the call.** `Talking.end()` awaits the talker's `aclose()`, with a time limit on the
+  call's clock. It cancels the live run, closes the fence and deletes the thread.
+
+#### Their questions (pauses)
+
+- A pause whose value is text, or a mapping with a text `question`, is spoken. The caller's next
+  turn resumes it with `Command(resume=words)`.
+- Any other pause goes to the team's `on_pause(value) -> PauseVoice(line, answer)`, where
+  `answer(words)` gives the resume value. LangChain's HITL is one: its request lists the tool and
+  its arguments. Whether the caller agreed is the team's rule. The example decides it with its own
+  model, not a word list, and the guide labels it "the example team's own rule".
+- A restart during a resumed run. If no tool finished in that run and none had finished beside the
+  pause, we fork back to the paused checkpoint (`__copy__`) and send `Command(resume=joined
+  words)`. Never stream from the paused checkpoint's own id: the probe showed it replays the
+  earlier answer. If a tool had finished (the approved write ran), the finished-tool rule applies
+  instead. The probe showed that the plain pause rule would run the approved write twice.
+- When there is no way to speak the pause, a fixed line is said: "I can't finish that on this
+  call." The pause is then closed the way a cancelled run is (each open call gets a result), so the
+  next turn works. A stop said alone while a pause waits closes it the same way.
+
+#### What stays theirs (the owner's ruling of 2026-12-01)
+
+All of these are the team's, and we add no prompt, no yes rule, no number guard, no question limit
+and no translation to their text:
+- the language and register of the answer;
+- its length, wording and numbers;
+- whether and how a write is confirmed;
+- whether a tool is safe to run twice. Our restart keeps a finished tool, but a sync tool cancelled
+  half way still finishes;
+- writing for the ear;
+- keeping their agent from blocking: an async step must not make blocking calls, and slow sync
+  work goes in a sync step or tool, which LangGraph runs on a thread.
+
+During a call, their graph runs on our in-memory checkpointer, one thread per call, deleted at
+hang-up. Their own checkpointer and threads are not read or written. Memory across calls goes
+through their graph's `store`, which we keep, and the call's words are in our call report.
+Continuing an existing thread is not in this plan. The guide's page says all this in one short
+section, with the switches they have: `nostream`, `speak_nodes`, `speak="final"`, `on_pause` and
+their HITL.
+
+#### The seam for W13
+
+- **What W2 leaves.** Each run is owned by its own task (`QueuedRun` on `plan-009-track-a`), apart
+  from whoever reads its words. A cancel goes through one call, and the session can stop reading
+  without stopping the run. W2 needs that for cancel-then-wait anyway.
+- **What W13 adds.**
+  - A session path where our talker answers the new turn while their run's words wait in their
+    queue, then play.
+  - A decision at the three places the session stops a reply today: `talking.py`'s answer,
+    `overlap_acts`' stop and `interrupter`'s stop said alone.
+  - LangGraph's `tasks` stream, for which step is working now.
+
+  None of that is built here. The LangGraph backend needs no rebuild for it.
+
+### Blocks, in order
+
+- **Block 0, the base (one builder).**
+  - **Packaging.** The root's `dev` group pins the cached langgraph 1.2.22, langchain-core 1.6.12
+    and langchain 1.4.6, offline (open question 1). Also the `[[owners]]` row, and
+    `-p no:langsmith_plugin` for pytest. `langchain-groq` 1.1.3 waits for the example in Block 4,
+    which declares it in its own `pyproject.toml`.
+  - **The brain's place in the library.** The brain port, `VoiceAgent.brain` and `VoiceAgent.talks`
+    at the eight sites, and the brain branch in `chat_talkers` and `talker_factory`. Also: the
+    optional chat model in `TextCall`, chosen agents with a brain, and the root's new names.
+  - **The fake agent.** Ported from `plan-009-track-a` into the tests (`tests/t2_agentic_voice/`),
+    since it imports LangChain and the library may not.
+  - **Fact tests on the installed LangGraph,** from the probes: what a step names its pieces, the
+    `ls_model_type` and `lc_internal_call` marks, the fork back, what a cancelled run leaves, a
+    finished parallel result, and a quiet pause.
+  - **Docs and decisions.** SECURITY.md gains a row for an agent run in our process. D-150 and D-151
+    are written in the plan's approval commit, from this design, as D-148 and D-149 were. D-150
+    makes a team's agent the brain: their words spoken as they are, a restart on new words, and
+    their answer's language, numbers and writes theirs. It amends D-050's order and write rule, and
+    invariant 1, for this mode. D-151 keeps LangGraph out of the library's dependencies: `TeamAgent`
+    loads the team's own LangGraph by literal names in `adapters/` (its `[[owners]]` row) and checks
+    its version when it is made; our tests pin it in the `dev` group.
+- **Block 1, the brain in the call (track A).**
+  - `agent/team_talker.py`: one turn, the restart's join rule, run numbers, `ReplyDone` and errors,
+    the waiting lines and the 90 s watchdog.
+  - The plain-speech rules and each clause's voice by its script.
+  - The session's brain-only changes: the idle limit, the replay of a repeat, the early start off,
+    the waiting lines left out of the brain's history, the default progress keys, and `aclose` at
+    the call's end.
+  - The async-function brain.
+  - Tests on `TextCall` with a scripted brain.
+- **Block 2, the LangGraph backend (track B, beside track A).**
+  - Ported and trimmed from `plan-009-track-a`: `agent_run.py` (about 150 lines),
+    `langgraph_fence.py` (136), `langgraph_threads.py` (about 50), `langgraph_stream.py` (about 120,
+    with this plan's speaking rules), a one-pass drive (about 90) and the backend (about 120).
+  - The restart's two thread rules with the finished-result handling, one thread per call, and
+    `aclose`.
+  - Tests from that branch, trimmed of the gate. Plus: two parallel tools with one finished at the
+    cancel, and a node that keeps running past its cancel, whose late write the fence drops.
+- **Block 3, their questions (after Blocks 1 and 2).**
+  - Text pauses, `on_pause`, and closing a pause that cannot be spoken.
+  - The restart during a resumed run, with the test: approve, the write runs, the caller speaks
+    during the confirmation, and the write has still run once.
+  - The heard-part change, only if open question 2 chooses it.
+- **Block 4, the example, the guide and the try.**
+  - **The example.** `examples/team-agent`, with its own `pyproject.toml` (`t2-agentic-voice[langgraph]`,
+    `langchain`, `langchain-groq`), an `[[apps]]` row, its name in the app ban's `within` list, and
+    its `src` in `poe types`. It is a help desk `create_agent` on gpt-oss-120b through
+    `langchain-groq`. Its key comes from our settings loader and is never printed. It has three
+    tools: a guide search that takes 6 s, a ticket status, and a ticket create behind its own HITL.
+  - **The task.** `uv run poe team-agent` serves it on 127.0.0.1:7865 with the dev console, with a
+    row in CLAUDE.md's task table.
+  - **The guide page.**
+  - **The owner's call,** with its call report read for the first-audio times.
+
+Each block ends with `uv run poe check`, one light review of call-breaking issues only, and its
+commit on `plan-014-integration` (worktree `.claude/worktrees/plan-014`). At most 4 builders run at
+once.
+
+### Tests instead of measurement runs
+
+The owner asked to drop long evaluations. The behaviour is proved by tests on a fake model, each
+named in its block:
+- **What is spoken.**
+  - The first sentence plays before the run ends.
+  - A spoken preamble, and a tool result that is not spoken.
+  - An internal step, a `nostream` model and LangChain's own summary call, all silent.
+  - A non-streaming model, spoken once.
+  - A markdown answer, and an answer mixing scripts.
+- **The restart.**
+  - While the model writes: the input is joined, and no unheard text stays in their thread.
+  - After a finished tool: it is kept, not run again, and its open sibling call is closed.
+  - A late write after the cancel, fenced.
+  - A stop, then new words that are not joined.
+  - A listening sound, with no restart.
+  - "hello?" before the first waiting line restarts, and after it goes on.
+- **Their questions.** A text pause; a HITL pause with and without `on_pause`; the approved write
+  run once.
+- **The rest.**
+  - An error and a stall.
+  - The waiting lines on time, including after a preamble.
+  - The idle limit held.
+  - The replay.
+  - Hang-up clean-up.
+  - The async-function brain.
+  - A brain agent running the brain, not the echo.
+
+Then one call by the owner.
+
+## Tracks
+
+After Block 0 merges, two builders work at once:
+- **Track A (Block 1)** owns `agent/team_talker.py`, the plain-speech rules and the brain-only lines
+  in `voice/session/`.
+- **Track B (Block 2)** owns `adapters/team_agent.py`, `adapters/langgraph_*.py`,
+  `adapters/agent_run.py` and their tests.
+
+Then Block 3, then Block 4. The lead merges and runs the gate after each merge.
+
+## The owner's decisions
+
+- 2026-11-30: "my team want to use the package to easily integrate there Langsmith/Langraph agents
+  (maybe other libraries too) and use our package as a way to add the voice experience to theirs.
+  The integration should be simple, easy, reliable and stable."
+- 2026-12-01: "Lets start with W2 (restart), with W13 in mind if we want to improve the voice
+  experience later. Also I have found that Pipecat, Livekit, Openai and Nvidia (maybe others too)
+  have their own implementations of integrating Langchain/Langraph agents to have voice, so we can
+  learn from their work to speed up ours or generally benefit. Also I would like to ignore the
+  priority of the yes rule, and the guard of no hallucinated number or even the language of their
+  model since it's the Langchain/Langraph agent developer responsibility and we shouldn't get
+  involved. Also due to time constraints, drop any time extensive evaluations with no real value."
+- 2026-12-01, approving the plan: "I approve the plan, start implementing. small note: "I will turn
+  off Ultracode for now, tell me to turn it on when we need parallel work to finish things faster
+  while still high quality""
+- 2026-12-01, on open question 1 (the question offered an optional extra, recommended, or
+  waiting), the owner wrote: "Dev group only, no extra (my recommendation). Teams install
+  t2-agentic-voice exactly as today. TeamAgent uses whatever LangGraph the team already has. When
+  the call starts, it checks that LangGraph is installed and at least 1.2.16. If not, it fails
+  right away with one clear message, such as "TeamAgent needs langgraph 1.2.16 or newer; you have
+  X". This also makes D-151 smaller: we no longer need to teach our dependency check about
+  extras." The check runs when a `TeamAgent` is made, at the app's start, before any call.
+
+## Open questions (each asked when the work needs it, with its explanation)
+
+1. **Installing LangGraph (before Block 0).** Answered on 2026-12-01: the `dev` group only, no
+   extra ("The owner's decisions"). The extra's version range and the offline install from the uv
+   cache were the question's recommendation; the cached pins stay for our tests.
+2. **Their memory of a cut answer (before Block 3).** Say the caller cuts their finished answer
+   while it plays.
+   - **Keep it whole in their thread (recommended).** This is the owner's choice for the earlier
+     team's-agent design ("Keep whole, count for now, we will see if we need to do something else
+     later"). Nothing to build. The cost: their agent may later refer to a part the caller never
+     heard ("as I said, the fee is ...").
+   - **Shorten it to what was heard,** with a note that the caller stopped listening there. That
+     is our own rule for our talker (D-064). The probe showed it works by replacing the message by
+     its id. It is a little more code, and it rewrites their message in our spoken form.
+
+   **Recommended:** keep it whole, and revisit if the owner hears the problem in a call.
+3. **The early start (before Block 1).**
+   - **Off (recommended).** Each turn waits out the 600 ms hold before their run starts, but a guess
+     on held words never calls their tools.
+   - **On.** About 0.6 s sooner on every turn, but a guess run that the caller's next words cancel
+     may already have called a tool.
+
+   Holding their tools until the turn is confirmed, as Deepgram's `defer_until_eot` does, would
+   make "on" safe; it is in "Not in this plan". **Recommended:** off now.
+
+## Not in this plan
+
+- **Hosted agents** (`RemoteGraph`, a LangSmith deployment). They are refused at start with a clear
+  line. If they come later, they need the server's own rollback (`multitask_strategy="rollback"`,
+  `on_disconnect="cancel"`), because a local cancel does not stop the server's run.
+- **Their agent on its own thread and event loop.** It would protect our audio from a team's step
+  that blocks. But the checker found that a per-call loop breaks the async HTTP clients that a
+  team's model shares across calls: the next call failed with "Event loop is closed", or Groq's SDK
+  retried, adding about 0.5 s. The other projects run the agent on the call's loop, as we will. The
+  guide tells teams not to block. If ever needed, it should be one loop shared by all calls,
+  tested with a real HTTP client over two calls in a row.
+- **W13.** Our talker answering while their run goes on, lines written from the context, and true
+  status from the step working now.
+- **A safe early start,** with tools held until the turn is confirmed.
+- **Continuing an existing thread** of the team's (a caller's chat history).
+
+## Debt rows this plan adds (written with the plan's commit)
+
+- None. "Hello?" restarting a slow run before the first waiting line is W13's reason, not debt.
+
+## The roadmap row
+
+The plan's approval commit adds an M13 row linking `active/014-voice-for-a-teams-agent.md`, titled
+"Voice for a team's own agent: their words, restarted on new words (W2)", in progress. "The next
+phase, after M7" points to it. The team's-agent branches (`plan-009-integration` and its track
+branches) stay until this plan closes, and their removal is offered then.
+
+## Progress log
+
+- 2026-12-01: drafted for the owner's approval; three checkers' findings folded in.
+- 2026-12-01: approved by the owner; open question 1 answered (the `dev` group only, no extra);
+  the approval commit holds this file, the roadmap's M13 row, and D-150 and D-151. Block 0
+  starts on `plan-014-integration` (worktree `.claude/worktrees/plan-014`, from main 733f5e4a).
+
+## Decision log
+
+- 2026-12-01: a restart rolls back only when no tool finished in the cancelled run. With a
+  finished tool, its result is kept and only the new words are sent. Why: our restart must never
+  make their agent run a tool twice, and a kept search result makes the restart faster.
+- 2026-12-01: their model's text is spoken as it streams, the text before a tool call included,
+  rather than holding each model call until it is known to have no tool call (the rule on
+  `plan-009-track-a`). Why: holding it delays the first word of every plain answer by the time it
+  takes to write the whole answer.
+- 2026-12-01: their agent runs on the call's loop, not on a thread of its own. Why: a loop of its
+  own per call breaks the async HTTP clients their model shares across calls. The checker's probe
+  showed "Event loop is closed", or 0.5 s of retries.
+- 2026-12-01: `TeamAgent` lives in `adapters/`, behind a brain port in `domain/`. Why: only the API
+  layer may import adapters, and the factories, `TextCall` and `AudioCall` must reach a brain
+  without importing LangGraph.

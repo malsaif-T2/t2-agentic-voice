@@ -27,6 +27,7 @@ decisions (`D-NNN`), which are permanent. Living docs cite only milestones in th
 | M10 | Real flights of the Saudi airlines, and a link to book them | in progress ([011](active/011-real-flights.md)) |
 | M11 | Agent Lab: build and try any voice agent | done ([012](completed/012-agent-lab.md)); its call panel moved to its Future improvements, the hosting its own plan |
 | M12 | Agent Lab: knowledge bases from uploaded documents | done ([013](completed/013-agent-lab-knowledge.md)); its search turns' first audio past target, in its closing entry |
+| M13 | Voice for a team's own agent: their words, restarted on new words | in progress ([014](active/014-voice-for-a-teams-agent.md)) |
 
 Status is `planned`, `in progress` (with links to its active plans) or `done` (with links to
 its completed plans). Between milestones, [garbage-collection rounds](../harness/garbage-collection.md)
@@ -447,15 +448,28 @@ Done on 2026-12-01, by the owner's close ("Then do a final check to finalize"): 
 tries passed; the search time's p95 (447.9 ms against 400) and the search turns' first audio
 (5.5 s against 3.4) are past their targets, as plan 013's closing entry says.
 
+**M13 · Voice for a team's own agent: their words, restarted on new words.** On 2026-11-30 the
+owner asked for a simple, easy, reliable and stable way for T2's teams to give their LangChain or
+LangGraph agents (maybe other libraries too) our voice; on 2026-12-01, after a ranked study of
+eleven ways, the owner chose W2 with a restart ("Lets start with W2 (restart), with W13 in mind if
+we want to improve the voice experience later") and ruled that the yes rule, the number guard and
+their model's language are the team's. Plan 014, approved the same day (D-150, D-151).
+- *Library:* `VoiceAgent(brain=...)` takes a team's LangGraph agent through `TeamAgent`, or an
+  async function for any other library; their words are spoken as they stream, made speakable by
+  rules; new words while their agent works cancel its run and start it again with the words
+  joined; LangGraph stays out of the library's dependencies.
+- An example team agent (`examples/team-agent`) and a guide page for teams.
+
+*Done when* plan 014's acceptance criteria hold and the owner's try passes.
+
 ## The next phase, after M7
 
 - **Voice for a team's existing agent: the agent-led mode** (D-050). A team plugs in its
-  existing LangChain or LangGraph agent, unchanged, and talks to it live. Its writes run only
-  through a pause our yes rule releases, after a read-back; read-only agents come first. The
-  owner chose to finish the native mode and the Ole5 Voice Agent first (2026-11-02). The
-  design agreed in direction, the decisions still to take, the experiments and the sample
-  agents it needs are in [agent-led-mode.md](../design/agent-led-mode.md). It gets a milestone
-  and a plan once M7 is done.
+  existing LangChain or LangGraph agent, unchanged, and talks to it live. The design agreed in
+  direction, the decisions it left open, the experiments and the sample agents it needs are in
+  [agent-led-mode.md](../design/agent-led-mode.md). On 2026-12-01 the owner brought it forward as
+  M13 (D-150), in its simplest shape: their agent is the brain, their words are spoken as they
+  are, and their writes and answer language are the team's.
 
 ## Planned later (not yet scheduled)
 
