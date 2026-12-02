@@ -1,52 +1,75 @@
 <!doctype html>
 <!-- The dev page (GET <prefix>/dev, env dev and loopback clients only): a call to the runtime
-     through t2v-client.js, which builds this page (data-t2v-page="dev"). It holds no script and
-     no style of its own, so any Content-Security-Policy the router sends keeps it working. -->
+     through t2v-client.js, which builds this page (data-t2v-page="dev"). No inline script or
+     style: its one script is the client, its style dev.css (GET <prefix>/dev.css, the test
+     console's look), so the router's Content-Security-Policy, which allows both from the
+     server alone, keeps it working. -->
 <html lang="en" data-t2v-page="dev">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>T2 Agentic Voice: dev call</title>
 <link rel="icon" href="data:,">
+<link rel="stylesheet" href="dev.css">
 <script type="module" src="client/1/t2v-client.js"></script>
 </head>
 <body>
-<h1>Dev call</h1>
-<p>Allow the microphone, talk, and press Stop or Esc to cut the agent short. Speaking over the
-  agent lowers its volume until the session decides; a clause a stop cut is captioned [cut].
-  With push to talk on, the agent hears you only while you hold the Talk button. The agent
-  shows thinking while it works on a reply, and the whole of an answer it says short as a card,
-  each new card in place of the last.</p>
-<p>For each turn's times, tool calls, the yes rule and the actions, open the
-  <a href="dev/console">test console</a>.</p>
-<p>
-  <label>Join token <input id="token" type="text" value="dev" autocomplete="off" spellcheck="false"></label>
-  <label>Language
-    <select id="language">
-      <option value="">The agent's first</option>
-      <option value="ar-SA">ar-SA</option>
-      <option value="ar">ar</option>
-      <option value="en">en</option>
-    </select>
-  </label>
-</p>
-<p>
-  <button type="button" id="start">Start</button>
-  <button type="button" id="stop" disabled>Stop</button>
-  <button type="button" id="hangup" disabled>Hang up</button>
-</p>
-<p>
-  <label><input type="checkbox" id="push-to-talk"> Push to talk</label>
-  <button type="button" id="talk" aria-pressed="false" disabled>Talk (hold)</button>
-</p>
-<p>Status: <output id="status">Not started.</output></p>
-<p>Connection: <output id="connection">none</output> · Agent: <output id="state">none</output>
-  · Volume: <output id="volume">100%</output></p>
-<h2>Card</h2>
-<section id="card" aria-label="Card"></section>
-<h2>Captions</h2>
-<ol id="captions" dir="auto"></ol>
-<h2>Notices</h2>
-<ul id="notices" dir="auto"></ul>
+<main class="page">
+<header class="bar">
+  <span class="logo" aria-hidden="true"></span>
+  <div>
+    <h1>Dev call</h1>
+    <p class="muted">For each turn's times, tool calls, the yes rule and the actions, open the
+      <a href="dev/console">test console</a>.</p>
+  </div>
+</header>
+<div class="panel call">
+  <p class="help muted">Allow the microphone, talk, and press Stop or Esc to cut the agent short.
+    Speaking over the agent lowers its volume until the session decides; a clause a stop cut is
+    captioned [cut]. With push to talk on, the agent hears you only while you hold the Talk
+    button. The agent shows thinking while it works on a reply, and the whole of an answer it
+    says short as a card, each new card in place of the last.</p>
+  <div class="row">
+    <label class="field">Join token <input id="token" type="text" value="dev" autocomplete="off" spellcheck="false"></label>
+    <label class="field">Language
+      <select id="language">
+        <option value="">The agent's first</option>
+        <option value="ar-SA">ar-SA</option>
+        <option value="ar">ar</option>
+        <option value="en">en</option>
+      </select>
+    </label>
+  </div>
+  <div class="row">
+    <button type="button" id="start">Start</button>
+    <button type="button" id="stop" disabled>Stop</button>
+    <button type="button" id="hangup" disabled>Hang up</button>
+  </div>
+  <div class="row">
+    <label class="switch"><input type="checkbox" id="push-to-talk"> Push to talk</label>
+    <button type="button" id="talk" aria-pressed="false" disabled>Talk (hold)</button>
+  </div>
+  <p class="status">Status: <output id="status">Not started.</output></p>
+  <p class="readouts">
+    <span class="readout">Connection: <output id="connection">none</output></span>
+    <span class="readout agent">Agent: <output id="state">none</output></span>
+    <span class="readout">Volume: <output id="volume">100%</output></span>
+  </p>
+</div>
+<div class="shown">
+  <div class="panel">
+    <h2>Card</h2>
+    <section id="card" aria-label="Card"></section>
+  </div>
+  <div class="panel">
+    <h2>Captions</h2>
+    <ol id="captions" dir="auto"></ol>
+  </div>
+  <div class="panel">
+    <h2>Notices</h2>
+    <ul id="notices" dir="auto"></ul>
+  </div>
+</div>
+</main>
 </body>
 </html>

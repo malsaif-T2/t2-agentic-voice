@@ -265,7 +265,9 @@ microphone: HTTPS, or `localhost` or `127.0.0.1` on the caller's own machine.
 caller), a language, Start, Stop and Hang up, push-to-talk (a switch and a Talk button held), the
 call's state (`thinking` while the talker or a tool works), the agent's volume, the newest card
 above the captions (its title, its steps numbered, its source), its captions (a clause a stop cut
-marked `[cut]`) and its notices. It loads only the client, and answers only under `env` dev,
+marked `[cut]`) and its notices. It loads only the client and its own stylesheet,
+`<prefix>/dev.css` (the test console's look, light or dark as the browser is set), under a
+policy that takes scripts and styles from the server alone, and answers only under `env` dev,
 with the dev page on, to a browser on the same machine ([quickstart.md](quickstart.md)).
 
 ## The test console

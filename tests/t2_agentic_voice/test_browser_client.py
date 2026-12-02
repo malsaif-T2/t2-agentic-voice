@@ -4,7 +4,8 @@ runs no browser (the agent's browser pane and the owner's Chrome and Edge check 
 003, step 16 and 18). The client speaks the protocol the fixture lists, every message of the
 session's included (plan 006's `card` among them; test_browser_cards.py runs the client in a
 fake browser); every page and script, the Ole5 widget's included, inserts text only as text; the
-dev page holds no script or style of its own; and the built wheel ships both files."""
+dev page holds no inline script or style, its style the same-origin `dev.css`, which loads nothing
+and styles only ids the page has; and the built wheel ships all three files."""
 
 from __future__ import annotations
 
@@ -28,6 +29,7 @@ LIBRARY = ROOT / "packages" / "t2-agentic-voice"
 STATIC = LIBRARY / "src" / "t2_agentic_voice" / "api" / "static"
 CLIENT = STATIC / "t2v-client.js"
 DEV_PAGE = STATIC / "dev.html"
+DEV_STYLE = STATIC / "dev.css"
 # The committed t2v/1 message list (test_protocol_list.py holds the models to it).
 FIXTURE = Path(__file__).parent / "fixtures" / "t2v_protocol.json"
 # What inserts markup rather than text (the browser criteria of plan 003).
@@ -161,14 +163,19 @@ class _Page(HTMLParser):
         self._in = None
 
 
-def test_the_dev_page_holds_no_script_or_style_of_its_own() -> None:
-    """So whatever Content-Security-Policy the router sends `/dev` keeps it working: the client
-    builds the page, found by the root element's `data-t2v-page`."""
+def test_the_dev_page_holds_no_inline_script_or_style() -> None:
+    """So the router's policy, which takes scripts and styles from the server alone, keeps it
+    working: the client builds the page, found by the root element's `data-t2v-page`, and
+    `dev.css` styles it."""
     page = _Page()
     page.feed(_text(DEV_PAGE))
     assert page.inline == []
     assert [a for t, a in page.tags if t == "script"] == [
         {"type": "module", "src": "client/1/t2v-client.js"}
+    ]
+    assert [a for t, a in page.tags if t == "link"] == [
+        {"rel": "icon", "href": "data:,"},
+        {"rel": "stylesheet", "href": "dev.css"},
     ]
     assert ("html", {"lang": "en", "data-t2v-page": "dev"}) in page.tags
     assert all(t != "style" and "style" not in a for t, a in page.tags)
@@ -181,8 +188,25 @@ def test_the_dev_page_holds_no_script_or_style_of_its_own() -> None:
     assert 'documentElement?.dataset?.t2vPage === "dev"' in source
 
 
+def test_the_dev_page_style_loads_nothing_and_styles_only_the_page() -> None:
+    """`dev.css` reaches for no other file or origin, and each id it styles is one the page has,
+    so a renamed id cannot leave a part of the page unstyled unseen."""
+    style = _text(DEV_STYLE)
+    for word in ("@import", "url(", "expression(", "behavior:", "javascript:"):
+        assert word not in style
+    selectors = re.sub(r"/\*.*?\*/", "", style, flags=re.DOTALL)
+    for _ in range(2):  # a rule's block, then the media query's that held it
+        selectors = re.sub(r"\{[^{}]*\}", " ", selectors)
+    styled = set(re.findall(r"#([a-z][a-z-]*)", selectors))
+    page = _Page()
+    page.feed(_text(DEV_PAGE))
+    ids = {a["id"] for _, a in page.tags if a.get("id")}
+    assert styled and styled <= ids
+    assert {"card", "captions", "notices", "talk"} <= styled
+
+
 def test_the_library_names_no_app() -> None:
-    for path in (CLIENT, DEV_PAGE):
+    for path in (CLIENT, DEV_PAGE, DEV_STYLE):
         assert "ole5" not in _text(path).lower()
 
 
@@ -208,4 +232,5 @@ def test_the_built_wheel_ships_the_client_and_the_dev_page(tmp_path: Path) -> No
         names = set(archive.namelist())
         shipped = archive.read("t2_agentic_voice/api/static/t2v-client.js")
     assert "t2_agentic_voice/api/static/dev.html" in names
+    assert "t2_agentic_voice/api/static/dev.css" in names
     assert shipped == CLIENT.read_bytes()

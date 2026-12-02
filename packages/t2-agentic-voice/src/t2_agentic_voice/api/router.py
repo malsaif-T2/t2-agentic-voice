@@ -1,11 +1,12 @@
 """The routes a runtime serves (api/runtime.py; the design's 4.5 and 5.5; D-029), after the prefix
 an app includes them under: `t2v/1`'s `POST /join`, `POST` and `PATCH /offer`, and `GET /health`
 (what the design's 10.5 lists that is built: the environment and the live calls), `GET /ready`
-and `GET /client/1/t2v-client.js`; and `GET /dev`, no `t2v/1` route, only with `env` dev and
-the dev page on, to loopback clients, `env` checked before the client's address is read, any
-other getting the server's plain 404. With the dev page come the test console's routes, under
-`/dev/` (api/dev_console.py). With `server.call_choices` on, `GET` and `POST /choices`
-(api/choices_route.py): an app's page's choice of a call's providers, no `t2v/1` route.
+and `GET /client/1/t2v-client.js`; and `GET /dev` with its style, `GET /dev.css`, no `t2v/1`
+routes, only with `env` dev and the dev page on, to loopback clients, `env` checked before the
+client's address is read, any other getting the server's plain 404. With the dev page come the
+test console's routes, under `/dev/` (api/dev_console.py). With `server.call_choices` on, `GET`
+and `POST /choices` (api/choices_route.py): an app's page's choice of a call's providers, no
+`t2v/1` route.
 
 - **`/join`** reads the client's protocol version first, and answers a body of another version
   400 `protocol_mismatch`, with its notice, before the strict parse and before the token is
@@ -25,12 +26,12 @@ other getting the server's plain 404. With the dev page come the test console's 
   (not yet, or refused) gets the quiet 409 `not_offered`; `forbidden` (403) is for a secret
   that is missing, wrong or not this call's, or a call whose record was dropped. A client's
   `pc_id` never reaches Pipecat (plan 003's appendix, item 10).
-- **Every route**, `/health`, `/ready`, the client script and `/dev` included, answers 503
-  `not_started` while the runtime's lifespan has not run, or has ended (the decision log,
-  2026-11-03), in the one error shape; every refusal and crash of a route is answered in it too
-  (api/http_errors.py). No route declares a body parameter: each reads and parses its own body.
-  The browser's files, `t2v-client.js` and `dev.html`, are read from `STATIC` when first asked
-  for, off the event loop, and kept.
+- **Every route**, `/health`, `/ready`, the client script, `/dev` and its style included,
+  answers 503 `not_started` while the runtime's lifespan has not run, or has ended (the decision
+  log, 2026-11-03), in the one error shape; every refusal and crash of a route is answered in it
+  too (api/http_errors.py). No route declares a body parameter: each reads and parses its own
+  body. The browser's files, `t2v-client.js`, `dev.html` and `dev.css`, are read from `STATIC`
+  when first asked for, off the event loop, and kept.
 """
 
 from __future__ import annotations
@@ -80,14 +81,15 @@ from t2_agentic_voice.voice.session.io import Clock
 STATIC: Final = Path(__file__).parent / "static"
 CLIENT_SCRIPT: Final = "t2v-client.js"
 DEV_PAGE: Final = "dev.html"
+DEV_STYLE: Final = "dev.css"
 _SCRIPT_HEADERS: Final = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-cache"}
-# The dev page's headers: a policy that loads the client script alone, talks only to
-# the page's own origin, takes only a data: image (the page's empty icon) and is never framed
-# (the browser criterion), since dev.html holds no script, style or handler of its own; no
-# referrer, the microphone for the page itself.
+# The dev page's headers: a policy that loads the client script and the page's stylesheet
+# alone, from the server, talks only to the page's own origin, takes only a data: image (the
+# page's empty icon) and is never framed (the browser criterion), since dev.html holds no
+# inline script, style or handler; no referrer, the microphone for the page itself.
 _DEV_POLICY: Final = (
-    "default-src 'none'; script-src 'self'; connect-src 'self'; img-src data:; base-uri 'none'; "
-    "form-action 'none'; frame-ancestors 'none'"
+    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+    "img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 _PAGE_HEADERS: Final = {
     "Content-Security-Policy": _DEV_POLICY,
@@ -164,7 +166,7 @@ def build_router(
         ("GET", f"/client/{PROTOCOL}/{CLIENT_SCRIPT}", routes.client),
     )
     if served.dev_page:
-        add_routes(router, ("GET", "/dev", routes.dev))
+        add_routes(router, ("GET", "/dev", routes.dev), ("GET", "/dev.css", routes.dev_style))
         if served.feed is not None:
             mount_console(
                 router,
@@ -319,11 +321,23 @@ class _Routes:
         """The dev page: `env` dev is checked before the client's address is read, and any other
         `env`, or a client that is not loopback (adapters/dev_identity.py's `is_loopback`, as the
         dev caller and the test console read it), gets the server's plain 404."""
+        self._dev_only(request)
+        page = await self._file(DEV_PAGE)
+        return Response(page, media_type="text/html; charset=utf-8", headers=_PAGE_HEADERS)
+
+    async def dev_style(self, request: Request, reference: str) -> Response:
+        """The dev page's stylesheet, to the clients the dev page answers, with the client
+        script's headers."""
+        self._dev_only(request)
+        style = await self._file(DEV_STYLE)
+        return Response(style, media_type="text/css; charset=utf-8", headers=_SCRIPT_HEADERS)
+
+    def _dev_only(self, request: Request) -> None:
+        """The plain 404 under any `env` but dev, read first, or to a client that is not
+        loopback; 503 `not_started` outside the lifespan."""
         if self._settings.env != "dev" or not is_loopback(_host(request)):
             raise HTTPException(status_code=404)
         self._running()
-        page = await self._file(DEV_PAGE)
-        return Response(page, media_type="text/html; charset=utf-8", headers=_PAGE_HEADERS)
 
     async def _file(self, name: str) -> bytes:
         """The browser's file `name`, read from the static folder once, off the event loop; the
