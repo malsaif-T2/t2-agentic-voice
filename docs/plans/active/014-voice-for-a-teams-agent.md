@@ -895,8 +895,11 @@ branches) stay until this plan closes, and their removal is offered then.
   - **The fix** (`server.py`'s `load`, `WARMUP`): `warmup.at_start`, `at_join` and
     `after_cancel` on, each unless the environment or the `.env` file sets it (by
     `model_fields_set`, as the flight app's `turned_on`). With a brain, `at_join`'s chat request
-    goes to the library's chat model, which the call uses as its overlap model (the session's
-    own requests), never the team's model; all three warm requests answered `warm`. Test:
+    goes to the library's chat model, set as the call's overlap model but read only under
+    `ask_on_uncertain_overlaps` / `ask_on_unlisted_answers`, both off in the example: a free GET
+    per cold join, warming nothing the call uses (never the team's model); `after_cancel`
+    reopens only that adapter, which never streams in these calls. All three warm requests
+    answered `warm`. Test:
     `test_the_warm_up_is_on_unless_the_environment_sets_it` (the three on; a key set in the
     environment or the file kept).
   - **After**, three fresh starts: the first call 1136.1, 224.0 and 255.8 ms; the second 53.9 and
@@ -919,6 +922,17 @@ branches) stay until this plan closes, and their removal is offered then.
     0.2 s); the same imports on the event loop and the detectors made at each offer, on a laptop
     shared with other builders, most likely made the rest.
   - The guide's page for teams tells them to turn the warm-up on, with these numbers.
+  - Open, for the lead (a library change the owner must approve, not made): `call_setup_of`
+    sets `overlap_model` to the runtime's chat model whenever the talker runs, a brain's
+    included, so `JoinWarmth` sends a chat warm request for an agent that never reads it.
+    Setting it only when `agent.ask_on_uncertain_overlaps` or `agent.ask_on_unlisted_answers`
+    would send none. Evidence: the owner's 10-turn report lists only `scribe_v3` and
+    `eleven_v4_turbo` in its usage, and the first join here logged `call_warmed target=chat
+    provider=groq ms=1443.0 outcome=warm`.
+  - Review fixes: the guide, `server.py`'s docstring and this entry no longer say the library's
+    chat model judges overlaps in the example's calls (it is read only under the two flags
+    above, both off); the guide no longer cites the owner's 14.2 s, which was not reproduced
+    (kept here, with its Deviation). Docs only, no behaviour change.
 
 ## Decision log
 

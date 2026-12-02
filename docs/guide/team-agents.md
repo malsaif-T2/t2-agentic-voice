@@ -57,11 +57,13 @@ and `T2V_WARMUP__AFTER_CANCEL=true` (the `warmup` group, off in the library by d
 example's [server.py](../../examples/team-agent/src/team_agent_example/server.py) turns each on
 unless the environment sets it. Off, the first call's offer imports Pipecat and aiortc while
 the caller waits, and each call makes its own speech detector and turn analyzer: on our laptop
-the example's first call connected 4.5 s after Start (14.2 s in the owner's first try) and the
-next 0.2 s. On, the server's start does both ahead, in about the same 18 to 20 s, and each call's
-join opens its speech-to-text's and its voice's connections, and the library's chat model's,
-which judges a word said over the agent, never your agent's model: the first call connected in
-0.2 to 1.1 s over three starts, and the next in 0.05 s.
+the example's first call connected 4.5 s after Start and the next 0.2 s. On, the server's start
+does both ahead, in about the same 18 to 20 s, and each call's join opens its speech-to-text's
+and its voice's connections: the first call connected in 0.2 to 1.1 s over three starts, and the
+next in 0.05 s. The join also sends one request to the library's own chat model, and
+`after_cancel` reopens only that model's connection. That model is used only when your agent
+sets `ask_on_uncertain_overlaps` or `ask_on_unlisted_answers`; the example sets neither, so that
+one request, a free GET, warms nothing its calls use. Nothing warms your agent's own model.
 
 ## What the library does around your agent
 

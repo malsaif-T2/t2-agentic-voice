@@ -8,11 +8,13 @@ runtime's folder nested under `<storage.var_dir>/team-agent` (`APP_FOLDER`), sin
 lock allows one process a folder and the other apps' servers read the same `.env`. The warm-up
 (`WARMUP`, core/settings/warmup.py, off in the library by default) is on, each key unless the
 environment sets it, as the flight app and Agent Lab have it: the start imports a call's
-modules and makes its speech detector and turn analyzer ahead, each join opens the
-speech-to-text's and the voice's connections, and the library's chat connection, which judges
-an overlap, reopens after a cancel. Off, the first call's offer imported Pipecat and aiortc on
-the event loop: its connect took 4.5 s against 0.2 s for the next call. A setting that cannot
-load, or a missing Groq key, stops it with one line naming the setting.
+modules and makes its speech detector and turn analyzer ahead, and each join opens the
+speech-to-text's and the voice's connections. Off, the first call's offer imported Pipecat and
+aiortc on the event loop: its connect took 4.5 s against 0.2 s for the next call. The join's
+chat request and `after_cancel` touch only the library's own chat adapter, which the help desk's
+calls never use (a call reads it only for an agent that sets `ask_on_uncertain_overlaps` or
+`ask_on_unlisted_answers`): both matter only for such an agent. A setting that cannot load, or a
+missing Groq key, stops it with one line naming the setting.
 """
 
 from __future__ import annotations
