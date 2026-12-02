@@ -1,21 +1,30 @@
 """The team-agent example's help desk (examples/team-agent, D-150), on a fake chat model, offline:
 the voice agent says the graph's answer in a call; its tools are wired, the guides' search taking
-its time through the sleep it is given; and its approval step pauses the run before
-`create_ticket`, with the request the team's `on_pause` reads, the write running only once that
-pause is answered with an approval."""
+its time through the sleep it is given, saying its own line first in the caller's language (the
+run's `TeamAgent.LANGUAGE_KEY`), and none outside a call; and its approval step pauses the run
+before `create_ticket`, with the request the team's `on_pause` reads, the write running only once
+that pause is answered with an approval."""
 
 from __future__ import annotations
 
 import asyncio
 from typing import Any
 
+import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 from t2_agentic_voice import TeamAgent
 from t2_agentic_voice.evals import TextCall
 from team_agent_example.app import ENGLISH_GREETING, SAUDI_GREETING, helpdesk_agent
 from team_agent_example.approval import ticket_approval
-from team_agent_example.helpdesk import GUIDES, PROMPT, SEARCH_S, HelpDesk, build_helpdesk
+from team_agent_example.helpdesk import (
+    GUIDES,
+    PROMPT,
+    SEARCH_S,
+    SEARCHING,
+    HelpDesk,
+    build_helpdesk,
+)
 
 from tests.t2_agentic_voice.team_agent.fake_agent import (
     FakeAgent,
@@ -78,6 +87,47 @@ def test_the_guides_search_takes_its_time_and_the_answer_reads_its_result() -> N
     asyncio.run(graph.ainvoke(_user("How do I reset my password?"), CONFIG))
     assert slept == [SEARCH_S] == [6.0]
     assert f"tool:{GUIDES['password'].text} for=call-0-0" in agent.inputs[1]
+
+
+@pytest.mark.parametrize(
+    ("joined", "asked", "answer", "language"),
+    [
+        ("en", "How do I reset my password?", "Open the staff portal.", "en"),
+        ("ar-SA", "كيف أغير كلمة المرور؟", "افتح بوابة الموظفين.", "ar-SA"),
+        # an English question in a call that started in Arabic: the line follows its words
+        ("ar-SA", "How do I reset my password for the portal?", "Open the staff portal.", "en"),
+    ],
+)
+def test_the_search_says_its_own_line_in_the_callers_language_before_the_answer(
+    joined: Any, asked: str, answer: str, language: str
+) -> None:
+    agent = FakeAgent([_calls("search_guides", question="password"), answer], sleep=_at_once)
+    voice = helpdesk_agent(fake_chat_model(agent), sleep=_at_once)
+
+    async def scene() -> list[tuple[str, str]]:
+        async with TextCall(voice, language=joined) as call:
+            turn = await call.user(asked)
+            await call.advance(10.0)
+            await call.advance(10.0)  # a Saudi turn is answered only on a later step
+            assert turn.fate == "answered"
+            return [(clause.text, clause.language) for clause in turn.clauses]
+
+    assert asyncio.run(scene()) == [(SEARCHING[language], language), (answer, language)]
+
+
+def test_outside_a_call_the_search_writes_no_line() -> None:
+    agent = FakeAgent(
+        [_calls("search_guides", question="vpn"), "Open the VPN app."], sleep=_at_once
+    )
+    graph = _ours(build_helpdesk(fake_chat_model(agent), sleep=_at_once))
+
+    async def custom() -> list[Any]:
+        return [
+            part async for part in graph.astream(_user("The VPN?"), CONFIG, stream_mode="custom")
+        ]
+
+    assert asyncio.run(custom()) == []
+    assert f"tool:{GUIDES['vpn'].text} for=call-0-0" in agent.inputs[1]
 
 
 def test_the_ticket_status_is_read_by_its_number_in_any_digits() -> None:

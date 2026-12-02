@@ -1149,6 +1149,16 @@ branches) stay until this plan closes, and their removal is offered then.
   search; our pipeline held nothing. The model-call end still serves models that do write a
   sentence first; on the example only a tool's own line (the stream writer) can fill the
   search's silence.
+- 2026-12-02: The owner's word ("Yes, add it"): the example's `search_guides` says its own line
+  as it starts, `SEARCHING` by the run's `TeamAgent.LANGUAGE_KEY` ("Let me check the guides.",
+  «خلني أدور لك في الأدلة.», «سأبحث لك في الأدلة.»), through LangGraph's stream writer, and none
+  outside a call (the key missing). The prompt no longer asks the model to say "Let me look that
+  up" first; it says the search tells the caller it is looking. This is the example agent's own
+  behaviour, changed on the owner's word because it is the demonstration of the dynamic line
+  they picked ("their agent's words only"); the library is unchanged. Tests
+  (tests/team_agent_example/test_helpdesk.py): the line in the caller's language before the
+  answer, English, Saudi, and an English question in a call joined in Saudi; no line outside a
+  call. The guide's sample is now the example's search.
 
 ## Decision log
 

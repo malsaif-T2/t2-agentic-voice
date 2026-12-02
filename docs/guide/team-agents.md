@@ -40,8 +40,9 @@ yields the text to say, as it comes.
 [examples/team-agent](../../examples/team-agent/) is a help desk built with `create_agent` on
 gpt-oss-120b through LangChain's `ChatGroq`, in Saudi Arabic and English:
 - [helpdesk.py](../../examples/team-agent/src/team_agent_example/helpdesk.py) is the team's
-  part: its prompt, three tools (a guides' search that takes 6 s, a ticket's status, and
-  `create_ticket`, its one write) and LangChain's `HumanInTheLoopMiddleware` before the write;
+  part: its prompt, three tools (a guides' search that takes 6 s and says its own line as it
+  starts, a ticket's status, and `create_ticket`, its one write) and LangChain's
+  `HumanInTheLoopMiddleware` before the write;
 - [approval.py](../../examples/team-agent/src/team_agent_example/approval.py) speaks that
   approval step and decides, with the team's own model, whether the caller agreed;
 - [app.py](../../examples/team-agent/src/team_agent_example/app.py) plugs it in, with the Groq
@@ -133,27 +134,30 @@ writes none for it.
   nothing changes: English is said a whole sentence at a time. Some models write nothing in the
   call that calls a tool: gpt-oss-120b on Groq, in the example, wrote its sentence ("Let me look
   that up.") as its answer's first, after the search, in each of 20 tries, so the caller hears it
-  right before the steps. That is your model's choice; a tool's own line is the sure way.
+  right before the steps. That is your model's choice; a tool's own line is the sure way, and
+  the example's prompt now leaves the announcing to its search.
 - **A tool's own line**, written as the tool starts with LangGraph's `get_stream_writer()`
   (`{"say": ...}`), is said at once, apart from the answer. Each run's config holds the turn's
   language under `TeamAgent.LANGUAGE_KEY` (`"t2v_language"`: `"ar-SA"`, `"ar"` or `"en"`), read
   with `get_config()`, so the tool can word its line in the caller's language, said in that
   language's voice. It is the language of the caller's words, the one the library's own lines
-  use: an English question in a call that started in Arabic gives `"en"`. From the library's
-  test
-  ([test_brain_wait_lines.py](../../tests/t2_agentic_voice/team_agent/test_brain_wait_lines.py)),
-  its `SEARCHING` a line by language:
+  use: an English question in a call that started in Arabic gives `"en"`. The example's search
+  ([helpdesk.py](../../examples/team-agent/src/team_agent_example/helpdesk.py)), its `SEARCHING`
+  a line by language:
 
   ```python
   @tool
   async def search_guides(question: str) -> str:
-      """Search the help desk's guides."""
-      language = get_config()["configurable"].get(TeamAgent.LANGUAGE_KEY, "en")
-      get_stream_writer()({"say": SEARCHING.get(language, SEARCHING["en"])})
+      """Search the help desk's guides for how to do something: a password, the VPN, work
+      email on a phone, a printer. Takes a few seconds."""
+      line = SEARCHING.get(get_config()["configurable"].get(TeamAgent.LANGUAGE_KEY, ""))
+      if line is not None:
+          get_stream_writer()({"say": line})
+      await sleep(SEARCH_S)
   ```
 
-  Outside a call the key is missing, so `.get` keeps the tool working in a chat or a test. The
-  key is never written in your agent's messages.
+  Outside a call the key is missing, so the tool writes no line and works as before in a chat or
+  a test. The key is never written in your agent's messages.
 - **The stock lines step aside.** Once any of your agent's words came (text with a letter or a
   digit, a line, a pause's question), "One moment." is not said, even while its first sentence
   is still being written. The "still working" line still comes after 10 s of silence.

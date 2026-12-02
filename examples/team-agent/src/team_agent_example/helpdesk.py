@@ -6,6 +6,11 @@ gives it gpt-oss-120b on Groq (app.py) and a test gives it a fake.
   search that takes `SEARCH_S` seconds, waited with the `sleep` given; `ticket_status` reads a
   ticket's state; `create_ticket` opens one, the desk's one write. The desk (`HelpDesk`) is made
   up, held in memory.
+- **The search's own line.** As it starts, `search_guides` tells the caller it is searching
+  (`SEARCHING`), in the language the voice layer puts in the run's config
+  (`TeamAgent.LANGUAGE_KEY`), through LangGraph's stream writer, so the caller hears it at once
+  instead of the search's silence. It is the one part written with a voice in mind; outside a
+  call the key is missing and the line is not written.
 - **Its own approval step.** `create_ticket` runs only after a person's decision: LangChain's
   `HumanInTheLoopMiddleware` pauses the run before it, and the voice layer speaks that pause
   through the team's `on_pause` (approval.py).
@@ -27,7 +32,9 @@ from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain.chat_models import BaseChatModel
 from langchain.tools import tool
+from langgraph.config import get_config, get_stream_writer
 from langgraph.graph.state import CompiledStateGraph
+from t2_agentic_voice import TeamAgent
 
 # What the search waits with: asyncio.sleep, or a test's.
 type Sleep = Callable[[float], Awaitable[None]]
@@ -36,6 +43,13 @@ type Sleep = Callable[[float], Awaitable[None]]
 SEARCH_S: Final = 6.0
 # The tool that writes, which the approval step guards.
 CREATE_TICKET: Final = "create_ticket"
+# What the search says as it starts, by the turn's language in the run's config. Saudi:
+# "khalni adawwir lak fil-adilla", let me look in the guides for you.
+SEARCHING: Final = {
+    "en": "Let me check the guides.",
+    "ar-SA": "خلني أدور لك في الأدلة.",
+    "ar": "سأبحث لك في الأدلة.",
+}
 
 
 @dataclass(frozen=True)
@@ -117,9 +131,9 @@ PROMPT: Final = (
     "You are a company's help desk, on a phone call. The caller only hears you, so speak in "
     "short plain sentences: no lists, no markdown, no links, no emoji. Answer in the caller's "
     "language: Saudi Arabic when they speak Arabic, English when they speak English. The call "
-    "has already greeted the caller, so never greet them again. For a how-to question, first say "
-    "one short sentence such as 'Let me look that up', then call search_guides, then give the "
-    "steps in your own words, two or three at a time. For a ticket's state, ask for its number "
+    "has already greeted the caller, so never greet them again. For a how-to question, call "
+    "search_guides, which tells the caller it is looking, then give the steps in your own words, "
+    "two or three at a time. For a ticket's state, ask for its number "
     "if the caller has not given it, then call ticket_status. To open a ticket, ask what the "
     "problem is if the caller has not said, then call create_ticket with a one-line summary in "
     "the caller's language; the caller is asked to confirm before it opens. Say a ticket's "
@@ -138,6 +152,9 @@ def build_helpdesk(
     async def search_guides(question: str) -> str:
         """Search the help desk's guides for how to do something: a password, the VPN, work
         email on a phone, a printer. Takes a few seconds."""
+        line = SEARCHING.get(get_config()["configurable"].get(TeamAgent.LANGUAGE_KEY, ""))
+        if line is not None:
+            get_stream_writer()({"say": line})
         await sleep(SEARCH_S)
         return helpdesk.guide(question)
 
