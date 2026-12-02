@@ -5,14 +5,22 @@
 The settings are the library's, from the environment and the `.env` file given (never one it
 was not given), with the dev page on, which the library allows under `env` dev alone, and the
 runtime's folder nested under `<storage.var_dir>/team-agent` (`APP_FOLDER`), since the runtime's
-lock allows one process a folder and the other apps' servers read the same `.env`. A setting
-that cannot load, or a missing Groq key, stops it with one line naming the setting.
+lock allows one process a folder and the other apps' servers read the same `.env`. The warm-up
+(`WARMUP`, core/settings/warmup.py, off in the library by default) is on, each key unless the
+environment sets it, as the flight app and Agent Lab have it: the start imports a call's
+modules and makes its speech detector and turn analyzer ahead, and each join opens the
+speech-to-text's and the voice's connections. Off, the first call's offer imported Pipecat and
+aiortc on the event loop: its connect took 4.5 s against 0.2 s for the next call. The join's
+chat request and `after_cancel` touch only the library's own chat adapter, which the help desk's
+calls never use (a call reads it only for an agent that sets `ask_on_uncertain_overlaps` or
+`ask_on_unlisted_answers`): both matter only for such an agent. A setting that cannot load, or a
+missing Groq key, stops it with one line naming the setting.
 """
 
 from __future__ import annotations
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Final
 
@@ -20,6 +28,7 @@ from t2_agentic_voice import (
     ConfigurationError,
     StorageSettings,
     VoiceSettings,
+    WarmupSettings,
     configure_logging,
     get_logger,
 )
@@ -32,6 +41,8 @@ HOST: Final = "127.0.0.1"
 PORT: Final = 7865
 # The example's own folder under the library's `storage.var_dir`.
 APP_FOLDER: Final = "team-agent"
+# The warm-up's keys turned on, each unless the environment sets it (the module's docstring).
+WARMUP: Final[Mapping[str, bool]] = {"at_start": True, "at_join": True, "after_cancel": True}
 
 log = get_logger(__name__)
 
@@ -42,7 +53,9 @@ def load(env_file: Path | None = None) -> VoiceSettings:
     storage = StorageSettings.model_validate(
         voice.storage.model_dump() | {"var_dir": voice.storage.var_dir / APP_FOLDER}
     )
-    return voice.model_copy(update={"storage": storage})
+    unset = {key: on for key, on in WARMUP.items() if key not in voice.warmup.model_fields_set}
+    warmup = WarmupSettings.model_validate(voice.warmup.model_dump() | unset)
+    return voice.model_copy(update={"storage": storage, "warmup": warmup})
 
 
 def main(argv: Sequence[str] | None = None) -> int:

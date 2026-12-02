@@ -927,6 +927,56 @@ branches) stay until this plan closes, and their removal is offered then.
   - Deviation: an Arabic caption sits in a left-to-right line, since it starts with the English
     speaker label, so a long one wraps from the left; the same client change would fix it.
   - Deviation: `thinking` was not seen live: the silent microphone gives no turn.
+- 2026-12-02: The owner's try on plan-014-warmup: the first call's connect. The owner's first
+  call on a fresh `poe team-agent` connected 14.2 s after Start (`client.connect_ms`), a second
+  call 2.6 s; Agent Lab's connect in 0.1 to 1.4 s on this laptop. The example left the library's
+  warm-up group off (GP-18), which the flight app and Agent Lab turn on.
+  - **Before**, measured from the worktree on 127.0.0.1:7867 with the silent fake mic: the first
+    call 4455.8 ms, its offer answered in 4422 ms, of which `call_answered`'s steps were 153 ms
+    (detectors 135.3, peer 12.6, pipeline 5.2): the rest was Pipecat's pipeline and aiortc's
+    peer imported on the event loop. ICE and DTLS after the answer took 25 ms. The second call
+    212.3 ms (its detectors made at the offer, 164.9 ms).
+  - **The fix** (`server.py`'s `load`, `WARMUP`): `warmup.at_start`, `at_join` and
+    `after_cancel` on, each unless the environment or the `.env` file sets it (by
+    `model_fields_set`, as the flight app's `turned_on`). With a brain, `at_join`'s chat request
+    goes to the library's chat model, set as the call's overlap model but read only under
+    `ask_on_uncertain_overlaps` / `ask_on_unlisted_answers`, both off in the example: a free GET
+    per cold join, warming nothing the call uses (never the team's model); `after_cancel`
+    reopens only that adapter, which never streams in these calls. All three warm requests
+    answered `warm`. Test:
+    `test_the_warm_up_is_on_unless_the_environment_sets_it` (the three on; a key set in the
+    environment or the file kept).
+  - **After**, three fresh starts: the first call 1136.1, 224.0 and 255.8 ms; the second 53.9 and
+    48.7 ms (`detectors_ms` 0.0, peer 7 to 8 ms). The start took about the same, 17.8 to 19.9 s
+    from the lock to "running" (18.3 s before): the imports (3.0 to 5.0 s) now run there, in a
+    thread.
+  - **The 1136.1 ms call**: the answer took 114 ms, then the event loop stalled about 0.78 s as
+    the warm requests began (the voice's and the chat's warm tasks, created just after the
+    speech-to-text's, began 0.78 s after it), and ICE took 789 ms. A stack sampler on
+    the next fresh start (a scratch launcher, not committed) found the event loop busy about
+    110 ms in the 0.9 s after the offer, nothing longer than one step: the first HTTPS request
+    of the process imports anyio's asyncio backend on the event loop (about 40 ms), aiortc's
+    certificate (about 10 ms), and the warm requests' threads for name lookup. So the stall was
+    most likely other work on the laptop slowing those imports; the brain's `for_call` (the
+    graph's copy) is inside `pipeline_ms`, 10 to 21 ms on a first call, and is not the delay.
+  - Deviation: no change to the brain path or the library: the measurement put no delay there.
+    For the lead: the first warm request imports anyio's backend (`anyio._backends._asyncio`)
+    on the event loop; `import_call_modules` could import it at the start too (a library change,
+    not made). The owner's 14.2 s and 2.6 s were not reproduced on an idle laptop (4.5 s and
+    0.2 s); the same imports on the event loop and the detectors made at each offer, on a laptop
+    shared with other builders, most likely made the rest.
+  - The guide's page for teams tells them to turn the warm-up on, with these numbers.
+  - Open, for the lead (a library change the owner must approve, not made): `call_setup_of`
+    sets `overlap_model` to the runtime's chat model whenever the talker runs, a brain's
+    included, so `JoinWarmth` sends a chat warm request for an agent that never reads it.
+    Setting it only when `agent.ask_on_uncertain_overlaps` or `agent.ask_on_unlisted_answers`
+    would send none. Evidence: the owner's 10-turn report lists only `scribe_v3` and
+    `eleven_v4_turbo` in its usage, and the first join here logged `call_warmed target=chat
+    provider=groq ms=1443.0 outcome=warm`.
+  - Review fixes: the guide, `server.py`'s docstring and this entry no longer say the library's
+    chat model judges overlaps in the example's calls (it is read only under the two flags
+    above, both off); the guide no longer cites the owner's 14.2 s, which was not reproduced
+    (kept here, with its Deviation). Docs only, no behaviour change.
 
 ## Decision log
 
