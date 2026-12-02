@@ -1138,6 +1138,17 @@ branches) stay until this plan closes, and their removal is offered then.
     the language the turn was heard in to the one it is answered in. Its only reader in the
     library is the run's config; a team's `inputs` that read it get the caller's language of
     the turn, as our lines say it, which is what it was for.
+- 2026-12-02: Merged plan-014-wait-lines and plan-014-profile into the integration branch. The
+  profile branch, built beside the old meaning, said `TeamTurn.language` is the call's tag for
+  every turn; the wait-lines branch made it the reply's tag (above). The example's docstring and
+  the guide's hold bullet now say that `TeamTurn.language` and `TeamAgent.LANGUAGE_KEY` carry the
+  turn's reply tag, the waiting line's. The two entries above keep what each branch found. The
+  builder's step 0 corrects the cause given for the owner's "waiting line just before the
+  answer": gpt-oss-120b on Groq writes no text in the model call that calls `search_guides` (20
+  of 20 runs), so "Let me look that up" is the answer's first sentence, written after the 6 s
+  search; our pipeline held nothing. The model-call end still serves models that do write a
+  sentence first; on the example only a tool's own line (the stream writer) can fill the
+  search's silence.
 
 ## Decision log
 

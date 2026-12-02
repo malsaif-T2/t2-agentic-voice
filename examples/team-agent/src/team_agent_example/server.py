@@ -50,7 +50,8 @@ never detected, is sent naming the moved call's language and heard in it: the ow
 approving the ticket after English questions, would get an English line and go to
 speech-to-text named English. Under session Scribe wrote each of the six English turns of the
 owner's five calls in English words, and the script of a question's words gives it the English
-line (agent/language.py); `TeamTurn.language` is the call's tag for every turn. Also as the
+line (agent/language.py); `TeamTurn.language` and the run's `TeamAgent.LANGUAGE_KEY` carry that
+same tag, the one the turn is answered in. Also as the
 library has them: `session.early_over_reply`, which stops a reply on held words; the output
 guard, `llm.*` and `interruptions.*`, which act on the library's own talker;
 `session.model_progress_line`, a line a model of ours writes, which the owner declined for this

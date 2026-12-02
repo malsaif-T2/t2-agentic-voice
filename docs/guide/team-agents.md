@@ -76,8 +76,8 @@ its run: they decide when a turn ends, and our waiting lines.
   English line. It acts only in a call whose language never moves, the library's
   `T2V_STT__LIVE_LANGUAGE=session`, which the example keeps. `detected` turns it off: an English
   question moves the call, and a short Arabic turn after it is sent to speech-to-text named
-  English and gets an English line. Under `session`, `TeamTurn.language` is the call's language
-  for every turn; an English question's waiting line is English by its words.
+  English and gets an English line. Under `session`, an English question's waiting line is
+  English by its words, and `TeamTurn.language` and `TeamAgent.LANGUAGE_KEY` carry that same tag.
 
 ## What the library does around your agent
 
