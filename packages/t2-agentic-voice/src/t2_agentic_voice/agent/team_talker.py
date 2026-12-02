@@ -8,17 +8,27 @@ words and asks it again.
   of its own, so the reply can say a waiting line while it waits; a cancel of the reply cancels
   the run and closes its stream there. Each piece of the answer (`BrainText`) is made speakable
   and cut into clauses as it comes, each clause in the voice of its script (agent/team_speech.py);
-  a line of the brain's own (`BrainLine`) and the question of a pause (`BrainPause`) are said
-  apart. Nothing is added: no prompt, no output guard, no question limit.
+  a piece that `ends` (a model call of theirs ended, a tool may run next) has what is pending
+  said at once; a line of the brain's own (`BrainLine`) and the question of a pause
+  (`BrainPause`) are said apart. Nothing is added: no prompt, no output guard, no question limit.
 - **The restart.** A turn's `TeamTurn` carries the words of the turns whose run new words
   cancelled, and whether a stop came since the last run's turn: a command said alone ("stop",
   "hold on") or the client's Stop (agent/team_turns.py's join rule; the session tells the
   client's, `stopped`).
-- **Waiting lines.** Each reply first gives the `working` line, which the session says 2.5 s
-  after the caller's turn if nothing was said by then; then, while the brain gives nothing more,
-  the `still` line, 10 s after the last thing said (a clause, a line, or the waiting line before),
-  at most `MAX_STILL` a reply, never between the clauses of one piece. Both are timed on the
-  call's clock, their wordings the agent's languages' (domain/brain_lines.py).
+- **Waiting lines.** The `working` line is due 2.5 s after the caller stopped speaking
+  (`TalkerTurn.spoken_at`, the moment the session times a progress line from), and given then
+  only when their agent gave nothing by then: no text with a letter or a digit, no line, no
+  pause, even when its first clause has not ended yet, so it never lands right before an answer
+  already coming; the session says it at once, unless a clause was asked of the voice by then.
+  When that moment is not known, the line is given at the reply's start and the session times
+  it, as for the library's own talker. Then, while the brain gives nothing more, the `still`
+  line, 10 s after the last thing said (a clause, a line, or the waiting line before), at most
+  `MAX_STILL` a reply, never between the clauses of one piece. Both are timed on the call's
+  clock, their wordings the agent's languages' (domain/brain_lines.py).
+- **Their agent's first words.** Each reply gives `ModelRequested` as it starts and
+  `ModelReplied` when their agent's first words came (at its end when none did), named `brain`,
+  so the turn's `llm_first_token_ms` is their agent's time, as the model's first token is for the
+  library's own talker; the call's usage counts each reply as one request of `brain`.
 - **The end.** A run that ends ends the reply with `ReplyDone`, so one that said nothing is told
   as a failure; a brain's error is raised, and the session says the error notice. So is a brain
   that gives nothing for its `timeout_s` (`TIMEOUT_S` unless the brain object has its own): its
@@ -36,7 +46,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
 from t2_agentic_voice.actions.runner import within
-from t2_agentic_voice.agent.events import ProgressDue, ReplyDone, ReplyScope, SpokenClause
+from t2_agentic_voice.agent.events import (
+    ModelReplied,
+    ModelRequested,
+    ProgressDue,
+    ReplyDone,
+    ReplyScope,
+    SpokenClause,
+)
 from t2_agentic_voice.agent.language import call_register, reply_language, tag_of
 from t2_agentic_voice.agent.team_speech import TeamSpeech
 from t2_agentic_voice.agent.team_turns import BrainRun, TurnChain
@@ -97,23 +114,43 @@ type _Item = BrainEvent | _Ended
 
 
 class _Waits:
-    """One reply's times on `clock` (the module's waiting lines and its timeout): when a still
-    line is due, and when the brain has been silent too long."""
+    """One reply's times on `clock` (the module's waiting lines and its timeout): when the
+    working line is due (`working_at`), when a still line is, and when the brain has been silent
+    too long; and how long their agent's first words took (`first_words_s`)."""
 
-    def __init__(self, clock: Clock, timeout_s: float) -> None:
+    def __init__(self, clock: Clock, timeout_s: float, *, working_at: float) -> None:
         self._clock, self._timeout_s = clock, timeout_s
         now = clock.now()
+        self._started = now
+        self._working_at = working_at
         self._still_at = now + WORKING_AFTER_S + STILL_AFTER_S  # after the working line's time
         self._stalled_at = now + timeout_s
         self._lines = 0
+        self.first_words_s: float | None = None
 
     def left(self) -> float:
-        """How long until a still line or the timeout is due."""
-        return max(0.0, min(self._still_at, self._stalled_at) - self._clock.now())
+        """How long until a waiting line or the timeout is due."""
+        due = min(self._working_at, self._still_at, self._stalled_at)
+        return max(0.0, due - self._clock.now())
 
     def heard(self) -> None:
         """The brain gave something: its silence starts again."""
         self._stalled_at = self._clock.now() + self._timeout_s
+
+    def theirs(self) -> bool:
+        """Their agent gave words: the working line is due no more; True the first time."""
+        self._working_at = _NEVER
+        if self.first_words_s is not None:
+            return False
+        self.first_words_s = max(0.0, self._clock.now() - self._started)
+        return True
+
+    def working(self) -> bool:
+        """Whether the working line is due now; never again once it was."""
+        if self._clock.now() < self._working_at - _SLACK_S:
+            return False
+        self._working_at = _NEVER
+        return True
 
     def said(self) -> None:
         """A clause was said: the next still line counts from it."""
@@ -202,8 +239,10 @@ class TeamTalker:
         queue: asyncio.Queue[_Item] = asyncio.Queue()
         team_turn = self._team_turn(turn, earlier, stopped)
         running = scope.start(self._run(team_turn, run, queue), name=f"brain-{turn.turn_id}")
-        waits = _Waits(self._clock, self._timeout_s)
-        yield ProgressDue(tool=BRAIN, key=WORKING, language=tag, after_s=WORKING_AFTER_S)
+        spoken = turn.spoken_at  # unknown: given now, timed by the session (the docstring)
+        working_at = self._clock.now() if spoken is None else spoken + WORKING_AFTER_S
+        waits = _Waits(self._clock, self._timeout_s, working_at=working_at)
+        yield ModelRequested(model=BRAIN)
         got: asyncio.Task[_Item] | None = None
         try:
             while True:
@@ -214,6 +253,10 @@ class TeamTalker:
                     if waits.stalled():
                         self._chain.ended(run)  # failed: the caller hears the error notice
                         raise self._timed_out(turn)
+                    if waits.working():
+                        yield ProgressDue(
+                            tool=BRAIN, key=WORKING, language=tag, after_s=WORKING_AFTER_S
+                        )
                     if waits.still():
                         yield ProgressDue(tool=BRAIN, key=STILL, language=speech.language)
                     continue
@@ -223,11 +266,15 @@ class TeamTalker:
                     if item.failure is not None:
                         raise item.failure
                     break
+                if _theirs(item) and waits.theirs():
+                    yield ModelReplied(model=BRAIN, first_token_s=waits.first_words_s)
                 for clause in _said(speech, item):
                     yield clause
                     waits.said()
             for clause in speech.close():
                 yield clause
+            if waits.first_words_s is None:
+                yield ModelReplied(model=BRAIN)
             yield ReplyDone()
         finally:
             if got is not None:
@@ -278,10 +325,18 @@ class TeamTalker:
         await self._brain.aclose()
 
 
+def _theirs(event: BrainEvent) -> bool:
+    """Whether `event` holds their agent's words: a piece with a letter or a digit, a line, or a
+    pause."""
+    return not isinstance(event, BrainText) or any(char.isalnum() for char in event.text)
+
+
 def _said(speech: TeamSpeech, event: BrainEvent) -> list[SpokenClause]:
-    """The clauses `event` says: a piece of the answer's, or a line's or a pause's apart."""
+    """The clauses `event` says: a piece of the answer's (and what is pending, when it ends a
+    model call of theirs), or a line's or a pause's apart."""
     if isinstance(event, BrainText):
-        return speech.feed(event.text)
+        said = speech.feed(event.text)
+        return [*said, *speech.close()] if event.ends else said
     if isinstance(event, BrainLine):
         return speech.line(event.text)
     return speech.line(_pause_line(event))

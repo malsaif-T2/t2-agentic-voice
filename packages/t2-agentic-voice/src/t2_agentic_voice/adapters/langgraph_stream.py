@@ -12,9 +12,11 @@ Nothing here holds LangGraph state or loads LangGraph.
   agent used as a tool (`ns` not the root). Text their model writes before a tool call is theirs
   and is said: it fills the wait.
 - **Model calls are told apart** by the part's namespace and the call's checkpoint namespace,
-  a call ending at its piece marked `chunk_position="last"` or with its whole message, never by
-  message id. A call whose text ended with no space is followed by one, so two calls' words
-  never run together.
+  never by message id. A call that gave text ends at the first of: its piece marked
+  `chunk_position="last"`, its whole message, its first tool call's piece (its text is done
+  before a tool call), or the `updates` part of the step it ran in. Its end is `BrainText(text="",
+  ends=True)`: what is pending of its text is said then, before a tool runs, whatever the
+  provider's chunks, and two calls' words never run together.
 - **A line of their own**: a `custom` part that is a mapping with a text `say`, from any
   namespace, is said apart (`BrainLine`).
 - **`speak="final"`**: nothing of the stream is said but the lines; the answer is the last AI
@@ -32,6 +34,8 @@ from t2_agentic_voice.domain.ports.brain import BrainEvent, BrainLine, BrainText
 _MODEL_MARK: Final = "ls_model_type"
 # LangChain's mark on its own model calls inside an agent.
 _INTERNAL_MARK: Final = "lc_internal_call"
+# A model call's text ended (the module's docstring).
+_ENDED: Final = BrainText(text="", ends=True)
 
 
 def _text(message: object) -> str:
@@ -47,7 +51,7 @@ class StreamReader:
     def __init__(self, *, speak_nodes: frozenset[str] | None, stream: bool) -> None:
         self._speak_nodes = speak_nodes
         self._stream = stream
-        self._open: dict[tuple[object, ...], bool] = {}  # each call, and whether it needs a space
+        self._open: dict[object, object] = {}  # each call that gave text, and its step
 
     def read(self, part: Mapping[str, Any]) -> list[BrainEvent]:
         """What one stream part says."""
@@ -55,25 +59,39 @@ class StreamReader:
         if kind == "custom":
             say = data.get("say") if isinstance(data, Mapping) else None
             return [BrainLine(text=say)] if isinstance(say, str) and say.strip() else []
-        if kind != "messages" or not self._stream or part.get("ns"):
+        if not self._stream or part.get("ns"):
             return []
-        if not isinstance(data, tuple | list) or len(data) != 2:
+        if kind == "updates":
+            return self._steps_ended(data)
+        if kind != "messages" or not isinstance(data, tuple | list) or len(data) != 2:
             return []
         message, metadata = data
         meta = metadata if isinstance(metadata, Mapping) else {}
         if not self._speaks(message, meta):
             return []
-        key = ((), meta.get("langgraph_checkpoint_ns", ""))
+        key = meta.get("langgraph_checkpoint_ns", "")
         text = _text(message)
         said: list[BrainEvent] = [BrainText(text=text)] if text else []
         if text:
-            self._open[key] = not text[-1].isspace()
-        ends = getattr(message, "type", None) == "ai" or (
-            getattr(message, "chunk_position", None) == "last"
+            self._open[key] = meta.get("langgraph_node")
+        ends = (
+            getattr(message, "type", None) == "ai"
+            or getattr(message, "chunk_position", None) == "last"
+            or bool(getattr(message, "tool_call_chunks", None))
         )
-        if ends and self._open.pop(key, False):
-            said.append(BrainText(text=" "))
+        if ends and key in self._open:
+            del self._open[key]
+            said.append(_ENDED)
         return said
+
+    def _steps_ended(self, data: object) -> list[BrainEvent]:
+        """The end of each open call of a root step whose `updates` part came: that step is
+        done, its model calls with it."""
+        steps = data if isinstance(data, Mapping) else {}
+        ended = [key for key, step in self._open.items() if step in steps]
+        for key in ended:
+            del self._open[key]
+        return [_ENDED] if ended else []
 
     def _speaks(self, message: object, meta: Mapping[str, Any]) -> bool:
         if _INTERNAL_MARK in meta:

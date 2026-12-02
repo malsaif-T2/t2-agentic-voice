@@ -74,7 +74,8 @@ one request, a free GET, warms nothing its calls use. Nothing warms your agent's
   plays before your agent has finished. Never said: a tool call, a tool's result, a model inside
   a tool or a sub-graph, a model tagged `nostream`, and LangChain's own model calls (such as a
   summary of the history). What your model writes before a tool call ("let me check that") is
-  said: it fills the wait.
+  said as soon as that model call ends, before the tool runs: it fills the wait
+  ([Your own waiting lines](#your-own-waiting-lines)).
 - **Plain speech, by rules only.** Markdown marks, list bullets, headings, table bars, code marks
   and emoji are taken out; a link becomes its words and a bare URL is dropped. Nothing else of
   your text changes: no prompt is added, no translation, no number guard.
@@ -94,10 +95,10 @@ one request, a free GET, warms nothing its calls use. Nothing warms your agent's
   Before the first waiting line plays, any words but listening sounds ("uh huh") restart. After
   it, the two-step rule judges, as over any reply: one word ("hello?") goes on, two or more
   words, or a "no" first, restart.
-- **Waiting lines.** When nothing was said 2.5 s after the caller's turn, a short line plays
-  ("One moment."); then, while your agent still works, a "still working" line 10 s after the
-  last thing said, at most three times. The call does not end on its idle limit while your agent
-  works.
+- **Waiting lines.** When your agent gave nothing 2.5 s after the caller stopped speaking, a
+  short line plays ("One moment."); then, while your agent still works, a "still working" line
+  10 s after the last thing said, at most three times. The call does not end on its idle limit
+  while your agent works.
 - **Failures.** An error in your agent, or 90 s with nothing from it, says the error notice and
   the call goes on. A failed run is never retried.
 - **"Say that again"**, said while your agent is silent, replays what the caller heard without
@@ -105,6 +106,45 @@ one request, a free GET, warms nothing its calls use. Nothing warms your agent's
 - **A cut answer.** When the caller cuts your agent's finished answer while it plays, the answer
   stays whole in your agent's memory.
 - **Hang-up.** The run still going is cancelled and the call's memory is deleted.
+
+## Your own waiting lines
+
+The library's lines are fixed words, said only to fill a silence: "One moment." when your agent
+gave nothing 2.5 s after the caller stopped speaking, and a "still working" line after each 10 s
+of silence, at most three. Your agent can fill the wait with its own words instead; the library
+writes none for it.
+
+- **Your model's sentence before a tool call** ("Let me look that up.") is said as soon as that
+  model call ends, before the tool runs, with or without a full stop. Inside one model call
+  nothing changes: English is said a whole sentence at a time. Some models write nothing in the
+  call that calls a tool: gpt-oss-120b on Groq, in the example, wrote its sentence ("Let me look
+  that up.") as its answer's first, after the search, in each of 20 tries, so the caller hears it
+  right before the steps. That is your model's choice; a tool's own line is the sure way.
+- **A tool's own line**, written as the tool starts with LangGraph's `get_stream_writer()`
+  (`{"say": ...}`), is said at once, apart from the answer. Each run's config holds the turn's
+  language under `TeamAgent.LANGUAGE_KEY` (`"t2v_language"`: `"ar-SA"`, `"ar"` or `"en"`), read
+  with `get_config()`, so the tool can word its line in the caller's language, said in that
+  language's voice. From the library's test
+  ([test_brain_wait_lines.py](../../tests/t2_agentic_voice/team_agent/test_brain_wait_lines.py)),
+  its `SEARCHING` a line by language:
+
+  ```python
+  @tool
+  async def search_guides(question: str) -> str:
+      """Search the help desk's guides."""
+      language = get_config()["configurable"].get(TeamAgent.LANGUAGE_KEY, "en")
+      get_stream_writer()({"say": SEARCHING.get(language, SEARCHING["en"])})
+  ```
+
+  Outside a call the key is missing, so `.get` keeps the tool working in a chat or a test. The
+  key is never written in your agent's messages.
+- **The stock lines step aside.** Once any of your agent's words came (text with a letter or a
+  digit, a line, a pause's question), "One moment." is not said, even while its first sentence
+  is still being written. The "still working" line still comes after 10 s of silence.
+- **Your agent's time.** Each turn's `llm_first_token_ms`, the test console's "Model's first
+  token", is when your agent's first words came, from the end of the caller's speech; `ttfa_ms`
+  less it is the time to end the first sentence and voice it. The call's usage counts each run
+  as one request of `brain`.
 
 ## What stays yours
 

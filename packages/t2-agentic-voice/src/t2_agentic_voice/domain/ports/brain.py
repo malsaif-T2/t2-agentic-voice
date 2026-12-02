@@ -8,7 +8,8 @@ OpenAI's voice workflow). The library's talker for a brain (agent/team_talker.py
   verified caller and its language (`BrainCall`); the call's brain keeps that call's memory of
   their agent (a thread), and `aclose` ends it when the call ends.
 - **One turn, one run.** `CallBrain.run(turn)` streams the run over one turn: pieces of their
-  answer as they come (`BrainText`), a line of their own to say apart (`BrainLine`), and, when
+  answer as they come (`BrainText`; one that `ends` has what is pending said at once, as a model
+  call of theirs ends before a tool runs), a line of their own to say apart (`BrainLine`), and, when
   their agent stops to ask the caller something, `BrainPause` with the question to say, or None
   when it cannot be said; the stream ends when the run ends. A failure raises.
 - **Cancelled at any moment.** The talker reads a run inside the reply's cancel scope, so a stop
@@ -80,11 +81,13 @@ class BrainCall(BaseModel):
 
 class BrainText(BaseModel):
     """A piece of their agent's answer, as it comes: the talker makes it speakable and cuts it
-    into clauses."""
+    into clauses. `ends` says their text stops here for now (a model call of theirs ended, a tool
+    may run next): what is pending of it is said at once, not held for the clause's end."""
 
     model_config = _FROZEN
 
     text: str
+    ends: bool = False
 
 
 class BrainLine(BaseModel):
