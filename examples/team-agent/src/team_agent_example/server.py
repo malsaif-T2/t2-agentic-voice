@@ -12,8 +12,7 @@ that cannot load, or a missing Groq key, stops it with one line naming the setti
 `model_fields_set`): the settings the flight app and Agent Lab turn on (agent_lab's
 voice_profile.py gives each one's reasons) that act on a call of a team's agent, each off in the
 library by default (GP-18). None of them adds to or changes their agent's words, its language or
-its run (D-150): they decide when a turn ends, the language a turn is heard in, and our own
-waiting lines' language and beat.
+its run (D-150): they decide when a turn ends, and our own waiting lines' language and beat.
 
 - **The warm-up** (`WARMUP`, core/settings/warmup.py; D-119): the start imports a call's modules
   and makes its speech detector and turn analyzer ahead, and each join opens the
@@ -35,26 +34,25 @@ waiting lines' language and beat.
 - **The beat after a waiting line** (`session.progress_beat_ms` 100, D-118): 0.1 s of silence
   from the end of the line's speech before what comes next, in place of the line's take as it is
   and then 400 ms. The working and still lines are progress lines, so the beat follows each.
-- **The call follows the caller's language** (`stt.live_language` detected, D-103): a turn of
-  1.2 s of voiced speech or more is also sent naming no language, and a question or request
-  heard in the agent's other language moves the call, its later turns named in that language.
-  So an English question in an Arabic call is heard in English words, not in Arabic ones (Agent
-  Lab's caller heard so three times in one call under session), and a short "Yes, please." after
-  it is heard as English: the turn's `TeamTurn.language`, our waiting lines and the notices
-  follow it. A long turn waits for the slower of its two answers (p50 0.80 s, p95 1.46 s, against
-  0.72 s and 1.10 s for one request). A short reply never moves the call, so a short Arabic turn
-  in a call moved to English stays English until a longer one moves it back.
 - **A short turn keeps the caller's last plain language** (`words.hold_reply_language`): a turn
-  of under 3 words in each script gets our waiting lines and notices in the language of the
-  caller's last turn that plainly said one (their agent's answer is in the language it writes).
-  The owner's call of 2026-12-02 (HMadTi3_EItpaI0K) heard «خلني أشوف» after
-  "Yes, please." in a call of English turns: under session it was heard as the call's Arabic.
-  It holds only in a call whose language never moves, so beside `detected` it rests, the moved
-  call doing the same: it acts when the environment, or the test console for one call, sets
-  `stt.live_language` to session.
+  of under 3 words in each script ("Yes, please.", «إي نعم») gets our waiting lines and notices
+  in the language of the caller's last turn that plainly said one (their agent's answer is in
+  the language it writes). The owner's call of 2026-12-02 (HMadTi3_EItpaI0K) heard «خلني أشوف»
+  after "Yes, please." in a call of English turns: every turn was heard in the call's join
+  language, Arabic. The session sets it on a turn only in a call whose language never moves
+  (voice/session/talking.py's `_turn`), as under the library's `stt.live_language` session,
+  which the example keeps: so in that call "Yes, please." gets an English line and the owner's
+  «إي نعم.» after «إي نعم، نصور.» still gets a Saudi one.
 
-Left as the library has them: `session.early_over_reply`, which stops a reply on held words; the
-output guard, `llm.*` and `interruptions.*`, which act on the library's own talker;
+Left as the library has them: `stt.live_language` at session, since `detected` (Agent Lab's,
+D-103) moves the call on an English question and so turns the hold off, while a short turn,
+never detected, is sent naming the moved call's language and heard in it: the owner's «إي نعم.»,
+approving the ticket after English questions, would get an English line and go to
+speech-to-text named English. Under session Scribe wrote each of the six English turns of the
+owner's five calls in English words, and the script of a question's words gives it the English
+line (agent/language.py); `TeamTurn.language` is the call's tag for every turn. Also as the
+library has them: `session.early_over_reply`, which stops a reply on held words; the output
+guard, `llm.*` and `interruptions.*`, which act on the library's own talker;
 `session.model_progress_line`, a line a model of ours writes, which the owner declined for this
 path; and `tts.*`.
 """
@@ -89,7 +87,6 @@ TURNED_ON: Final[Mapping[str, Mapping[str, object]]] = {
     "warmup": WARMUP,
     "turns": {"smart_turn_threads": 2, "early_at_stop": True},
     "session": {"progress_beat_ms": 100},
-    "stt": {"live_language": "detected"},
     "words": {"hold_reply_language": True},
 }
 

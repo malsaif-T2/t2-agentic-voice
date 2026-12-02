@@ -986,8 +986,8 @@ branches) stay until this plan closes, and their removal is offered then.
   - **The fix** (`server.py`'s `load`, `TURNED_ON`): besides the warm-up, each unless the
     environment or the `.env` file sets it (by `model_fields_set`, as before), at Agent Lab's
     values: `turns.smart_turn_threads` 2 and `turns.early_at_stop` (D-119, D-120),
-    `session.progress_beat_ms` 100 (D-118), `stt.live_language` detected (D-103, Agent Lab's
-    choice) and `words.hold_reply_language`. No library change.
+    `session.progress_beat_ms` 100 (D-118) and `words.hold_reply_language`; `stt.live_language`
+    stays at the library's session (the review fixes below). No library change.
   - **Each followed through a brain's call.** `smart_turn_threads`: Smart Turn's verdict alone.
     `early_at_stop`: the held speech-to-text request goes at the detector's stop, kept only when
     Smart Turn calls the turn finished; a brain call has a talker, so the bridge sends held
@@ -996,39 +996,53 @@ branches) stay until this plan closes, and their removal is offered then.
     start (off by the owner): it never starts their run before the turn is judged finished and
     never stops one; it only makes the transcript ready sooner. `progress_beat_ms`: the working
     and still lines are `ProgressDue`s, played with `progress=True`, so the beat follows each.
-    `live_language` detected: a long turn is also sent naming no language, a question or request
-    heard in the other language moves the call (`CallLanguage`), so later turns name it, and
-    `TeamTurn.language`, the waiting lines' tag (`reply_language`) and the notices follow; a
-    spoken switch request moves it too, with no reply of the session's own. `hold_reply_language`:
-    the session sets `TalkerTurn.hold_language` only when the call never moves, so beside
-    detected it rests (the moved call does the same) and acts when the environment, or the test
-    console for one call, sets session. None of them touches their words, their prompt or their
-    run's input. Left out: `session.early_over_reply` (for a brain `held` returns before it is
-    read), the guard, `llm.*`, `interruptions.*`, `tts.*` and `session.model_progress_line`.
+    `hold_reply_language`: the session sets `TalkerTurn.hold_language` only when the call never
+    moves (talking.py's `_turn`), as under session, and TeamTalker's `reply_language` reads it
+    for the waiting lines' tag. None of them touches their words, their prompt or their run's
+    input. Left out: `stt.live_language` detected (below), `session.early_over_reply` (for a
+    brain `held` returns before it is read), the guard, `llm.*`, `interruptions.*`, `tts.*` and
+    `session.model_progress_line`.
   - **Tests** (tests/team_agent_example/test_server_settings.py): each on unless set, at Agent
-    Lab's values, the rest as the library has them; a value set in the environment and one in
-    the file kept, the other key of the group still on; "Yes, please." after the owner's three
-    English questions in a Saudi call gets the English working line under the example's
-    settings (the call moved) and under session set (the short turn held), and the Arabic one
-    the owner heard under the library's defaults. The warm-up test passes unchanged.
+    Lab's values but its detected, the rest as the library has them; a value set in the
+    environment and one in the file kept, the other key of the group still on; the owner's
+    HMadTi3_EItpaI0K turns, each built as the session builds it: under the example's settings
+    "Yes, please." after the three English questions gets the English working line and the last
+    «إي نعم.» the Saudi one; under the library's defaults "Yes, please." gets the Arabic one the
+    owner heard; under detected the last «إي نعم.» gets the English one. The warm-up test passes
+    unchanged.
   - **The owner's `.env`**, read through `load` by a scratch script that prints only these
-    settings: it sets none of them, speech-to-text is ElevenLabs' Scribe (which reports the
-    language it heard) and its streaming is off, so detected sends its second request and turns
-    no stream off. Served on 127.0.0.1:7867 from that `.env`: started in 18 s (`calls_warmed`
-    `import_ms` 2032.8, `detectors_ms` 4465.7), and the test console's `GET dev/stt` gives the
-    settings' own choice as ElevenLabs, scribe_v3, detected. The console sends its pickers' choice
-    with each call, and remembers a pick made in that browser: a pick remembered from before
-    keeps its own language mode.
+    settings: it sets none of them, and speech-to-text is ElevenLabs' Scribe with its streaming
+    off. Served on 127.0.0.1:7867 from that `.env` (with detected still on, before the review):
+    started in 18 s (`calls_warmed` `import_ms` 2032.8, `detectors_ms` 4465.7). The test console
+    sends its pickers' choice with each call, and remembers a pick made in that browser: a pick
+    remembered from before keeps its own language mode.
   - The guide's "The example" now lists the settings we recommend for a team's own server, each
     with its variable and why, the warm-up among them.
-  - Deviation: the "Yes, please." test builds the turn as the session would and moves the call
-    as the detecting request would (`CallLanguage.move`), rather than through a `TextCall`: a
-    text call never detects, so under detected it would keep the join's Arabic, which a live
-    call does not.
-  - Deviation: no live call: the owner's next try judges it. Under detected a long turn waits
-    for the slower of its two requests (p50 0.80 s, p95 1.46 s against 0.72 s and 1.10 s), less
-    at the median than the 0.23 s `early_at_stop` gives back, and a short Arabic turn in a call
-    moved to English stays English until a longer one moves it back (run H's misses).
+  - **Review fixes.** (1) `stt.live_language` detected taken out of `TURNED_ON`. The docstring,
+    the guide and this entry said the hold rests beside detected and "the moved call does the
+    same"; it does not. Under detected `now.moves` is true, so `_turn` sets no hold, and a short
+    turn (under 1.2 s of voiced speech) is never detected: it is sent once naming the call's
+    current language, and ElevenLabs' transcript takes the language named
+    (`language=language or heard`). So after an English question had moved the call, the
+    owner's «إي نعم.» approving the ticket (HMadTi3_EItpaI0K turn 6, 1.10 s of audio) would get
+    an English line, go to Scribe named English, and reach their yes rule so; under session with
+    the hold, all seven of that call's turns get the caller's language. Under session Scribe wrote
+    each of the six English turns of the owner's five calls in English words. Detected also cost
+    a second request on each long turn (p95 1.46 s against 1.10 s) and a second billing. The
+    docstring, the guide and the test now say and pin this. (2) The guide's two code blocks
+    outside "The example" (app.py's excerpt, the approval's `answer`) are back as they were.
+  - Deviation: the brief asked for `stt.live_language` detected; it is left at session, for the
+    reverse mix above. Under session `TeamTurn.language` is the call's tag for every turn, an
+    English question's included (its waiting line is English by the script of its words), so
+    anything that passes the turn's language to their agent's tools should carry the waiting
+    line's tag (`reply_language`), not `TeamTurn.language`. Agent Lab's try 5 heard English turns
+    as Arabic words under session; should a team's calls hear that, detected is the setting, at
+    the cost above.
+  - Deviation: the owner's-call test builds each turn as the session would and moves the call as
+    the detecting request would (`CallLanguage.move`), rather than through a `TextCall`: a text
+    call never detects, so under detected it would keep the join's Arabic, which a live call
+    does not.
+  - Deviation: no live call: the owner's next try judges it.
 
 ## Decision log
 

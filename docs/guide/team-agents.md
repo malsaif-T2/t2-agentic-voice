@@ -16,15 +16,15 @@ Give your graph, unchanged, to `TeamAgent`, and that to your `VoiceAgent` as its
 the example, [app.py](../../examples/team-agent/src/team_agent_example/app.py):
 
 ```python
-graph = build_helpdesk(model, desk=desk, sleep=sleep)
-return VoiceAgent(
-    name="team-agent-helpdesk",
-    languages=[
-        Language.saudi_arabic(greeting=SAUDI_GREETING),
-        Language.english(greeting=ENGLISH_GREETING),
-    ],
-    brain=TeamAgent(graph, on_pause=ticket_approval(model if judge is None else judge)),
-)
+    graph = build_helpdesk(model, desk=desk, sleep=sleep)
+    return VoiceAgent(
+        name="team-agent-helpdesk",
+        languages=[
+            Language.saudi_arabic(greeting=SAUDI_GREETING),
+            Language.english(greeting=ENGLISH_GREETING),
+        ],
+        brain=TeamAgent(graph, on_pause=ticket_approval(model if judge is None else judge)),
+    )
 ```
 
 An agent with a brain declares no `instructions` and no `tools`: your prompt and your tools live
@@ -55,7 +55,7 @@ same `TextCall` as any agent ([testing.md](testing.md)).
 **The settings we recommend for your own server.** Each is off in the library by default; the
 example's [server.py](../../examples/team-agent/src/team_agent_example/server.py) turns each on
 unless the environment or the `.env` file sets it. None of them changes your agent's words or
-its run: they decide when a turn ends, the language it is heard in, and our waiting lines.
+its run: they decide when a turn ends, and our waiting lines.
 - **The warm-up**: `T2V_WARMUP__AT_START=true`, `T2V_WARMUP__AT_JOIN=true` and
   `T2V_WARMUP__AFTER_CANCEL=true`. The start imports a call's modules and makes its speech
   detector and turn analyzer ahead, and each join opens the speech-to-text's and the voice's
@@ -70,15 +70,14 @@ its run: they decide when a turn ends, the language it is heard in, and our wait
   the turn is judged finished. Your agent still runs only once the turn has ended.
 - **A short beat after a waiting line**: `T2V_SESSION__PROGRESS_BEAT_MS=100`. Your agent's words
   can follow 0.1 s after the line's speech ends, rather than 0.4 s or more.
-- **The call follows the caller's language**: `T2V_STT__LIVE_LANGUAGE=detected`. A question or
-  request in the agent's other language moves the call, so an English question in an Arabic call
-  is heard in English words, and `TeamTurn.language`, the waiting lines and a short "Yes,
-  please." after it follow. A long turn waits for the slower of two requests, about 0.1 s more
-  at the median.
 - **A short turn keeps the caller's language**: `T2V_WORDS__HOLD_REPLY_LANGUAGE=true`. A turn of
-  under 3 words in each script gets the waiting line in the caller's last plain language. It
-  acts only in a call whose language never moves (`T2V_STT__LIVE_LANGUAGE=session`); beside
-  `detected`, the moved call does it.
+  under 3 words in each script ("Yes, please.", «إي نعم») gets the waiting line in the caller's
+  last plain language, so "Yes, please." after English questions in an Arabic call gets an
+  English line. It acts only in a call whose language never moves, the library's
+  `T2V_STT__LIVE_LANGUAGE=session`, which the example keeps. `detected` turns it off: an English
+  question moves the call, and a short Arabic turn after it is sent to speech-to-text named
+  English and gets an English line. Under `session`, `TeamTurn.language` is the call's language
+  for every turn; an English question's waiting line is English by its words.
 
 ## What the library does around your agent
 
@@ -174,10 +173,10 @@ All are arguments of `TeamAgent(graph, ...)` unless said otherwise:
   team's own rule:
 
   ```python
-  def answer(words: str) -> object:
-      if agreed(judge, line, words):
-          return {"decisions": [{"type": "approve"} for _ in summaries]}
-      return {"decisions": [{"type": "reject", "message": words} for _ in summaries]}
+          def answer(words: str) -> object:
+              if agreed(judge, line, words):
+                  return {"decisions": [{"type": "approve"} for _ in summaries]}
+              return {"decisions": [{"type": "reject", "message": words} for _ in summaries]}
   ```
 
 - **`timeout_s`**: how long a run may stay silent before the error notice (90 s).
