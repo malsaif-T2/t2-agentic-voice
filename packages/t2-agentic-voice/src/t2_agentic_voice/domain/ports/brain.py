@@ -44,7 +44,10 @@ class TeamTurn(BaseModel):
     """One turn of the caller's, as a brain gets it: the turn's heard `words`; `earlier`, the
     heard words of turns their agent was cancelled on by these new words, oldest first, to join;
     `after_stop`, whether a stop said alone came between the last run's turn and this one; the
-    `language` the turn was heard in; the `call_id`; and the call's verified `caller`. The
+    `language` the turn is answered in, the one the library's own lines are said in (the script
+    of its words, a language it asked for, or a short turn's held one: agent/language.py's
+    `reply_language`), not the one it was heard in, which stays the call's while the session
+    holds its speech-to-text language; the `call_id`; and the call's verified `caller`. The
     language is there for a brain that wants it: the library never puts it in their prompt."""
 
     model_config = _FROZEN

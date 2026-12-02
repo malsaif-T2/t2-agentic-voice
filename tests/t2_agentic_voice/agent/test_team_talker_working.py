@@ -5,7 +5,8 @@
   nothing by then: once text of theirs with a letter or a digit came, or a line of theirs, it is
   not said, even when their first clause ends after its time, so it never lands right before
   an answer already coming; a piece with no letter or digit does not count. Said or not, the
-  still line keeps its time.
+  still line keeps its time. Two of these cases held before the talker timed the line itself
+  (a line of theirs; nothing of theirs by its time) and guard that they still do.
 - **Their agent's first words** are the turn's model first token (`llm_first_token_ms`), timed
   from the caller's speech end as the library's own talker's are; a reply with no words has
   none, and the call's usage counts each reply as one request of `brain`.

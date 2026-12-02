@@ -237,7 +237,7 @@ class TeamTalker:
             register=call_register((*heard, turn.words), self._words),
         )
         queue: asyncio.Queue[_Item] = asyncio.Queue()
-        team_turn = self._team_turn(turn, earlier, stopped)
+        team_turn = self._team_turn(turn, earlier, stopped, tag)
         running = scope.start(self._run(team_turn, run, queue), name=f"brain-{turn.turn_id}")
         spoken = turn.spoken_at  # unknown: given now, timed by the session (the docstring)
         working_at = self._clock.now() if spoken is None else spoken + WORKING_AFTER_S
@@ -281,13 +281,17 @@ class TeamTalker:
                 got.cancel()
             running.cancel()
 
-    def _team_turn(self, turn: TalkerTurn, earlier: tuple[str, ...], stopped: bool) -> TeamTurn:
-        heard = tag_of(turn.language, call=self._call.language, spoken=self._spoken)
+    def _team_turn(
+        self, turn: TalkerTurn, earlier: tuple[str, ...], stopped: bool, tag: LanguageTag
+    ) -> TeamTurn:
+        """The brain's `TeamTurn` of `turn`, its `language` the reply's `tag`: the language our
+        own lines are said in, read from the turn's words, not the one the turn was heard in (a
+        call's join language while the session holds its speech-to-text language)."""
         return TeamTurn(
             words=turn.words,
             earlier=earlier,
             after_stop=stopped,
-            language=heard,
+            language=tag,
             call_id=self._call.call_id,
             caller=self._call.caller,
         )

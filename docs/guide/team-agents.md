@@ -124,7 +124,9 @@ writes none for it.
   (`{"say": ...}`), is said at once, apart from the answer. Each run's config holds the turn's
   language under `TeamAgent.LANGUAGE_KEY` (`"t2v_language"`: `"ar-SA"`, `"ar"` or `"en"`), read
   with `get_config()`, so the tool can word its line in the caller's language, said in that
-  language's voice. From the library's test
+  language's voice. It is the language of the caller's words, the one the library's own lines
+  use: an English question in a call that started in Arabic gives `"en"`. From the library's
+  test
   ([test_brain_wait_lines.py](../../tests/t2_agentic_voice/team_agent/test_brain_wait_lines.py)),
   its `SEARCHING` a line by language:
 

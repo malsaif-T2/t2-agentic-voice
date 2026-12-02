@@ -1008,12 +1008,21 @@ branches) stay until this plan closes, and their removal is offered then.
     it at once unless a clause was asked of the voice. The still line is unchanged. Tests on the
     virtual clock: their words at 2.0 s, the sentence's end at 3.2 s, no line (before: "One
     moment." first); a line of theirs at 1.0 s, no line; only "\n- " by 2.5 s, the line said
-    at 2.5 s and the still line 10 s after the answer's clause.
+    at 2.5 s and the still line 10 s after the answer's clause. Of these, the first fails
+    without the change; the other two held before (the session already dropped the line once a
+    line of theirs was asked, and said it when they gave nothing) and guard that they still do.
   - **A tool's own line in the caller's language**: each run's config holds the turn's language
     tag under `TeamAgent.LANGUAGE_KEY` (`"t2v_language"`) in its `configurable`, their own keys
-    kept, never in their thread's messages. Tests: a `create_agent` graph whose search reads it
-    and writes its `{"say"}` line, said at once in the Arabic voice in an Arabic call, the stock
-    line not said; the run's config holds the tag and the team's own key.
+    kept, never in their thread's messages. The tag is the one the turn is answered in, the one
+    our own lines use (agent/language.py's `reply_language`: the script of its words, a language
+    it asked for, or a short turn's held one), so `TeamTurn.language` now means that too; before
+    the review it was the language the turn was heard in, which stays the call's join language
+    while the session holds its speech-to-text language (ar-SA for the English turns of
+    HMadTi3_EItpaI0K). Tests: a `create_agent` graph whose search reads it and writes its
+    `{"say"}` line, said at once in the Arabic voice in an Arabic call, the stock line not said;
+    in a call joined in Arabic, an English question gets the English line in the English voice
+    (it failed before the review fix: the Arabic line); the run's config holds the tag and the
+    team's own key.
   - **Their agent's time** (`llm_first_token_ms`, null for every brain turn before): the talker
     gives `ModelRequested(model="brain")` as a reply starts and `ModelReplied` with the time to
     their agent's first words (a text with a letter or a digit, a line or a pause), so the
@@ -1054,6 +1063,15 @@ branches) stay until this plan closes, and their removal is offered then.
   - The guide: "What is said" and "Waiting lines" reworded; a new part, "Your own waiting
     lines" (the sentence before a tool call, a tool's line with the language key as a sample
     from the test, the stock lines stepping aside, `llm_first_token_ms`).
+  - The review's fixes: the language key, and `TeamTurn.language` with it, is the reply's tag,
+    not the heard one (above; the port's, the call's and the adapter's docstrings and the
+    guide's sentence on the key say so, with "an English question in a call that started in
+    Arabic gives `en`"); the working line's tests say which two of them guard behaviour that
+    already held.
+  - Deviation: `TeamTurn.language` changed meaning (public, the package root exports it): from
+    the language the turn was heard in to the one it is answered in. Its only reader in the
+    library is the run's config; a team's `inputs` that read it get the caller's language of
+    the turn, as our lines say it, which is what it was for.
 
 ## Decision log
 

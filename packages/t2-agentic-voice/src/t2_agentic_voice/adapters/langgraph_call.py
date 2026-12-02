@@ -44,9 +44,10 @@
 - **`aclose`** fences every run of the call, cancels a live one, waits for it at most
   `ABANDON_WAIT_S`, and deletes the call's thread.
 - **The run's config** is the team's `config`, with our thread, our run's tag (the fence's) and
-  the turn's language tag (`TeamTurn.language`) under `LANGUAGE_KEY` in its `configurable`, so a
-  tool of theirs can word a line of its own in the caller's language (`get_config()`); their own
-  keys are kept, and the tag never reaches their thread's messages.
+  the language tag the turn is answered in (`TeamTurn.language`: read from its words, not the
+  one it was heard in) under `LANGUAGE_KEY` in its `configurable`, so a tool of theirs can word a
+  line of its own in the caller's language (`get_config()`); their own keys are kept, and the
+  tag never reaches their thread's messages.
 """
 
 from __future__ import annotations

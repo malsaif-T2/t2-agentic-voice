@@ -1,7 +1,7 @@
 """The talker of an agent with a brain (agent/team_talker.py, D-150), held in a `TextCall` with no
-chat model: the brain gets each turn as a `TeamTurn` and what it yields is said, clause by
-clause, before its run ends; a line of its own and a pause's question are said apart; a brain
-that fails is told as the error notice, and the call goes on."""
+chat model: the brain gets each turn as a `TeamTurn`, in the language it is answered in, and
+what it yields is said, clause by clause, before its run ends; a line of its own and a pause's
+question are said apart; a brain that fails is told as the error notice, and the call goes on."""
 
 from __future__ import annotations
 
@@ -79,6 +79,20 @@ def test_a_function_brains_words_are_said_clause_by_clause() -> None:
     (turn,) = seen
     assert (turn.words, turn.earlier, turn.after_stop) == ("How do I reset my password?", (), False)
     assert turn.language == "en" and turn.call_id and turn.caller.subject == "text-call"
+
+
+def test_a_turns_language_is_the_one_it_is_answered_in_not_the_one_it_was_heard_in() -> None:
+    seen.clear()
+
+    async def scene() -> None:
+        # a call joined in Arabic, whose turns are heard as ar-SA, asked in English
+        async with TextCall(_agent(answer), language="ar-SA") as call:
+            await call.user("How do I reset my password?")
+            await call.advance(10.0)
+
+    asyncio.run(scene())
+    (turn,) = seen
+    assert turn.language == "en"
 
 
 def test_a_brains_own_line_and_a_pauses_question_are_said_apart() -> None:

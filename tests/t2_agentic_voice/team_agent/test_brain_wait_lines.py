@@ -6,7 +6,9 @@
   `groq_shaped`), a sentence with no full stop included; inside one model call nothing changes.
 - **A tool's own line** (LangGraph's stream writer, `{"say": ...}`) is said at once, worded in the
   caller's language read from the run's config (`TeamAgent.LANGUAGE_KEY`), in that language's
-  voice; the team's own `configurable` keys are kept, and the tag never reaches their thread.
+  voice; the key is the language of the caller's words, so an English question in a call joined
+  in Arabic gets the English line; the team's own `configurable` keys are kept, and the tag never
+  reaches their thread.
 """
 
 from __future__ import annotations
@@ -142,6 +144,22 @@ def test_a_tools_own_line_is_said_at_once_in_the_callers_language() -> None:
                 ("افتح بوابة الموظفين.", "ar-SA"),
             ]
             assert not working & {text for text, _ in _said(asked)}
+
+    asyncio.run(scene())
+
+
+def test_an_english_question_in_a_call_joined_in_arabic_gets_the_tools_english_line() -> None:
+    # the call holds its join language for speech-to-text, so the turn is heard as ar-SA
+    fake = FakeAgent([FakeReply(calls=(SEARCH,)), ANSWER], groq_shaped=True)
+    waits: list[Callable[[float], Awaitable[None]]] = []
+
+    async def scene() -> None:
+        async with _Call(_helpdesk(fake, waits), fake, language="ar-SA", waits=waits) as call:
+            asked = await call.user("How do I reset my password for the staff portal?")
+            await call.advance(3.0)
+            assert _said(asked) == [(SEARCHING["en"], "en")]
+            await call.advance(10.0)
+            assert _said(asked) == [(SEARCHING["en"], "en"), (ANSWER, "en")]
 
     asyncio.run(scene())
 
