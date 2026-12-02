@@ -1159,6 +1159,12 @@ branches) stay until this plan closes, and their removal is offered then.
   (tests/team_agent_example/test_helpdesk.py): the line in the caller's language before the
   answer, English, Saudi, and an English question in a call joined in Saudi; no line outside a
   call. The guide's sample is now the example's search.
+  On the real model (2 runs a question, scratchpad measure): the line at 0.23 to 0.84 s from the
+  run's start, the answer's steps right after the search with no "Let me look that up". The
+  gate then failed once in the new test (an English question in a Saudi call still "pending"):
+  `TextCall.advance` lets a fixed number of loop turns pass, and their LangGraph run takes real
+  time too, so under the gate's load the answer missed it. The test now waits, the clock still,
+  until both clauses are given, then moves the clock; 5 runs alone and 5 with 5 workers passed.
 
 ## Decision log
 

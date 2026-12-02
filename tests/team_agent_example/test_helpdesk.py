@@ -107,8 +107,13 @@ def test_the_search_says_its_own_line_in_the_callers_language_before_the_answer(
     async def scene() -> list[tuple[str, str]]:
         async with TextCall(voice, language=joined) as call:
             turn = await call.user(asked)
+            # their run takes the loop's real time too, so wait for its two clauses, the clock
+            # still, then let the voice say them
+            async with asyncio.timeout(10.0):
+                while len(turn.clauses) < 2:
+                    await call.advance(0.0)
+                    await asyncio.sleep(0.01)
             await call.advance(10.0)
-            await call.advance(10.0)  # a Saudi turn is answered only on a later step
             assert turn.fate == "answered"
             return [(clause.text, clause.language) for clause in turn.clauses]
 
