@@ -43,6 +43,11 @@
     approved write twice, and a fork would drop a result that finished beside the pause.
 - **`aclose`** fences every run of the call, cancels a live one, waits for it at most
   `ABANDON_WAIT_S`, and deletes the call's thread.
+- **The run's config** is the team's `config`, with our thread, our run's tag (the fence's) and
+  the language tag the turn is answered in (`TeamTurn.language`: read from its words, not the
+  one it was heard in) under `LANGUAGE_KEY` in its `configurable`, so a tool of theirs can word a
+  line of its own in the caller's language (`get_config()`); their own keys are kept, and the
+  tag never reaches their thread's messages.
 """
 
 from __future__ import annotations
@@ -64,6 +69,8 @@ log = get_logger(__name__)
 
 # How long the next run, or the call's end, waits for a cancelled run's task to end.
 ABANDON_WAIT_S: Final = 1.0
+# The `configurable` key that carries the turn's language tag (the module's docstring).
+LANGUAGE_KEY: Final = "t2v_language"
 
 # A team's own input for a turn.
 type Inputs = Callable[[TeamTurn], Mapping[str, object]]
@@ -156,7 +163,7 @@ class TeamCall:
         work = drive(
             self._graph,
             made.given,
-            self._config(run.id),
+            self._config(run.id, turn.language),
             run=run,
             thread_id=self._thread,
             reader=reader,
@@ -251,10 +258,11 @@ class TeamCall:
             given["messages"] = [*prefix, *(sent if isinstance(sent, list) else [])]
         return _Input(given, prefix, kept)
 
-    def _config(self, run_id: str) -> dict[str, Any]:
-        """The team's config, with our thread and the run's tag."""
+    def _config(self, run_id: str, language: str) -> dict[str, Any]:
+        """The team's config, with our thread, the run's tag and the turn's `language`."""
         config = dict(self._plan.config)
         configurable = config.get("configurable")
         theirs = dict(configurable) if isinstance(configurable, Mapping) else {}
-        config["configurable"] = {**theirs, "thread_id": self._thread, RUN_TAG: run_id}
+        ours = {"thread_id": self._thread, RUN_TAG: run_id, LANGUAGE_KEY: language}
+        config["configurable"] = {**theirs, **ours}
         return config

@@ -2,7 +2,8 @@
 words at the root from a speaking step, as they come, the text before a tool call included; a
 non-streaming model's whole answer once; never a tool call, a tool's result, a message a step
 returns, a `nostream` model, LangChain's own internal call or an inner agent's words; a custom
-`{"say"}` as a line of its own; two model calls' words kept apart; and `speak="final"`."""
+`{"say"}` as a line of its own; a model call's text ended at its last piece, its first tool call's
+piece or its own step's update, so two model calls' words are kept apart; and `speak="final"`."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from typing import Any
 from langchain.agents import create_agent
 from langchain.agents.middleware import SummarizationMiddleware
 from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
+from langchain_core.messages.tool import tool_call_chunk
 from langchain_core.tools import tool
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, MessagesState, StateGraph
@@ -62,10 +64,40 @@ def test_the_reader_says_only_their_models_words_at_the_root() -> None:
     assert events == [
         BrainText(text="Let me "),
         BrainText(text="check."),
-        BrainText(text=" "),
+        BrainText(text="", ends=True),
         BrainText(text="Whole answer."),
-        BrainText(text=" "),
+        BrainText(text="", ends=True),
         BrainLine(text="Searching."),
+    ]
+
+
+def test_a_model_calls_text_ends_at_its_tool_call_or_its_steps_update() -> None:
+    ended = BrainText(text="", ends=True)
+    reader = StreamReader(speak_nodes=None, stream=True)
+    chunk = tool_call_chunk(name="search", args="{}", id="c-1", index=0)
+    calling = AIMessageChunk(content="", tool_call_chunks=[chunk])
+    by_tool_call = [
+        _part(AIMessageChunk(content="Let me look that up")),
+        _part(calling),
+        _part(AIMessageChunk(content="", chunk_position="last")),
+    ]
+    assert [e for part in by_tool_call for e in reader.read(part)] == [
+        BrainText(text="Let me look that up"),
+        ended,
+    ]
+    billing = AIMessageChunk(content="Billing")
+    by_update = [
+        _part(AIMessageChunk(content="Checking")),  # no last piece: a stream of its own
+        _part(billing, langgraph_node="router", langgraph_checkpoint_ns="router:1"),
+        {"type": "updates", "ns": (), "data": {"router": {}}},  # another step's end
+        {"type": "updates", "ns": ("tools:1",), "data": {"model": {}}},  # an inner graph's
+        {"type": "updates", "ns": (), "data": {"model": {}}},
+    ]
+    assert [e for part in by_update for e in reader.read(part)] == [
+        BrainText(text="Checking"),
+        BrainText(text="Billing"),
+        ended,  # the router's
+        ended,  # the model step's, at its own update only
     ]
 
 

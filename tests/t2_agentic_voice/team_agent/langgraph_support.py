@@ -79,8 +79,15 @@ def a_tool_finished(call: Any) -> Callable[[list[BrainEvent]], bool]:
 
 
 def said(events: Sequence[BrainEvent]) -> str:
-    """The text of the answer pieces among `events`, its ends' spaces aside."""
-    return "".join(each.text for each in events if isinstance(each, BrainText)).strip()
+    """The text of the answer pieces among `events`, a space where a model call's text ended
+    with none (`BrainText.ends`), its ends' spaces aside."""
+    text = ""
+    for each in events:
+        if isinstance(each, BrainText):
+            text += each.text
+            if each.ends and text and not text[-1].isspace():
+                text += " "
+    return text.strip()
 
 
 async def state_of(call: Any) -> Any:

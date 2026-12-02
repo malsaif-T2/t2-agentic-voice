@@ -16,6 +16,10 @@ only the last AI message each run adds, whole. `inputs(turn)` shapes a state of 
 run; `on_pause(value)` says a pause of theirs we cannot say ourselves, such as LangChain's
 approval step, as a `PauseVoice` (adapters/langgraph_pause.py).
 
+Each run's config carries the language tag the turn is answered in (`TeamTurn.language`) under
+`TeamAgent.LANGUAGE_KEY` (`"t2v_language"`) in its `configurable`, for a tool that says a line of
+its own in the caller's language (adapters/langgraph_call.py).
+
 `for_call` opens one call (adapters/langgraph_call.py): its own copy of their graph on a fenced
 in-memory saver (adapters/langgraph_fence.py), with their saver's serializer when they compiled it
 with one, and a fresh thread. Their object, their saver and their threads are never touched;
@@ -28,9 +32,9 @@ import re
 import secrets
 from collections.abc import Callable, Mapping, Sequence
 from importlib import metadata
-from typing import Any, Final, Literal
+from typing import Any, ClassVar, Final, Literal
 
-from t2_agentic_voice.adapters.langgraph_call import GraphPlan, TeamCall
+from t2_agentic_voice.adapters.langgraph_call import LANGUAGE_KEY, GraphPlan, TeamCall
 from t2_agentic_voice.adapters.langgraph_fence import Fence, fenced_saver
 from t2_agentic_voice.core.errors import ConfigurationError
 from t2_agentic_voice.domain.ports.brain import BrainCall, CallBrain, PauseVoice, TeamTurn
@@ -84,6 +88,9 @@ def _copied(graph: Any, fence: Fence) -> Any:
 
 class TeamAgent:
     """A team's LangGraph agent as a call's brain (the module's docstring)."""
+
+    # The `configurable` key of each run's config that holds the tag the turn is answered in.
+    LANGUAGE_KEY: ClassVar[str] = LANGUAGE_KEY
 
     def __init__(
         self,

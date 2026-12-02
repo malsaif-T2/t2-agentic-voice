@@ -8,7 +8,8 @@ OpenAI's voice workflow). The library's talker for a brain (agent/team_talker.py
   verified caller and its language (`BrainCall`); the call's brain keeps that call's memory of
   their agent (a thread), and `aclose` ends it when the call ends.
 - **One turn, one run.** `CallBrain.run(turn)` streams the run over one turn: pieces of their
-  answer as they come (`BrainText`), a line of their own to say apart (`BrainLine`), and, when
+  answer as they come (`BrainText`; one that `ends` has what is pending said at once, as a model
+  call of theirs ends before a tool runs), a line of their own to say apart (`BrainLine`), and, when
   their agent stops to ask the caller something, `BrainPause` with the question to say, or None
   when it cannot be said; the stream ends when the run ends. A failure raises.
 - **Cancelled at any moment.** The talker reads a run inside the reply's cancel scope, so a stop
@@ -43,7 +44,10 @@ class TeamTurn(BaseModel):
     """One turn of the caller's, as a brain gets it: the turn's heard `words`; `earlier`, the
     heard words of turns their agent was cancelled on by these new words, oldest first, to join;
     `after_stop`, whether a stop said alone came between the last run's turn and this one; the
-    `language` the turn was heard in; the `call_id`; and the call's verified `caller`. The
+    `language` the turn is answered in, the one the library's own lines are said in (the script
+    of its words, a language it asked for, or a short turn's held one: agent/language.py's
+    `reply_language`), not the one it was heard in, which stays the call's while the session
+    holds its speech-to-text language; the `call_id`; and the call's verified `caller`. The
     language is there for a brain that wants it: the library never puts it in their prompt."""
 
     model_config = _FROZEN
@@ -80,11 +84,13 @@ class BrainCall(BaseModel):
 
 class BrainText(BaseModel):
     """A piece of their agent's answer, as it comes: the talker makes it speakable and cuts it
-    into clauses."""
+    into clauses. `ends` says their text stops here for now (a model call of theirs ended, a tool
+    may run next): what is pending of it is said at once, not held for the clause's end."""
 
     model_config = _FROZEN
 
     text: str
+    ends: bool = False
 
 
 class BrainLine(BaseModel):

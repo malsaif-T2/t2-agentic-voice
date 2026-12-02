@@ -8,7 +8,11 @@ team's agent runs. LangChain is the tests' (the root's `dev` group, D-151), neve
   they run out, the last repeats. Streamed, a call waits its seconds, streams its text word by
   word at `words_per_s`, then gives one chunk per tool call with its arguments as JSON, after all
   the text, as real providers do at worst; not streamed (`streaming=False`), it gives its whole
-  message at once.
+  message at once. Shaped as ChatGroq's gpt-oss-120b streamed in the owner's example
+  (`groq_shaped=True`, recorded 2026-12-02), a call first gives `REASONING_PIECES` empty pieces
+  (its reasoning, which holds no text), then its text in tokens that carry the space before them
+  ("Let", " me", ...), then one piece per tool call, then an empty piece with its finish reason;
+  LangChain adds the last, empty piece (`chunk_position="last"`) to every streamed call.
 - **`FakeTool`** is a tool's fixed answer and the seconds it takes (`after_s`); a tool given as a
   `str` answers at once. Each run of a tool is recorded (`FakeAgent.seen`), with its arguments.
 - **`FakeAgent.inputs`** holds, for each model call in order, its messages as short texts
@@ -36,8 +40,12 @@ from langchain_core.tools import StructuredTool
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, create_model
 
 Sleep = Callable[[float], Awaitable[None]]
-# A text's pieces as streamed: each word with the space after it.
+# A text's pieces as streamed: each word with the space after it; ChatGroq's, with the space
+# before it.
 _PIECES = re.compile(r"\S+\s*|\s+")
+_TOKENS = re.compile(r"\s*\S+|\s+")
+# The empty pieces a ChatGroq call gave first, while its model reasoned.
+REASONING_PIECES = 18
 
 
 class _Script(BaseModel):
@@ -70,7 +78,8 @@ class FakeTool(_Script):
 class FakeAgent:
     """A team's agent made of a script (the module's docstring): `replies`, one a model call;
     `tools`, each tool by name; `words_per_s`, how fast a reply streams; `streaming`, whether the
-    model streams at all; `sleep`, what it waits with."""
+    model streams at all; `groq_shaped`, whether it streams as ChatGroq does; `sleep`, what it
+    waits with."""
 
     def __init__(
         self,
@@ -79,6 +88,7 @@ class FakeAgent:
         tools: Mapping[str, FakeTool | str] | None = None,
         words_per_s: float = 50.0,
         streaming: bool = True,
+        groq_shaped: bool = False,
         sleep: Sleep | None = None,
     ) -> None:
         if not replies:
@@ -89,6 +99,7 @@ class FakeAgent:
             for name, each in (tools or {}).items()
         }
         self.words_per_s, self.streaming = words_per_s, streaming
+        self.groq_shaped = groq_shaped
         self.sleep: Sleep = sleep or asyncio.sleep
         self._seen: list[FakeCall] = []
         self._inputs: list[tuple[str, ...]] = []
@@ -183,7 +194,10 @@ def fake_chat_model(agent: FakeAgent) -> BaseChatModel:
                 await agent.sleep(reply.after_s)
             if reply.fails:
                 raise RuntimeError("the fake model was told to fail")
-            for piece in _PIECES.findall(reply.text):
+            groq = agent.groq_shaped
+            for _empty in range(REASONING_PIECES if groq else 0):
+                yield ChatGenerationChunk(message=AIMessageChunk(content=""))
+            for piece in (_TOKENS if groq else _PIECES).findall(reply.text):
                 await agent.sleep(1 / agent.words_per_s)
                 yield ChatGenerationChunk(message=AIMessageChunk(content=piece))
             for at, each in enumerate(reply.calls):
@@ -196,6 +210,10 @@ def fake_chat_model(agent: FakeAgent) -> BaseChatModel:
                 yield ChatGenerationChunk(
                     message=AIMessageChunk(content="", tool_call_chunks=[chunk])
                 )
+            if groq:
+                finish = "tool_calls" if reply.calls else "stop"
+                done = AIMessageChunk(content="", response_metadata={"finish_reason": finish})
+                yield ChatGenerationChunk(message=done)
 
     return StreamingFakeChatModel()
 

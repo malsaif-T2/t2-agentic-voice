@@ -978,6 +978,101 @@ branches) stay until this plan closes, and their removal is offered then.
     above, both off); the guide no longer cites the owner's 14.2 s, which was not reproduced
     (kept here, with its Deviation). Docs only, no behaviour change.
 
+- 2026-12-02: The owner's second try on plan-014-wait-lines: what is said while their agent
+  works. Five calls; the owner heard a waiting line right before the answer, and a wrong mix of
+  the two languages. Every search turn: our stock line about 2.55 s after the caller stopped,
+  about 6 s of silence, then "Let me look that up." and the steps (`ttfa_ms` about 8.5 s).
+  - **The real stream, recorded first** (the example's ChatGroq gpt-oss-120b, the drive's exact
+    arguments, a short search; scratch, not committed). A tool-calling model call gives 17 to 18
+    empty pieces (its reasoning), one piece with the whole tool call, one with
+    `finish_reason=tool_calls`, LangChain's empty `chunk_position="last"` piece, then the `model`
+    step's `updates` part, all within 1 ms; its text pieces carry the space before them (" me").
+    It wrote no text in the call that calls the tool in 20 of 20 runs (four questions, five runs
+    each, English and Arabic): "Let me look that up." (or "دعني أتحقق.") is the first sentence of
+    the answer call, written after the search. Fed through the reader and `TeamSpeech`, each
+    clause came out as its sentence ended; no stage of ours held it. So the line the owner
+    heard right before the answer is their model's own sentence, said when it was written.
+  - **A model call's end** (`StreamReader`): a call that gave text ends at the first of its last
+    piece, its whole message, its first tool call's piece, or its step's `updates` part, and its
+    end is `BrainText(text="", ends=True)`; the talker then says what is pending at once
+    (`TeamSpeech.close`), before a tool runs. Inside one model call nothing changes: English
+    whole sentences, Arabic clauses. Before, a sentence with no full stop, or an English one
+    ended by a comma or a colon, waited for the answer's first sentence and was said joined to
+    it. Tests: a fake model that streams as the recorded ChatGroq stream (`groq_shaped`), its
+    "Let me look that up" said 3 s into a 6 s search (it failed before the fix: the stock line
+    alone); an English sentence with two commas still said whole; the reader's ends.
+  - **The working line steps aside** (`TeamTalker`): it is due 2.5 s after the caller stopped
+    speaking (`TalkerTurn.spoken_at`, the moment the session times a progress line from), and
+    the talker gives it then only when their agent gave nothing by then (no text with a letter
+    or a digit, no line, no pause), even when its first clause has not ended; the session says
+    it at once unless a clause was asked of the voice. The still line is unchanged. Tests on the
+    virtual clock: their words at 2.0 s, the sentence's end at 3.2 s, no line (before: "One
+    moment." first); a line of theirs at 1.0 s, no line; only "\n- " by 2.5 s, the line said
+    at 2.5 s and the still line 10 s after the answer's clause. Of these, the first fails
+    without the change; the other two held before (the session already dropped the line once a
+    line of theirs was asked, and said it when they gave nothing) and guard that they still do.
+  - **A tool's own line in the caller's language**: each run's config holds the turn's language
+    tag under `TeamAgent.LANGUAGE_KEY` (`"t2v_language"`) in its `configurable`, their own keys
+    kept, never in their thread's messages. The tag is the one the turn is answered in, the one
+    our own lines use (agent/language.py's `reply_language`: the script of its words, a language
+    it asked for, or a short turn's held one), so `TeamTurn.language` now means that too; before
+    the review it was the language the turn was heard in, which stays the call's join language
+    while the session holds its speech-to-text language (ar-SA for the English turns of
+    HMadTi3_EItpaI0K). Tests: a `create_agent` graph whose search reads it and writes its
+    `{"say"}` line, said at once in the Arabic voice in an Arabic call, the stock line not said;
+    in a call joined in Arabic, an English question gets the English line in the English voice
+    (it failed before the review fix: the Arabic line); the run's config holds the tag and the
+    team's own key.
+  - **Their agent's time** (`llm_first_token_ms`, null for every brain turn before): the talker
+    gives `ModelRequested(model="brain")` as a reply starts and `ModelReplied` with the time to
+    their agent's first words (a text with a letter or a digit, a line or a pause), so the
+    session records it as it records our talker's first token. Test: their line at 1.5 s, the
+    turn's `llm_first_token_ms` 1500 to 1800 ms; none for a reply with no words.
+  - **Measured with the real model and the real 6 s search** (three runs a question, through
+    `TeamAgent`'s call brain and `TeamSpeech` fed as the talker feeds it; times from the run's
+    start). Before (220a32f6): "How do I reset my password?" first words 7.44, 6.71, 6.77 s, the
+    first clause given 7.46, 6.74, 6.78 s, the same clause the answer's first, the search ended
+    6.79, 6.28, 6.37 s; "كيف أغير كلمة المرور؟" first words 6.69, 6.65, 7.05 s, first clause
+    6.70, 6.66, 7.07 s, the search ended 6.35, 6.29, 6.69 s. After: English first words 7.02,
+    6.73, 6.69 s, first clause 7.03, 6.74, 6.71 s, the search ended 6.66, 6.32, 6.27 s; Arabic
+    first words 6.62, 6.70, 6.77 s, first clause 6.63, 6.72, 6.78 s, the search ended 6.27, 6.32,
+    6.38 s. No clause was given before the search's end, before or after: their model writes
+    none there. Their answer's first clause comes 0.35 to 0.67 s after the search ends, 10 to
+    30 ms after their first words.
+  - Deviation: the fix the brief expected (a sentence held in our pipeline) found nothing to
+    fix on this example: the sentence is their model's, written after the search. The model
+    call's end is still built, for models that write before a tool call; on the example, what
+    can fill the 6 s is a tool's own line (the language key), which the example's
+    `search_guides` does not write yet (the example is changed on its own branch; for the
+    lead).
+  - Deviation: the brain port gained a field, `BrainText.ends` (public through the ports
+    facade, additive, False by default): the talker reads only brain events, and a line break
+    in its place would not end an English sentence held at a comma or a colon.
+  - Deviation: `TalkerTurn` gained `spoken_at` (core/conversation.py) and the session sets it
+    (voice/session/talking.py, one line), outside this branch's files: the talker cannot time
+    the working line from the moment the session uses without it. The library's own talker
+    never reads it; when it is unknown, the brain's talker gives the line at the reply's start
+    and the session times it, as before.
+  - Deviation: the call's usage now has a `brain` row (one request a reply, no tokens), seen in
+    the report and the test console's usage table: `ModelRequested` is how the session records
+    a turn's first token, and it counts a request.
+  - The language mix: turn 3 of HMadTi3_EItpaI0K ("Yes, please." after three English turns,
+    our line in Arabic) is the call's join language, `words.hold_reply_language` being off in
+    the example (changed on the example's own branch). Their model's English preamble in an
+    Arabic call, and its Arabic answer to an English question, are their agent's (D-150).
+  - The guide: "What is said" and "Waiting lines" reworded; a new part, "Your own waiting
+    lines" (the sentence before a tool call, a tool's line with the language key as a sample
+    from the test, the stock lines stepping aside, `llm_first_token_ms`).
+  - The review's fixes: the language key, and `TeamTurn.language` with it, is the reply's tag,
+    not the heard one (above; the port's, the call's and the adapter's docstrings and the
+    guide's sentence on the key say so, with "an English question in a call that started in
+    Arabic gives `en`"); the working line's tests say which two of them guard behaviour that
+    already held.
+  - Deviation: `TeamTurn.language` changed meaning (public, the package root exports it): from
+    the language the turn was heard in to the one it is answered in. Its only reader in the
+    library is the run's config; a team's `inputs` that read it get the caller's language of
+    the turn, as our lines say it, which is what it was for.
+
 ## Decision log
 
 - 2026-12-01: a restart rolls back only when no tool finished in the cancelled run. With a

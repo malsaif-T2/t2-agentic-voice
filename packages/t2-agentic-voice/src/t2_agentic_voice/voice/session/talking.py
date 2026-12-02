@@ -286,7 +286,8 @@ class Talking(KeptReplies):
         the language it asked for (call_language.py), whether a short one holds the caller's
         language (`words.hold_reply_language` in a call that never moves, by the call's own
         settings: agent/language.py), the replies it spoke over and cut, the action it declined
-        (read_back.py's `handed`), and the call before it as heard."""
+        (read_back.py's `handed`), the call before it as heard, and when the caller stopped
+        speaking (talker_progress.py times a line from it)."""
         now = self._setup.now  # the call's current language, and the agent's (call_language.py)
         return TalkerTurn(
             turn_id=turn.turn_id,
@@ -298,6 +299,7 @@ class Talking(KeptReplies):
             cut_reply=turn.cut_reply,
             declined=self._confirming.handed(turn.turn_id, words=heard.text),
             conversation=self._history.conversation(before=turn.turn_id),
+            spoken_at=turn.spoken_at,
         )
 
     def _start(self, talk: Talk, turn: TalkerTurn) -> None:

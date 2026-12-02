@@ -138,7 +138,9 @@ class TalkerTurn(_Plain):
     session's voice follow one tag); the reply its speech began over (`over_reply`, None when
     it was said while the agent was silent) and the reply it stopped (`cut_reply`, None when it
     stopped none; a turn said alone may stop a reply to an earlier turn before it played); the
-    action this turn declined, if any; and the call so far."""
+    action this turn declined, if any; the call so far; and when the caller stopped speaking, on
+    the call's clock (`spoken_at`, the moment a progress line's `after_s` is timed from; None
+    when not known), for a talker that times a line of its own from it."""
 
     turn_id: TurnId
     words: str = Field(min_length=1)
@@ -149,3 +151,4 @@ class TalkerTurn(_Plain):
     cut_reply: ReplyId | None = None
     declined: DeclinedAction | None = None
     conversation: Conversation = Field(default_factory=Conversation)
+    spoken_at: float | None = None
