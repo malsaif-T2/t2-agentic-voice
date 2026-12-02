@@ -1,14 +1,17 @@
 """The router's other routes (api/router.py; the design's 4.5 and 10.5): every route answers 503
-`not_started` while the lifespan has not run, `/health`, `/ready`, the client script and `/dev`
-included (the decision log, 2026-11-03); `/health` holds what is built and no path; the browser's
-files from the static folder with their headers; and `/dev` only with `env` dev and the dev page on,
-to loopback clients, `env` checked before the client's address is read."""
+`not_started` while the lifespan has not run, `/health`, `/ready`, the client script, `/dev` and
+its style included (the decision log, 2026-11-03); `/health` holds what is built and no path; the
+browser's files from the static folder with their headers; and `/dev` and `/dev.css` only with
+`env` dev and the dev page on, to loopback clients, `env` checked before the client's address is
+read, the page under a policy that takes scripts and styles from the server alone."""
 
 from __future__ import annotations
 
 import asyncio
+import re
 from pathlib import Path
 from typing import cast
+from urllib.parse import urljoin
 
 import pytest
 from fastapi import HTTPException, Request
@@ -40,6 +43,19 @@ pytestmark = pytest.mark.usefixtures("patched_stores")
 
 SCRIPT = b"export class VoiceClient {}\n"
 PAGE = b"<!doctype html><title>dev</title>\n"
+STYLE = b"body { margin: 0; }\n"
+# The dev page's policy, directive by directive: before the page had a style of its own, the same
+# without `style-src`.
+DEV_POLICY = {
+    "default-src": ["'none'"],
+    "script-src": ["'self'"],
+    "style-src": ["'self'"],
+    "connect-src": ["'self'"],
+    "img-src": ["data:"],
+    "base-uri": ["'none'"],
+    "form-action": ["'none'"],
+    "frame-ancestors": ["'none'"],
+}
 
 
 @pytest.fixture
@@ -49,6 +65,7 @@ def static(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     folder.mkdir()
     (folder / routing.CLIENT_SCRIPT).write_bytes(SCRIPT)
     (folder / routing.DEV_PAGE).write_bytes(PAGE)
+    (folder / routing.DEV_STYLE).write_bytes(STYLE)
     monkeypatch.setattr(routing, "STATIC", folder)
     return folder
 
@@ -62,6 +79,7 @@ REQUESTS: list[tuple[str, str, dict[str, object] | None]] = [
     ("GET", "/ready", None),
     ("GET", "/client/1/t2v-client.js", None),
     ("GET", "/dev", None),
+    ("GET", "/dev.css", None),
 ]
 
 
@@ -176,19 +194,61 @@ def test_the_dev_page_serves_loopback_clients_in_dev(
     async def scene() -> None:
         async with serving(harness.app(dev=dev), peer=(peer, 50000)) as http:
             answer = await http.get(PREFIX + "/dev")
+            style = await http.get(PREFIX + "/dev.css")
         if not served:
-            assert (answer.status_code, answer.json()) == (404, {"detail": "Not Found"})
+            for each in (answer, style):
+                assert (each.status_code, each.json()) == (404, {"detail": "Not Found"})
             return
         assert answer.content == PAGE
         assert answer.headers["content-security-policy"] == (
-            "default-src 'none'; script-src 'self'; connect-src 'self'; img-src data:; "
-            "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+            "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+            "img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         )
+        assert style.content == STYLE
         assert answer.headers["x-content-type-options"] == "nosniff"
         assert answer.headers["referrer-policy"] == "no-referrer"
         assert answer.headers["permissions-policy"] == "microphone=(self)"
         assert answer.headers["cache-control"] == "no-store"
         assert answer.headers["content-type"] == "text/html; charset=utf-8"
+
+    asyncio.run(scene())
+
+
+def test_the_dev_page_style_is_served_from_the_static_folder(tmp_path: Path, static: Path) -> None:
+    harness = Harness(dev_settings(tmp_path))
+
+    async def scene() -> None:
+        async with serving(harness.app(dev=True)) as http:
+            first = await http.get(PREFIX + "/dev.css")
+            (static / routing.DEV_STYLE).unlink()
+            kept = await http.get(PREFIX + "/dev.css")
+        assert first.content == STYLE == kept.content
+        assert first.headers["content-type"] == "text/css; charset=utf-8"
+        assert first.headers["x-content-type-options"] == "nosniff"
+        assert first.headers["cache-control"] == "no-cache"
+
+    asyncio.run(scene())
+
+
+def test_the_dev_page_policy_takes_its_style_from_the_server_alone(tmp_path: Path) -> None:
+    """The old policy plus `style-src 'self'` and nothing else: no inline style or script and no
+    other origin; and the page's own stylesheet link reaches the style route."""
+    harness = Harness(dev_settings(tmp_path))
+
+    async def scene() -> None:
+        async with serving(harness.app(dev=True)) as http:
+            page = await http.get(PREFIX + "/dev")
+            [href] = re.findall(r'<link rel="stylesheet" href="([^"]+)">', page.text)
+            style = await http.get(urljoin(str(page.url), href))
+        policy = page.headers["content-security-policy"]
+        directives = [part.split() for part in policy.split(";")]
+        assert {name: sources for name, *sources in directives} == DEV_POLICY
+        assert len(directives) == len(DEV_POLICY)
+        for word in ("unsafe", "*", "http", "blob:", "nonce-", "sha256-"):
+            assert word not in policy
+        assert style.status_code == 200
+        assert style.headers["content-type"] == "text/css; charset=utf-8"
+        assert style.content == (routing.STATIC / routing.DEV_STYLE).read_bytes()
 
     asyncio.run(scene())
 
@@ -201,9 +261,10 @@ class _NoAddress:
         raise AssertionError("the client's address was read")
 
 
+@pytest.mark.parametrize("route", ["dev", "dev_style"])
 @pytest.mark.parametrize("env", ["test", "staging", "prod"])
 def test_the_dev_page_refuses_any_env_but_dev_before_it_reads_the_address(
-    env: str, tmp_path: Path
+    env: str, route: str, tmp_path: Path
 ) -> None:
     settings = VoiceSettings(env=env)  # type: ignore[arg-type]
     served = Served(
@@ -216,7 +277,8 @@ def test_the_dev_page_refuses_any_env_but_dev_before_it_reads_the_address(
         dev_page=True,
     )
     with pytest.raises(HTTPException) as raised:
-        asyncio.run(_Routes(served).dev(cast(Request, _NoAddress()), "ref-12345678"))
+        handler = getattr(_Routes(served), route)
+        asyncio.run(handler(cast(Request, _NoAddress()), "ref-12345678"))
     assert raised.value.status_code == 404
 
 

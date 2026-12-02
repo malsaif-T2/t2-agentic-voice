@@ -883,6 +883,50 @@ branches) stay until this plan closes, and their removal is offered then.
   - Merge fixes, from Block 4's review: the guide says listening sounds never restart (post-a's
     rule); the judge is asked to reply in English whatever language the caller answered in, so
     an Arabic "yes" is not read as a refusal; the guide says the hooks run on a thread.
+- 2026-12-02: The owner's try on plan-014-dev-page: the dev page styled. The owner's call on the
+  team-agent example found the dev page (`<prefix>/dev`) a plain page with no style: black
+  browser text and an empty "Card" heading.
+  - **The style** (`api/static/dev.css`): the test console's look, its colours, type and
+    spacing, light or dark as the browser is set; the call on the left and what the agent shows
+    on the right, one column under 820 px. A header with the console's mark; the call's panel
+    (what to do, the token and the language, Start in the accent colour, Hang up in red, push to
+    talk with its Talk button filled while held, disabled buttons faded, the status, and the
+    connection, the agent's state and the volume as chips, the agent's dot green while a call
+    is on); the card (its title, its steps numbered on the side of each line's own direction,
+    its rows with the best or chosen one bold and an unavailable one struck through, its source
+    and links); the captions and the notices as rows; and an empty card, captions or notices as
+    a quiet dashed placeholder (`:empty`), so an empty heading no longer looks broken. A system
+    font stack that renders Arabic (the console's). No framework, web font, CDN, inline style or
+    script.
+  - **The page** (`dev.html`): every id, text and the client's structure kept; it links
+    `dev.css` and gains wrappers with classes (the header, panels, the two columns, the chips)
+    in place of the middle dots between the readouts.
+  - **The router** serves the style at `GET <prefix>/dev.css`, mounted with the dev page and
+    answering only where it does (`env` dev, a loopback client, 503 outside the lifespan), read
+    from the static folder once, as `text/css; charset=utf-8` with the client script's headers
+    (`nosniff`, `no-cache`). The dev page's policy gains `style-src 'self'` and nothing else.
+  - **Tests**: the style's route and headers, kept once read, refused as the page is; the
+    policy, directive by directive, the old one plus `style-src 'self'`, with no `unsafe-`, no
+    other origin, no nonce or hash, and the page's own link reaching the style; the page has no
+    inline script or style, and links the icon and `dev.css` alone; `dev.css` loads nothing
+    (`@import`, `url(`) and styles only ids the page has; the wheel ships it. The guide's
+    "The dev page" and the serving table say so.
+  - **Looked at in the browser pane**, the example served on 7866: light and dark at desktop
+    width, and 375 px wide in both (no sideways scroll); one call with a silent fake microphone:
+    the Arabic greeting captioned, connected, listening with the dot green, hung up (its report:
+    `connect_ms` 1342.8, the first call on that server). A card with Arabic and English steps,
+    marked rows, a `[cut]` caption and a notice were put on the page by hand to see them. Fixed
+    after looking: in dark, Start's white text on the light accent was hard to read, so text on
+    the accent is now dark there; the call's column widened from 360 to 380 px.
+  - Deviation: the agent's and the caller's captions look alike, and each state of the agent
+    (thinking, listening, speaking) shows the same chip: the client writes a caption as
+    "agent: ..." or "caller: ..." and the state as text alone, with no attribute a stylesheet
+    can select, and `t2v-client.js` was not this branch's to change. A `data-speaker` on each
+    caption and a `data-state` on the agent's output would let the style tell them apart; for
+    the lead.
+  - Deviation: an Arabic caption sits in a left-to-right line, since it starts with the English
+    speaker label, so a long one wraps from the left; the same client change would fix it.
+  - Deviation: `thinking` was not seen live: the silent microphone gives no turn.
 
 ## Decision log
 
