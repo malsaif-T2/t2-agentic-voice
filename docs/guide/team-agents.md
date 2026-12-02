@@ -146,25 +146,10 @@ writes none for it.
   language under `TeamAgent.LANGUAGE_KEY` (`"t2v_language"`: `"ar-SA"`, `"ar"` or `"en"`), read
   with `get_config()`, so the tool can word its line in the caller's language, said in that
   language's voice. It is the language of the caller's words, the one the library's own lines
-  use: an English question in a call that started in Arabic gives `"en"`. The example
-  ([helpdesk.py](../../examples/team-agent/src/team_agent_example/helpdesk.py)) reads it once,
-  and ends each model call's prompt with it (`ANSWER_IN`, a sentence by language):
-
-  ```python
-  def _language() -> str:
-      """The turn's language in a call (the run's `TeamAgent.LANGUAGE_KEY`), "" outside one."""
-      return str(get_config()["configurable"].get(TeamAgent.LANGUAGE_KEY, ""))
-
-
-  @dynamic_prompt
-  def _prompt(request: ModelRequest) -> str:
-      """`PROMPT`, then in a call the turn's language (the module's docstring)."""
-      answer = ANSWER_IN.get(_language())
-      return PROMPT if answer is None else f"{PROMPT} {answer}"
-  ```
-
-  Its search ([helpdesk.py](../../examples/team-agent/src/team_agent_example/helpdesk.py)) says
-  `SEARCHING`, a line by language:
+  use: an English question in a call that started in Arabic gives `"en"`. The example's search
+  ([helpdesk.py](../../examples/team-agent/src/team_agent_example/helpdesk.py)) reads it
+  with `get_config()["configurable"].get(TeamAgent.LANGUAGE_KEY, "")` (its `_language()`) and
+  says `SEARCHING`, a line by language:
 
   ```python
   @tool
@@ -191,11 +176,8 @@ writes none for it.
 
 The library never decides these for your agent:
 - **The answer's language and register.** Tell your model in its prompt to answer in the
-  caller's language. `TeamTurn.language` holds the turn's language if your `inputs` want it,
-  and each run's config holds it under `TeamAgent.LANGUAGE_KEY`: the example's
-  [helpdesk.py](../../examples/team-agent/src/team_agent_example/helpdesk.py) ends each model
-  call's prompt with it (LangChain's `dynamic_prompt`), so its model answers an English question
-  in English in a call that began in Arabic.
+  caller's language. `TeamTurn.language` holds the turn's language if your `inputs` want it.
+  The library adds nothing to your prompt or messages.
 - **Numbers and facts.** Your agent's numbers are said as written, with no guard.
 - **Writes and their confirmation.** Ask before a write with LangChain's
   `HumanInTheLoopMiddleware` and say the step through `on_pause` (below). Whether the caller

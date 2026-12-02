@@ -20,10 +20,6 @@ gives it gpt-oss-120b on Groq (app.py) and a test gives it a fake.
   language, no second greeting, and no confirmation of its own before `create_ticket`, whose
   approval step asks the caller. The voice layer adds no prompt to it; writing for a listener is
   the team's job.
-- **The turn's language.** In a call, each model call's prompt ends with the language the
-  caller spoke this turn (`ANSWER_IN`), read from the run's config like the search's line, so
-  an English question in a call that began in Arabic is answered in English. Outside a call it
-  is `PROMPT` alone.
 """
 
 from __future__ import annotations
@@ -34,7 +30,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import HumanInTheLoopMiddleware, ModelRequest, dynamic_prompt
+from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain.chat_models import BaseChatModel
 from langchain.tools import tool
 from langgraph.config import get_config, get_stream_writer
@@ -54,12 +50,6 @@ SEARCHING: Final = {
     "en": "Let me check the guides.",
     "ar-SA": "خلني أدور لك في الأدلة.",
     "ar": "سأبحث لك في الأدلة.",
-}
-# What each model call's prompt ends with in a call, by the turn's language (the docstring).
-ANSWER_IN: Final = {
-    "en": "The caller spoke English this turn, so answer in English.",
-    "ar-SA": "The caller spoke Arabic this turn, so answer in Saudi Arabic.",
-    "ar": "The caller spoke Arabic this turn, so answer in Modern Standard Arabic.",
 }
 
 
@@ -140,8 +130,9 @@ class HelpDesk:
 # Their system prompt, for a listener: the team writes it, the voice layer adds nothing to it.
 PROMPT: Final = (
     "You are a company's help desk, on a phone call. The caller only hears you, so speak in "
-    "short plain sentences: no lists, no markdown, no links, no emoji. Answer in the caller's "
-    "language: Saudi Arabic when they speak Arabic, English when they speak English. The call "
+    "short plain sentences: no lists, no markdown, no links, no emoji. Answer each turn in the "
+    "language of the caller's latest words, even when earlier turns were in the other one: "
+    "Saudi Arabic for Arabic, English for English. The call "
     "has already greeted the caller, so never greet them again. For a how-to question, call "
     "search_guides, which tells the caller it is looking, then give the steps in your own words, "
     "two or three at a time. Give only what a guide says; when no guide matches, say so and offer "
@@ -157,13 +148,6 @@ PROMPT: Final = (
 def _language() -> str:
     """The turn's language in a call (the run's `TeamAgent.LANGUAGE_KEY`), "" outside one."""
     return str(get_config()["configurable"].get(TeamAgent.LANGUAGE_KEY, ""))
-
-
-@dynamic_prompt
-def _prompt(request: ModelRequest) -> str:
-    """`PROMPT`, then in a call the turn's language (the module's docstring)."""
-    answer = ANSWER_IN.get(_language())
-    return PROMPT if answer is None else f"{PROMPT} {answer}"
 
 
 def build_helpdesk(
@@ -197,5 +181,6 @@ def build_helpdesk(
     return create_agent(
         model,
         tools=[search_guides, ticket_status, create_ticket],
-        middleware=[_prompt, HumanInTheLoopMiddleware(interrupt_on={CREATE_TICKET: True})],
+        system_prompt=PROMPT,
+        middleware=[HumanInTheLoopMiddleware(interrupt_on={CREATE_TICKET: True})],
     )

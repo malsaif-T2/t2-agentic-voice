@@ -1187,6 +1187,15 @@ branches) stay until this plan closes, and their removal is offered then.
     for a username and password rules). Replayed on the real model, 2 runs of the owner's turns
     and of an English-then-Arabic call: each answer in the turn's language, each ticket straight
     to the approval step, "no guide" with a ticket offered where none matched.
+- 2026-12-02: The owner, on the per-turn language line: "if so I wouldn't advise it". The library
+  never added one; the example's own code did (`dynamic_prompt`). Taken out: the example's
+  prompt is static again, now "answer each turn in the language of the caller's latest words,
+  even when earlier turns were in the other one". Replayed (2 runs): the English call, the
+  English-then-Arabic call and the ticket requests as before, but in the call that began in
+  Saudi Arabic gpt-oss answered the English question in Arabic both times, and made up the
+  password rules again: their model's behaviour, left to the team (D-150). The run's
+  `TeamAgent.LANGUAGE_KEY` stays, a fact a team's tools may read; nothing is put in their
+  prompt or messages.
 
 ## Decision log
 
