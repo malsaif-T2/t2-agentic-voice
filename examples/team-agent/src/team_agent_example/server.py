@@ -31,6 +31,11 @@ its run (D-150): they decide when a turn ends, and our own waiting lines' langua
   is not the early start the owner turned off for their agent (which would run it on held
   words, its tools perhaps called before the caller finished): it never starts their run on a
   turn not yet judged finished, and never stops one.
+- **A shorter wait after an "unfinished"** (`turns.smart_turn_stop_ms` 2000, the owner's word of
+  2026-12-02, in place of the library's 3000): a pause Smart Turn judges unfinished ends the turn
+  after 2 s of silence. In the owner's calls of 2026-12-02 it judged two whole questions
+  unfinished (p 0.09 on an Arabic one, 0.46 on an English one), so each waited 3 s before their
+  agent heard it. The cost: a caller who pauses 2 s mid-thought is answered on half a turn.
 - **The beat after a waiting line** (`session.progress_beat_ms` 100, D-118): 0.1 s of silence
   from the end of the line's speech before what comes next, in place of the line's take as it is
   and then 400 ms. The working and still lines are progress lines, so the beat follows each.
@@ -86,7 +91,7 @@ WARMUP: Final[Mapping[str, bool]] = {"at_start": True, "at_join": True, "after_c
 # Each group's settings turned on, by name, with their values (the module's docstring).
 TURNED_ON: Final[Mapping[str, Mapping[str, object]]] = {
     "warmup": WARMUP,
-    "turns": {"smart_turn_threads": 2, "early_at_stop": True},
+    "turns": {"smart_turn_threads": 2, "early_at_stop": True, "smart_turn_stop_ms": 2000},
     "session": {"progress_beat_ms": 100},
     "words": {"hold_reply_language": True},
 }

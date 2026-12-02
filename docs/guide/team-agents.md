@@ -69,6 +69,10 @@ its run: they decide when a turn ends, and our waiting lines.
 - **The transcript started as the caller stops**: `T2V_TURNS__EARLY_AT_STOP=true`. The turn's
   speech goes to speech-to-text about 0.23 s sooner, before Smart Turn's verdict, kept only when
   the turn is judged finished. Your agent still runs only once the turn has ended.
+- **A shorter wait after an "unfinished"**: `T2V_TURNS__SMART_TURN_STOP_MS=2000`, the example's
+  choice for its demo, in place of 3000. A pause Smart Turn judges unfinished ends the turn after
+  2 s of silence; it judged some whole questions unfinished in our calls. The cost: a caller who
+  pauses 2 s mid-thought is answered on half a turn. Leave it out to keep 3 s.
 - **A short beat after a waiting line**: `T2V_SESSION__PROGRESS_BEAT_MS=100`. Your agent's words
   can follow 0.1 s after the line's speech ends, rather than 0.4 s or more.
 - **A short turn keeps the caller's language**: `T2V_WORDS__HOLD_REPLY_LANGUAGE=true`. A turn of
@@ -110,8 +114,8 @@ its run: they decide when a turn ends, and our waiting lines.
   Before the first waiting line plays, any words but listening sounds ("uh huh") restart. After
   it, the two-step rule judges, as over any reply: one word ("hello?") goes on, two or more
   words, or a "no" first, restart.
-- **Waiting lines.** When your agent gave nothing 2.5 s after the caller stopped speaking, a
-  short line plays ("One moment."); then, while your agent still works, a "still working" line
+- **Waiting lines.** When your agent gave nothing 2.5 s after the caller stopped speaking, and
+  at least 1.5 s after its run started, a short line plays ("One moment."); then, while your agent still works, a "still working" line
   10 s after the last thing said, at most three times. The call does not end on its idle limit
   while your agent works.
 - **Failures.** An error in your agent, or 90 s with nothing from it, says the error notice and
@@ -125,7 +129,8 @@ its run: they decide when a turn ends, and our waiting lines.
 ## Your own waiting lines
 
 The library's lines are fixed words, said only to fill a silence: "One moment." when your agent
-gave nothing 2.5 s after the caller stopped speaking, and a "still working" line after each 10 s
+gave nothing 2.5 s after the caller stopped speaking (and at least 1.5 s after its run started,
+so a turn that closed late does not have the line said just before your agent's first words), and a "still working" line after each 10 s
 of silence, at most three. Your agent can fill the wait with its own words instead; the library
 writes none for it.
 
@@ -141,16 +146,32 @@ writes none for it.
   language under `TeamAgent.LANGUAGE_KEY` (`"t2v_language"`: `"ar-SA"`, `"ar"` or `"en"`), read
   with `get_config()`, so the tool can word its line in the caller's language, said in that
   language's voice. It is the language of the caller's words, the one the library's own lines
-  use: an English question in a call that started in Arabic gives `"en"`. The example's search
-  ([helpdesk.py](../../examples/team-agent/src/team_agent_example/helpdesk.py)), its `SEARCHING`
-  a line by language:
+  use: an English question in a call that started in Arabic gives `"en"`. The example
+  ([helpdesk.py](../../examples/team-agent/src/team_agent_example/helpdesk.py)) reads it once,
+  and ends each model call's prompt with it (`ANSWER_IN`, a sentence by language):
+
+  ```python
+  def _language() -> str:
+      """The turn's language in a call (the run's `TeamAgent.LANGUAGE_KEY`), "" outside one."""
+      return str(get_config()["configurable"].get(TeamAgent.LANGUAGE_KEY, ""))
+
+
+  @dynamic_prompt
+  def _prompt(request: ModelRequest) -> str:
+      """`PROMPT`, then in a call the turn's language (the module's docstring)."""
+      answer = ANSWER_IN.get(_language())
+      return PROMPT if answer is None else f"{PROMPT} {answer}"
+  ```
+
+  Its search ([helpdesk.py](../../examples/team-agent/src/team_agent_example/helpdesk.py)) says
+  `SEARCHING`, a line by language:
 
   ```python
   @tool
   async def search_guides(question: str) -> str:
       """Search the help desk's guides for how to do something: a password, the VPN, work
       email on a phone, a printer. Takes a few seconds."""
-      line = SEARCHING.get(get_config()["configurable"].get(TeamAgent.LANGUAGE_KEY, ""))
+      line = SEARCHING.get(_language())
       if line is not None:
           get_stream_writer()({"say": line})
       await sleep(SEARCH_S)
@@ -170,7 +191,11 @@ writes none for it.
 
 The library never decides these for your agent:
 - **The answer's language and register.** Tell your model in its prompt to answer in the
-  caller's language. `TeamTurn.language` holds the turn's language if your `inputs` want it.
+  caller's language. `TeamTurn.language` holds the turn's language if your `inputs` want it,
+  and each run's config holds it under `TeamAgent.LANGUAGE_KEY`: the example's
+  [helpdesk.py](../../examples/team-agent/src/team_agent_example/helpdesk.py) ends each model
+  call's prompt with it (LangChain's `dynamic_prompt`), so its model answers an English question
+  in English in a call that began in Arabic.
 - **Numbers and facts.** Your agent's numbers are said as written, with no guard.
 - **Writes and their confirmation.** Ask before a write with LangChain's
   `HumanInTheLoopMiddleware` and say the step through `on_pause` (below). Whether the caller

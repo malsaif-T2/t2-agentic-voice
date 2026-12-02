@@ -16,7 +16,10 @@ words and asks it again.
   "hold on") or the client's Stop (agent/team_turns.py's join rule; the session tells the
   client's, `stopped`).
 - **Waiting lines.** The `working` line is due 2.5 s after the caller stopped speaking
-  (`TalkerTurn.spoken_at`, the moment the session times a progress line from), and given then
+  (`TalkerTurn.spoken_at`, the moment the session times a progress line from), but never sooner
+  than 1.5 s after their run started (`THEIR_TIME_S`, the time their agent has in a turn that
+  closed at once), so a turn that closed late (Smart Turn's "unfinished" and its silence) does
+  not have the line said the moment their agent starts, just before its own words; it is given
   only when their agent gave nothing by then: no text with a letter or a digit, no line, no
   pause, even when its first clause has not ended yet, so it never lands right before an answer
   already coming; the session says it at once, unless a clause was asked of the voice by then.
@@ -90,6 +93,10 @@ BRAIN: Final = "brain"
 # and the most still lines a reply (D-150).
 WORKING_AFTER_S: Final = 2.5
 STILL_AFTER_S: Final = 10.0
+# The least time their run has before the working line: a turn that closes at once starts it
+# about 1 s after the caller's speech, leaving it 1.5 s of WORKING_AFTER_S; their agent's first
+# words came 0.45 to 0.8 s after its start in the owner's calls of 2026-12-02.
+THEIR_TIME_S: Final = 1.5
 MAX_STILL: Final = 3
 # How long the brain may give nothing before its run is cancelled, unless it says its own.
 TIMEOUT_S: Final = 90.0
@@ -239,8 +246,8 @@ class TeamTalker:
         queue: asyncio.Queue[_Item] = asyncio.Queue()
         team_turn = self._team_turn(turn, earlier, stopped, tag)
         running = scope.start(self._run(team_turn, run, queue), name=f"brain-{turn.turn_id}")
-        spoken = turn.spoken_at  # unknown: given now, timed by the session (the docstring)
-        working_at = self._clock.now() if spoken is None else spoken + WORKING_AFTER_S
+        spoken, now = turn.spoken_at, self._clock.now()  # unknown: given now, the session times it
+        working_at = now if spoken is None else max(spoken + WORKING_AFTER_S, now + THEIR_TIME_S)
         waits = _Waits(self._clock, self._timeout_s, working_at=working_at)
         yield ModelRequested(model=BRAIN)
         got: asyncio.Task[_Item] | None = None

@@ -17,8 +17,13 @@ gives it gpt-oss-120b on Groq (app.py) and a test gives it a fake.
 - **No checkpointer.** The graph is compiled with none: in a call the voice layer runs its own
   copy of it on a saver of its own, one thread a call, deleted at hang-up.
 - **The prompt is written for the ear**: short plain sentences, no markdown, the caller's
-  language, no second greeting. The voice layer adds no prompt to it; writing for a listener is
+  language, no second greeting, and no confirmation of its own before `create_ticket`, whose
+  approval step asks the caller. The voice layer adds no prompt to it; writing for a listener is
   the team's job.
+- **The turn's language.** In a call, each model call's prompt ends with the language the
+  caller spoke this turn (`ANSWER_IN`), read from the run's config like the search's line, so
+  an English question in a call that began in Arabic is answered in English. Outside a call it
+  is `PROMPT` alone.
 """
 
 from __future__ import annotations
@@ -29,7 +34,7 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import HumanInTheLoopMiddleware
+from langchain.agents.middleware import HumanInTheLoopMiddleware, ModelRequest, dynamic_prompt
 from langchain.chat_models import BaseChatModel
 from langchain.tools import tool
 from langgraph.config import get_config, get_stream_writer
@@ -49,6 +54,12 @@ SEARCHING: Final = {
     "en": "Let me check the guides.",
     "ar-SA": "خلني أدور لك في الأدلة.",
     "ar": "سأبحث لك في الأدلة.",
+}
+# What each model call's prompt ends with in a call, by the turn's language (the docstring).
+ANSWER_IN: Final = {
+    "en": "The caller spoke English this turn, so answer in English.",
+    "ar-SA": "The caller spoke Arabic this turn, so answer in Saudi Arabic.",
+    "ar": "The caller spoke Arabic this turn, so answer in Modern Standard Arabic.",
 }
 
 
@@ -133,12 +144,26 @@ PROMPT: Final = (
     "language: Saudi Arabic when they speak Arabic, English when they speak English. The call "
     "has already greeted the caller, so never greet them again. For a how-to question, call "
     "search_guides, which tells the caller it is looking, then give the steps in your own words, "
-    "two or three at a time. For a ticket's state, ask for its number "
+    "two or three at a time. Give only what a guide says; when no guide matches, say so and offer "
+    "to open a ticket. For a ticket's state, ask for its number "
     "if the caller has not given it, then call ticket_status. To open a ticket, ask what the "
-    "problem is if the caller has not said, then call create_ticket with a one-line summary in "
-    "the caller's language; the caller is asked to confirm before it opens. Say a ticket's "
-    "number only once a tool gave it, with a space between its digits, such as 4 1 0 3."
+    "problem is only if the caller has not said it, then call create_ticket at once with a "
+    "one-line summary you write in the caller's language. Never ask the caller to confirm the "
+    "ticket or its summary yourself: the call asks them before it opens. Say a ticket's number "
+    "only once a tool gave it, with a space between its digits, such as 4 1 0 3."
 )
+
+
+def _language() -> str:
+    """The turn's language in a call (the run's `TeamAgent.LANGUAGE_KEY`), "" outside one."""
+    return str(get_config()["configurable"].get(TeamAgent.LANGUAGE_KEY, ""))
+
+
+@dynamic_prompt
+def _prompt(request: ModelRequest) -> str:
+    """`PROMPT`, then in a call the turn's language (the module's docstring)."""
+    answer = ANSWER_IN.get(_language())
+    return PROMPT if answer is None else f"{PROMPT} {answer}"
 
 
 def build_helpdesk(
@@ -152,7 +177,7 @@ def build_helpdesk(
     async def search_guides(question: str) -> str:
         """Search the help desk's guides for how to do something: a password, the VPN, work
         email on a phone, a printer. Takes a few seconds."""
-        line = SEARCHING.get(get_config()["configurable"].get(TeamAgent.LANGUAGE_KEY, ""))
+        line = SEARCHING.get(_language())
         if line is not None:
             get_stream_writer()({"say": line})
         await sleep(SEARCH_S)
@@ -172,6 +197,5 @@ def build_helpdesk(
     return create_agent(
         model,
         tools=[search_guides, ticket_status, create_ticket],
-        system_prompt=PROMPT,
-        middleware=[HumanInTheLoopMiddleware(interrupt_on={CREATE_TICKET: True})],
+        middleware=[_prompt, HumanInTheLoopMiddleware(interrupt_on={CREATE_TICKET: True})],
     )

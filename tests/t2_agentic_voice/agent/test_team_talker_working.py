@@ -6,7 +6,9 @@
   not said, even when their first clause ends after its time, so it never lands right before
   an answer already coming; a piece with no letter or digit does not count. Said or not, the
   still line keeps its time. Two of these cases held before the talker timed the line itself
-  (a line of theirs; nothing of theirs by its time) and guard that they still do.
+  (a line of theirs; nothing of theirs by its time) and guard that they still do. A turn that
+  closed late (its run starting 3 s after the caller's speech) gives their run 1.5 s first, not
+  the line at once.
 - **Their agent's first words** are the turn's model first token (`llm_first_token_ms`), timed
   from the caller's speech end as the library's own talker's are; a reply with no words has
   none, and the call's usage counts each reply as one request of `brain`.
@@ -17,7 +19,9 @@ from __future__ import annotations
 import asyncio
 
 from t2_agentic_voice import TeamTurn
+from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.events import TurnMetrics
+from t2_agentic_voice.core.settings.turns import TurnSettings
 from t2_agentic_voice.domain.ports.brain import BrainLine
 
 from tests.t2_agentic_voice.agent.brain_support import (
@@ -91,6 +95,50 @@ def test_the_working_line_is_said_when_their_agent_gave_no_words_by_its_time() -
             assert working in WORKING
             await call.advance(20.0)  # the still line, 10 s after the answer's clause
             assert phrases_of(turn) == [working, STILL] and words_of(turn) == [ANSWER]
+
+    asyncio.run(scene())
+
+
+# A turn that closes 3 s after the caller's speech ended: the detector's stop that late, as
+# Smart Turn's "unfinished" and its silence close one.
+LATE = VoiceSettings(env="test", turns=TurnSettings(vad_stop_ms=3000))
+
+
+def test_a_turn_that_closed_late_gives_their_run_its_time_before_the_working_line() -> None:
+    brain = ScriptedBrain(
+        lambda turn: [
+            Wait(0.8),
+            BrainLine(text="Searching the guides."),
+            Wait(5.0),
+            *text(f"{ANSWER} "),
+        ]
+    )
+
+    async def scene() -> None:
+        async with BrainTextCall(brain, language="en", settings=LATE) as call:
+            turn = await call.user(ASKED)  # their run starts now, 3 s after the speech ended
+            await call.advance(10.0)
+            assert phrases_of(turn) == []
+            assert words_of(turn) == ["Searching the guides.", ANSWER]
+
+    asyncio.run(scene())
+
+
+def test_a_turn_that_closed_late_has_the_working_line_when_their_run_is_silent_for_its_time() -> (
+    None
+):
+    brain = ScriptedBrain(lambda turn: [Wait(4.0), *text(f"{ANSWER} ")])
+
+    async def scene() -> None:
+        async with BrainTextCall(brain, language="en", settings=LATE) as call:
+            turn = await call.user(ASKED)
+            await call.advance(1.4)
+            assert phrases_of(turn) == []
+            await call.advance(0.2)  # 1.5 s into their run
+            (working,) = phrases_of(turn)
+            assert working in WORKING
+            await call.advance(10.0)
+            assert words_of(turn) == [ANSWER]
 
     asyncio.run(scene())
 

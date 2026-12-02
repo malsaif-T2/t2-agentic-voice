@@ -1165,6 +1165,28 @@ branches) stay until this plan closes, and their removal is offered then.
   `TextCall.advance` lets a fixed number of loop turns pass, and their LangGraph run takes real
   time too, so under the gate's load the answer missed it. The test now waits, the clock still,
   until both clauses are given, then moves the clock; 5 runs alone and 5 with 5 workers passed.
+- 2026-12-02: The owner's third try (2 calls, aBY9pUOtBOG38z-3 and 7XQb0pN-LJ_CT07K): "it is
+  not there yet": a poor mix of English and Arabic, a ticket confirmed twice; the owner thought
+  `detected` would help, and wants the example good as a demo. What the calls showed:
+  - Ours: two waiting lines back to back ("خلني أشوف. خلني أدور لك في الأدلة.", "Just a
+    second." then their answer). Smart Turn judged two whole questions unfinished (p 0.086 on
+    an Arabic one, 0.461 on an English one), so each turn closed 3.2 s after the speech; our
+    working line, due 2.5 s after the speech, was given the moment their run started, 0.4 s
+    before their own line. Fix: the line is due no sooner than `THEIR_TIME_S` (1.5 s) after
+    their run started, the time it has when a turn closes at once (team_talker.py); two tests
+    on a turn closed 3 s late (a 3 s detector stop), both failing on the old rule. And the
+    owner's word: the example's `turns.smart_turn_stop_ms` 2000, in place of 3000.
+  - Their agent's (fixed in the example, on the owner's word, for the demo): every
+    wrong-language sentence was their model's (Arabic answers to English questions in the Saudi
+    call, an English one to an Arabic question); every transcript was right under session and
+    every line of ours was in the caller's language, so `detected`, which changes only what
+    speech-to-text is told, was left out (the owner agreed: "Keep session"). The example's model
+    now has the turn's language at the end of each model call's prompt (`ANSWER_IN`, LangChain's
+    `dynamic_prompt`, from `TeamAgent.LANGUAGE_KEY`); its prompt no longer has it confirm a
+    ticket itself (the approval step asks), and gives only what a guide says (it made up steps
+    for a username and password rules). Replayed on the real model, 2 runs of the owner's turns
+    and of an English-then-Arabic call: each answer in the turn's language, each ticket straight
+    to the approval step, "no guide" with a ticket offered where none matched.
 
 ## Decision log
 

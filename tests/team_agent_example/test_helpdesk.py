@@ -1,7 +1,9 @@
 """The team-agent example's help desk (examples/team-agent, D-150), on a fake chat model, offline:
 the voice agent says the graph's answer in a call; its tools are wired, the guides' search taking
 its time through the sleep it is given, saying its own line first in the caller's language (the
-run's `TeamAgent.LANGUAGE_KEY`), and none outside a call; and its approval step pauses the run
+run's `TeamAgent.LANGUAGE_KEY`), and none outside a call; each model call's prompt ends with the
+turn's language in a call, an English question in a Saudi call answered in English, and is the
+prompt alone outside one; and its approval step pauses the run
 before `create_ticket`, with the request the team's `on_pause` reads, the write running only once
 that pause is answered with an approval."""
 
@@ -18,6 +20,7 @@ from t2_agentic_voice.evals import TextCall
 from team_agent_example.app import ENGLISH_GREETING, SAUDI_GREETING, helpdesk_agent
 from team_agent_example.approval import ticket_approval
 from team_agent_example.helpdesk import (
+    ANSWER_IN,
     GUIDES,
     PROMPT,
     SEARCH_S,
@@ -70,7 +73,34 @@ def test_a_call_says_the_help_desks_answer_in_saudi_arabic_or_english() -> None:
 
     assert asyncio.run(scene()) == ["Open the staff portal, then choose Forgot password."]
     [asked] = agent.inputs
-    assert asked == (f"system:{PROMPT}", "human:How do I reset my password?")
+    assert asked == (f"system:{PROMPT} {ANSWER_IN['en']}", "human:How do I reset my password?")
+
+
+def test_an_english_question_in_a_saudi_call_is_asked_for_an_english_answer() -> None:
+    agent = FakeAgent(
+        ["أبشر، وش سؤالك؟", "Open the staff portal, then choose Forgot password."], sleep=_at_once
+    )
+    voice = helpdesk_agent(fake_chat_model(agent), sleep=_at_once)
+
+    async def scene() -> None:
+        async with TextCall(voice, language="ar-SA") as call:
+            arabic = await call.user("هلا، عندي سؤال عن الطابعة")
+            async with asyncio.timeout(10.0):  # their run takes the loop's real time too
+                while not arabic.clauses:
+                    await call.advance(0.0)
+                    await asyncio.sleep(0.01)
+            await call.advance(10.0)
+            english = await call.user("How do I reset my password?")
+            async with asyncio.timeout(10.0):
+                while not english.clauses:
+                    await call.advance(0.0)
+                    await asyncio.sleep(0.01)
+            await call.advance(10.0)
+
+    asyncio.run(scene())
+    first, second = (asked[0] for asked in agent.inputs)
+    assert first == f"system:{PROMPT} {ANSWER_IN['ar-SA']}"
+    assert second == f"system:{PROMPT} {ANSWER_IN['en']}"
 
 
 def test_the_guides_search_takes_its_time_and_the_answer_reads_its_result() -> None:
@@ -86,6 +116,7 @@ def test_the_guides_search_takes_its_time_and_the_answer_reads_its_result() -> N
     graph = _ours(build_helpdesk(fake_chat_model(agent), sleep=sleep))
     asyncio.run(graph.ainvoke(_user("How do I reset my password?"), CONFIG))
     assert slept == [SEARCH_S] == [6.0]
+    assert agent.inputs[0][0] == f"system:{PROMPT}"  # outside a call, the prompt alone
     assert f"tool:{GUIDES['password'].text} for=call-0-0" in agent.inputs[1]
 
 

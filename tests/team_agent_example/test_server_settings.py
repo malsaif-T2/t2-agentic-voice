@@ -61,6 +61,8 @@ def test_each_setting_is_on_unless_set_at_agent_labs_values(tmp_path: Path) -> N
     assert _profile(library) == (1, False, None, False)
     lab = for_the_lab(library)
     assert _profile(lab) == _profile(example)
+    # the shorter wait after Smart Turn's "unfinished" is the example's own (the owner's word)
+    assert (example.turns.smart_turn_stop_ms, library.turns.smart_turn_stop_ms) == (2000, 3000)
     # Agent Lab's `detected` is left out: it would turn the hold off (server.py's docstring).
     assert lab.stt.live_language == "detected"
     assert example.stt == library.stt and not example.stt.language_moves()
@@ -84,8 +86,10 @@ def test_a_value_set_in_the_environment_or_the_file_is_kept(
         "T2V_ENV=dev",
         "T2V_WORDS__HOLD_REPLY_LANGUAGE=false",
         "T2V_SESSION__PROGRESS_BEAT_MS=400",
+        "T2V_TURNS__SMART_TURN_STOP_MS=3000",
     )
     example = started.load(env_file)
+    assert example.turns.smart_turn_stop_ms == 3000
     # each key set is kept, and the other key of its group still turned on
     assert _profile(example) == (1, True, 400, False)
     assert example.stt.live_language == "detected" and example.stt.language_moves()
