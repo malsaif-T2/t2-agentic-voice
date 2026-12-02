@@ -52,18 +52,32 @@ and its test console is at `http://127.0.0.1:7865/voice/dev`. Its tests run on a
 with no key ([test_helpdesk.py](../../tests/team_agent_example/test_helpdesk.py)), through the
 same `TextCall` as any agent ([testing.md](testing.md)).
 
-Turn the warm-up on for your own server: `T2V_WARMUP__AT_START=true`, `T2V_WARMUP__AT_JOIN=true`
-and `T2V_WARMUP__AFTER_CANCEL=true` (the `warmup` group, off in the library by default). The
+**The settings we recommend for your own server.** Each is off in the library by default; the
 example's [server.py](../../examples/team-agent/src/team_agent_example/server.py) turns each on
-unless the environment sets it. Off, the first call's offer imports Pipecat and aiortc while
-the caller waits, and each call makes its own speech detector and turn analyzer: on our laptop
-the example's first call connected 4.5 s after Start and the next 0.2 s. On, the server's start
-does both ahead, in about the same 18 to 20 s, and each call's join opens its speech-to-text's
-and its voice's connections: the first call connected in 0.2 to 1.1 s over three starts, and the
-next in 0.05 s. The join also sends one request to the library's own chat model, and
-`after_cancel` reopens only that model's connection. That model is used only when your agent
-sets `ask_on_uncertain_overlaps` or `ask_on_unlisted_answers`; the example sets neither, so that
-one request, a free GET, warms nothing its calls use. Nothing warms your agent's own model.
+unless the environment or the `.env` file sets it. None of them changes your agent's words or
+its run: they decide when a turn ends, and our waiting lines.
+- **The warm-up**: `T2V_WARMUP__AT_START=true`, `T2V_WARMUP__AT_JOIN=true` and
+  `T2V_WARMUP__AFTER_CANCEL=true`. The start imports a call's modules and makes its speech
+  detector and turn analyzer ahead, and each join opens the speech-to-text's and the voice's
+  connections: the example's first call connected 4.5 s after Start without it, and 0.2 to
+  1.1 s with it. The join's chat request and `after_cancel` touch only the library's own chat
+  model, used only when your agent sets `ask_on_uncertain_overlaps` or
+  `ask_on_unlisted_answers`; nothing warms your agent's own model.
+- **Smart Turn on two threads**: `T2V_TURNS__SMART_TURN_THREADS=2`. Each pause is judged in
+  about 40 ms, against 60 ms on one.
+- **The transcript started as the caller stops**: `T2V_TURNS__EARLY_AT_STOP=true`. The turn's
+  speech goes to speech-to-text about 0.23 s sooner, before Smart Turn's verdict, kept only when
+  the turn is judged finished. Your agent still runs only once the turn has ended.
+- **A short beat after a waiting line**: `T2V_SESSION__PROGRESS_BEAT_MS=100`. Your agent's words
+  can follow 0.1 s after the line's speech ends, rather than 0.4 s or more.
+- **A short turn keeps the caller's language**: `T2V_WORDS__HOLD_REPLY_LANGUAGE=true`. A turn of
+  under 3 words in each script ("Yes, please.", «إي نعم») gets the waiting line in the caller's
+  last plain language, so "Yes, please." after English questions in an Arabic call gets an
+  English line. It acts only in a call whose language never moves, the library's
+  `T2V_STT__LIVE_LANGUAGE=session`, which the example keeps. `detected` turns it off: an English
+  question moves the call, and a short Arabic turn after it is sent to speech-to-text named
+  English and gets an English line. Under `session`, `TeamTurn.language` is the call's language
+  for every turn; an English question's waiting line is English by its words.
 
 ## What the library does around your agent
 

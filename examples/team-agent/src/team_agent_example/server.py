@@ -5,16 +5,56 @@
 The settings are the library's, from the environment and the `.env` file given (never one it
 was not given), with the dev page on, which the library allows under `env` dev alone, and the
 runtime's folder nested under `<storage.var_dir>/team-agent` (`APP_FOLDER`), since the runtime's
-lock allows one process a folder and the other apps' servers read the same `.env`. The warm-up
-(`WARMUP`, core/settings/warmup.py, off in the library by default) is on, each key unless the
-environment sets it, as the flight app and Agent Lab have it: the start imports a call's
-modules and makes its speech detector and turn analyzer ahead, and each join opens the
-speech-to-text's and the voice's connections. Off, the first call's offer imported Pipecat and
-aiortc on the event loop: its connect took 4.5 s against 0.2 s for the next call. The join's
-chat request and `after_cancel` touch only the library's own chat adapter, which the help desk's
-calls never use (a call reads it only for an agent that sets `ask_on_uncertain_overlaps` or
-`ask_on_unlisted_answers`): both matter only for such an agent. A setting that cannot load, or a
-missing Groq key, stops it with one line naming the setting.
+lock allows one process a folder and the other apps' servers read the same `.env`. A setting
+that cannot load, or a missing Groq key, stops it with one line naming the setting.
+
+**Turned on** (`TURNED_ON`), each key unless the environment or the file sets it (by
+`model_fields_set`): the settings the flight app and Agent Lab turn on (agent_lab's
+voice_profile.py gives each one's reasons) that act on a call of a team's agent, each off in the
+library by default (GP-18). None of them adds to or changes their agent's words, its language or
+its run (D-150): they decide when a turn ends, and our own waiting lines' language and beat.
+
+- **The warm-up** (`WARMUP`, core/settings/warmup.py; D-119): the start imports a call's modules
+  and makes its speech detector and turn analyzer ahead, and each join opens the
+  speech-to-text's and the voice's connections. Off, the first call's offer imported Pipecat and
+  aiortc on the event loop: its connect took 4.5 s against 0.2 s for the next call. The join's
+  chat request and `after_cancel` touch only the library's own chat adapter, which the help
+  desk's calls never use (a call reads it only for an agent that sets
+  `ask_on_uncertain_overlaps` or `ask_on_unlisted_answers`): both matter only for such an agent.
+- **A sooner end of a turn** (D-119, D-120): Smart Turn judges each pause on two threads
+  (`turns.smart_turn_threads`), about 40 ms against 60 ms on one; and a turn's speech goes to
+  speech-to-text as the speech detector hears it stop (`turns.early_at_stop`), Smart Turn's time
+  before its verdict (about 230 ms on the owner's calls of 2026-11-17), its answer kept only
+  when Smart Turn calls the turn finished, dropped when it calls the pause unfinished. Only the
+  transcript comes sooner: their agent's run still starts at the turn's end, on the turn's own
+  transcript, since a call with a brain has no early start (the session's `Talking.held`). So it
+  is not the early start the owner turned off for their agent (which would run it on held
+  words, its tools perhaps called before the caller finished): it never starts their run on a
+  turn not yet judged finished, and never stops one.
+- **The beat after a waiting line** (`session.progress_beat_ms` 100, D-118): 0.1 s of silence
+  from the end of the line's speech before what comes next, in place of the line's take as it is
+  and then 400 ms. The working and still lines are progress lines, so the beat follows each.
+- **A short turn keeps the caller's last plain language** (`words.hold_reply_language`): a turn
+  of under 3 words in each script ("Yes, please.", «إي نعم») gets our waiting lines and notices
+  in the language of the caller's last turn that plainly said one (their agent's answer is in
+  the language it writes). The owner's call of 2026-12-02 (HMadTi3_EItpaI0K) heard «خلني أشوف»
+  after "Yes, please." in a call of English turns: every turn was heard in the call's join
+  language, Arabic. The session sets it on a turn only in a call whose language never moves
+  (voice/session/talking.py's `_turn`), as under the library's `stt.live_language` session,
+  which the example keeps: so in that call "Yes, please." gets an English line and the owner's
+  «إي نعم.» after «إي نعم، نصور.» still gets a Saudi one.
+
+Left as the library has them: `stt.live_language` at session, since `detected` (Agent Lab's,
+D-103) moves the call on an English question and so turns the hold off, while a short turn,
+never detected, is sent naming the moved call's language and heard in it: the owner's «إي نعم.»,
+approving the ticket after English questions, would get an English line and go to
+speech-to-text named English. Under session Scribe wrote each of the six English turns of the
+owner's five calls in English words, and the script of a question's words gives it the English
+line (agent/language.py); `TeamTurn.language` is the call's tag for every turn. Also as the
+library has them: `session.early_over_reply`, which stops a reply on held words; the output
+guard, `llm.*` and `interruptions.*`, which act on the library's own talker;
+`session.model_progress_line`, a line a model of ours writes, which the owner declined for this
+path; and `tts.*`.
 """
 
 from __future__ import annotations
@@ -28,7 +68,6 @@ from t2_agentic_voice import (
     ConfigurationError,
     StorageSettings,
     VoiceSettings,
-    WarmupSettings,
     configure_logging,
     get_logger,
 )
@@ -43,6 +82,13 @@ PORT: Final = 7865
 APP_FOLDER: Final = "team-agent"
 # The warm-up's keys turned on, each unless the environment sets it (the module's docstring).
 WARMUP: Final[Mapping[str, bool]] = {"at_start": True, "at_join": True, "after_cancel": True}
+# Each group's settings turned on, by name, with their values (the module's docstring).
+TURNED_ON: Final[Mapping[str, Mapping[str, object]]] = {
+    "warmup": WARMUP,
+    "turns": {"smart_turn_threads": 2, "early_at_stop": True},
+    "session": {"progress_beat_ms": 100},
+    "words": {"hold_reply_language": True},
+}
 
 log = get_logger(__name__)
 
@@ -53,9 +99,13 @@ def load(env_file: Path | None = None) -> VoiceSettings:
     storage = StorageSettings.model_validate(
         voice.storage.model_dump() | {"var_dir": voice.storage.var_dir / APP_FOLDER}
     )
-    unset = {key: on for key, on in WARMUP.items() if key not in voice.warmup.model_fields_set}
-    warmup = WarmupSettings.model_validate(voice.warmup.model_dump() | unset)
-    return voice.model_copy(update={"storage": storage, "warmup": warmup})
+    update: dict[str, object] = {"storage": storage}
+    for name, values in TURNED_ON.items():
+        group = getattr(voice, name)
+        unset = {key: value for key, value in values.items() if key not in group.model_fields_set}
+        if unset:
+            update[name] = type(group).model_validate(group.model_dump() | unset)
+    return voice.model_copy(update=update)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
