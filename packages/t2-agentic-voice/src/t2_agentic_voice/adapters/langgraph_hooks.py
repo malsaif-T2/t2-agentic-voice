@@ -1,10 +1,27 @@
 """A team's per-call hooks (D-154): what `TeamAgent` runs for one call around their agent's runs.
 Nothing here holds LangGraph state or loads LangGraph.
 
-- **`on_start(call, thread_id)`** seeds the call's thread before its first run; **`on_end(call,
-  thread_id)`** runs once at hang-up, after the thread is deleted.
+- **`on_start(call, thread_id)`** begins when the call's brain is made (`TeamAgent.for_call`).
+  It runs on its own daemon thread (`START_THREAD`), with the context variables copied, so it
+  runs while our greeting plays. It gives None, a mapping of state values, or LangGraph's
+  `StateUpdate(values, as_node)`, read by its shape. An awaitable it gives is awaited on the
+  call's loop.
+- **The seed.** The first run waits for `on_start`, then writes what it gave once
+  (`aupdate_state`), as the thread's first checkpoint. A mapping is written as LangGraph picks
+  the step: `__start__` on an empty thread, which runs their START branches. A `StateUpdate` is
+  written as its `as_node`. Every rollback then goes back to the seed, never to an empty thread.
+  A run cancelled while it waits does not stop the write.
+- **A failure of `on_start`**, or of its write, is raised by every run of the call, so the caller
+  hears the error notice. It is logged once, by its type (`team_agent_on_start_failed`), and
+  never retried.
+- **`on_end(call, thread_id)`** runs once, at the call's end: after our runs are fenced and the
+  thread deleted, and after `on_start` ended, so the two never overlap. It runs on a worker
+  thread, even when `on_start` failed, and an awaitable it gives is awaited. A failure is logged
+  by its type (`team_agent_on_end_failed`). A seed not written by then never is.
 - **`inputs(turn)` or `inputs(turn, values)`** shapes the input of a run from the caller's
-  words; a hook of two parameters also gets the thread's values, read only.
+  words. It runs on a worker thread, and an awaitable it gives is awaited. A hook of two
+  parameters also gets the thread's values, read after the last run's repair, as a read-only
+  copy.
 - **`on_pause(value)` or `on_pause(value, context)`** says a pause of theirs
   (adapters/langgraph_pause.py); a hook of two parameters also gets the run's `PauseContext`.
 - **One or two parameters** (`takes_two`) are decided once, when `TeamAgent` is made, from the
@@ -13,22 +30,28 @@ Nothing here holds LangGraph state or loads LangGraph.
 
 `CallHooks` holds one call's: `TeamAgent.for_call` makes it beside the call's brain
 (adapters/langgraph_call.py), which awaits `seeded` before each run, takes each run's input from
-`given`, and awaits `ended` at the call's end. Today `inputs` of one parameter runs on the call's
-loop, as before; `seeded`, `ended` and `values` do nothing without a hook that needs them, and are
-not built for one yet (NotImplementedError).
+`given`, and awaits `ended` at the call's end.
 """
 
 from __future__ import annotations
 
+import asyncio
+import contextvars
 import inspect
+import threading
 from collections.abc import Awaitable, Callable, Mapping
+from concurrent.futures import Future
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Final, cast
 
+from t2_agentic_voice.adapters.langgraph_fence import run_config
+from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.domain.ports.brain import BrainCall, PauseContext, PauseVoice, TeamTurn
 
 if TYPE_CHECKING:  # adapters/langgraph_call.py builds this module's hooks
     from t2_agentic_voice.adapters.langgraph_call import GraphPlan
+
+log = get_logger(__name__)
 
 # What a team's `inputs` gives: their graph's input, or an awaitable of it.
 type Given = Mapping[str, object] | Awaitable[Mapping[str, object]]
@@ -43,6 +66,11 @@ type TeamOnPause = (
 type OnStart = Callable[[BrainCall, str], object]
 type OnEnd = Callable[[BrainCall, str], object]
 
+# The name of the worker thread a team's `on_start` runs on.
+START_THREAD: Final = "t2v-team-start"
+_SEED = (
+    "TeamAgent's on_start gives None, a mapping of state values, or StateUpdate(values, as_node)"
+)
 _POSITIONAL = (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
 
 
@@ -74,37 +102,121 @@ def with_context(
     return said
 
 
+def _started(on_start: OnStart, call: BrainCall, thread_id: str) -> Future[object]:
+    """The team's `on_start` begun on its own daemon thread, with the context variables copied;
+    what it gives, or raises, comes in the future."""
+    done: Future[object] = Future()
+    done.set_running_or_notify_cancel()  # running from now on: no cancel can drop its result
+    context = contextvars.copy_context()
+
+    def work() -> None:
+        try:
+            done.set_result(context.run(on_start, call, thread_id))
+        except BaseException as error:  # the team's: every run raises it (`seeded`)
+            done.set_exception(error)
+
+    threading.Thread(target=work, name=START_THREAD, daemon=True).start()
+    return done
+
+
+async def _write_seed(graph: Any, thread_id: str, made: Any) -> None:
+    """Write what `on_start` gave as the thread's first checkpoint (the module's docstring)."""
+    if made is None:
+        return
+    config = run_config(thread_id)
+    if isinstance(made, Mapping):
+        await graph.aupdate_state(config, dict(made))
+    elif hasattr(made, "values") and hasattr(made, "as_node"):  # LangGraph's StateUpdate
+        await graph.aupdate_state(config, made.values, as_node=made.as_node)
+    else:
+        raise TypeError(_SEED)
+
+
 class CallHooks:
     """One call's hooks (the module's docstring): `graph`, our copy of their graph; `thread_id`,
-    the call's thread; `call`, the call; `plan`, the team's hooks and how they are called."""
+    the call's thread; `call`, the call; `plan`, the team's hooks and how they are called. Made,
+    it begins the team's `on_start`."""
 
     def __init__(self, graph: Any, thread_id: str, call: BrainCall, plan: GraphPlan) -> None:
         self._graph, self._thread, self._call, self._plan = graph, thread_id, call, plan
+        start = plan.on_start
+        self._start = None if start is None else _started(start, call, thread_id)
+        self._seeding: asyncio.Future[None] | None = None
+        self._over = False
 
     async def seeded(self) -> None:
-        """Wait until the team's `on_start` has seeded the call's thread; at once without one."""
-        if self._plan.on_start is not None:
-            raise NotImplementedError("TeamAgent's on_start is not built yet")
+        """Wait until the team's `on_start` has seeded the call's thread; at once without one.
+        A cancel of this wait leaves the seed to be written; its failure is raised each time."""
+        if self._start is None:
+            return
+        if self._seeding is None:
+            self._seeding = asyncio.ensure_future(self._seed(self._start))
+        if self._seeding.done():
+            self._seeding.result()
+            return
+        await asyncio.shield(self._seeding)
+
+    async def _seed(self, start: Future[object]) -> None:
+        """Wait for the end of `start`, the team's `on_start`, then write its seed, unless the
+        call is over."""
+        try:
+            made = await asyncio.wrap_future(start)
+            if inspect.isawaitable(made):
+                made = await made
+            if not self._over:
+                await _write_seed(self._graph, self._thread, made)
+        except Exception as error:  # the team's: logged by its type only
+            log.warning("team_agent_on_start_failed", error_type=type(error).__name__)
+            raise
 
     async def given(self, turn: TeamTurn) -> Mapping[str, object] | None:
-        """The team's `inputs` of `turn` (its `words` the words to send, its `earlier` empty);
-        None when the team gave no `inputs`."""
+        """The team's `inputs` of `turn` (its `words` the words to send, its `earlier` empty), on
+        a worker thread, its awaitable awaited; None when the team gave no `inputs`."""
         inputs = self._plan.inputs
         if inputs is None:
             return None
         if self._plan.inputs_two:
             both = cast("Callable[[TeamTurn, Mapping[str, object]], Given]", inputs)
-            return dict(cast("Mapping[str, object]", both(turn, await self.values())))
-        alone = cast("Callable[[TeamTurn], Given]", inputs)
-        return dict(cast("Mapping[str, object]", alone(turn)))
+            shaped = await asyncio.to_thread(both, turn, await self.values())
+        else:
+            alone = cast("Callable[[TeamTurn], Given]", inputs)
+            shaped = await asyncio.to_thread(alone, turn)
+        if inspect.isawaitable(shaped):
+            shaped = await shaped
+        return dict(shaped)
 
     async def values(self) -> Mapping[str, object]:
-        """The thread's values, read only, for a hook that reads them; empty for none."""
-        if self._plan.inputs_two:
-            raise NotImplementedError("TeamAgent's inputs(turn, values) is not built yet")
-        return MappingProxyType({})
+        """The thread's values now, a fresh read, as a read-only copy."""
+        state = await self._graph.aget_state(run_config(self._thread))
+        found = getattr(state, "values", None)
+        return MappingProxyType(dict(found) if isinstance(found, Mapping) else {})
 
     async def ended(self) -> None:
-        """Run the team's `on_end` once, the call over; nothing without one."""
-        if self._plan.on_end is not None:
-            raise NotImplementedError("TeamAgent's on_end is not built yet")
+        """Once, the call over: wait for `on_start`'s end, then run the team's `on_end`
+        (the module's docstring)."""
+        if self._over:
+            return
+        self._over = True
+        await self._start_ended()
+        on_end = self._plan.on_end
+        if on_end is None:
+            return
+        try:
+            done = await asyncio.to_thread(on_end, self._call, self._thread)
+            if inspect.isawaitable(done):
+                await done
+        except Exception as error:  # the team's: logged by its type only
+            log.warning("team_agent_on_end_failed", error_type=type(error).__name__)
+
+    async def _start_ended(self) -> None:
+        """Wait for `on_start`'s end. A seed being written as the call ended, after the thread
+        was deleted, is deleted again; one not yet begun is never written."""
+        if self._start is None:
+            return
+        late = self._seeding is not None and not self._seeding.done()
+        if self._seeding is None:
+            self._seeding = asyncio.ensure_future(self._seed(self._start))
+        if not self._seeding.done():
+            await asyncio.gather(self._seeding, return_exceptions=True)
+        if late:
+            await self._graph.checkpointer.adelete_thread(self._thread)
