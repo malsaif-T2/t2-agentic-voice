@@ -96,8 +96,9 @@ its run: they decide when a turn ends, and our waiting lines.
   said as soon as that model call ends, before the tool runs: it fills the wait
   ([Your own waiting lines](#your-own-waiting-lines)).
 - **Plain speech, by rules only.** Markdown marks, list bullets, headings, table bars, code marks
-  and emoji are taken out; a link becomes its words and a bare URL is dropped. Nothing else of
-  your text changes: no prompt is added, no translation, no number guard.
+  and emoji are taken out; a `<br>` (in a table's cell too) is a line break; a link becomes its
+  words and a bare URL is dropped. Nothing else of your text changes: no prompt is added, no
+  translation, no number guard.
 - **The voice by script.** A sentence with an Arabic letter is said in the call's Arabic voice; a
   sentence in Latin letters only, in the English voice when your agent speaks English.
 - **Barge-in and stop.** The caller can speak over your agent at any moment: its voice is

@@ -79,6 +79,82 @@ def test_a_link_is_held_until_whole_and_a_bracket_that_is_none_is_let_go() -> No
     assert marks.feed("[" + "x " * MAX_LINK).startswith("[x x")  # too long to be a link
 
 
+# A line break a model writes in a table's cell as HTML (plan 015's zoo, gpt-oss-120b): the
+# swarm's booking row, and the subgraphs' numbered cell.
+SWARM_ROW = (
+    "| Item | Details |\n|------|---------|\n"
+    "| **Flight** | **Airline:** JetBlue <br>**From:** Boston Logan (BOS) <br>**To:** New York"
+    " JFK (JFK) <br>**Date:** 2026-12-04 |\n"
+)
+SWARM_SAID = [
+    "Item, Details.",
+    "Flight, Airline: JetBlue.",
+    "From: Boston Logan (BOS).",
+    "To: New York JFK (JFK).",
+    "Date: 2026-12-04.",
+]
+SUBGRAPHS_ROW = (
+    "| **Activities (found)** | 1. **Pier\u202f39** \u2013 Iconic waterfront spot (Fisherman\u2019s"
+    " Wharf).<br>2. **Golden Gate Bridge** \u2013 Walk or bike across it (Golden Gate). |\n"
+)
+SUBGRAPHS_SAID = [
+    "Activities (found), 1.",  # the cell's first number, after its bar, is said as before
+    "Pier 39 - Iconic waterfront spot (Fisherman's Wharf).",
+    "Golden Gate Bridge - Walk or bike across it (Golden Gate).",  # its "2." a list's marker
+]
+
+
+@pytest.mark.parametrize("pieces", [0, 1, 3, 4, 7])
+@pytest.mark.parametrize(
+    ("text", "said"), [(SWARM_ROW, SWARM_SAID), (SUBGRAPHS_ROW, SUBGRAPHS_SAID)]
+)
+def test_a_br_in_a_tables_cell_is_a_line_break_however_it_streams(
+    text: str, said: list[str], pieces: int
+) -> None:
+    assert _said(text, pieces=pieces) == said
+
+
+@pytest.mark.parametrize("pieces", [0, 1, 3])
+@pytest.mark.parametrize("tag", ["<br>", "<br/>", "<br />", "<BR>", "<Br />", "<bR/>"])
+def test_every_spelling_of_br_is_a_line_break_in_plain_text_too(tag: str, pieces: int) -> None:
+    assert _said(f"Line one{tag}line two. Then a {tag}end", pieces=pieces) == [
+        "Line one.",
+        "line two.",
+        "Then a.",
+        "end",
+    ]
+
+
+def test_an_unfinished_br_is_held_until_the_next_piece_tells_it_and_given_as_is_at_the_end() -> (
+    None
+):
+    marks = MarkdownSpeech()
+    assert marks.feed("JetBlue <b") == "JetBlue "
+    assert marks.feed("r") == ""
+    assert marks.feed(" /") == ""  # "<br /", a space in it
+    assert marks.feed(">From: ") == ". From: "
+    assert marks.feed("Bold <b") == "Bold "
+    assert marks.feed("old> and <") == "<bold> and "  # any other tag is text
+    assert marks.feed(" b") == "< "
+    for end in ("<", "<b", "<BR", "<br ", "<br/"):
+        marks = MarkdownSpeech()
+        assert marks.feed(f"Call me {end}") == "Call me "
+        assert marks.close() == f"{end.strip()} "
+
+
+@pytest.mark.parametrize("pieces", [0, 1, 3])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Use a < b and x > y.",
+        "Bold <b>word</b> and <span>x</span>, a <bridge> too.",
+        "Call me <br",
+    ],
+)
+def test_any_other_angle_bracket_or_tag_is_left_as_it_is(text: str, pieces: int) -> None:
+    assert _said(text, pieces=pieces) == [text]
+
+
 def test_bars_and_marks_never_open_a_line_and_a_line_with_its_mark_gets_none() -> None:
     text = "| a | b |\nWhat now?\nYes:\n— fine\n"
     assert _said(text) == ["a, b.", "What now?", "Yes: fine."]

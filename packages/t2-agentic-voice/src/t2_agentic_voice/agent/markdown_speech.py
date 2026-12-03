@@ -20,11 +20,15 @@ before the clause splitter, and takes the clauses' marks out with `spoken`.
   character becomes "..."; a no-break, narrow or other fixed-width space a space; emoji go.
 - **Lines.** A line that said something and ends with no clause's mark ends with a full stop, so a
   list's items, a heading and a table's rows are each said as a clause, never run together.
+- **`<br>`.** "<br>", "<br/>" and "<br />", in any case, as a model writes a line break in a
+  table's cell, are a line break, there and in any text; any other "<", or tag, is text.
 
 **As it streams** (`feed`, `close`): nothing waits for a line or the answer to end. A piece is
 given on up to its last space: only a word not yet ended is held, which the clause splitter
-would hold anyway, and a link from its "[" until its ")" (at most `MAX_LINK` characters, past
-which its "[" is plain text). A table's bar is given once a word follows it on its line.
+would hold anyway, a link from its "[" until its ")" (at most `MAX_LINK` characters, past
+which its "[" is plain text), and a "<" that may open a `<br>` ("<", "<b", "<br", "<br ",
+"<br/") until the next piece tells it, or as it is at the end. A table's bar is given once a
+word follows it on its line.
 """
 
 from __future__ import annotations
@@ -68,6 +72,10 @@ _EMOJI: Final = re.compile(
 _LINK: Final = re.compile(r"!?\[([^\]\n]*)\]\([^)\s]*(?:\s+\"[^\"\n]*\")?\)")
 # A link not yet whole at the text's end: held until it is.
 _OPEN_LINK: Final = re.compile(r"!?\[[^\]\n]*(?:\]\([^)\n]*)?\]?\Z")
+# A line break written as HTML, in any case: a line break.
+_BREAK: Final = re.compile(r"<br[ \t]*/?>", re.IGNORECASE)
+# What may yet be a `_BREAK` at the text's end: held until the next piece tells it.
+_OPEN_BREAK: Final = re.compile(r"<(?:b(?:r[ \t]*/?)?)?\Z", re.IGNORECASE)
 # A word or a line's end.
 _TOKEN: Final = re.compile(r"[^\s]+|\n")
 # What starts a line and is not said: a heading's #s, a bullet, a quote, a numbered marker.
@@ -104,19 +112,23 @@ class MarkdownSpeech:
     text up to the piece's last space, its rules applied; `close` gives the rest."""
 
     def __init__(self) -> None:
-        self._held = ""  # a word not yet ended, or a link not yet whole
+        self._held = ""  # a word not yet ended, a link not yet whole, or a `<br>` not yet told
         self._line_start = True  # the next word is the first of its line, but for its marks
         self._last = ""  # the last word given on the line, "" when none was
         self._bar = False  # a table's bar given on the line, said once a word follows it
 
     def feed(self, piece: str) -> str:
-        text = _LINK.sub(r"\1", self._held + plain_characters(piece))  # a whole link: its text
+        text = _BREAK.sub("\n", self._held + plain_characters(piece))  # a `<br>`: a line break
+        text = _LINK.sub(r"\1", text)  # a whole link: its text
         cut = len(text)
         while cut > 0 and not text[cut - 1].isspace():
             cut -= 1
         link = _OPEN_LINK.search(text)
         if link is not None and link.start() < cut and len(text) - link.start() <= MAX_LINK:
             cut = link.start()
+        tag = _OPEN_BREAK.search(text)
+        if tag is not None and tag.start() < cut:
+            cut = tag.start()
         self._held = text[cut:]
         return self._said(text[:cut])
 
