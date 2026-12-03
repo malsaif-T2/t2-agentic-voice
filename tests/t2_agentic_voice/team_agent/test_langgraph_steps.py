@@ -1,9 +1,10 @@
 """What `speak="steps"` says (adapters/langgraph_stream.py, D-153): each reply a root step of
 theirs adds, whole and ended, in the order the steps' updates come; never a token, a tool call, a
 tool's result, a message the thread held before the run, one already said, one wholly JSON, an
-inner graph's part or a key of LangGraph's own; a reply is an AI message, an assistant mapping
-or an ("ai", text) pair, in one message, a list, a list of updates or LangGraph's `Overwrite`. A
-hand-built graph with `messages` speaks so by default: its steps' replies, and never the text a
+inner graph's part or a key of LangGraph's own; a reply is an AI message (a model's pieces
+summed too), an assistant mapping (by its role, else its type) or an ("ai", text) pair, in one
+message, a list, a list of updates or LangGraph's `Overwrite`. A hand-built graph with `messages`
+speaks so by default: its steps' replies, a step's summed pieces among them, and never the text a
 model writes inside a tool step (data-enrichment's notes)."""
 
 from __future__ import annotations
@@ -78,6 +79,51 @@ def test_steps_says_each_new_reply_of_a_root_step_whole_and_ended() -> None:
         _reply("Over."),
     ]
     assert events.count(ALIVE) == 9 and reader.end() == []
+
+
+def test_langchains_other_forms_of_a_reply_are_said_a_summed_piece_and_a_typed_mapping() -> None:
+    reader = StreamReader(speak="steps", speak_nodes=None)
+    summed = AIMessageChunk(content="Your bill ", id="s") + AIMessageChunk(content="is paid.")
+    calling = AIMessageChunk(
+        content="", id="t", tool_call_chunks=[{"name": "x", "args": "{}", "id": "c", "index": 0}]
+    )
+    typed = [
+        {"type": "ai", "content": "Typed."},
+        {"type": "assistant", "content": "Also typed."},
+        {"type": "human", "content": "Not ours."},
+        {"role": "user", "type": "ai", "content": "Its role wins."},
+        {"type": "ai", "content": "", "tool_calls": [{"name": "x", "args": {}, "id": "d"}]},
+    ]
+    parts = [
+        _updated("a", {"messages": [summed, calling]}),
+        _updated("b", {"messages": typed}),
+    ]
+    events = [event for part in parts for event in reader.read(part)]
+    assert events == [_reply("Your bill is paid."), _reply("Typed."), _reply("Also typed.")]
+
+
+def _summing(agent: FakeAgent) -> Any:
+    """A hand-built graph whose one step streams its model inside the step and returns the sum
+    of its pieces, an `AIMessageChunk`."""
+
+    async def answer(state: MessagesState) -> dict[str, Any]:
+        whole: Any = None
+        async for piece in fake_chat_model(agent).astream(state["messages"]):
+            whole = piece if whole is None else whole + piece
+        return {"messages": [whole]}
+
+    builder: Any = StateGraph(MessagesState)
+    builder.add_node("answer", answer)
+    builder.add_edge(START, "answer")
+    builder.add_edge("answer", END)
+    return builder.compile()
+
+
+def test_a_reply_a_step_sums_from_its_models_pieces_is_said_once_whole_and_ended() -> None:
+    call = opened(_summing(FakeAgent(["Your bill is paid."], words_per_s=1000)))
+    events = asyncio.run(collect(call, turn("Is my bill paid?")))
+    assert call._plan.speak == "steps"
+    assert events == [_reply("Your bill is paid.")]
 
 
 def _researching(notes: FakeAgent) -> Any:

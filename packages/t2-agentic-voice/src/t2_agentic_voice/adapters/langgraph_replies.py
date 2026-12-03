@@ -2,8 +2,9 @@
 `final` (adapters/langgraph_stream.py, adapters/langgraph_drive.py). Nothing here holds LangGraph
 state or loads LangGraph.
 
-- **A reply** is an AI message, a mapping with the role "assistant" or "ai" and text content, or
-  an ("ai", text) pair, with text and no tool calls (`reply_of`, its id with its text).
+- **A reply** is an AI message (a whole one, or the sum of a model's pieces, `AIMessageChunk`),
+  a mapping whose role is "assistant" or "ai" (with no role, its type) and whose content is text,
+  or an ("ai", text) pair, with no tool calls (`reply_of`, its id with its text).
 - **Their messages in a step's update** (`messages_of`): one message or a list, in a mapping or a
   list of mappings; LangGraph's `Overwrite` is unwrapped (`.value`).
 - **Whole JSON is never said** (`whole_json`): the text, stripped and out of one code fence, is
@@ -23,6 +24,8 @@ from typing import Any, Final
 _FENCE: Final = "```"
 # The roles of a reply given as a mapping or a pair.
 _AI_ROLES: Final = frozenset({"ai", "assistant"})
+# The types of an AI message: a whole one, and a model's pieces summed.
+_AI_TYPES: Final = frozenset({"ai", "AIMessageChunk"})
 
 
 def text_of(message: object) -> str:
@@ -68,12 +71,14 @@ def reply_of(message: object) -> tuple[str | None, str] | None:
         role, text = message
         return (None, text) if role in _AI_ROLES and isinstance(text, str) else None
     if isinstance(message, Mapping):
-        role, text, calls = message.get("role"), message.get("content"), message.get("tool_calls")
+        # Its role, else its type, as LangChain reads a message given as a mapping.
+        role = message["role"] if "role" in message else message.get("type")
+        text, calls = message.get("content"), message.get("tool_calls")
         if role not in _AI_ROLES or not isinstance(text, str) or calls:
             return None
         found = message.get("id")
         return (found if isinstance(found, str) else None), text
-    if getattr(message, "type", None) != "ai" or getattr(message, "tool_calls", None):
+    if getattr(message, "type", None) not in _AI_TYPES or getattr(message, "tool_calls", None):
         return None
     found = getattr(message, "id", None)
     return (found if isinstance(found, str) else None), text_of(message)
