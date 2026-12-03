@@ -1,9 +1,12 @@
 """The built-in flight agent through Agent Lab's routes (D-146; routes.py, built_in.py), served
 with the fake registry: listed first, marked built in, with the model offer its calls use; read
 as its read-only view (title, languages, greetings, its tools' names and descriptions, no
-definition to export or copy); every change refused in our words (a save, a delete), the agent
-left as it was; put with its register and prepared as a saved agent is; one the library refuses
-logged by the field at fault and left out; and what it holds open closed as the app stops."""
+definition to export or copy) with the voice kept for him; that voice picked, read back and
+listed again in his view, a voice not offered refused at its field and a saved agent's refused in
+our words, and kept across a restart; every change refused in our words (a save, a delete), the
+agent left as it was; put with its register and prepared as a saved agent is; one the library
+refuses logged by the field at fault and left out; and what it holds open closed as the app
+stops."""
 
 from __future__ import annotations
 
@@ -22,8 +25,8 @@ from tests.agent_lab.lab_support import refusal, sent, serving
 from tests.leaks import shown
 
 BUILT_IN = (
-    "This agent is built into Agent Lab: call it as it is; it is never changed, exported or "
-    "deleted."
+    "This agent is built into Agent Lab: only its voice is picked; it is never edited, "
+    "exported or deleted."
 )
 
 
@@ -61,6 +64,43 @@ def test_its_view_is_read_only_its_greetings_and_tools_and_no_definition(tmp_pat
         tool.description for tool in saad.agent.tools
     ]
     assert (view["built_in"], view["model"], view["state"]) == (True, GPT_OSS_MEDIUM, "saved")
+    assert view["voice"] is None
+
+
+def test_his_voice_is_kept_read_back_and_put_back_on_the_servers_own(tmp_path: Path) -> None:
+    path = f"/api/agents/{SAAD}/voice"
+    with built(tmp_path) as saad, serving(tmp_path / "var", built_in=(saad,)) as lab:
+        picked = sent(lab.client, "PUT", path, {"voice": "eleven-v4-turbo"})
+        read = lab.client.get(f"/api/agents/{SAAD}").json()
+        cleared = sent(lab.client, "PUT", path, {"voice": None})
+        again = lab.client.get(f"/api/agents/{SAAD}").json()
+        held = lab.agents.get(SAAD)
+    assert picked.status_code == 200, picked.text
+    assert picked.json()["voice"] == "eleven-v4-turbo" == read["voice"]
+    assert picked.json()["id"] == SAAD and "definition" not in picked.json()
+    assert cleared.status_code == 200 and cleared.json()["voice"] is None is again["voice"]
+    assert held is saad.agent
+
+
+def test_his_voice_is_kept_across_a_restart(tmp_path: Path) -> None:
+    with built(tmp_path) as saad:
+        with serving(tmp_path / "var", built_in=(saad,)) as lab:
+            sent(lab.client, "PUT", f"/api/agents/{SAAD}/voice", {"voice": "orpheus-f"})
+        with serving(tmp_path / "var", built_in=(saad,)) as lab:
+            read = lab.client.get(f"/api/agents/{SAAD}").json()
+    assert read["voice"] == "orpheus-f"
+
+
+def test_a_voice_not_offered_is_refused_and_a_saved_agents_too(tmp_path: Path) -> None:
+    with built(tmp_path) as saad, serving(tmp_path / "var", built_in=(saad,)) as lab:
+        made = sent(lab.client, "POST", "/api/agents", base()).json()["id"]
+        stranger = sent(lab.client, "PUT", f"/api/agents/{SAAD}/voice", {"voice": "no-such"})
+        saved = sent(lab.client, "PUT", f"/api/agents/{made}/voice", {"voice": "orpheus-f"})
+        read = lab.client.get(f"/api/agents/{SAAD}").json()
+    assert [problem["path"] for problem in refusal(stranger, 400, "invalid_request")] == ["voice"]
+    assert refusal(saved, 409, "not_built_in") == []
+    assert "saved with it" in saved.json()["message"]
+    assert read["voice"] is None
 
 
 @pytest.mark.parametrize("method", ["PUT", "DELETE"])

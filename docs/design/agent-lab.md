@@ -148,7 +148,7 @@ below).
   each problem shows at its field, hints beside their tool, never blocking. Save is off while the
   draft has problems, is unchanged, is saving, or a call runs. A save carries the revision it
   edited: a 409 is said and the agent reloaded with the other changes. A built-in agent opens read
-  only (`web/builtin.js`).
+  only (`web/builtin.js`) but for its voice, kept on the server as it is picked (`keepVoice`).
 - **The call** (`web/call.js`): the heading "Call · <agent>"; Options, a closed fold whose
   summary names its three picks in short words: Hear (speech-to-text) and Think (model), per
   call, and the voice, the agent's own and saved with it (`web/choices.js`); the language to
@@ -191,7 +191,10 @@ Agent Lab's own routes (`routes.py`, `watch_routes.py`, `discovery.py`; their an
   409 `full` past `AGENT_LAB_MAX_AGENTS`, 201 with its summary.
 - `POST /api/agents/check`: the check, nothing saved, 200 whatever its problems.
 - `GET /api/agents/{id}`: one agent's definition with, beside it, whether each MCP server holds a
-  saved token (`has_token`); a built-in agent's read-only view.
+  saved token (`has_token`); a built-in agent's read-only view, with the voice kept for it.
+- `PUT /api/agents/{id}/voice`, `{"voice": <offer id or null>}`: a built-in agent's voice kept
+  (in `meta`, `voice:<id>`; the schema's version unchanged), 200 with its view; 409
+  `not_built_in` for a saved agent, whose voice goes with its save; 400 for a voice not offered.
 - `PUT /api/agents/{id}?revision=N`: the next revision over N; 409 `edited_meanwhile` when another
   was saved since, 409 `newer` for an agent a newer Agent Lab saved, 404 when there is none.
 - `DELETE /api/agents/{id}`: its row and its tokens, and the agent removed from the registry; 204.
@@ -693,7 +696,10 @@ the agent-lab").
   the lifespan ends.
 - **On the page:** id `flight-lean` (its agent's name, never the saved agents' `lab-` pattern),
   listed first and marked "Built in", shown read only (its title, languages, greetings and its
-  tools' names and descriptions), never saved, exported, copied or deleted (409 `built_in`).
+  tools' names and descriptions), never saved, exported, copied or deleted (409 `built_in`). Its
+  voice alone is picked, like a saved agent's, and kept in the store's `meta` as it is picked
+  (the owner, 2026-12-03: "Add this option like the rest of the agents"), so his talk page and
+  every visitor's calls speak it.
 - **Not built**, its reason logged once and the lab starting without it, when
   `AGENT_LAB_FLIGHT_AGENT` is off, the flight settings cannot load, the recorded answers' folder is
   missing or empty, or building it fails.

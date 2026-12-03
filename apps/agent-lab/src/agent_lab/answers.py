@@ -61,6 +61,7 @@ Code = Literal[
     "newer",
     "needs_fix",
     "built_in",
+    "not_built_in",
     "watched",
     "group_name_taken",
     "document_name_taken",
@@ -91,8 +92,12 @@ CODES: Final[dict[Code, tuple[int, str]]] = {
     ),
     "built_in": (
         409,
-        "This agent is built into Agent Lab: call it as it is; it is never changed, exported or "
-        "deleted.",
+        "This agent is built into Agent Lab: only its voice is picked; it is never edited, "
+        "exported or deleted.",
+    ),
+    "not_built_in": (
+        409,
+        "A saved agent's voice is saved with it: pick it under Options, then Save.",
     ),
     "watched": (409, "Another page follows this call."),
     "group_name_taken": (409, "A group of this name is in Agent Lab: pick another name."),

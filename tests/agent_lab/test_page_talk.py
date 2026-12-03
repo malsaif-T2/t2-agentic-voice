@@ -3,7 +3,8 @@ browser (tests/browser.py) on its markup with the library's client: the agent's 
 made ready on its saved voice, Call off with its words until it is, and on again after a
 refusal, its press asking again before it calls; the join, the choice (the
 agent, and its voice unless it is the server's own or not offered) and the offer, in that order;
-a button for each language of a two-language agent, the one picked the join's; the orb following
+the built-in agent's talk page on the voice kept for him and his model; a button for each
+language of a two-language agent, the one picked the join's; the orb following
 the call's state; the captions in the folded conversation; Mute, then End, and the end said; an
 MCP server not connected told in one line naming none, with Call on; an address with no agent,
 an unknown agent and one that cannot be called each one sentence and the link back, with no token
@@ -18,6 +19,7 @@ from typing import Any
 import pytest
 from t2_agentic_voice.voice.protocol import Caption, Ended, State, wire
 
+from tests.agent_lab.built_in_support import SAAD, saad_answers
 from tests.agent_lab.drafts import Draft
 from tests.agent_lab.mcp_drafts import DEMO, with_mcp
 from tests.agent_lab.page_support import (
@@ -203,6 +205,16 @@ def test_a_voice_not_offered_or_the_servers_own_is_not_sent(tmp_path: Path, voic
     shown = talk(tmp_path, CALL, given)
     assert [r["body"] for r in requests(shown, "POST", PREPARE)] == [{"voice": None}]
     assert requests(shown, "POST", "/voice/choices")[0]["body"] == CHOSEN | {"agent": FIRST}
+
+
+def test_the_built_in_agents_page_calls_him_on_the_voice_kept_for_him(tmp_path: Path) -> None:
+    _, view = saad_answers()
+    given = answers() | {f"GET {SAAD}": [200, view | {"voice": "orpheus-f"}]}
+    shown = talk(tmp_path, CALL, given, location=f"{LOCATION}talk?agent={SAAD}")
+    prepared = [r["body"] for r in requests(shown, "POST", f"/api/agents/{SAAD}/prepare")]
+    assert prepared == [{"voice": "orpheus-f"}]
+    (chosen,) = requests(shown, "POST", "/voice/choices")
+    assert chosen["body"] == CHOSEN | {"agent": SAAD, "model": view["model"], "voice": "orpheus-f"}
 
 
 NO_ID = "This address names no agent: open one from Agent Lab's list."

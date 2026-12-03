@@ -6,7 +6,9 @@ where the system allows, on one connection behind a lock, each operation run off
 - **`meta`** holds `schema_version`, read before any write: a newer one than `SCHEMA_VERSION`
   stops the start with a ConfigurationError and its FIX, the file untouched; an older one takes
   the additive steps of `SCHEMA_STEPS` in place, its rows kept; it is never stamped down. A new
-  database is made at the first version's schema and takes every step.
+  database is made at the first version's schema and takes every step. It also keeps each
+  built-in agent's voice, picked on the page (`voice:<id>`, `keep_built_in_voice`): a row an
+  older Agent Lab ignores, so the schema's version is unchanged.
 - **`agents`**: one row an agent, its id (`lab-` and 8 random lowercase letters and digits, an
   agent name and an offer id at once), its revision, its definition's JSON and the time it was
   saved. Anyone may change or delete any agent (the owner's ruling of 2026-11-23), so a save
@@ -70,6 +72,8 @@ SCHEMA_STEPS: dict[int, tuple[str, ...]] = {
 }
 # A saved agent's id.
 ID: Final = re.compile(r"lab-[a-z0-9]{8}")
+# The `meta` key a built-in agent's kept voice is under, before its id.
+_VOICE_KEY: Final = "voice:"
 _ALPHABET: Final = string.ascii_lowercase + string.digits
 # The first version's schema, which a new database is made at before its steps.
 _SCHEMA: Final = (
@@ -213,6 +217,29 @@ class AgentStore(SavedTokens):
     async def delete(self, agent_id: str) -> bool:
         """Delete the agent of `agent_id` and its tokens, and say whether there was one."""
         return await self._run(lambda c: agent_deleted(c, agent_id))
+
+    async def built_in_voice(self, agent_id: str) -> str | None:
+        """The voice kept for the built-in agent of `agent_id` (`meta`'s `voice:<id>`), as
+        written; None when none is kept. The caller reads it against the voices offered."""
+        row = await self._run(
+            lambda c: c.execute(
+                "SELECT value FROM meta WHERE key = ?", (_VOICE_KEY + agent_id,)
+            ).fetchone()
+        )
+        return None if row is None else str(row[0])
+
+    async def keep_built_in_voice(self, agent_id: str, voice: str | None) -> None:
+        """`voice` kept for the built-in agent of `agent_id`, replacing the one kept; None
+        removes it (the server's own)."""
+        key = _VOICE_KEY + agent_id
+
+        def kept(c: sqlite3.Connection) -> None:
+            if voice is None:
+                c.execute("DELETE FROM meta WHERE key = ?", (key,))
+            else:
+                c.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, voice))
+
+        await self._run(kept)
 
     async def close(self) -> None:
         """Close the connection."""
