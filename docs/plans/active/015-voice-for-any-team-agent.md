@@ -914,6 +914,8 @@ Library paths are under `packages/t2-agentic-voice/src/t2_agentic_voice/`; test 
   never the error notice, which had invited the caller to ask again (the before picture).
 - 2026-12-03, on try 2: "I won't try them if they are broken now, it seems like a waste of time,
   tell me to try on the next milestone". Tries come only when fixes have landed.
+- 2026-12-03, before the tracks: open questions 5 and 6 (track A), 7 to 10 (track B) and 11 to 14
+  (track D) all answered as recommended ("Accept both", "Accept all four", "Accept all four").
 
 ## Open questions (each asked when the work needs it, with its explanation)
 
@@ -947,7 +949,7 @@ owner's decisions").
    **Answered:** the approval covers the zoo's packages; Web_Agent's own environment is asked
    after the Ole5 try.
 
-**Before track A.**
+**Before track A** (5 and 6 answered on 2026-12-03 as recommended: "Accept both").
 5. **A cut resumed text pause** is closed too, so their agent may ask the same question again.
    **Recommended:** one rule for every pause, since a text pause can guard a write
    (`city = interrupt(...); book(city)`).
@@ -958,7 +960,8 @@ owner's decisions").
    (a second run that no caller turn started). **Recommended:** the first. It is simple, and the
    team's code decides.
 
-**Before track B.**
+**Before track B** (7 to 10 answered on 2026-12-03 as recommended: "Accept all four"; the
+wordings in 10 confirmed).
 7. **A steps reply heard, then a cut with no write.** W2 rolls the thread back, so their agent may
    say the reply again. Or keep the thread up to the step that said it. **Recommended:** keep W2
    now; it does not hit Ole5 or `create_agent`. Revisit after the Ole5 try.
@@ -971,7 +974,9 @@ owner's decisions").
 10. **The fallback line's wordings**: ar-SA «ما أقدر أكمّل هذا الطلب في المكالمة.», ar «لا أستطيع
     إكمال هذا الطلب في هذه المكالمة.»; English unchanged. For the owner to confirm.
 
-**Before track D.**
+**Before track D** (11 to 14 answered on 2026-12-03 as recommended: "Accept all four"; in 11,
+the wait words for calls with a brain only, with «استنا»; in 12, «استنى» allowed as a command
+word on this dated word).
 11. **The wait words' reach.** «استنى», «شوي» and «ثواني» are wait words for calls with a brain
     only, as D-150 point 6 rules (every change to a shared part applies only to an agent with a
     brain, GP-18), and as decision 4's "for team agents only" reads. Or the library's list: then
