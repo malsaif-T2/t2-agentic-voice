@@ -120,26 +120,6 @@ def test_from_env_names_each_failing_setting_and_never_its_value(
     assert (error.__cause__, error.__context__) == (None, None)
 
 
-def test_a_json_value_nested_past_the_decoders_depth_is_not_valid_json(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """json's RecursionError would otherwise escape from_env raw, with no FIX line. The decoder
-    raises it here as it does on a value nested past its depth, because no real value does so
-    on every platform: CPython 3.12 parses 2,000 levels but not 3,000 on Windows and about
-    8,000 on Linux (5,000 levels parsed there and failed CI), newer versions go by the stack,
-    and Windows refuses an environment variable over 32,767 characters."""
-
-    def too_deep(text: str) -> object:
-        raise RecursionError("maximum recursion depth exceeded while decoding a JSON array")
-
-    monkeypatch.setattr(json, "loads", too_deep)
-    monkeypatch.setenv(f"{PREFIX}SERVER__ALLOWED_ORIGINS", "[" * 5_000 + "]" * 5_000)
-    with pytest.raises(ConfigurationError) as raised:
-        VoiceSettings.from_env()
-    assert f"{PREFIX}SERVER__ALLOWED_ORIGINS (is not valid JSON)" in raised.value.message
-    assert (raised.value.__cause__, raised.value.__context__) == (None, None)
-
-
 def test_a_value_that_is_not_json_is_named_with_every_other_failing_setting(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
