@@ -18,6 +18,12 @@ root's `dev` group pins langgraph 1.2.22, langchain-core 1.6.12, langchain 1.4.6
   checkpoint saved before the run, and the next run's model sees nothing of the cancelled one.
 - **A pause.** `interrupt()` ends the stream with no exception, shows in `updates` and in the
   state, and `Command(resume=...)` gives the tool its answer.
+- **At every depth** (plan 015, D-152; with `subgraphs=True`). A sub-agent invoked in a sync node
+  with no config streams its `updates` and `tasks` parts under `("<node>:<task id>",)`, its
+  tool's message named; a `tasks` part that starts a step has `input`, one that ends it
+  `result`. A resumed run replays the update of a step that finished beside the pause, marked
+  `__metadata__: {"cached": True}`. New input on a cut resumed thread drops the pause and the
+  steps still due.
 """
 
 from __future__ import annotations
@@ -28,8 +34,10 @@ from typing import Any
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import SummarizationMiddleware
+from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.types import Command, interrupt
 
 from tests.t2_agentic_voice.team_agent.fake_agent import (
@@ -262,3 +270,99 @@ def test_a_pause_ends_the_stream_quietly_and_resumes_with_the_callers_answer() -
     assert [each.value for mark in marks for each in mark] == ["Which city?"]
     assert [each.value for each in paused.interrupts] == ["Which city?"]
     assert "tool:Sunny in Riyadh on Friday" in _texts(done) and not done.interrupts
+
+
+DEPTH = [*MODES, "tasks"]
+
+
+async def _deep(graph: Any, given: Any, config: dict[str, Any]) -> list[Part]:
+    """Every part of a run, at every depth, with each step's start and result."""
+    stream = graph.astream(given, config, stream_mode=DEPTH, subgraphs=True, version="v2")
+    return [part async for part in stream]
+
+
+def test_a_sub_agent_invoked_in_a_sync_node_streams_its_steps_under_the_nodes_namespace() -> None:
+    @tool
+    def submit_ticket(summary: str) -> str:
+        """Submits a ticket."""
+        return "T-1"
+
+    agent = FakeAgent(
+        [FakeReply(calls=(FakeCall(name="submit_ticket", args={"summary": "x"}),)), "Ok."]
+    )
+    nested = create_agent(fake_chat_model(agent), tools=[submit_ticket])
+
+    def operate(state: MessagesState) -> dict[str, Any]:
+        done = nested.invoke({"messages": [HumanMessage(content="submit it")]})  # no config
+        return {"messages": [AIMessage(content=done["messages"][-1].text)]}
+
+    builder: Any = StateGraph(MessagesState)
+    builder.add_node("operate", operate)
+    builder.add_edge(START, "operate")
+    builder.add_edge("operate", END)
+    parts = asyncio.run(_deep(_ours(builder.compile()), _user("hi"), _config("t")))
+    inner = [p for p in parts if p["ns"]]
+    assert {p["ns"][0].split(":")[0] for p in inner} == {"operate"} and len(inner[0]["ns"]) == 1
+    tools = [p["data"]["tools"] for p in inner if p["type"] == "updates" and "tools" in p["data"]]
+    assert [(m.type, m.name) for update in tools for m in update["messages"]] == [
+        ("tool", "submit_ticket")
+    ]
+    starts = [p["data"] for p in inner if p["type"] == "tasks" and "input" in p["data"]]
+    results = [p["data"] for p in inner if p["type"] == "tasks" and "result" in p["data"]]
+    assert [each["name"] for each in starts] == ["model", "tools", "model"]
+    assert [each["name"] for each in results] == ["model", "tools", "model"]
+    assert not any("input" in each for each in results)
+
+
+def test_a_resumed_run_replays_a_step_that_finished_beside_the_pause_marked_cached() -> None:
+    @tool
+    async def write(x: str) -> str:
+        """Writes."""
+        return "WROTE T-1"
+
+    @tool
+    async def ask(day: str) -> str:
+        """Asks the caller."""
+        return f"Sunny in {interrupt('Which city?')}"
+
+    calls = (FakeCall(name="write", args={"x": "a"}), FakeCall(name="ask", args={"day": "d"}))
+    agent = FakeAgent([FakeReply(calls=calls), "After."])
+    graph, config = _ours(create_agent(fake_chat_model(agent), tools=[write, ask])), _config("t")
+
+    async def scene() -> list[Part]:
+        await _deep(graph, _user("go"), config)
+        return await _deep(graph, Command(resume="Riyadh"), config)
+
+    tools = [p["data"] for p in asyncio.run(scene()) if p["type"] == "updates"]
+    tools = [each for each in tools if "tools" in each]
+    assert [each["tools"]["messages"][0].text for each in tools] == ["WROTE T-1", "Sunny in Riyadh"]
+    assert [each.get("__metadata__") for each in tools] == [{"cached": True}, None]
+
+
+def test_new_input_on_a_cut_resumed_thread_drops_the_pause_and_the_due_steps() -> None:
+    asked: list[str] = []
+
+    @tool
+    async def weather(day: str) -> str:
+        """The weather on `day`, in the city the caller names."""
+        city = interrupt("Which city?")
+        asked.append(city)
+        await asyncio.sleep(10)
+        return f"Sunny in {city}"
+
+    agent = FakeAgent(
+        [FakeReply(calls=(FakeCall(name="weather", args={"day": "Friday"}),)), "Fresh answer."]
+    )
+    graph, config = _ours(create_agent(fake_chat_model(agent), tools=[weather])), _config("t")
+
+    async def scene() -> tuple[Any, Any]:
+        await _all(graph, _user("Weather on Friday?"), config)
+        await _until(graph, Command(resume="Riyadh"), config, lambda seen: bool(asked))
+        cut_state = await graph.aget_state(config)
+        await _all(graph, _user("never mind"), config)
+        return cut_state, await graph.aget_state(config)
+
+    cut_state, done = asyncio.run(scene())
+    assert cut_state.interrupts and cut_state.next == ("tools",)
+    assert asked == ["Riyadh"] and not done.interrupts and not done.next
+    assert _texts(done)[-2:] == ["human:never mind", "ai:Fresh answer."]

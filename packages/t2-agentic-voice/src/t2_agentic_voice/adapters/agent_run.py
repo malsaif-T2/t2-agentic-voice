@@ -1,5 +1,5 @@
-"""What one run of a team's agent is to the call's brain (adapters/langgraph_call.py, D-150), so a
-run lives apart from whoever reads what it says.
+"""What one run of a team's agent is to the call's brain (adapters/langgraph_call.py, D-150, D-152),
+so a run lives apart from whoever reads what it says.
 
 - **`QueuedRun`** is one run: what it says goes on a queue that one reader reads in order
   (`next`), and its own task (`drive`), not the reader, owns the run, so the reader and the run
@@ -8,11 +8,10 @@ run lives apart from whoever reads what it says.
   It keeps what the run started from: the checkpoint before it, the ids of the thread's messages
   then (`before`), the messages its input gave before the caller's words (`prefix`), the
   earlier turns' words its thread already held (`kept`), the pause it answers when it resumes
-  one (`resumes`), the tool calls the thread had a result for (`answered`), and whether one of
-  those results was only a pending write of the step still open (`beside`: a tool that finished
-  beside a pause), for the repair a restart makes, and its ledger of what it did at every depth
-  (`ledger`, adapters/langgraph_ledger.py, D-152). A run that ends at a pause notes it, with the
-  way to ask the caller when there is one (`pause`, `asked`), unless it was abandoned first.
+  one (`resumes`), and the tool calls the thread had a result for (`answered`), for the repair
+  a restart makes (adapters/langgraph_repair.py), and its ledger of what it did at every depth
+  (`ledger`, adapters/langgraph_ledger.py). A run that ends at a pause notes it, with the way to
+  ask the caller when there is one (`pause`, `asked`), unless it was abandoned first.
 - **`guarded`** runs a run's work: a cancel goes through, any other exception is kept on the run
   for its reader to raise (their failure, never retried) and logged by its type only, never its
   message, and the run always ends.
@@ -59,12 +58,11 @@ class QueuedRun:
         kept: tuple[str, ...] = (),
         resumes: Asked | None = None,
         answered: frozenset[str] = frozenset(),
-        beside: bool = False,
         ledger: RunLedger | None = None,
     ) -> None:
         self.id, self.checkpoint, self.before = id, checkpoint, before
         self.prefix, self.kept = prefix, kept
-        self.resumes, self.answered, self.beside = resumes, answered, beside
+        self.resumes, self.answered = resumes, answered
         self.ledger = RunLedger() if ledger is None else ledger
         self._queue: asyncio.Queue[BrainEvent | None] = asyncio.Queue()
         self._task: asyncio.Task[None] | None = None

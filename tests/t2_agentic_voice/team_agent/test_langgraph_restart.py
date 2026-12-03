@@ -1,5 +1,6 @@
-"""The restart on a team's agent (adapters/langgraph_call.py, D-150): a run the talker cut is
-repaired when the next one starts. With no tool finished, the thread goes back to the checkpoint
+"""The restart on a team's agent (adapters/langgraph_repair.py, D-150): a run the talker cut is
+repaired when the next one starts (a write inside a sub-agent or named in `writes`:
+test_langgraph_writes.py). With no tool finished, the thread goes back to the checkpoint
 before it and the turns' words go in joined; with a tool finished, its result is kept, never run
 again, each call still open gets a result saying it was stopped, and the new words go alone; a
 chained restart carries the closing results again; a late write of a cut run is fenced, on no

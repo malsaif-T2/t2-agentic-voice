@@ -1,20 +1,20 @@
-"""The thread operations on our copy of their graph (D-150): what the thread holds when a run
-starts, a fork back to the checkpoint before a run, and what closes a cancelled run's tool calls.
+"""The thread operations on our copy of their graph (D-150, D-152): what the thread holds when a
+run starts, a fork back to the checkpoint before a run, and what closes a cancelled run's tool
+calls.
 
 - **When a run starts** (`thread_now`): the thread's latest checkpoint id, or `THREAD_START` on a
-  thread nothing was written to yet, the ids of its messages, the tool calls with a result, and
-  whether a result is only a pending write (a tool that finished beside a pause).
+  thread nothing was written to yet, the ids of its messages, and the tool calls with a result.
 - **A fork back** writes the state at a checkpoint again as the thread's newest one (an update of
   no values, written as LangGraph's own `__copy__` step), so the turns after it are no longer the
   thread's, however often it is done. Back to `THREAD_START`, the thread is deleted: empty.
-- **Closing a run's tool calls** (`closing`), read once its task has ended. A tool call is
-  answered by a tool's result in the saved thread, or by a finished tool's result that is only a
-  pending write of the step still open (`aget_state().tasks[*].result`), which a new input drops:
-  so the state's values, which show the pending writes as if saved, never decide it. The run
-  finished a tool when one of its own model's calls (a message not in the thread before it) has
-  either; a run that resumed a pause, when a call has a result now that had none when it
-  started (`answered`). The closing messages are each pending result, as it is, then a result
-  saying it was stopped for each call still without one.
+- **Closing a run's tool calls** (`closing`), read once its task has ended, for any graph. A tool
+  call is answered by a tool's result in the saved thread, or by a finished tool's result that is
+  only a pending write of the step still open (`aget_state().tasks[*].result`), which a new input
+  drops: so the state's values, which show the pending writes as if saved, never decide it. The
+  run finished a tool when one of its own model's calls (a message not in the thread before it)
+  has either. The closing messages are each pending result, as it is, then a result saying it
+  was stopped for each call still without one (`STOPPED`). `due` names the thread's open steps,
+  read in the same call. A graph with no `messages` finished no tool and has no closing messages.
 """
 
 from __future__ import annotations
@@ -39,24 +39,24 @@ STOPPED: Final = (
 
 @dataclass(frozen=True)
 class ThreadNow:
-    """What a thread holds when a run starts: its latest `checkpoint`, its `message_ids`, the
-    tool calls `answered`, and whether a result is only `pending` (the module's docstring)."""
+    """What a thread holds when a run starts: its latest `checkpoint`, its `message_ids`, and the
+    tool calls `answered` (the module's docstring)."""
 
     checkpoint: Checkpoint
     message_ids: frozenset[str]
     answered: frozenset[str] = frozenset()
-    pending: bool = False
 
 
 @dataclass(frozen=True)
 class Closing:
     """What closes a cancelled run's tool calls (the module's docstring): whether a tool of the
-    run `finished`, the `messages` to send before the caller's words, and the tool calls
-    `answered` now, saved or pending."""
+    run `finished`, the `messages` to send before the caller's words, the tool calls `answered`
+    now, saved or pending, and the names of the steps still `due`."""
 
     finished: bool
     messages: tuple[object, ...]
     answered: frozenset[str] = frozenset()
+    due: frozenset[str] = frozenset()
 
 
 def _messages(state: object) -> list[Any]:
@@ -77,12 +77,11 @@ async def thread_now(graph: Any, thread_id: str) -> ThreadNow:
     state = await graph.aget_state(run_config(thread_id))
     configurable = (getattr(state, "config", None) or {}).get("configurable") or {}
     checkpoint = configurable.get("checkpoint_id")
-    messages, pending = _messages(state), list(_pending(state))
+    messages = _messages(state)
     return ThreadNow(
         checkpoint if isinstance(checkpoint, str) else THREAD_START,
         frozenset(_ids(messages)),
-        _answered(messages, pending),
-        bool(pending),
+        _answered(messages, list(_pending(state))),
     )
 
 
@@ -136,5 +135,16 @@ async def closing(graph: Any, thread_id: str, *, before: frozenset[str]) -> Clos
         if call not in answered
     ]
     return Closing(
-        finished=ran, messages=(*pending, *stopped), answered=_answered(messages, pending)
+        finished=ran,
+        messages=(*pending, *stopped),
+        answered=_answered(messages, pending),
+        due=frozenset(_due(state)),
     )
+
+
+def _due(state: object) -> Iterator[str]:
+    """The names of the thread's open steps."""
+    for task in getattr(state, "tasks", None) or ():
+        name = getattr(task, "name", None)
+        if isinstance(name, str):
+            yield name
