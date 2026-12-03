@@ -42,6 +42,9 @@ apps/agent-lab/              Agent Lab (D-142): src/agent_lab/, a page where any
                              server (port 7863) and its scenario checks (evals/checks/, played
                              by `poe lab-check`); its spec is docs/design/agent-lab.md
 examples/minimal/            the smallest app: the guide's quickstart, and a test of the library
+examples/team-agent/         a team's own agent given a voice (D-150): a LangChain `create_agent`
+                             help desk on gpt-oss-120b, plugged in with `brain=TeamAgent(graph)`,
+                             its approval step spoken through `on_pause`; served on port 7865
 tests/                       one subfolder per package, harness/ for the checks' own tests, and
                              the helpers every package's tests share (leaks.py, isolation.py)
 ```

@@ -5337,6 +5337,15 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   across calls in the checker's probe); a measurement suite (tests and the owner's try instead).
 - **Evidence:** the ranked study and the six readers' reports of 2026-11-30 and 2026-12-01, and the
   three checkers' reports and LangGraph probes on 1.2.22 (the lead's scratch, `w2/`); plan 014.
+- **Completed at plan 014's close (2026-12-03), from the owner's tries and rulings after the
+  approval:** "hold on" said alone breaks the join like a stop, while their agent works and after
+  it asked the caller something (that question is then closed; 2026-12-01, 2026-12-02); a listening
+  sound never restarts their run; the working line is due 2.5 s after the caller's speech, never
+  sooner than 1.5 s into their run, and only when their agent has given nothing; their model call's
+  end says what is pending (`BrainText.ends`); `TeamTurn.language` and the run's config key
+  `TeamAgent.LANGUAGE_KEY` (`t2v_language`) carry the turn's reply language, not the heard one; the
+  library never adds a language line to their prompt (the owner, 2026-12-02: "I wouldn't advise
+  it").
 
 ## D-151 · LangGraph is never a dependency of the library: `TeamAgent` loads the team's own LangGraph by literal names in `adapters/` and checks it is 1.2.16 or newer when it is made; our tests pin it in the root's `dev` group · 2026-12-01 · Accepted (the owner's answer to plan 014's open question 1, 2026-12-01)
 

@@ -1,6 +1,6 @@
 # 014 · Voice for a team's own agent: their words, restarted on new words
 
-Status: active · Milestone: M13 · Started: 2026-12-01
+Status: completed · Milestone: M13 · Started: 2026-12-01 · Completed: 2026-12-03
 
 *Drafted on 2026-12-01 at the owner's word ("Lets start with W2 (restart), with W13 in mind if we
 want to improve the voice experience later"). It follows the ranked study of 2026-11-30 (the page
@@ -43,16 +43,16 @@ added later without rebuilding it.
 Each one is proved by a test on a fake model, named in the block that builds it. The last is the
 owner's try.
 
-- [ ] **One line to plug in.** A team writes `brain=TeamAgent(their_graph)` in its `VoiceAgent`,
+- [x] **One line to plug in.** A team writes `brain=TeamAgent(their_graph)` in its `VoiceAgent`,
   and its calls reach their agent instead of our talker. Their object is never changed. The same
   `brain=` takes an async function that yields text, for any other library.
-- [ ] **Their words, as they come.** The first sentence plays before their agent has finished.
+- [x] **Their words, as they come.** The first sentence plays before their agent has finished.
   Only what their model writes as the answer is said: never a tool call, a tool's result, a
   model the team marked as internal, or LangChain's own background calls. Markdown, links and
   emoji are turned into plain speech. A sentence with Arabic letters is spoken in the Arabic voice
   of the call; a sentence in Latin letters only goes to the English voice when the agent speaks
   English.
-- [ ] **A restart.** Real new words while their agent works cancel its run.
+- [x] **A restart.** Real new words while their agent works cancel its run.
   - If none of its tools had finished, the next run gets both turns' words as one message, and
     nothing of the cancelled run stays in their agent's memory.
   - If a tool had finished, its result is kept and only the new words are sent, so our restart
@@ -60,27 +60,27 @@ owner's try.
   - Before the first waiting line plays, any heard words restart. After it, the two-step rule
     judges, as it does over any reply: a single word such as "hello?" goes on, while two or more
     words, or a "no" first, restart.
-- [ ] **What does not restart.** A listening sound or a cough does not touch the run. A stop said
+- [x] **What does not restart.** A listening sound or a cough does not touch the run. A stop said
   alone cancels it, and the words that follow are not joined to the stopped ones. "Say that again"
   said while the agent is silent replays what the caller heard, without asking their agent again.
-- [ ] **Waiting is never silent.** A waiting line plays 2.5 s after the caller's turn when nothing
+- [x] **Waiting is never silent.** A waiting line plays 2.5 s after the caller's turn when nothing
   was said. A "still working" line then plays 10 s after the last thing said, at most 3 times.
   The call does not end on the idle limit while their agent works.
-- [ ] **Their questions.** When their agent pauses to ask the caller something, the question is
+- [x] **Their questions.** When their agent pauses to ask the caller something, the question is
   spoken and the caller's answer goes back to it. A pause we cannot speak by ourselves (LangChain's
   approval step) goes through the team's own hook. Without a hook, a fixed line is said and the
   pause is closed, so the next turn still works.
-- [ ] **Failures are said, never retried.** An error in their agent says the error notice, and the
+- [x] **Failures are said, never retried.** An error in their agent says the error notice, and the
   call goes on. So does an agent silent for 90 s.
-- [ ] **Clean at hang-up.** Their run is cancelled and the call's memory is deleted when the call
+- [x] **Clean at hang-up.** Their run is cancelled and the call's memory is deleted when the call
   ends.
-- [ ] **The rest of the library does not move.** Every change to a shared part applies only to an
+- [x] **The rest of the library does not move.** Every change to a shared part applies only to an
   agent with a `brain` (GP-18), and the existing tests pass unchanged.
-- [ ] **The owner's try.** The example team agent answers by voice in Saudi Arabic and English. It
+- [x] **The owner's try.** The example team agent answers by voice in Saudi Arabic and English. It
   is a help desk built with `create_agent` on gpt-oss-120b. It restarts on a correction during a
   search, takes a stop, and asks before its write through its own approval step. The owner judges
   it in one short call. No measurement suite is run.
-- [ ] Always: `uv run poe check` passes. The guide gains a page for teams ("Voice for your
+- [x] Always: `uv run poe check` passes. The guide gains a page for teams ("Voice for your
   LangGraph agent"). CLAUDE.md, ARCHITECTURE.md, SECURITY.md and the roadmap are current.
 
 ## Plan
@@ -538,6 +538,10 @@ Then Block 3, then Block 4. The lead merges and runs the gate after each merge.
 - 2026-12-02, on "hold on" said alone after their agent asked the caller something and waits
   (after Block 3): chose "Close it like a stop": the question is closed, the caller's next words
   go in as new words, and their agent asks again. As built; nothing changes.
+- 2026-12-03, on the close try (call 2fjNgWN-YRQ_z7HN on the example): "I finished the call, as an
+  exception since this is our example demo, we should fix its behavior. but I think it is good
+  enough for now, if there won't be a better example using other team or public agents, we should
+  then work on it. Other that that you can merge and move on to the next".
 
 ## Open questions (each asked when the work needs it, with its explanation)
 
@@ -584,7 +588,12 @@ Then Block 3, then Block 4. The lead merges and runs the gate after each merge.
 
 ## Debt rows this plan adds (written with the plan's commit)
 
-- None. "Hello?" restarting a slow run before the first waiting line is W13's reason, not debt.
+- None at the approval. "Hello?" restarting a slow run before the first waiting line is W13's
+  reason, not debt.
+- At the close (2026-12-03): TD-173 (a brain's call gets the runtime's chat model as its overlap
+  model, so its join warms a chat it never uses), TD-174 (the workspace's groq override for
+  langchain-groq 1.1.3) and TD-175 (the fixed line for a pause that cannot be said is English
+  only).
 
 ## The roadmap row
 
@@ -592,6 +601,33 @@ The plan's approval commit adds an M13 row linking `active/014-voice-for-a-teams
 "Voice for a team's own agent: their words, restarted on new words (W2)", in progress. "The next
 phase, after M7" points to it. The team's-agent branches (`plan-009-integration` and its track
 branches) stay until this plan closes, and their removal is offered then.
+
+## Future improvements
+
+Ordered by expected value, at the close (2026-12-03). The next approved plan takes the general
+gaps of the 2026-12-02 study (writes repeated after a restart in nested agents, which text a
+hand-built graph's run says, waiting lines for long runs, per-call hooks, a one-word answer over
+their question, and speech rules for long numbers, bidi marks and links); they are not repeated
+here.
+1. **W13**: our talker answers "hello?" and "how long?" while their run goes on, from the call's
+   context and the working step's status (the owner's named next step).
+2. **The example as a demo.** The owner's exception at the close: our example's own behaviour is
+   to be fixed if no team or public agent makes a better demo. In a call joined in Saudi Arabic,
+   gpt-oss on the static prompt answered an English question in Arabic, answered with no guide
+   ("you need an internet connection"), and once spoke a fragment of its own reasoning ("The
+   answer is messy. Need to give ticket number properly."); its approval judge opened a ticket on
+   "Make the new username MM User 123.". Their model's and prompt's behaviour (D-150), ours only
+   because the example is ours.
+3. **The dev page** tells the agent's captions from the caller's and shows each agent state, an
+   Arabic caption right to left (a `data-speaker` and a `data-state` from t2v-client.js).
+4. **The anyio backend imported at the start**, so the first warm request does not import it on
+   the event loop (about 40 ms).
+5. **A safe early start for a brain**, its tools held until the turn is confirmed (open question
+   3, off).
+6. **Hosted agents** (RemoteGraph, a LangSmith deployment), with the server's own rollback.
+7. **Continuing a team's existing thread**, such as a caller's chat history.
+8. **Their agent on one event loop shared by all calls**, only if a team's blocking step ever
+   stalls the audio.
 
 ## Progress log
 
@@ -1196,6 +1232,19 @@ branches) stay until this plan closes, and their removal is offered then.
   password rules again: their model's behaviour, left to the team (D-150). The run's
   `TeamAgent.LANGUAGE_KEY` stays, a fact a team's tools may read; nothing is put in their
   prompt or messages.
+- 2026-12-03: Closed, at the owner's word on the close try ("good enough for now [...] you can
+  merge and move on"). The final whole-plan review found nothing call-breaking: each criterion
+  met, the plan's 209 tests passing at 5db80858, and the owner's calls showing them live
+  (2026-12-02: hzQwJxxWbjl5PMGa, a restart during a search and a stop; HMadTi3_EItpaI0K and
+  1Phr9rvPNIOaMW1g, the approval step asked once and the ticket opened; 2026-12-03:
+  2fjNgWN-YRQ_z7HN, Saudi Arabic and English, a correction over the answer, the approval). In the
+  last call a one-word "Yes." said over the agent's closing question was dropped (the next plan's
+  one-word answers), and the example's own model and judge misbehaved (Future improvement 2).
+  Close edits: main merged in (Agent Lab's voice pick); the guide's status; ARCHITECTURE.md's and
+  CLAUDE.md's maps gain `examples/team-agent`; SECURITY.md's brain row names the reply language
+  and `t2v_language`; D-150 completed with the rulings after the approval; TD-173 to TD-175; the
+  Future improvements; the roadmap's M13 done. Plan 014's side branches and worktrees, and plan
+  009's, are offered for removal.
 
 ## Decision log
 

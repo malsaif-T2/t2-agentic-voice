@@ -5,10 +5,10 @@ This page shows how to give it a voice with one line, what the library then does
 what stays yours. The decisions are D-150 (a team's agent as the call's brain) and D-151
 (LangGraph stays your dependency, never the library's).
 
-**Status.** Built and tested on fake models (plan 014): your agent's words spoken as they come,
-the restart on new words, the waiting lines, and the clean-up at hang-up. Speaking your agent's
-own questions (its pauses and `on_pause`) is being built beside this page, and the owner's first
-live call with the example comes last.
+**Status.** Built, tested on fake models, and tried by the owner in live calls with the example
+help desk (plan 014, closed 2026-12-03): your agent's words spoken as they come, the restart on
+new words, its own questions (its pauses and `on_pause`), the waiting lines, and the clean-up at
+hang-up.
 
 ## One line
 

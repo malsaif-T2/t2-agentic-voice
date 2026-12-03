@@ -88,7 +88,7 @@ apps/ole5-voice-agent/   the Ole5 app, src/ole5_voice/ and its widget in web/: t
 apps/flight-voice-agent/   the flight agent (D-101): src/flight_voice/ (its mock airline in
   airline/, its server on 7862, its scripted calls' model and runner in evals/), web/, evals/calls/
 apps/agent-lab/   Agent Lab (D-142), to build and try any agent: src/agent_lab/ (on 7863), web/
-examples/minimal/src/minimal_example/   the smallest app: the quickstart, a test of the library
+examples/   minimal/: the smallest app, the quickstart; team-agent/: a team's agent given a voice (D-150)
 scripts/      the harness: the checks of arch, docs, gc and quality, reading harness.toml
 tests/        one folder per package (t2_agentic_voice/, ole5_voice/, flight_voice/, ...);
               harness/ tests the checks themselves; leaks.py (what an error, a log line or an

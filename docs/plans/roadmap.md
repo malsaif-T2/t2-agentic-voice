@@ -27,7 +27,7 @@ decisions (`D-NNN`), which are permanent. Living docs cite only milestones in th
 | M10 | Real flights of the Saudi airlines, and a link to book them | in progress ([011](active/011-real-flights.md)) |
 | M11 | Agent Lab: build and try any voice agent | done ([012](completed/012-agent-lab.md)); its call panel moved to its Future improvements, the hosting its own plan |
 | M12 | Agent Lab: knowledge bases from uploaded documents | done ([013](completed/013-agent-lab-knowledge.md)); its search turns' first audio past target, in its closing entry |
-| M13 | Voice for a team's own agent: their words, restarted on new words | in progress ([014](active/014-voice-for-a-teams-agent.md)) |
+| M13 | Voice for a team's own agent: their words, restarted on new words | done ([014](completed/014-voice-for-a-teams-agent.md)); the general gaps a study of real team agents found go to the next plan |
 
 Status is `planned`, `in progress` (with links to its active plans) or `done` (with links to
 its completed plans). Between milestones, [garbage-collection rounds](../harness/garbage-collection.md)
@@ -461,6 +461,9 @@ their model's language are the team's. Plan 014, approved the same day (D-150, D
 - An example team agent (`examples/team-agent`) and a guide page for teams.
 
 *Done when* plan 014's acceptance criteria hold and the owner's try passes.
+Done on 2026-12-03, by the owner's close ("good enough for now [...] you can merge and move on"):
+the owner's tries passed; the example's own model behaviour is a Future improvement of plan 014,
+to fix if no team or public agent makes a better demo.
 
 ## The next phase, after M7
 
@@ -469,7 +472,7 @@ their model's language are the team's. Plan 014, approved the same day (D-150, D
   direction, the decisions it left open, the experiments and the sample agents it needs are in
   [agent-led-mode.md](../design/agent-led-mode.md). On 2026-12-01 the owner brought it forward as
   M13 (D-150), in its simplest shape: their agent is the brain, their words are spoken as they
-  are, and their writes and answer language are the team's.
+  are, and their writes and answer language are the team's. M13 delivered it (plan 014).
 
 ## Planned later (not yet scheduled)
 
@@ -512,6 +515,10 @@ their model's language are the team's. Plan 014, approved the same day (D-150, D
   improvements](completed/012-agent-lab.md#future-improvements) (first the address guard and
   the abuse caps before a public link, a second working line while a tool runs, and a call log;
   then a voice profile per agent, knowledge search, and the call panel moved at the close).
+- What M13 left for later, ordered by expected value: [plan 014's Future
+  improvements](completed/014-voice-for-a-teams-agent.md#future-improvements) (first W13, our
+  talker answering "hello?" while a team's run goes on; then the example as a demo, the dev page's
+  captions, and a safe early start for a brain).
 
 ## Decided
 
