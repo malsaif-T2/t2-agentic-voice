@@ -5,7 +5,8 @@
   (adapters/langgraph_drive.py), and what it says read from its queue as it comes. The input is
   the repair's (adapters/langgraph_repair.py), from what was recorded of the run before: the
   words as one user message, or the team's `inputs` of the turn (the call's hooks' `given`,
-  adapters/langgraph_hooks.py), after the results that close a cut run's tool calls; or, when the
+  adapters/langgraph_hooks.py), after the results that close a cut run's tool calls (written into
+  the thread before the run instead, for a graph whose input has no `messages`); or, when the
   last run ended at a pause the caller was asked (adapters/langgraph_pause.py), the turn's words
   as the answer, `Command(resume=...)`. Before each run the call's hooks seed the thread
   (`seeded`), and at the call's end they run the team's `on_end` (`ended`).
@@ -63,7 +64,10 @@ class GraphPlan:
     `speak_nodes`, None: every root step), whether the graph has `messages`, the team's `inputs`
     (`inputs_two`: of the turn and the thread's values), the team's `config` merged into each
     run's, the team's `on_pause` (of two parameters), `answer`, `on_progress`, `on_start` and
-    `on_end`, the steps and tools it names as `writes`, and its fixed runtime `context`."""
+    `on_end`, the steps and tools it names as `writes`, its fixed runtime `context`, and
+    `closing_as`, the root step a cut run's closing results are written into the thread as when
+    the graph's input has no `messages` (adapters/langgraph_threads.py's `closing_step`; None:
+    they go in the input)."""
 
     speak: SpeakMode
     speak_nodes: frozenset[str] | None
@@ -78,6 +82,7 @@ class GraphPlan:
     on_end: OnEnd | None = None
     writes: frozenset[str] = frozenset()
     context: object = None
+    closing_as: str | None = None
 
     @property
     def final(self) -> bool:
@@ -109,6 +114,7 @@ class TeamCall:
             messages=plan.messages,
             writes=plan.writes,
             hooks=hooks,
+            closing_as=plan.closing_as,
         )
 
     async def run(self, turn: TeamTurn) -> AsyncIterator[BrainEvent]:

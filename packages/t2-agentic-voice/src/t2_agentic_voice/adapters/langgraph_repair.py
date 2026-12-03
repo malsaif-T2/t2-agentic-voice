@@ -43,7 +43,17 @@ ended (at most `ABANDON_WAIT_S`). `TeamCall` (adapters/langgraph_call.py) asks i
   input is the closing results that run's input began with, again, then the turns' words joined
   (`TeamTurn.text`; the new words alone after a stop said alone), less the earlier turns the
   thread already keeps. A graph with no `messages` follows the same rule and gets its `inputs`.
-- **Logs**: `team_agent_thread_kept` and `team_agent_rolled_back`, each with the run's id only.
+- **A graph whose input has no `messages`** though its state has them (as agents-from-scratch's
+  email assistant and data-enrichment are; adapters/langgraph_threads.py's `closing_step`):
+  LangGraph's start drops every key its input lacks, so the closing results, on every path
+  above, are written into their thread before the run (`carry`), once the team's `inputs` made
+  the input, which then holds theirs alone. The run's start is read after the write
+  (adapters/langgraph_call.py), so the closing results are among the messages it began with,
+  and the checkpoint before it holds them: a roll back to it sends the turns' words alone, never
+  writing them again (the "Stopped" results would come again under new ids). A write that fails
+  fails the run, before it begins, as any failure of its input does.
+- **Logs**: `team_agent_thread_kept` and `team_agent_rolled_back`, each with the run's id only;
+  `team_agent_closing_unwritten`, by the error's type only.
 """
 
 from __future__ import annotations
@@ -55,7 +65,7 @@ from typing import Any, Final
 from t2_agentic_voice.adapters.agent_run import QueuedRun
 from t2_agentic_voice.adapters.langgraph_hooks import CallHooks
 from t2_agentic_voice.adapters.langgraph_pause import Asked
-from t2_agentic_voice.adapters.langgraph_threads import Closing, closing, fork_back
+from t2_agentic_voice.adapters.langgraph_threads import Closing, carry, closing, fork_back
 from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.domain.ports.brain import TeamTurn
 
@@ -99,8 +109,10 @@ def _ids_of(messages: tuple[object, ...]) -> frozenset[str]:
 
 class Repair:
     """The repair of one call's thread (the module's docstring): `graph`, the call's copy of
-    their graph; `thread_id`, its thread; `messages`, whether the graph has `messages`; `writes`,
-    the names the team gave; `hooks`, the call's hooks."""
+    their graph; `thread_id`, its thread; `messages`, whether the graph has `messages`;
+    `closing_as`, the root step the closing results are written into the thread as, before the
+    run, when its input has no `messages` (None: they go in the input); `writes`, the names the
+    team gave; `hooks`, the call's hooks."""
 
     def __init__(
         self,
@@ -110,9 +122,11 @@ class Repair:
         messages: bool,
         writes: Collection[str],
         hooks: CallHooks,
+        closing_as: str | None = None,
     ) -> None:
         self._graph, self._thread, self._hooks = graph, thread_id, hooks
         self._messages, self._writes = messages, frozenset(writes)
+        self._closing_as = closing_as
         self._stopped: QueuedRun | None = None  # the paused run a stop came after
 
     async def input(self, turn: TeamTurn, last: QueuedRun | None) -> RunInput:
@@ -138,7 +152,8 @@ class Repair:
             return await self._given(turn, turn.words, closed.messages, turn.earlier)
         await fork_back(self._graph, self._thread, to=last.checkpoint)
         log.info("team_agent_rolled_back", run_id=last.id)
-        return await self._given(turn, _rejoined(turn, last.kept), last.prefix, last.kept)
+        words = _rejoined(turn, last.kept)
+        return await self._given(turn, words, last.prefix, last.kept, held=True)
 
     async def _answer(self, turn: TeamTurn, last: QueuedRun) -> RunInput:
         """The input after `last`, a run that ended at a pause (the module's docstring)."""
@@ -190,13 +205,24 @@ class Repair:
         words: str,
         prefix: tuple[object, ...] = (),
         kept: tuple[str, ...] = (),
+        *,
+        held: bool = False,
     ) -> RunInput:
+        """The input of the run that sends `words`, after `prefix`, the closing results, with
+        `kept`, the earlier turns' words the thread holds; `held`: the thread already holds
+        `prefix` when the graph's input has no `messages` (a roll back, the module's
+        docstring)."""
         shaped = await self._hooks.given(turn.model_copy(update={"words": words, "earlier": ()}))
+        sent = prefix
+        if self._closing_as is not None:  # their input drops `messages`: written now
+            if prefix and not held:
+                await carry(self._graph, self._thread, prefix, as_step=self._closing_as)
+            sent = ()
         if shaped is None:
-            given: dict[str, Any] = {"messages": [*prefix, {"role": "user", "content": words}]}
+            given: dict[str, Any] = {"messages": [*sent, {"role": "user", "content": words}]}
             return RunInput(given, prefix, kept)
         given = dict(shaped)
-        if prefix:
-            sent = given.get("messages")
-            given["messages"] = [*prefix, *(sent if isinstance(sent, list) else [])]
+        if sent:
+            theirs = given.get("messages")
+            given["messages"] = [*sent, *(theirs if isinstance(theirs, list) else [])]
         return RunInput(given, prefix, kept)

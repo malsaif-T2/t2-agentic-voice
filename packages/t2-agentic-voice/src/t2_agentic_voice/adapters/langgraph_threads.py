@@ -22,6 +22,25 @@ calls.
   is read. `due` names the thread's open steps, read in the same call, and `checkpoint` is the
   checkpoint all of it was read at. A graph with no `messages` finished no tool and has no
   closing messages.
+- **Writing the closing messages into the thread** (`carry`), for a graph whose input has no
+  `messages` though its state has them (`StateGraph(..., input_schema=...)`, as
+  agents-from-scratch's email assistant and data-enrichment are): LangGraph's start writes only
+  the input's keys and drops the rest with no error, so closing messages put in the input would
+  never reach their thread. They are written as an update of the thread instead
+  (`aupdate_state`), as one of its root steps (`closing_step`, read once from the graph's
+  builder; None when its input takes `messages` or its schema cannot be read, and the closing
+  messages then go in the input, as they always did). An update runs the writers of the step it
+  is written as, the paths of that step's branches among them, which are their code; and it
+  makes due the steps that step's edges lead to. So the step is, in the order the steps were
+  added: the first with no branch and no edge but to the end (a step that ends by LangGraph's
+  `Command`, as the email assistant's router does), which runs none of their code and makes no
+  step due; else the first with no branch, whose edges make steps due that the run's new input
+  discards, as LangGraph discards every unfinished step of a thread given a new input (a step a
+  join starts from counts as one with an edge, since a join keeps its mark); else the first
+  step. Never LangGraph's own choice when no step is named (the step that ran last), which can
+  be its start, whose writers keep only the input's keys, or none when two steps ran last
+  together. A pending pause is dropped by the new input, as before. A write that fails is
+  raised, logged by its type (`team_agent_closing_unwritten`).
 """
 
 from __future__ import annotations
@@ -43,6 +62,8 @@ log = get_logger(__name__)
 THREAD_START: Final[Checkpoint] = "thread-start"
 # LangGraph's step name for an update that copies a checkpoint forward.
 _COPY_NODE: Final = "__copy__"
+# LangGraph's name for a graph's end: an edge to it makes no step due.
+_END: Final = "__end__"
 
 
 @dataclass(frozen=True)
@@ -174,3 +195,33 @@ def _due(state: object) -> Iterator[str]:
         name = getattr(task, "name", None)
         if isinstance(name, str):
             yield name
+
+
+def closing_step(graph: object) -> str | None:
+    """The root step of `graph` the closing messages are written as (the module's docstring);
+    None when its input takes `messages`, or its schema cannot be read."""
+    builder = getattr(graph, "builder", None)
+    schemas = getattr(builder, "schemas", None)
+    if not isinstance(schemas, Mapping):
+        return None
+    taken = schemas.get(getattr(builder, "input_schema", None))
+    steps = tuple(each for each in getattr(builder, "nodes", None) or () if isinstance(each, str))
+    if not isinstance(taken, Mapping) or "messages" in taken or not steps:
+        return None
+    branching = getattr(builder, "branches", None) or {}
+    edges = {start for start, end in getattr(builder, "edges", None) or () if end != _END}
+    joins = getattr(builder, "waiting_edges", None) or ()
+    edges.update(start for starts, _ in joins for start in starts)
+    return min(steps, key=lambda step: (step in branching, step in edges))
+
+
+async def carry(graph: Any, thread_id: str, messages: tuple[object, ...], *, as_step: str) -> None:
+    """Write `messages`, the closing messages, into `thread_id` as the root step `as_step` (the
+    module's docstring)."""
+    try:
+        await graph.aupdate_state(
+            run_config(thread_id), {"messages": list(messages)}, as_node=as_step
+        )
+    except Exception as error:  # their branches run in it: logged by the error's type only
+        log.warning("team_agent_closing_unwritten", error_type=type(error).__name__)
+        raise

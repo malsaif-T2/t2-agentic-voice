@@ -7,6 +7,9 @@ by literal names when it is needed, so the library imports and runs without it. 
 - that LangGraph is installed and at least `LANGGRAPH_FLOOR`, else a ConfigurationError in one
   line ("TeamAgent needs langgraph 1.2.16 or newer; you have 1.2.9");
 - that the graph can be copied onto our own saver, which a hosted agent (`RemoteGraph`) cannot;
+- whether its input takes `messages`, read from its builder (adapters/langgraph_threads.py's
+  `closing_step`): when it does not, a cut run's closing results are written into the thread
+  before the next run, since LangGraph would drop them from its input;
 - that each argument fits (every refusal is a ConfigurationError in one line): `speak` is
   "steps", "stream" or "final"; `speak_nodes` goes with streaming; `answer` with "final"; a
   graph with no `messages` channel gives `inputs`, never speaks "steps", and speaks "final" only
@@ -63,6 +66,7 @@ from t2_agentic_voice.adapters.langgraph_hooks import (
     with_context,
 )
 from t2_agentic_voice.adapters.langgraph_stream import Answer, OnProgress, SpeakMode, speak_mode
+from t2_agentic_voice.adapters.langgraph_threads import closing_step
 from t2_agentic_voice.core.errors import ConfigurationError
 from t2_agentic_voice.domain.ports.brain import BrainCall, CallBrain
 
@@ -242,6 +246,7 @@ class TeamAgent:
             on_end=on_end,
             writes=named,
             context=context,
+            closing_as=closing_step(graph) if messages else None,
         )
         self.on_pause = on_pause
         self.timeout_s = timeout_s

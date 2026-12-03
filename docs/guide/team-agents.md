@@ -118,7 +118,10 @@ its run: they decide when a turn ends, and our waiting lines.
     When a step of your graph is an agent of its own (langgraph-swarm's agents, or an agent
     inside a graph that is a step) and was cut after one of its tools finished, that agent's own
     tool calls and results are kept in your agent's memory. Both hold for what finished before a
-    pause your agent asked, when the run that resumed it is cut.
+    pause your agent asked, when the run that resumed it is cut. When your graph's input schema
+    has no `messages` (`StateGraph(State, input_schema=Input)`), these results are written into
+    its thread before the next run, as one of its root steps, and the next input is your
+    `inputs` alone.
 
   Before the first waiting line plays, any words but listening sounds ("uh huh") restart. After
   it, the two-step rule judges, as over any reply: one word ("hello?") goes on, two or more

@@ -28,18 +28,30 @@ open unless named shut) let a test hold it before or after the write.
   the root's step is a `StateGraph` over `messages` whose one step is the booker. With
   `beside`, a second agent step, `greeter`, says it at once, beside the booker. Gates: book
   (before the write), search, notify.
+- **R9, a graph whose input has no messages** (`narrow_graph`), as agents-from-scratch's email
+  assistant and data-enrichment are: `StateGraph(Requested, input_schema=Request)`, whose input
+  is the caller's `request` alone, so LangGraph's start drops any `messages` an input carries. Its
+  first step, `heard`, adds the request to its messages as the caller's; then its own model step
+  and a tool step (`model` and `tools`, data-enrichment's shape: the model calls one tool at a
+  time, chosen by the test's rule), or with `shared`, one agent step that shares its thread,
+  `booker`, a `create_agent` sub-agent (agents-from-scratch's `response_agent`). Its tools are
+  `book` (which first pauses to ask `QUESTION`, as text, when `asks`) and `search`. With
+  `messages_in`, the same graph takes `messages` in its input (no `input_schema`). Gates: book
+  (before the write), search.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, TypedDict
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
+from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import StructuredTool
 from langgraph.graph import END, START, MessagesState, StateGraph
+from langgraph.prebuilt import ToolNode
 from langgraph.types import interrupt
 
 from tests.t2_agentic_voice.team_agent.fake_agent import FakeCall, fake_chat_model
@@ -207,3 +219,77 @@ def shared_graph(
     greeter = Minded(lambda messages: beside or "", words_per_s=1000)
     greeting = ("greeter", create_agent(fake_chat_model(greeter), tools=[], name="greeter"))
     return Shared(_around(step, *([greeting] if beside else [])), agent, effects, gates)
+
+
+class Request(TypedDict):
+    """R9's input: the caller's request, no `messages` (the module's docstring)."""
+
+    request: str
+
+
+class Requested(MessagesState):
+    """R9's state: its messages and the caller's request."""
+
+    request: str
+
+
+@dataclass
+class Narrow:
+    """R9 (the module's docstring)."""
+
+    graph: Any
+    agent: Minded
+    effects: Effects
+    gates: Gates
+
+
+def narrow_graph(
+    rule: Rule,
+    *,
+    gates: Gates | None = None,
+    asks: bool = False,
+    shared: bool = False,
+    messages_in: bool = False,
+) -> Narrow:
+    """R9 (the module's docstring), its model's calls chosen by `rule`."""
+    effects, gates = Effects(), gates or Gates()
+
+    def book(restaurant: str, people: int) -> str:
+        if asks:
+            interrupt(QUESTION)
+        gates.passing("book")
+        effects.add("booked")
+        return f"Booked {restaurant} for {people}."
+
+    def search(restaurant: str) -> str:
+        gates.passing("search")
+        return f"{restaurant} has tables."
+
+    agent = Minded(rule, words_per_s=1000)
+    model = fake_chat_model(agent)
+    tools = [_tool(book), _tool(search)]
+
+    def heard(state: Requested) -> dict[str, Any]:
+        return {"messages": [HumanMessage(state["request"])]}
+
+    async def think(state: Requested) -> dict[str, Any]:
+        return {"messages": [await model.ainvoke(state["messages"])]}
+
+    def route(state: Requested) -> str:
+        last = state["messages"][-1]
+        return "tools" if isinstance(last, AIMessage) and last.tool_calls else END
+
+    builder: Any = StateGraph(Requested, **({} if messages_in else {"input_schema": Request}))
+    builder.add_node("heard", heard)
+    builder.add_edge(START, "heard")
+    if shared:
+        builder.add_node("booker", create_agent(model, tools=tools, name="booker"))
+        builder.add_edge("heard", "booker")
+        builder.add_edge("booker", END)
+    else:
+        builder.add_node("model", think)
+        builder.add_node("tools", ToolNode(tools))
+        builder.add_edge("heard", "model")
+        builder.add_conditional_edges("model", route, ["tools", END])
+        builder.add_edge("tools", "model")
+    return Narrow(builder.compile(), agent, effects, gates)
