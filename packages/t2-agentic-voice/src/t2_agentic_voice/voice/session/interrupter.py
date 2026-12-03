@@ -44,7 +44,8 @@ the session say it again (`_read_again`): read_back.py says what each does to it
 
 **A yes over a reply's closing question** that it went on over, under
 `interruptions.answer_yes_over_question` (D-116), is held until the reply ends, then answered as
-the caller's next turn unless words said after it let it go (yes_over_question.py; `flush`).
+the caller's next turn unless words said after it let it go (yes_over_question.py; `flush`). In a
+call with a brain any go-on word over its question is held and answered, with no setting (D-155).
 """
 
 from __future__ import annotations

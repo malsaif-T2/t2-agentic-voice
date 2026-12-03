@@ -187,8 +187,10 @@ Jeddah, 1,240 riyals in all. Shall I book it?"). Under the two-step interruption
 said over that question, «إيه», «نعم», "yes", "sure", lets the reply play on, and the turn is
 not answered: the call goes quiet until the caller speaks again. An app may turn on
 `interruptions.answer_yes_over_question` (off by default; D-116, the owner's "Any yes books");
-the flight app does for its lean agent. Then such a turn is held, and once the reply ends it
-is answered as the caller's next turn, its words handed to the talker like any turn's, when:
+the flight app does for its lean agent. In a call with a brain it is always on, and any go-on
+word over their agent's question is held and answered, not only a yes (D-155). Then such a turn
+is held, and once the reply ends it is answered as the caller's next turn, its words handed to
+the talker like any turn's, when:
 
 - its words are a yes by the yes rule's lists, in the language they were heard in: a yes or a
   send word among only yes words, send words and fillers ("yes", "go ahead", «إي احجزها»),

@@ -591,7 +591,9 @@ keeps talking in the same turn, the turn's own transcript is read again, and may
 agent. One exception, with a talker, under `interruptions.answer_yes_over_question` (off by
 default; D-116): a yes said over the question that ends a reply, or in the 0.3 s after it, is
 answered as the caller's next turn once the reply ends, unless the caller said other words
-after it ([safety.md](safety.md), "A yes over any reply's question").
+after it ([safety.md](safety.md), "A yes over any reply's question"). In a call with a brain,
+any go-on word said over their agent's question, a no or «تمام» as much as a yes, is held and
+answered that way, with no setting (D-155).
 
 **Words said while a tool runs.** A turn said while a reply's tool still runs, with nothing yet
 playing, is no overlap: nothing of that reply plays while the turn is open. What the talker

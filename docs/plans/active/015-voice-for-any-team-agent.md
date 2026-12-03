@@ -50,11 +50,11 @@ zoo's pictures and the owner's try come on top.
 - [x] **Long runs stay alive and are never silent.** The end of any step, at any depth, keeps the
   run alive. Still lines back off (10, 20, 40 s, then every 60 s) with no cap. A team's
   `on_progress` puts their own words in our waiting slots, the newest only.
-- [ ] **Per-call hooks.** `on_start` seeds the call's thread, and a rollback never goes before the
+- [x] **Per-call hooks.** `on_start` seeds the call's thread, and a rollback never goes before the
   seed. `on_end` runs once at hang-up. `inputs` can read the thread's values. `on_pause` can read
   the values, the turn's language and the caller. `on_start`, `on_end`, `inputs` and `on_pause`
   run on a worker thread. Hooks of one parameter keep working.
-- [ ] **Their question is answered.** For an agent with a brain, a one-word answer begun over
+- [x] **Their question is answered.** For an agent with a brain, a one-word answer begun over
   their question's last clause, or in its 0.3 s tail, becomes the next turn. No yes list of ours
   is used. «استنى», «شوي» and «ثواني» join the wait words of a call with a brain (open question
   11). Like every wait word, each stops their reply wherever it is said over it, and said alone
@@ -63,7 +63,7 @@ zoo's pictures and the owner's try come on top.
 - [x] **Their pauses.** The fallback line is said in the reply's language, and a team may give
   its own. A pause raised inside a sub-agent is said and resumed once. When a team gives
   `on_pause`, it decides every pause, a text question included.
-- [ ] **Their text is speakable.** In a brain's call, a number of 5 digits or more is an ID only
+- [x] **Their text is speakable.** In a brain's call, a number of 5 digits or more is an ID only
   when cued, joined to letters or hyphens, or led by 0. Bidi marks are removed. A bare
   URL is said as its site. A quoted Arabic name in an English sentence is said in the Arabic
   voice.
@@ -620,6 +620,10 @@ The owner tries each milestone before the next one starts (2026-12-03):
    those gaps hit, an approval and a text question included.
 5. **The Ole5 try (Block 7)**, as planned.
 
+Tries 3 and 4 are one combined try, after all four tracks and the inner-writes fix merged, on
+the owner's word ("One combined try", 2026-12-03): the owner calls the agents the four tracks'
+gaps hit, an approval and a text question included.
+
 ### Blocks, in order
 
 | Block | Builders | What it does | It ends with |
@@ -916,6 +920,8 @@ Library paths are under `packages/t2-agentic-voice/src/t2_agentic_voice/`; test 
   tell me to try on the next milestone". Tries come only when fixes have landed.
 - 2026-12-03, before the tracks: open questions 5 and 6 (track A), 7 to 10 (track B) and 11 to 14
   (track D) all answered as recommended ("Accept both", "Accept all four", "Accept all four").
+- 2026-12-03, on the tries of tracks A and B and of tracks C and D: chose "One combined try",
+  once all four tracks have merged, instead of tries 3 and 4 ("The owner's tries").
 
 ## Open questions (each asked when the work needs it, with its explanation)
 
@@ -1043,6 +1049,14 @@ Written in [tech-debt.md](../tech-debt.md) with the approval commit, as TD-176 t
   rules. Reopen it if a team's text shows one.
 - **TD-179 · A steps reply said twice.** If open question 7 keeps W2, a reply the caller heard can
   be rolled back and said again after a cut with no write.
+
+Added at the merge of the inner-writes fix and tracks C and D (2026-12-03):
+- **TD-180 · An English question ending in quoted Arabic.** "Do you want «مطعم»?" is two clauses,
+  so a one-word answer begun over the English part is not held as over the question. Fix:
+  playback knowing which clauses share a sentence.
+- **TD-181 · A sibling's pending AI reply dropped.** A finished sibling root step's text reply,
+  still a pending write, is said in steps mode, but the new input after a cut drops it from the
+  thread. Fix: re-send a pending AI reply the caller heard.
 
 ## The roadmap row
 
@@ -1184,6 +1198,100 @@ passes. M13's row already says done, from plan 014's close.
     called in node code is named by its node); `on_pause` asked first for every pause;
     `after_stop` carries the caller's words in its value; a write in node code leaves no record
     in the root thread.
+- 2026-12-03: the zoo's after picture for tracks A and B (`team-agents/zoo/AFTER-AB.md`, the
+  zoo's git 6acab7e6), offline and live, on plan-015-integration at f5527e76. New `after`
+  variants give the switch a team needs: react-agent `context=`, data-enrichment and two ag-ui
+  agents `answer=`.
+  - What changed: no write ran twice (the swarm's book_flight and deepagents' book_table once
+    each). Replies inside a subgraph are said whole; no JSON is said anywhere; Ole5's rejected
+    drafts and a tool's own model text are gone; `answer=` says the answer kept in state. A clean
+    run with nothing to say is silent, and a failure is always the error notice. Working lines
+    come where JSON came first; still lines back off (the longest silence 40 s, was 57.5 s). A
+    text pause goes to the team's `on_pause` first, and the fallback line is in the call's
+    language.
+  - Two library problems confirmed, both track A's and call-breaking: a write that finished
+    inside an inner agent was lost from the kept thread. The swarm's booking stayed inside its
+    unfinished step, and deepagents' `task` call was closed with "Stopped" alone. Live on
+    gpt-oss-120b, each booked again 3 times of 3, and 0 of 3 with the inner booking carried. The
+    inner-writes fix, below, mends both.
+  - The picture corrects the zoo's marks that read wrong: "after: gaps 2" for data-enrichment and
+    shared-state (both answers were said); Ole5's "reply never said" (its seeded greeting, track
+    C); the 30 s "silent" mark under the 40 s back-off step; and the gap 1 check, which counts
+    only extra runs (the swarm's book_hotel ran 0 times of 1).
+  - Still there, for tracks C and D: Ole5's own greeting, the swarm's one `user_id`, one-word
+    answers over their question (gap 8), Gemini's dropped URLs (gap 9).
+- 2026-12-03: the inner-writes fix on plan-015-inner-writes (from f5527e76; d7ff1e62, review
+  fixes 411ce3a7): a write that finished inside an inner agent is carried into the thread the
+  repair keeps (D-152, "As built, the inner-writes fix").
+  - The ledger records what finished below the root (`inner`) and the calls each step was
+    started for (`calls`). `adapters/langgraph_inner.py` reads it for `closing`; `STOPPED` moved
+    there, its text unchanged.
+  - A step that shares their thread (the swarm) gives its own AI calls and results, with their
+    ids, deepest first; an open call is closed with `STOPPED`; a text reply is never carried. An
+    open root call whose tool ran an agent (deepagents' `task`) gets `STOPPED` plus `Finished
+    inside it: <tool> returned "<text>"`.
+  - Two reviews. Fixed, each with a test: three musts (a shared agent one graph deeper; a shared
+    step's write before a pause, its resumed run then cut; a sub-agent's write before a pause,
+    the same) and one should (a shared step beside a step that ended). Also fixed: W2's rollback
+    after a carry (the second review's should), and tests for each mechanism the first review
+    found untested (13 mutants of the new code, all killed).
+  - Tests: `test_langgraph_inner_writes.py`, `test_langgraph_inner_shapes.py`,
+    `test_langgraph_facts_depth.py` (two facts on 1.2.22), R8 `shared_graph`; f5 and f9 now see
+    the inner result named. Every scene booked twice on the base. The gate passed ("13321
+    passed, 3 skipped"); the real-time files passed 5 runs in a row.
+- 2026-12-03: Track C built on plan-015-track-c (from 1117b831; dc6efe79, review fixes
+  3d81aef5): gap 4's per-call hooks, in `adapters/langgraph_hooks.py` alone (D-154, "As built").
+  - `on_start` begins at `for_call` on its own daemon thread (`t2v-team-start`), while our
+    greeting plays. The first run waits for it, then a shielded task writes its seed once: a
+    mapping as LangGraph picks the step (their START branches run), a `StateUpdate` as its
+    `as_node`. The seed is the thread's first checkpoint, so a cut first turn rolls back to it.
+    A failure fails every run and is logged once by its type.
+  - `on_end` runs once at the call's end, after the thread is deleted and after `on_start`
+    ended, on a worker thread. Every `inputs` runs on a worker thread; `inputs(turn, values)`
+    gets a read-only copy of a fresh read taken after the repair.
+  - The review's should: an async `on_start` began only at the first turn. Fixed: the seeding
+    task starts when the brain is made on the call's loop, as the server makes it (the probe:
+    0.61 s to 0.02 s after `for_call`). A failed seed of a call never run nor ended is marked
+    seen (GP-19), and the call's end deletes the thread again only when a seed write had begun.
+  - Tests: `test_langgraph_hooks.py` and `test_langgraph_hooks_inputs.py` (R12 built there; R1,
+    R3; R2's Arabic proposal said in English through `on_pause`). 14 failed first on the base.
+    The fix's gate: "13242 passed, 3 skipped" and one flake of Ole5's first-audio cache replay
+    under load (5 of 5 alone); the hooks tests passed 5 runs in a row.
+- 2026-12-03: Track D built on plan-015-track-d (from 1117b831; 9f5ac4cd, review fixes 8ee084b2):
+  gaps 8 and 9 (D-155 and D-156, "As built").
+  - Gap 8: in a call with a brain, `YesOverQuestion` holds any go-on verdict of the caller's own
+    words over their question or its 0.3 s tail, never our echo. `BRAIN_WAIT` («استني», Whisper's
+    «استنا», «شوي», «ثواني») joins a brain's call words only. Agents without a brain keep D-116.
+  - Gap 9: with `long_ids=False` for a brain, a run of 5 or more digits is an ID only when cued,
+    named, joined to a Latin letter or a hyphen, or led by 0 ("12000 units" says "twelve
+    thousand units"). Bidi marks go first; a bare URL is said as its host; a quoted Arabic run in
+    an English clause is its own clause in the Arabic voice.
+  - The review's must: «ايه» then «لا» over their question handed their agent «ايه». Fixed: a
+    later held word that is no listening sound takes an earlier one back, so «لا» is answered.
+    Its should and nits: «رقم الطلب هو N» and "Ticket N was created." are now IDs, and English
+    parts beside a quoted Arabic run stay in the English voice. Left: an English question ending
+    in a quoted Arabic run (TD-180).
+  - Tests: `test_brain_answer_over_question.py`, `test_brain_wait_words.py`,
+    `test_brain_numbers.py`, `domain/test_speaking_cued_ids.py`, changes to
+    `agent/test_team_speech.py` and the allow-list test. The fix's gate: "13309 passed, 3
+    skipped" and one failure, track B's test whose reply that says nothing was a bare URL, which
+    track B had rewritten; the real-time file passed 5 runs in a row.
+- 2026-12-03: the inner-writes fix (c528c6fe), track C (1f2276aa) and track D (8b9dc872) merged
+  into plan-015-integration, no conflict. Track B's rewrite of the test that failed track D's
+  gate (`test_a_reply_that_said_nothing_is_silent`, a reply of whitespace only) clears it. The
+  merged tracks' folders passed at once ("4302 passed"). The owner chose one combined try after
+  all four tracks ("The owner's tries").
+  - For Block 6, the guide must also cover: `on_start`'s thread `t2v-team-start` runs while the
+    greeting plays; a mapping seed runs their START branches, so a graph whose START routes gives
+    `StateUpdate(values, as_node=...)` (Ole5: `as_node="finalize"`), or every turn fails;
+    `on_end` runs after `on_start` ends; every `inputs` runs on a worker thread; `values` is a
+    fresh read after the repair, a read-only copy. From track D: a bare URL is said as its site
+    (the page's line on URLs); D-156's rule for numbers, in place of "said as written"; bidi
+    marks and quoted Arabic; and under "Your agent's own question", any one-word answer, the
+    wait words «استنى», «شوي», «ثواني» (and «استنا»), «شوي» alone closing the question, and a
+    later word taking an earlier one back. The restart's carry (D-152) is already on the page.
+  - SECURITY.md's brain row: the team's `on_start` runs on its own daemon thread; `inputs` and
+    `on_end` run on the loop's default executor.
 
 ## Decision log
 
@@ -1252,3 +1360,15 @@ passes. M13's row already says done, from plan 014's close.
   small gain (a repeat request and the first-audio time).
 - 2026-12-03 (tracks A and B's merge): TD-175's row is marked paid, not removed, until the plan's
   close: this plan cites it, and DOC-REF fails on a citation of a removed row in a living doc.
+- 2026-12-03 (the owner, "One combined try"): tries 3 and 4 become one try once all four tracks
+  have merged, so the owner calls each agent once, with every track's fixes in.
+- 2026-12-03 (the inner-writes fix): `tasks` parts stay opt-in. Placing what finished inside a
+  call on that call needs them, so only a team that gives `writes` or `on_progress` gets it;
+  without them the line goes on every open call, saying "one of the calls still open" when there
+  are several. Streaming `tasks` for every team would add two parts per step at every depth for
+  that one case.
+- 2026-12-03 (the inner-writes fix): the result list in a `STOPPED` line keeps the results of
+  tools named in `writes` always, names the newest 5 results with their text, and names every
+  other finished tool without its text. A newest-5 cut alone could drop a write behind later
+  calls (deepagents' `write_todos`, `read_file`), and `STOPPED` alone made gpt-oss-120b book
+  again 3 times of 3 in the zoo.

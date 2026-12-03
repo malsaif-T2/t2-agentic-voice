@@ -119,7 +119,9 @@ a held yes that books is answered as any yes is (`read_back_answered`). Under
 `interruptions.answer_yes_over_question` (D-116) a yes held over a reply's closing question logs
 `question_yes_held`, then `question_yes_answered` once it is due, or `question_yes_let_go` (with
 `why`: `stopped`, `not_over`, `second` or `words`, other words said after it), each with
-`call_id` and `turn_id`, never a word.
+`call_id` and `turn_id`, never a word. The `question_yes_*` lines come in every call with a brain,
+with no setting, since there any go-on word over their agent's question is held and answered
+(D-155).
 
 The resource attributes, on each root span: `t2v.version`, `t2v.pipecat.version`,
 `t2v.settings.digest` (a hash of the settings with every secret left out), `t2v.agent.name`,

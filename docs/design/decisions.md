@@ -5428,9 +5428,44 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
     `after_stop` or the stop's close works still come after the stop: they go through
     `after_stop`, or close the pause, never through the pause's `answer`.
   - A tool called in node code puts no message in the stream; `writes` names it by its node.
-  - A write in node code, or in a sub-agent run as a node, leaves no record in the root thread, so
-    no "Stopped" result reaches it and a live model may ask again (the review's note; the zoo's
-    swarm shows it live).
+  - A write in node code, or in a sub-agent a node invokes on its own fresh messages (R2's
+    analyst, R3's operator), leaves no record in the root thread, so no "Stopped" result reaches
+    it and a live model may ask again (the review's note). A sub-agent run as a step that shares
+    the thread (the zoo's swarm) is carried since the inner-writes fix, below.
+- **As built, the inner-writes fix** (merged 2026-12-03, after the zoo's after picture for tracks
+  A and B found a write that finished inside an inner agent lost from the kept thread):
+  - The ledger records what a run finished below the root: `inner`, each tool result and each AI
+    message that calls a tool, with its namespace; and `calls`, the tool calls each step was
+    started for (from `tasks` parts).
+  - `adapters/langgraph_inner.py` reads that record for `closing`. `STOPPED` lives there now, its
+    text unchanged; `langgraph_threads` re-exports it.
+  - Case A: a pending root step that shares their thread (langgraph-swarm). Its own AI calls and
+    their results are carried into the kept thread with their ids, the deepest step first. An
+    open call among them is closed with `STOPPED`. A text reply is never carried, since the
+    caller never heard it.
+  - A step shares the thread when its state holds any message id of the thread above it. Its
+    messages come from its saved state; the ledger's record is the fallback only for a step whose
+    node is a graph itself.
+  - Case B: an open root call whose tool ran an agent (deepagents' `task`, R7). Its result is
+    `STOPPED`, then a line `Finished inside it: <tool> returned "<text>"`. When the result cannot
+    be placed on one call and several are open, the line begins "Finished inside one of the calls
+    still open:".
+  - Placement by call needs `tasks` parts, so only a team that gives `writes` or `on_progress`
+    gets it. The lead keeps it so: `tasks` is not streamed for every team.
+  - The result list: the results of tools named in `writes` are always kept; the newest 5
+    results are named with their text; every other finished tool is named without its text. A
+    sub-agent that writes and then makes more calls (deepagents' `write_todos`, `read_file`)
+    still has its write named in the line.
+  - `closing` always reads the state with `subgraphs=True`. If that read fails, it logs
+    `team_agent_inner_state_unread` with the error type and reads the root alone.
+  - A run that resumes a pause starts its ledger with the paused run's record, so a write
+    finished before the pause is still carried.
+  - W2's rollback with the words joined holds after a carry: the calls a run's input carried
+    from the run before are not counted as that run's own.
+  - Evidence: the zoo (D-157). Live on gpt-oss-120b, the swarm and deepagents booked again 3 times
+    of 3 on the thread as the library built it, and 0 of 3 with the inner booking carried. The
+    tests are `test_langgraph_inner_writes.py`, `test_langgraph_inner_shapes.py` and
+    `test_langgraph_facts_depth.py`.
 
 ## D-153 · What is said, and long runs: three speak modes (`stream`, `steps`, `final`) with a default by the graph's shape; `final` says every reply; the `answer` hook; a model output that is wholly JSON is never said; any step's end keeps a run alive; still lines back off with no cap; `on_progress` puts the team's own words in our waiting slots · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
 
@@ -5527,6 +5562,25 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
 - **Set aside:** a per-turn `config(turn)` and a per-turn runtime `context`, until a team asks.
 - **Evidence:** the study's gap 4; Track C's tests on the replicas R1, R3 and R12. TD-177 keeps
   `on_end` skipped when a call's setup fails after its talker was built.
+- **As built** (plan 015's track C, merged 2026-12-03; all in `adapters/langgraph_hooks.py`):
+  - `on_start` runs on its own daemon thread, `t2v-team-start`, with the context variables
+    copied. It begins at `for_call`, so it runs while our greeting plays.
+  - Its seed is written once, by a shielded task on the call's loop: a cancel of the waiting run
+    leaves the write to finish. A mapping is written as LangGraph picks the step (`__start__` on
+    an empty thread), so it runs their START branches; a graph whose START routes must give
+    `StateUpdate(values, as_node=...)` (R3, Ole5's replica, gives `as_node="finalize"`). A value
+    of another shape is a `TypeError`.
+  - The awaitable an async `on_start` or `on_end` gives is awaited on the call's loop. When the
+    brain is made on the call's loop, as the server makes it, the seeding task starts at once, so
+    an async `on_start` also runs while the greeting plays (the review's should).
+  - `on_end` waits for `on_start` to end, so the team's teardown never runs before its setup is
+    done. A seed not written by the call's end never is; a seed write still in flight then has
+    its thread deleted again.
+  - Failures are logged by type only: `team_agent_on_start_failed` and `team_agent_on_end_failed`
+    carry `error_type`. A failed seed of a call that never ran nor ended is marked seen, so
+    asyncio never logs the team's error text (GP-19).
+  - Every `inputs` runs on a worker thread. `values` is a fresh read of the thread taken after the
+    repair, given as a read-only copy.
 
 ## D-155 · A brain's question answered by one word said over its end: under `two_step`, any go-on verdict of the caller's own words over the question is held and answered as the next turn, with no yes list and no setting; «استنى», «شوي» and «ثواني» are wait words of a call with a brain · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
 
@@ -5563,7 +5617,16 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   entry also amends D-150 point 6 and rewords two Saudi fixed lines under plan 006's rule.
 - **Set aside:** our yes lists for a brain's question (the yes rule is the team's, D-150).
 - **Evidence:** the study's gap 8; Track D's tests (`test_brain_answer_over_question.py`, the
-  replica R3).
+  replica R3; `test_brain_wait_words.py`).
+- **As built** (plan 015's track D, merged 2026-12-03; open questions 11 to 14 answered as
+  recommended):
+  - Point 2's "the first word only", as built: in a brain's call, a later held word that is no
+    listening sound takes back an earlier held word, and the one answered is that later word.
+    «ايه» then «لا» answers «لا». A listening sound after a word keeps it: «ايه» then «تمام»
+    answers «ايه». The review found the first-word rule handed their agent a yes the caller had
+    taken back. Agents without a brain keep D-116 exactly.
+  - `BRAIN_WAIT` also holds Whisper's spelling «استنا».
+  - «استنى» is in the evaluation's allow list, dated 2026-12-03, on the owner's "Accept all four".
 
 ## D-156 · Speech rules for a team's text: in a brain's call a run of 5 or more digits is an ID only when cued, joined to letters or hyphens, or led by 0; bidi marks removed; a bare URL said as its site; a quoted Arabic run in an English clause said in the Arabic voice · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
 
@@ -5595,6 +5658,18 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
 - **Evidence:** the study's gap 9; Track D's tests (`test_speaking_cued_ids.py`,
   `test_brain_numbers.py`, `test_team_speech.py`). TD-178 keeps a glued range read as two IDs and a
   bare, uncued long ID said as a number.
+- **As built** (plan 015's track D, merged 2026-12-03):
+  - The name cues: "number", "no." (with its full stop), "id" or «رقم» with its usual prefixes
+    and suffixes, then at most one word, then an optional "is", "was", «هو» or «هي», then an
+    optional colon: «رقم الطلب هو 20261202» is an ID. "#" may touch the run.
+  - "ticket" directly before the run, with only a colon between, is a cue too: Ole5's "Ticket N
+    was created." is read digit by digit, while "ticket price 12000" stays a price. «تذكرة» is
+    not a cue, since a price often follows it.
+  - A URL's host keeps only letters, digits, dots and hyphens, so an IPv6 literal or a URL with
+    no host is dropped, as before. Its trailing marks are kept.
+  - A quoted run is read between «» or double quotes only, since an apostrophe looks like a
+    single quote. The English parts of a clause cut at a quoted Arabic run stay in the English
+    voice, digits alone too ("Is it «إرسال», 5?").
 
 ## D-157 · The agent zoo: real public LangGraph agents run through `TeamAgent` in a uv project of its own outside our repository and lock, on demand and at fixed points of plan 015, never in `poe check` · 2026-12-03 · Accepted (the owner's word on downloads and installs and the approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
 
