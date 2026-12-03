@@ -44,7 +44,9 @@ zoo's pictures and the owner's try come on top.
 - [ ] **What is said fits the graph.** `create_agent` streams as today. A hand-built graph with
   `messages` says each reply its steps add, whole and in order (`steps`, its new default).
   `final` says every reply of the run, each ended. `answer` says an answer kept in their state.
-  A model output that is wholly JSON is never said, in any mode.
+  A model output that is wholly JSON is never said, in any mode, and never counts as their first
+  words. A run that ends cleanly having given nothing to say is silent, never the error notice
+  (the owner, 2026-12-03); a run that fails after its first words says the error notice.
 - [ ] **Long runs stay alive and are never silent.** The end of any step, at any depth, keeps the
   run alive. Still lines back off (10, 20, 40 s, then every 60 s) with no cap. A team's
   `on_progress` puts their own words in our waiting slots, the newest only.
@@ -59,7 +61,8 @@ zoo's pictures and the owner's try come on top.
   after their question it closes that question, «شوي» ("a bit") too. "Hold on" still closes
   their question, unless the team gives `PauseVoice.after_stop`.
 - [ ] **Their pauses.** The fallback line is said in the reply's language, and a team may give
-  its own. A pause raised inside a sub-agent is said and resumed once.
+  its own. A pause raised inside a sub-agent is said and resumed once. When a team gives
+  `on_pause`, it decides every pause, a text question included.
 - [ ] **Their text is speakable.** In a brain's call, a number of 5 digits or more is an ID only
   when cued, joined to letters or hyphens, or led by 0. Bidi marks are removed. A bare
   URL is said as its site. A quoted Arabic name in an English sentence is said in the Arabic
@@ -608,6 +611,9 @@ The owner tries each milestone before the next one starts (2026-12-03):
    the next" ([plan 014](../completed/014-voice-for-a-teams-agent.md), "The owner's decisions").
 2. **The before picture (Block 1).** A page of what a caller hears from each zoo agent today, and
    the zoo's serve mode: the owner calls any zoo agent through the dev page (127.0.0.1:7866).
+   Done on 2026-12-03 as a page only (https://claude.ai/artifact/6kZsj5KdMowqFbWqCku7Ge): the
+   owner skipped the calls, "I won't try them if they are broken now, it seems like a waste of
+   time, tell me to try on the next milestone".
 3. **Tracks A and B merged** (writes, what is said, long runs). The owner calls the agents those
    gaps hit (the swarm, deepagents, data-enrichment, react-agent) through the zoo's serve mode.
 4. **Tracks C and D merged** (hooks, their question, speech rules). The owner calls the agents
@@ -903,6 +909,11 @@ Library paths are under `packages/t2-agentic-voice/src/t2_agentic_voice/`; test 
   try): "I Approve, lets start implementing, and I want to try and test every milestone or major
   thing to ensure the quality and that we are on the same track." So each milestone below ends
   with the owner's own try ("The owner's tries").
+- 2026-12-03, on what a caller hears when their run ends cleanly but gave nothing to say (a write
+  done, its last step a tool call): chose "Nothing" over a short "Done.": no line of ours, and
+  never the error notice, which had invited the caller to ask again (the before picture).
+- 2026-12-03, on try 2: "I won't try them if they are broken now, it seems like a waste of time,
+  tell me to try on the next milestone". Tries come only when fixes have landed.
 
 ## Open questions (each asked when the work needs it, with its explanation)
 
@@ -1086,6 +1097,28 @@ passes. M13's row already says done, from plan 014's close.
     that run threads or real time passed 5 runs in a row ("50 passed" each, `pytest`).
   - For Track A: `adapters/langgraph_call.py` is now 322 lines, past the 300-line watch, so its
     repair moves to `adapters/langgraph_repair.py` as planned.
+- 2026-12-03: Block 1 done, outside the repo (the zoo's own git, 0343e74;
+  `team-agents/zoo/BEFORE.md`). 13 agents ran offline and, where allowed, live on Groq, with the
+  `TeamAgent(...)` a team writes today; an independent check re-ran them offline with the same
+  results, found nothing written into the clones or team folders, and no key. Every gap the plan
+  names showed somewhere: 1 (deepagents', the swarm's and a resumed pause's writes ran twice), 2
+  (the swarm, ag-ui subgraphs and tool UI said only our error notice; Ole5, Gemini and inventory
+  read JSON aloud; data-enrichment and shared_state never said their answer in state), 3 (still
+  lines to 32.5 s, then silence, the error at 90 s), 4 (react-agent's runtime context), 6 (the
+  English fallback twice in an Arabic call), 8 ("Yes." or "Two." over their question dropped),
+  9 (links dropped). The check found that `speak="final"` alone already makes the swarm, react
+  (wrapped), ag-ui subgraphs, Ole5's greeting and Gemini sound right. New cases, now in the
+  criteria: a clean run that wrote nothing we say was told as a failure (Track B: silent, the
+  owner's answer); a pause with a text question skipped the team's `on_pause` (Track A: the hook
+  always decides); a tool's own model text was spoken (Track B: steps says only the replies a
+  step adds); JSON counted as first words, so no working line (Track B); a failure after first
+  words got the cut-off notice (Track B: the error notice). Their model's own failures on
+  gpt-oss-120b (agents-from-scratch's router, data-enrichment's forced tool) are theirs. The owner
+  skipped try 2's calls.
+- 2026-12-03: Block 0 merged into plan-015-integration (10cf6fd4), with main's settings-test fix
+  (c95f2aa5). The review found two nits: `takes_two` counts a defaulted second parameter (the
+  guide, Block 6, says so), and two bidi isolates written as literal characters in frozen test
+  files, now escaped at the merge.
 
 ## Decision log
 

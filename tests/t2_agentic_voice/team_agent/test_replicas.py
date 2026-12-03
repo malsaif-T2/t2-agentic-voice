@@ -131,7 +131,7 @@ def test_r2_streams_its_resolver_and_adds_a_reply_per_step_with_isolated_numbers
         m.text for m in graph.get_state({"configurable": {"thread_id": "t-2"}}).values["messages"]
     ]
     assert texts == ["stock?", isolated("Stock in Riyadh is 12000 units."), DRAFTED]
-    assert "⁦12000⁩" in texts[1]
+    assert "\u206612000\u2069" in texts[1]
 
 
 def test_r2_pauses_in_its_sub_agents_tool_and_in_a_tool_its_step_calls() -> None:

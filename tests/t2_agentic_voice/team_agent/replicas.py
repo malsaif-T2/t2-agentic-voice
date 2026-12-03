@@ -275,7 +275,7 @@ class Stock:
 
 def isolated(text: str) -> str:
     """`text` with every number wrapped in bidi isolates, as R2's presenter writes it."""
-    return re.sub(r"\d+", lambda found: "⁦" + found.group() + "⁩", text)
+    return re.sub(r"\d+", lambda found: "\u2066" + found.group() + "\u2069", text)
 
 
 def stock_graph(
