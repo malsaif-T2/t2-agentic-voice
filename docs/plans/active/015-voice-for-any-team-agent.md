@@ -1292,6 +1292,33 @@ passes. M13's row already says done, from plan 014's close.
     later word taking an earlier one back. The restart's carry (D-152) is already on the page.
   - SECURITY.md's brain row: the team's `on_start` runs on its own daemon thread; `inputs` and
     `on_end` run on the loop's default executor.
+- 2026-12-03: the inner results' line fix merged (4b648b31, from plan-015-cap 7e4e5b6b): the
+  result list keeps every named write's text past the cap (the decision log). Live on
+  gpt-oss-120b, the zoo's swarm and deepagents booked again 0 times of 3, from 3 of 3. The gate
+  passed at 4b648b31.
+- 2026-12-03: the zoo's after picture for all four tracks (`team-agents/zoo/AFTER.md`, zoo
+  2368bdc). Two library problems, each breaking those agents' calls:
+  - a graph whose input schema has no `messages` (agents-from-scratch, data-enrichment) never got
+    the closing results, since LangGraph's start drops every key its input lacks;
+  - gpt-oss-120b writes "<br>" in a table's cells, and it was said (langgraph-swarm,
+    ag-ui-subgraphs).
+  - Theirs, not ours: data-enrichment's forced tool call fails on gpt-oss-120b ("Tool choice is
+    required"); agents-from-scratch's router calls a tool "Router" it was not offered; the
+    swarm's model books on some runs without asking.
+- 2026-12-04: the two fixes, each failing first on the base (12 of its 13 tests; 29 of 66), each
+  reviewed ("ready to merge", nits only), merged into plan-015-integration (99a63af4, 4f4f4300;
+  D-152 and D-156, "As built"). The gate: "13476 passed, 3 skipped", coverage 98.63%; the
+  restart files and the talker's waits passed 5 runs in a row. The zoo after the fixes
+  (`AFTER.md`, zoo 7d96d49): the email assistant no longer offers the sent email again, no
+  "<br>" is said, and every other agent says what it said before. The merged branches and their
+  worktrees are removed.
+  - For Block 6: refuse at `TeamAgent(...)` a graph whose input lacks `messages` given without
+    `inputs` (the caller's words would be dropped); the guide's "a bare URL is dropped", stale
+    since D-156; a `<br>` is a line break (on the page since 4f4f4300).
+- 2026-12-04: the zoo serves an agent on another Groq model (`zoo.serve --model --effort`, zoo
+  2dd513d). data-enrichment's forced tool call fails on gpt-oss-120b at every effort; llama-3.3
+  and minimax refuse it, kimi-k2-0905 and qwen3-32b are gone; qwen/qwen3.8-27b at effort low ran
+  it 2 times of 2, so the owner's try serves it there. Their model is theirs (D-150).
 
 ## Decision log
 
@@ -1373,3 +1400,10 @@ passes. M13's row already says done, from plan 014's close.
   count (`also finished: read_file (2), ls`; plan-015-cap, 7e4e5b6b). A newest-5 cut alone could drop a write behind later
   calls (deepagents' `write_todos`, `read_file`), and `STOPPED` alone made gpt-oss-120b book
   again 3 times of 3 in the zoo.
+- 2026-12-04 (the narrow input fix): the closing results go into the thread by an update only
+  for a graph whose input lacks `messages`; every other graph keeps the input path. We pick the
+  update's step, by the least of their code it runs: LangGraph's own pick can be its start, which
+  drops them the same way.
+- 2026-12-04 (the `<br>` fix): a `<br>` is a line break in any text of a brain, not in a table's
+  cell alone, since a model writes it in lists too; no other HTML is read, so "a < b" and other
+  tags stay as written.

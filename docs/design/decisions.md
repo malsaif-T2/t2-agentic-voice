@@ -5467,6 +5467,35 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
     of 3 on the thread as the library built it, and 0 of 3 with the inner booking carried. The
     tests are `test_langgraph_inner_writes.py`, `test_langgraph_inner_shapes.py` and
     `test_langgraph_facts_depth.py`.
+- **As built, a graph whose input has no `messages`** (merged 2026-12-04, 99a63af4, after the
+  zoo's after picture for all four tracks found the closing results lost on agents-from-scratch's
+  email assistant and data-enrichment, both `StateGraph(State, input_schema=Input)`):
+  - LangGraph's start writes only the input's keys and drops the rest with no error, so the
+    closing results put in the input never reached their thread: a cut tool call stayed open,
+    and the email assistant offered again the email it had sent.
+  - `TeamAgent` reads the input schema once from the graph's builder (`closing_step`,
+    `adapters/langgraph_threads.py`). When it lacks `messages`, the closing results, on every path
+    of the repair (thread kept, a cut resumed pause, a closed pause, the rollback, the inner
+    carry), are written into the thread before the run (`carry`, `aupdate_state`), once the
+    team's `inputs` made the input, which then holds theirs alone. Every other graph keeps the
+    input path as it was.
+  - The step they are written as runs the least of their code: the first root step with no branch
+    and no edge but to the end (the email assistant's router, which ends by `Command`); else the
+    first with no branch (data-enrichment's `tools`), the steps its edges make due being
+    discarded by the run's new input; else the first step. Never LangGraph's own pick, which can
+    be its start (the same drop) or refuse after two steps ran together.
+  - A roll back sends the turns' words alone, since the checkpoint before the run already holds
+    the written results. A write that fails fails the run before it begins, logged by its type
+    (`team_agent_closing_unwritten`), and the caller hears the error notice.
+  - Left (the review's nits): when every root step branches, a route that reads the last
+    message's `tool_calls` can raise on the written result, and each later turn repeats it; a
+    join's mark and a deferred step's trigger outlive the new input. Neither zoo graph has these
+    shapes. A graph whose input lacks `messages`, given without `inputs`, is not refused yet
+    (plan 015's Block 6).
+  - Evidence: `test_langgraph_input_schema.py` (13 tests on R9, `narrow_graph`; 12 failed on the
+    base); the zoo's probes through `TeamAgent` on both graphs (the response model saw the
+    caller's feedback; data-enrichment made 17 live research calls after a cut, none sent with a
+    call left open); the zoo's after-fixes runs (`AFTER.md`, zoo 7d96d49).
 
 ## D-153 · What is said, and long runs: three speak modes (`stream`, `steps`, `final`) with a default by the graph's shape; `final` says every reply; the `answer` hook; a model output that is wholly JSON is never said; any step's end keeps a run alive; still lines back off with no cap; `on_progress` puts the team's own words in our waiting slots · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
 
@@ -5671,6 +5700,15 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   - A quoted run is read between «» or double quotes only, since an apostrophe looks like a
     single quote. The English parts of a clause cut at a quoted Arabic run stay in the English
     voice, digits alone too ("Is it «إرسال», 5?").
+- **As built, `<br>`** (merged 2026-12-04, 4f4f4300, after the zoo heard gpt-oss-120b's table
+  cells said with their "<br>": the swarm's flight and hotel, ag-ui-subgraphs' lists):
+  - "<br>", "<br/>" and "<br />", in any case, are a line break in a brain's text
+    (`markdown_speech.py`), so each part of a cell is its own clause, and a list number after one
+    is a list's marker. Any other "<", or tag, stays text ("a < b", "<b>").
+  - As it streams, a "<" that may open one is held until the next piece tells it. Streamed and
+    whole give the same clauses (the review's fuzz over the zoo's 73 recorded replies).
+  - Left (the review's nits): a list number that begins a table's cell is still said ("Top
+    Activities, 1."); "</br>" stays text; a `<br>` inside a link's brackets breaks the link.
 
 ## D-157 · The agent zoo: real public LangGraph agents run through `TeamAgent` in a uv project of its own outside our repository and lock, on demand and at fixed points of plan 015, never in `poe check` · 2026-12-03 · Accepted (the owner's word on downloads and installs and the approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
 
