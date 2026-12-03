@@ -21,15 +21,37 @@ Nothing here holds LangGraph state or loads LangGraph.
   namespace, is said apart (`BrainLine`).
 - **`speak="final"`**: nothing of the stream is said but the lines; the answer is the last AI
   message the run added to the thread, whole (`final_answer`).
+- **How a graph speaks** is decided once, when `TeamAgent` is made (`speak_mode`): the team's
+  `speak`, else `final` for a team that gave `answer`, else `stream`; and the speaking steps,
+  the team's `speak_nodes`, else `model` for a streaming graph with that step (`create_agent`'s),
+  else every root step. `speak="steps"` (each reply a step adds, whole, D-153) is not built yet:
+  a reader for it raises NotImplementedError. The reader is also given the ids of the thread's
+  messages when the run started (`before`) and the team's `on_progress` for the run's turn
+  (`progress`), neither read yet.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Any, Final
+from collections.abc import Callable, Collection, Mapping, Sequence
+from typing import Any, Final, Literal
 
-from t2_agentic_voice.domain.ports.brain import BrainEvent, BrainLine, BrainText
+from t2_agentic_voice.domain.ports.brain import (
+    BrainEvent,
+    BrainLine,
+    BrainText,
+    TeamProgress,
+    TeamTurn,
+)
 
+# How a team's graph speaks (the module's docstring).
+type SpeakMode = Literal["stream", "steps", "final"]
+# A team's `on_progress`: the part of their run, and the turn; their status line, or None.
+type OnProgress = Callable[[TeamProgress, TeamTurn], str | None]
+# A team's `answer`: their thread's values at the run's end; the answer to say, or None.
+type Answer = Callable[[Mapping[str, object]], str | None]
+
+# The step `create_agent` calls their model in.
+MODEL_NODE: Final = "model"
 # The metadata a model call's own end gives its whole message (a model that does not stream).
 _MODEL_MARK: Final = "ls_model_type"
 # LangChain's mark on its own model calls inside an agent.
@@ -43,14 +65,45 @@ def _text(message: object) -> str:
     return str(text) if isinstance(text, str) else ""
 
 
-class StreamReader:
-    """Reads their run's stream parts into what is said (the module's docstring): `speak_nodes`,
-    the root steps whose model writes the answer (None: every one); `stream`, False under
-    `speak="final"`."""
+def speak_mode(
+    speak: SpeakMode | None,
+    *,
+    speak_nodes: Sequence[str] | None,
+    answer: bool,
+    nodes: Collection[str],
+    messages: bool,
+) -> tuple[SpeakMode, frozenset[str] | None]:
+    """How a team's graph speaks (the module's docstring): its mode, and its speaking steps (None:
+    every root step), from the team's `speak` and `speak_nodes`, whether it gave `answer`, its
+    graph's root `nodes` and whether that graph has a `messages` channel."""
+    del messages  # no default reads it yet
+    mode: SpeakMode = speak if speak is not None else ("final" if answer else "stream")
+    if speak_nodes is not None:
+        return mode, frozenset(speak_nodes)
+    if mode == "stream" and MODEL_NODE in nodes:
+        return mode, frozenset({MODEL_NODE})
+    return mode, None
 
-    def __init__(self, *, speak_nodes: frozenset[str] | None, stream: bool) -> None:
+
+class StreamReader:
+    """Reads their run's stream parts into what is said (the module's docstring): `speak`, how
+    their graph speaks; `speak_nodes`, the root steps whose model writes the answer (None: every
+    one); `before`, the ids of the thread's messages when the run started; `progress`, the team's
+    `on_progress` for the run's turn."""
+
+    def __init__(
+        self,
+        *,
+        speak: SpeakMode,
+        speak_nodes: frozenset[str] | None,
+        before: frozenset[str] = frozenset(),
+        progress: Callable[[TeamProgress], str | None] | None = None,
+    ) -> None:
+        if speak == "steps":
+            raise NotImplementedError('TeamAgent(speak="steps") is not built yet')
         self._speak_nodes = speak_nodes
-        self._stream = stream
+        self._stream = speak == "stream"
+        self._before, self._progress = before, progress
         self._open: dict[object, object] = {}  # each call that gave text, and its step
 
     def read(self, part: Mapping[str, Any]) -> list[BrainEvent]:

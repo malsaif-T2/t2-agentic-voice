@@ -2,8 +2,10 @@
 own whose runs follow a script on the call's clock, and a text call of an agent with it.
 
 `ScriptedBrain` gives each turn's run the steps its `script` gives that turn: a brain event,
-given; `Wait(seconds)`, a wait on the call's clock, as their agent's model or tool would take;
-`Fail(error)`, raised from the run where it stands. It keeps each `TeamTurn` it was given
+given (a keep-alive, `BrainProgress`, among them: `kept_alive` writes a long run that sends one
+every so often, with the team's status line or none); `Wait(seconds)`, a wait on the call's
+clock, as their agent's model or tool would take; `Fail(error)`, raised from the run where it
+stands. It keeps each `TeamTurn` it was given
 (`turns`), the words of each turn whose run was cancelled (`cancelled`), and how many times the
 call's brain was closed (`closed`). `BrainTextCall` is a `TextCall` of an agent with it, which
 tells the brain the call's clock and lets the caller say a turn at once, whatever the agent is
@@ -22,7 +24,13 @@ from t2_agentic_voice.agent.talker import Talker, TalkerCall
 from t2_agentic_voice.core.clock import Clock
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.domain.brain_lines import WAITING_LINES
-from t2_agentic_voice.domain.ports.brain import BrainCall, BrainEvent, BrainText, CallBrain
+from t2_agentic_voice.domain.ports.brain import (
+    BrainCall,
+    BrainEvent,
+    BrainProgress,
+    BrainText,
+    CallBrain,
+)
 from t2_agentic_voice.evals import TextCall, TextTurn
 from t2_agentic_voice.testing.text_parts import hand_typed
 
@@ -50,6 +58,18 @@ Script = Callable[[TeamTurn], Sequence[Step]]
 def text(*pieces: str) -> list[Step]:
     """Their agent's answer, in `pieces` as it streams them."""
     return [BrainText(text=piece) for piece in pieces]
+
+
+def kept_alive(seconds: float, *, every_s: float, line: str | None = None) -> list[Step]:
+    """Their run working `seconds` with nothing to say, a keep-alive (`BrainProgress`) at the
+    end of every `every_s`, each with the team's status `line` (None: none); then the rest of
+    the time with none."""
+    steps: list[Step] = []
+    left = seconds
+    while left >= every_s:
+        steps += [Wait(every_s), BrainProgress(line=line)]
+        left -= every_s
+    return [*steps, Wait(left)] if left > 0 else steps
 
 
 @dataclass
