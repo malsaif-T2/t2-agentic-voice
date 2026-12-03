@@ -11,16 +11,17 @@ calls.
   call is answered by a tool's result in the saved thread, or by a finished tool's result that is
   only a pending write of the step still open (`aget_state().tasks[*].result`), which a new input
   drops: so the state's values, which show the pending writes as if saved, never decide it. The
-  run finished a tool when one of its own model's calls (a message not in the thread before it)
-  has either. The closing messages are each pending result, as it is, then a result saying it
-  was stopped for each call still without one (`STOPPED`, with what finished inside the call),
-  then the messages carried from a step that shares their thread and never ended
-  (adapters/langgraph_inner.py, from the run's ledger, adapters/langgraph_ledger.py). When the
-  ledger read something below the root, the state is read with each open step's own
-  (`subgraphs=True`); when that read fails, it is logged by the error's type
-  (`team_agent_inner_state_unread`) and the root's alone is read. `due` names the thread's open
-  steps, read in the same call, and `checkpoint` is the checkpoint all of it was read at. A
-  graph with no `messages` finished no tool and has no closing messages.
+  run finished a tool when one of its own model's calls (a message not in `before`: the thread
+  before it, and the messages its input carried) has either. The closing messages are each
+  pending result, as it is, then a result saying it was stopped for each call still without one
+  (`STOPPED`, with what finished inside the call), then the messages carried from a step that
+  shares their thread and never ended (adapters/langgraph_inner.py, from the step's state or the
+  run's ledger, adapters/langgraph_ledger.py). The state is always read with each open step's
+  own (`subgraphs=True`), since a step keeps what it did in the runs before too; when that read
+  fails, it is logged by the error's type (`team_agent_inner_state_unread`) and the root's alone
+  is read. `due` names the thread's open steps, read in the same call, and `checkpoint` is the
+  checkpoint all of it was read at. A graph with no `messages` finished no tool and has no
+  closing messages.
 """
 
 from __future__ import annotations
@@ -126,14 +127,13 @@ def _pending(state: object) -> Iterator[Any]:
                 yield each
 
 
-async def _read(graph: Any, thread_id: str, *, deep: bool) -> Any:
-    """The thread's state, with each open step's own when `deep` (the module's docstring)."""
+async def _read(graph: Any, thread_id: str) -> Any:
+    """The thread's state, with each open step's own (the module's docstring)."""
     config = run_config(thread_id)
-    if deep:
-        try:
-            return await graph.aget_state(config, subgraphs=True)
-        except Exception as error:  # a step's own state: read without it
-            log.warning("team_agent_inner_state_unread", error_type=type(error).__name__)
+    try:
+        return await graph.aget_state(config, subgraphs=True)
+    except Exception as error:  # a step's own state: read without it
+        log.warning("team_agent_inner_state_unread", error_type=type(error).__name__)
     return await graph.aget_state(config)
 
 
@@ -143,7 +143,7 @@ async def closing(
     """What closes the tool calls of the run that started on `before`'s messages, with what its
     `ledger` read below the root (the module's docstring)."""
     ledger = RunLedger() if ledger is None else ledger
-    state = await _read(graph, thread_id, deep=bool(ledger.inner))
+    state = await _read(graph, thread_id)
     pending = list(_pending(state))
     finished = {getattr(each, "tool_call_id", None) for each in pending}
     messages = _messages(state)

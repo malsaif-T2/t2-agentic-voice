@@ -11,7 +11,8 @@
   (`seeded`), and at the call's end they run the team's `on_end` (`ended`).
 - **The run's record** (adapters/agent_run.py): the checkpoint and messages it started from, the
   input's closing results and kept turns, the pause it answers, and its ledger of what it did at
-  every depth (adapters/langgraph_ledger.py, read from the stream with the team's `writes`).
+  every depth (adapters/langgraph_ledger.py, read from the stream with the team's `writes`; a run
+  that resumes a pause starts it with what the paused run finished below the root).
 - **A cancel** (the talker closed the stream before its end: the caller's new words, a stop, the
   watchdog) puts the run's tag on the fence and cancels its task, without waiting: the reply's
   cancel scope waits 0.1 s. A run that failed is left the same way. Nothing is repaired then:
@@ -157,7 +158,7 @@ class TeamCall:
             kept=made.kept,
             resumes=made.resumes,
             answered=now.answered,
-            ledger=RunLedger(plan.writes),
+            ledger=RunLedger(plan.writes, resumed=self._paused_ledger(made)),
         )
         self._book.begin(run)
         work = drive(
@@ -183,6 +184,11 @@ class TeamCall:
         if live is not None:  # its reader never closed it: cancelled now
             self._cut(live)
         return await self._repair.input(turn, self._book.last)
+
+    def _paused_ledger(self, made: RunInput) -> RunLedger | None:
+        """The ledger of the paused run that `made` resumes, if it resumes one."""
+        last = self._book.last
+        return last.ledger if made.resumes is not None and last is not None else None
 
     def _config(self, run_id: str, language: str) -> dict[str, Any]:
         """The team's config, with our thread, the run's tag and the turn's `language`."""

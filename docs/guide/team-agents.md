@@ -113,8 +113,10 @@ its run: they decide when a turn ends, and our waiting lines.
     runs an agent (a sub-agent, as deepagents' `task` does), a line follows with what finished
     inside it, each result in its own words (`Finished inside it: book_table returned "Booked
     Al Nakheel at 8 pm for 2."`: the newest five, each cut to 300 characters). When a step of
-    your graph is an agent of its own (langgraph-swarm's agents) and was cut after one of its
-    tools finished, that agent's own tool calls and results are kept in your agent's memory.
+    your graph is an agent of its own (langgraph-swarm's agents, or an agent inside a graph that
+    is a step) and was cut after one of its tools finished, that agent's own tool calls and
+    results are kept in your agent's memory. Both hold for what finished before a pause your
+    agent asked, when the run that resumed it is cut.
 
   Before the first waiting line plays, any words but listening sounds ("uh huh") restart. After
   it, the two-step rule judges, as over any reply: one word ("hello?") goes on, two or more

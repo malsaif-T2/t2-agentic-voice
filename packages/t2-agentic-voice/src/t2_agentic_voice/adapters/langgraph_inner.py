@@ -15,13 +15,17 @@ from the run's stream. Nothing here loads LangGraph.
   still open there, said to be inside one of them when more than one is. With none, the result
   is `STOPPED` alone, as it always was.
 - **A step that shares their thread** (a root step that is a graph over their `messages`, as
-  langgraph-swarm's agents are) never ended, so the new input drops what it did. Its own
-  messages the root lacks are carried, as the step would have merged them, with their ids:
-  each AI message that calls a tool, and each tool result of one of those calls; a call still
-  open closed as above. A reply that calls no tool is never carried: the step never ended, so
-  the caller never heard it. They are read from the step's saved state (LangGraph's
-  `aget_state(subgraphs=True)`, `task.state`) when it holds the root's newest message; when its
-  state cannot be read and the step is their graph itself, from the ledger's record of it.
+  langgraph-swarm's agents are) never ended, so the new input drops what it did. It shares when
+  its state holds a message of the thread above it (the root's values, which show a finished
+  step's pending writes too). Its own messages the root lacks are carried, as the step would
+  have merged them, with their ids: each AI message that calls a tool, and each tool result of
+  one of those calls; a call still open closed as above. A reply that calls no tool is never
+  carried: the step never ended, so the caller never heard it. They are read from the step's
+  saved state (LangGraph's `aget_state(subgraphs=True)`, `task.state`), the runs before
+  included, and from each open step below it that shares its thread in turn (an agent one graph
+  deeper), the deepest first. When its state cannot be read and the step is their graph itself,
+  they come from the ledger's record of it and of the steps below it that are graphs too, each
+  call's results named from below where it was made.
 """
 
 from __future__ import annotations
@@ -58,67 +62,89 @@ class Below:
         self, graph: Any, state: object, messages: Sequence[Any], ledger: RunLedger
     ) -> None:
         self._graph, self._ledger = graph, ledger
-        self._ids = frozenset(_ids(messages))
-        self._newest = _id(messages[-1]) if messages else None
+        self._held = frozenset(_ids(messages))
+        self._seen = set(self._held)  # the root's messages and those carried, by id
         self._tasks = list(getattr(state, "tasks", None) or ())
 
     def closed(self, calls: Sequence[Any]) -> list[object]:
         """The results that close the root's `calls` still open, then what is carried from each
         step that shares their thread (the module's docstring)."""
         carried: list[object] = []
-        shared: set[str] = set()
-        still = [task for task in self._tasks if getattr(task, "result", None) is None]
-        for task in still:
-            at = _segment(task)
-            found = self._own(task, at)
-            if found is not None:
-                shared.add(at)
-                carried += self._carried(found[0], (at,), found[1])
-        steps = {_segment(task) for task in still} - shared
+        steps: set[str] = set()
+        for task in _open(self._tasks):
+            found = self._shared(task, (_segment(task),), self._held, self._graph)
+            if found is None:
+                steps.add(_segment(task))
+            else:
+                carried += found
         return [*(stopped(call, self._line(call, (), steps, calls)) for call in calls), *carried]
 
-    def _own(self, task: object, at: str) -> tuple[list[Any], set[str] | None] | None:
-        """A step's own messages and its open steps, when it shares their thread; None if not."""
+    def _shared(
+        self, task: object, at: tuple[str, ...], held: frozenset[str], graph: Any
+    ) -> list[object] | None:
+        """What is carried from the step `task`, at `at`, and from each step below it that
+        shares its thread, when it shares the thread above it, whose messages' ids are `held`;
+        None when it does not (the module's docstring)."""
+        graph = _graph_of(graph, getattr(task, "name", None))
         state = getattr(task, "state", None)
         values = getattr(state, "values", None)
         found = values.get("messages") if isinstance(values, Mapping) else None
-        if isinstance(found, list) and found:  # its saved state
-            if self._newest is None or self._newest not in set(_ids(found)):
-                return None
-            tasks = getattr(state, "tasks", None) or ()
-            return found, {
-                _segment(each) for each in tasks if getattr(each, "result", None) is None
-            }
-        if self._newest is None or not _graph_node(self._graph, getattr(task, "name", None)):
+        if not isinstance(found, list) or not found:  # its state unread: the ledger's record
+            return None if graph is None or not held else self._from_ledger(at, graph)
+        mine = frozenset(_ids(found))
+        if not held & mine:
             return None
-        return [each.message for each in self._ledger.inner if each.ns == (at,)], None
+        steps: set[str] = set()
+        deeper: list[object] = []
+        for each in _open(getattr(state, "tasks", None) or ()):
+            more = self._shared(each, (*at, _segment(each)), mine, graph)
+            if more is None:
+                steps.add(_segment(each))
+            else:
+                deeper += more
+        return deeper + self._carried([(each, at) for each in found], steps)
+
+    def _from_ledger(self, at: tuple[str, ...], graph: Any) -> list[object]:
+        """What the ledger read of the step at `at`, a graph itself, and of the steps below it
+        that are graphs too (the module's docstring)."""
+        found = [
+            (each.message, each.ns)
+            for each in self._ledger.inner
+            if each.ns[: len(at)] == at and _graphs(graph, each.ns[len(at) :])
+        ]
+        return self._carried(found, None)
 
     def _carried(
-        self, found: list[Any], at: tuple[str, ...], steps: set[str] | None
+        self, found: Sequence[tuple[Any, tuple[str, ...]]], steps: set[str] | None
     ) -> list[object]:
-        """The messages of `found` the root lacks, each call still open closed after its AI
-        message's results (the module's docstring)."""
-        made = [each for each in found if calls_of(each) and _id(each) not in self._ids]
+        """The messages of `found`, each with where it was made, not seen yet: each AI message
+        that calls a tool, then the results of its calls, each call still open closed after
+        them, among `steps` open there (the module's docstring)."""
+        made: list[Any] = []
+        for each, _ in found:
+            if calls_of(each) and _id(each) not in {*self._seen, *_ids(made)}:
+                made.append(each)
         mine = {id(each) for each in made}
         asked = {_call_id(call) for each in made for call in calls_of(each)}
-        answered = {
-            _field(each, "tool_call_id")
-            for each in found
-            if kind_of(each) == "tool" and _field(each, "tool_call_id") in asked
-        }
+        answered = {_field(each, "tool_call_id") for each, _ in found if _answers(each, asked)}
         among = [_call_id(call) for each in made for call in calls_of(each)]
         among = [call for call in among if call not in answered]
         carried: list[object] = []
         still: list[Any] = []
-        for each in found:
+        where: tuple[str, ...] = ()
+        for each, ns in found:
+            if _id(each) in self._seen:  # read twice
+                continue
             if id(each) in mine:
-                carried += [stopped(call, self._line(call, at, steps, among)) for call in still]
+                carried += [stopped(call, self._line(call, where, steps, among)) for call in still]
                 still = [_call_id(call) for call in calls_of(each)]
                 still = [call for call in still if call not in answered]
-                carried.append(each)
-            elif kind_of(each) == "tool" and _field(each, "tool_call_id") in asked:
-                carried.append(each)
-        return carried + [stopped(call, self._line(call, at, steps, among)) for call in still]
+                where = ns
+            elif not _answers(each, asked):
+                continue
+            carried.append(each)
+            self._seen.update(_ids([each]))
+        return carried + [stopped(call, self._line(call, where, steps, among)) for call in still]
 
     def _line(
         self, call: Any, at: tuple[str, ...], steps: set[str] | None, among: Sequence[Any]
@@ -141,6 +167,11 @@ class Below:
         newest = found[-MAX_RESULTS:]
         head = _INSIDE if all(sure for _, sure in newest) else _INSIDE_ONE
         return head + "; ".join(_named(message) for message, _ in newest)
+
+
+def _answers(message: object, calls: set[Any]) -> bool:
+    """Whether `message` is a tool's result for one of `calls`."""
+    return kind_of(message) == "tool" and _field(message, "tool_call_id") in calls
 
 
 def _named(message: object) -> str:
@@ -168,11 +199,27 @@ def _text(message: object) -> str:
     )
 
 
-def _graph_node(graph: Any, name: object) -> bool:
-    """Whether the root step `name` is a graph itself (LangGraph's node bound to it)."""
+def _graph_of(graph: Any, name: object) -> Any:
+    """The graph that `graph`'s step `name` is (LangGraph's node bound to it); None when it is
+    not a graph, or `graph` is not known."""
     nodes = getattr(graph, "nodes", None)
     node = nodes.get(name) if isinstance(nodes, Mapping) and isinstance(name, str) else None
-    return callable(getattr(getattr(node, "bound", None), "aget_state", None))
+    bound = getattr(node, "bound", None)
+    return bound if callable(getattr(bound, "aget_state", None)) else None
+
+
+def _graphs(graph: Any, below: tuple[str, ...]) -> bool:
+    """Whether each step of the namespace `below`, from `graph` down, is a graph itself."""
+    for segment in below:
+        graph = _graph_of(graph, segment.partition(":")[0])
+        if graph is None:
+            return False
+    return True
+
+
+def _open(tasks: Sequence[Any]) -> list[Any]:
+    """The tasks of a step still open: those with no result."""
+    return [task for task in tasks if getattr(task, "result", None) is None]
 
 
 def _segment(task: object) -> str:

@@ -9,8 +9,9 @@
   result, then answers (a "Stopped" result included: it was told to check); `until_told`, a
   model that makes its calls again until a tool's result in its thread says the words it waits
   for (a "Stopped" result alone does not), which can take its time right after that result, so
-  a test cuts the step there; `by_words`, a model whose reply is chosen by the words of the
-  newest human message.
+  a test cuts the step there; `one_by_one`, a model that makes each call in turn until a tool's
+  result says its words; `by_words`, a model whose reply is chosen by the words of the newest
+  human message.
 - **`repairs`**: the repair's log lines a test caught, in order.
 - **`read_inner`**: whether the call's newest run's ledger read a tool that finished, so a cut
   of it keeps the thread.
@@ -71,6 +72,20 @@ def until_told(
         if not any(told in each for each in results):
             return FakeReply(calls=made)
         return FakeReply(text=then, after_s=held_s if messages[-1].type == "tool" else 0.0)
+
+    return rule
+
+
+def one_by_one(steps: Sequence[tuple[FakeCall, str]], then: str) -> Rule:
+    """A model that makes each call of `steps` in turn, until a tool's result in its messages
+    holds that call's words, then says `then`."""
+
+    def rule(messages: Sequence[BaseMessage]) -> FakeReply | str:
+        results = [each.text for each in messages if each.type == "tool"]
+        for call, told in steps:
+            if not any(told in each for each in results):
+                return FakeReply(calls=(call,))
+        return then
 
     return rule
 

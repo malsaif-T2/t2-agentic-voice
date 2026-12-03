@@ -26,6 +26,10 @@ run did something it must not do again, and what of it to carry into the thread 
 - **`inner`** is what the run finished below the root, in the order read: each tool's result,
   and each AI message that calls a tool, from a part whose namespace is not the root's, each
   with that namespace (`Inner`), as their graph gave it.
+- **A run that resumes a pause** starts its ledger with the paused run's `inner` and `calls`
+  (`resumed`): the steps still open at the pause hold what they finished before it, and keep
+  their namespaces when resumed, so a cut of the resumed run carries it too. `keeps` is the
+  run's own.
 """
 
 from __future__ import annotations
@@ -55,13 +59,16 @@ class Inner:
 
 
 class RunLedger:
-    """What one run did (the module's docstring), for the team's named `writes`."""
+    """What one run did (the module's docstring), for the team's named `writes`, after the
+    ledger of the paused run it resumes (`resumed`), if it resumes one."""
 
-    def __init__(self, writes: Collection[str] = ()) -> None:
+    def __init__(self, writes: Collection[str] = (), *, resumed: RunLedger | None = None) -> None:
         self.writes = frozenset(writes)
         self._keeps = False
-        self._inner: list[Inner] = []
-        self._calls: dict[tuple[str, ...], frozenset[str]] = {}
+        self._inner: list[Inner] = [] if resumed is None else list(resumed.inner)
+        self._calls: dict[tuple[str, ...], frozenset[str]] = (
+            {} if resumed is None else dict(resumed.calls)
+        )
 
     def read(self, part: Mapping[str, Any]) -> None:
         """Note what one stream part of the run shows (the module's docstring)."""
