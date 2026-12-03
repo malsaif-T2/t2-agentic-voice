@@ -5,7 +5,9 @@ Nothing here holds LangGraph state or loads LangGraph.
   It runs on its own daemon thread (`START_THREAD`), with the context variables copied, so it
   runs while our greeting plays. It gives None, a mapping of state values, or LangGraph's
   `StateUpdate(values, as_node)`, read by its shape. An awaitable it gives is awaited on the
-  call's loop.
+  call's loop. A brain made on the call's loop, as the server makes it, begins that wait at
+  once, so an async `on_start` also runs while our greeting plays. A brain made off a loop
+  begins it at the first run.
 - **The seed.** The first run waits for `on_start`, then writes what it gave once
   (`aupdate_state`), as the thread's first checkpoint. A mapping is written as LangGraph picks
   the step: `__start__` on an empty thread, which runs their START branches. A `StateUpdate` is
@@ -102,6 +104,22 @@ def with_context(
     return said
 
 
+def _on_a_loop() -> bool:
+    """Whether a loop runs here, as on the call's loop."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
+
+
+def _retrieved(seeding: asyncio.Future[None]) -> None:
+    """Mark the seed's failure as seen: `_seed` logs it by its type, so asyncio never logs it
+    whole, even for a call that never ran nor ended."""
+    if not seeding.cancelled():
+        seeding.exception()
+
+
 def _started(on_start: OnStart, call: BrainCall, thread_id: str) -> Future[object]:
     """The team's `on_start` begun on its own daemon thread, with the context variables copied;
     what it gives, or raises, comes in the future."""
@@ -142,19 +160,29 @@ class CallHooks:
         start = plan.on_start
         self._start = None if start is None else _started(start, call, thread_id)
         self._seeding: asyncio.Future[None] | None = None
+        self._writing = False
         self._over = False
+        if self._start is not None and _on_a_loop():
+            self._seeding_of(self._start)  # an async on_start runs from now on
+
+    def _seeding_of(self, start: Future[object]) -> asyncio.Future[None]:
+        """The task that waits for `start`, the team's `on_start`, and writes its seed; begun
+        once, on the loop it is first asked on."""
+        if self._seeding is None:
+            self._seeding = asyncio.ensure_future(self._seed(start))
+            self._seeding.add_done_callback(_retrieved)
+        return self._seeding
 
     async def seeded(self) -> None:
         """Wait until the team's `on_start` has seeded the call's thread; at once without one.
         A cancel of this wait leaves the seed to be written; its failure is raised each time."""
         if self._start is None:
             return
-        if self._seeding is None:
-            self._seeding = asyncio.ensure_future(self._seed(self._start))
-        if self._seeding.done():
-            self._seeding.result()
+        seeding = self._seeding_of(self._start)
+        if seeding.done():
+            seeding.result()
             return
-        await asyncio.shield(self._seeding)
+        await asyncio.shield(seeding)
 
     async def _seed(self, start: Future[object]) -> None:
         """Wait for the end of `start`, the team's `on_start`, then write its seed, unless the
@@ -164,6 +192,7 @@ class CallHooks:
             if inspect.isawaitable(made):
                 made = await made
             if not self._over:
+                self._writing = True
                 await _write_seed(self._graph, self._thread, made)
         except Exception as error:  # the team's: logged by its type only
             log.warning("team_agent_on_start_failed", error_type=type(error).__name__)
@@ -213,10 +242,9 @@ class CallHooks:
         was deleted, is deleted again; one not yet begun is never written."""
         if self._start is None:
             return
-        late = self._seeding is not None and not self._seeding.done()
-        if self._seeding is None:
-            self._seeding = asyncio.ensure_future(self._seed(self._start))
-        if not self._seeding.done():
-            await asyncio.gather(self._seeding, return_exceptions=True)
-        if late:
+        seeding = self._seeding_of(self._start)
+        if seeding.done():
+            return
+        await asyncio.gather(seeding, return_exceptions=True)
+        if self._writing:  # begun before the call was over, so maybe after the thread's delete
             await self._graph.checkpointer.adelete_thread(self._thread)

@@ -1,17 +1,19 @@
 """A team's per-call hooks (adapters/langgraph_hooks.py, D-154): `on_start(call, thread_id)` runs
 once, on its own worker thread, from `for_call`, while our greeting plays; the first run awaits it.
-What it gives is the thread's first checkpoint: a mapping written as LangGraph picks the step
-(`__start__` on an empty thread, which runs their START branches), a `StateUpdate` with its
-`as_node`. Every rollback goes back to the seed, never to an empty thread; a cancel while it is
-awaited still writes it, once; a failure fails every turn and is logged once, by its type. R1's
-context registry works through `on_start`. `on_end(call, thread_id)` runs once at hang-up, after
-the thread is deleted and after `on_start` ended, on a worker thread, even when `on_start` failed.
+An async one made on the call's loop runs then too, on that loop. What it gives is the thread's
+first checkpoint: a mapping written as LangGraph picks the step (`__start__` on an empty thread,
+which runs their START branches), a `StateUpdate` with its `as_node`. Every rollback goes back to
+the seed, never to an empty thread; a cancel while it is awaited still writes it, once; a failure
+fails every turn and is logged once, by its type. R1's context registry works through `on_start`.
+`on_end(call, thread_id)` runs once at hang-up, after the thread is deleted and after `on_start`
+ended, on a worker thread, even when `on_start` failed.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextvars
+import gc
 import logging
 import threading
 from typing import Any, Final
@@ -130,6 +132,48 @@ def test_async_on_start_and_on_end_are_awaited_on_the_calls_loop() -> None:
 
     asyncio.run(scene())
     assert order == ["on_start", "on_end"] and agent.inputs == ((f"ai:{DESK}", "human:hi"),)
+
+
+def test_an_async_on_start_of_a_brain_made_on_the_calls_loop_runs_as_the_greeting_plays() -> None:
+    agent = FakeAgent(["Hi there."], words_per_s=1000)
+    order: list[str] = []
+
+    async def on_start(call: BrainCall, thread_id: str) -> StateUpdate:
+        order.append("began")
+        await asyncio.sleep(0.05)
+        order.append("ended")
+        return _desk_seed()
+
+    async def scene() -> str:
+        call = opened(fake_graph(agent), on_start=on_start)  # as the server makes it
+        await until(lambda: order == ["began", "ended"], timeout_s=2.0)  # with no run
+        assert agent.inputs == ()
+        heard = said(await collect(call, turn("hi")))
+        await call.aclose()
+        return heard
+
+    assert asyncio.run(scene()) == "Hi there."
+    assert agent.inputs == ((f"ai:{DESK}", "human:hi"),)
+
+
+def test_a_failed_on_start_of_a_call_never_run_nor_ended_is_logged_by_its_type_alone(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="t2_agentic_voice")
+    secret = "the token of caller@example.test"
+
+    def on_start(call: BrainCall, thread_id: str) -> None:
+        raise RuntimeError(secret)
+
+    async def scene() -> None:
+        opened(fake_graph(FakeAgent(["Never."])), on_start=on_start)  # dropped at once
+        await until(lambda: bool(_logged(caplog)), timeout_s=2.0)
+        gc.collect()  # asyncio logs a dropped task's failure no one saw
+
+    asyncio.run(scene())
+    gc.collect()
+    assert _logged(caplog) == [("team_agent_on_start_failed", "RuntimeError")]
+    assert holding(secret, shown(caplog=caplog)) == []
 
 
 def test_r3_seeded_as_finalize_is_the_first_checkpoint_and_its_first_model_call_sees_it() -> None:
