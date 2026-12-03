@@ -111,12 +111,14 @@ its run: they decide when a turn ends, and our waiting lines.
     never runs a tool twice. A tool call still without a result gets one: "Stopped: the caller
     spoke before this returned. It may have run; check before running it again." When the tool
     runs an agent (a sub-agent, as deepagents' `task` does), a line follows with what finished
-    inside it, each result in its own words (`Finished inside it: book_table returned "Booked
-    Al Nakheel at 8 pm for 2."`: the newest five, each cut to 300 characters). When a step of
-    your graph is an agent of its own (langgraph-swarm's agents, or an agent inside a graph that
-    is a step) and was cut after one of its tools finished, that agent's own tool calls and
-    results are kept in your agent's memory. Both hold for what finished before a pause your
-    agent asked, when the run that resumed it is cut.
+    inside it (`Finished inside it: book_table returned "Booked Al Nakheel at 8 pm for 2."`):
+    every result of a tool you named in `writes`, then the newest, up to five in all, in their
+    own words, each cut to 300 characters; then every other tool that finished, by name (`also
+    finished: read_file (2), ls`), so your agent knows a write ran even when you named none.
+    When a step of your graph is an agent of its own (langgraph-swarm's agents, or an agent
+    inside a graph that is a step) and was cut after one of its tools finished, that agent's own
+    tool calls and results are kept in your agent's memory. Both hold for what finished before a
+    pause your agent asked, when the run that resumed it is cut.
 
   Before the first waiting line plays, any words but listening sounds ("uh huh") restart. After
   it, the two-step rule judges, as over any reply: one word ("hello?") goes on, two or more

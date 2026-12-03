@@ -7,13 +7,18 @@ from the run's stream. Nothing here loads LangGraph.
   takes the thread. It is the only text of ours that reaches their thread; no prompt, no
   language.
 - **A tool call still open** (one whose tool runs an agent, as deepagents' `task` does) gets
-  `STOPPED`, then, when tool results finished inside it, a line that names each with its own
-  text (`Finished inside it: book returned "Booked Najd for 4."`): the newest `MAX_RESULTS`,
-  each cut to `MAX_TEXT` characters, an ellipsis after. A result is inside a call when it came
-  from below a step still open where the call was made, and that step was started for the call
-  (the ledger's `calls`) or for no call the ledger knows: such a result is listed on every call
-  still open there, said to be inside one of them when more than one is. With none, the result
-  is `STOPPED` alone, as it always was.
+  `STOPPED`, then, when tool results finished inside it, a line that names them all
+  (`Finished inside it: book returned "Booked Najd for 4."; also finished: read_file (2), ls`):
+  every result of a tool the team named in `writes` (the ledger's), then the newest, up to
+  `MAX_RESULTS` in all, with their own text, oldest first, each cut to `MAX_TEXT` characters, an
+  ellipsis after; then every other one by its tool's name, once a name, with a count when more
+  than one, so their model knows a write ran even when the team named none: a sub-agent often
+  goes on after its write (deepagents' plans, reads and lists), and a model told only `STOPPED`
+  ran the write again. A result is inside a call when it came from below a step still open
+  where the call was made, and that step was started for the call (the ledger's `calls`) or for
+  no call the ledger knows: such a result is listed on every call still open there, said to be
+  inside one of them when more than one is. With none, the result is `STOPPED` alone, as it
+  always was.
 - **A step that shares their thread** (a root step that is a graph over their `messages`, as
   langgraph-swarm's agents are) never ended, so the new input drops what it did. It shares when
   its state holds a message of the thread above it (the root's values, which show a finished
@@ -30,6 +35,7 @@ from the run's stream. Nothing here loads LangGraph.
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
 
@@ -40,7 +46,8 @@ STOPPED: Final = (
     "Stopped: the caller spoke before this returned. It may have run; check before running it "
     "again."
 )
-# How much of what finished inside a call its result names: the newest results, each so long.
+# How much of what finished inside a call its result names with their text: the writes and the
+# newest results, so many in all (a write over the cap too), each so long.
 MAX_RESULTS: Final = 5
 MAX_TEXT: Final = 300
 _INSIDE: Final = "Finished inside it: "
@@ -164,9 +171,24 @@ class Below:
                 found.append((each.message, made_for is not None or len(among) == 1))
         if not found:
             return None
-        newest = found[-MAX_RESULTS:]
-        head = _INSIDE if all(sure for _, sure in newest) else _INSIDE_ONE
-        return head + "; ".join(_named(message) for message, _ in newest)
+        head = _INSIDE if all(sure for _, sure in found) else _INSIDE_ONE
+        return head + _listed([message for message, _ in found], self._ledger.writes)
+
+
+def _listed(results: Sequence[Any], writes: frozenset[str]) -> str:
+    """The `results` a line names (the module's docstring): those of tools in `writes` and the
+    newest, up to `MAX_RESULTS` in all, with their text, oldest first; then the rest by name."""
+    kept = {at for at, each in enumerate(results) if _tool(each) in writes}
+    for at in reversed(range(len(results))):
+        if len(kept) >= MAX_RESULTS:
+            break
+        kept.add(at)
+    texts = "; ".join(_named(each) for at, each in enumerate(results) if at in kept)
+    rest = Counter(_tool(each) for at, each in enumerate(results) if at not in kept)
+    if not rest:
+        return texts
+    names = ", ".join(name if count == 1 else f"{name} ({count})" for name, count in rest.items())
+    return f"{texts}; also finished: {names}"
 
 
 def _answers(message: object, calls: set[Any]) -> bool:
@@ -174,13 +196,18 @@ def _answers(message: object, calls: set[Any]) -> bool:
     return kind_of(message) == "tool" and _field(message, "tool_call_id") in calls
 
 
+def _tool(message: object) -> str:
+    """The tool a result came from, by its `name`; "a tool" when it has none."""
+    name = _field(message, "name")
+    return name if isinstance(name, str) and name else "a tool"
+
+
 def _named(message: object) -> str:
     """A tool's result as its line names it: its tool and its text, cut to `MAX_TEXT`."""
-    name = _field(message, "name")
     text = _text(message)
     if len(text) > MAX_TEXT:
         text = text[:MAX_TEXT].rstrip() + "…"
-    return f'{name if isinstance(name, str) and name else "a tool"} returned "{text}"'
+    return f'{_tool(message)} returned "{text}"'
 
 
 def _text(message: object) -> str:
