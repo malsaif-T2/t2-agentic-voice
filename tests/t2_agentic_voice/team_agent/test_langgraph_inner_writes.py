@@ -4,8 +4,10 @@ and never runs it again: a step that shares their thread and never ended (R8, la
 shape) gives its own calls and results, a call of it still open closed; a tool call still open
 whose tool runs an agent (R7, deepagents' shape) is closed with `STOPPED` and what finished
 inside it, by the call it was run for when the run's `tasks` parts say so, else on every call
-still open. `STOPPED` stays as it was when nothing finished inside a call; a long result is cut
-and only the newest are named. The scenes run on real time and threads."""
+still open. `STOPPED` stays as it was when nothing finished inside a call; a long result is cut,
+only the newest keep their text and the rest are named; a write the team named keeps its text
+however many results came after it, and with no write named it is still named. The scenes run
+on real time and threads."""
 
 from __future__ import annotations
 
@@ -15,7 +17,7 @@ from typing import Any
 
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
-from t2_agentic_voice.adapters.langgraph_inner import MAX_RESULTS, MAX_TEXT, Below
+from t2_agentic_voice.adapters.langgraph_inner import MAX_RESULTS, MAX_TEXT, Below, stopped
 from t2_agentic_voice.adapters.langgraph_ledger import RunLedger
 from t2_agentic_voice.adapters.langgraph_threads import STOPPED
 
@@ -81,8 +83,11 @@ def _below(ledger: RunLedger, *steps: str) -> Below:
     return Below(None, SimpleNamespace(tasks=tasks), [], ledger)
 
 
-def test_stopped_stays_as_it_was_when_nothing_finished_inside_the_call() -> None:
-    ledger = RunLedger()
+@pytest.mark.parametrize("writes", [(), ("book",)], ids=["no-writes", "a-named-write"])
+def test_stopped_stays_as_it_was_when_nothing_finished_inside_the_call(
+    writes: tuple[str, ...],
+) -> None:
+    ledger = RunLedger(writes)
     called = AIMessage(content="", tool_calls=[{"name": "book", "args": {}, "id": "i-1"}])
     ledger.read(_updates({"model": {"messages": [called]}}, "tools:t1"))  # called, not finished
     ledger.read(_updates({"tools": {"messages": [_result("Booked.", "i-2")]}}, "tools:gone"))
@@ -95,7 +100,7 @@ def test_stopped_stays_as_it_was_when_nothing_finished_inside_the_call() -> None
     )
 
 
-def test_a_long_result_is_cut_and_only_the_newest_results_are_named() -> None:
+def test_a_long_result_is_cut_and_only_the_newest_results_keep_their_text() -> None:
     ledger = RunLedger()
     for at in range(MAX_RESULTS + 2):
         text = "x" * (MAX_TEXT * 3) if at == MAX_RESULTS + 1 else f"result {at}"
@@ -104,10 +109,37 @@ def test_a_long_result_is_cut_and_only_the_newest_results_are_named() -> None:
     [closed] = _below(ledger, "t1").closed(["c-1"])
     assert isinstance(closed, dict)
     first, line = closed["content"].split("\n")
-    named = line.removeprefix("Finished inside it: ").split("; ")
+    *named, also = line.removeprefix("Finished inside it: ").split("; ")
     assert first == STOPPED and len(named) == MAX_RESULTS
     assert named[0] == 'search_2 returned "result 2"'
     assert named[-1] == f'search_{MAX_RESULTS + 1} returned "{"x" * MAX_TEXT}…"'
+    assert also == "also finished: search_0, search_1"  # the older ones, by name
+
+
+# What a deepagents sub-agent often does after its write: plans, reads, lists.
+READS = ("read_file", "read_file", "ls", "write_todos", "read_file", "read_file")
+
+
+@pytest.mark.parametrize("writes", [("book",), ()], ids=["a-named-write", "no-writes"])
+def test_a_write_before_more_results_than_the_cap_is_still_named(
+    writes: tuple[str, ...],
+) -> None:
+    ledger = RunLedger(writes)
+    results = [
+        ("book", "Booked Najd for 4."),
+        *((name, f"{name} {at}") for at, name in enumerate(READS, 1)),
+    ]
+    for at, (name, text) in enumerate(results):
+        message = _result(text, f"i-{at}", name=name)
+        ledger.read(_updates({"tools": {"messages": [message]}}, "tools:t1", "tools:sub"))
+    texts = [f'{name} returned "{text}"' for name, text in results]
+    if writes:  # the write with its text, then the newest with theirs; the rest by name
+        named = [BOOKED, *texts[-(MAX_RESULTS - 1) :], "also finished: read_file (2)"]
+    else:  # the newest with their text; the write by name, with the rest
+        named = [*texts[-MAX_RESULTS:], "also finished: book, read_file"]
+    assert _below(ledger, "t1").closed(["c-1"]) == [
+        stopped("c-1", "Finished inside it: " + "; ".join(named))
+    ]
 
 
 def test_r8_a_write_inside_a_step_that_shares_the_thread_cut_before_it_ended_runs_once() -> None:
