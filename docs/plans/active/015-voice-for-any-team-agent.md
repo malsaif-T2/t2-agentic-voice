@@ -1367,8 +1367,9 @@ passes. M13's row already says done, from plan 014's close.
   without them the line goes on every open call, saying "one of the calls still open" when there
   are several. Streaming `tasks` for every team would add two parts per step at every depth for
   that one case.
-- 2026-12-03 (the inner-writes fix): the result list in a `STOPPED` line keeps the results of
-  tools named in `writes` always, names the newest 5 results with their text, and names every
-  other finished tool without its text. A newest-5 cut alone could drop a write behind later
+- 2026-12-03 (the inner-writes fix): the result list in a `STOPPED` line keeps the text of every
+  result of a tool named in `writes`, past the cap too, fills the rest with the newest results,
+  up to 5 with their text in all, and names every other finished tool without its text, with a
+  count (`also finished: read_file (2), ls`; plan-015-cap, 7e4e5b6b). A newest-5 cut alone could drop a write behind later
   calls (deepagents' `write_todos`, `read_file`), and `STOPPED` alone made gpt-oss-120b book
   again 3 times of 3 in the zoo.

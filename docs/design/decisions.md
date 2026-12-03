@@ -5452,10 +5452,11 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
     still open:".
   - Placement by call needs `tasks` parts, so only a team that gives `writes` or `on_progress`
     gets it. The lead keeps it so: `tasks` is not streamed for every team.
-  - The result list: the results of tools named in `writes` are always kept; the newest 5
-    results are named with their text; every other finished tool is named without its text. A
-    sub-agent that writes and then makes more calls (deepagents' `write_todos`, `read_file`)
-    still has its write named in the line.
+  - The result list: every result of a tool named in `writes` keeps its text, past the cap too;
+    the newest other results fill the rest, up to 5 with their text in all, each cut to 300
+    characters; every other finished tool is named without its text, once, with a count
+    (`; also finished: read_file (2), ls`). A sub-agent that writes and then makes more calls
+    (deepagents' `write_todos`, `read_file`) still has its write named in the line.
   - `closing` always reads the state with `subgraphs=True`. If that read fails, it logs
     `team_agent_inner_state_unread` with the error type and reads the root alone.
   - A run that resumes a pause starts its ledger with the paused run's record, so a write
