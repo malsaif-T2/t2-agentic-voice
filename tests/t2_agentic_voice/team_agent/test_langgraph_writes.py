@@ -5,9 +5,9 @@ not this run's. A cut run is then kept, its open calls closed and the new words 
 their agent never runs the write again for our replay: a submit inside a nested agent (R3), an
 async write named in `writes`, a named step of a graph with no `messages` (R1), a named tool
 inside a nested agent (R3), and a write inside a sub-agent run by a tool (R7). A named step
-still due at the root keeps the thread when its start never reached the ledger. With nothing
-finished or named, the run still rolls back and joins the words. These tests run on real time
-and threads."""
+still due at the root keeps the thread when its start never reached the ledger, but not one
+left due by the run before, when the cut run saved nothing. With nothing finished or named, the
+run still rolls back and joins the words. These tests run on real time and threads."""
 
 from __future__ import annotations
 
@@ -21,6 +21,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from langchain_core.tools import StructuredTool
 from langgraph.types import Overwrite
 from t2_agentic_voice import PauseVoice
+from t2_agentic_voice.adapters import langgraph_call, langgraph_drive
 from t2_agentic_voice.adapters.langgraph_ledger import RunLedger
 from t2_agentic_voice.adapters.langgraph_threads import STOPPED
 from t2_agentic_voice.domain.ports.brain import BrainPause, BrainText
@@ -317,3 +318,37 @@ def test_a_named_step_still_due_keeps_the_thread_when_its_start_never_reached_us
     turns = asyncio.run(scene())
     assert turns == ["send it", "prepared", "and more", "prepared", "sent"]
     assert repairs(caplog) == ["team_agent_thread_kept"]
+
+
+def test_a_run_cut_before_it_saved_anything_never_keeps_the_step_due_before_it(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    caplog.set_level(logging.INFO, logger="t2_agentic_voice")
+    effects = Effects()
+
+    def send(state: Turns) -> dict[str, list[str]]:
+        effects.add("tried")
+        if len(effects.done) == 1:
+            raise RuntimeError("the mail server is down")
+        return {"turns": ["sent"]}
+
+    graph = line_graph(("prepare", lambda state: {"turns": ["prepared"]}), ("send", send))
+    call = opened(graph, inputs=lambda heard: {"turns": [heard.words]}, writes=["send"])
+    real, runs = langgraph_drive.drive, list[bool]()
+
+    def drive(*args: Any, **options: Any) -> Any:  # the second run: cut before LangGraph starts
+        runs.append(True)
+        return asyncio.sleep(10) if len(runs) == 2 else real(*args, **options)
+
+    monkeypatch.setattr(langgraph_call, "drive", drive)
+
+    async def scene() -> list[str]:
+        with pytest.raises(RuntimeError, match="is down"):
+            await collect(call, turn("send it"))
+        await cut(call, turn("and more"), lambda seen: len(runs) == 2)
+        await collect(call, turn("and later", "and more"))
+        return list((await state_of(call)).values["turns"])
+
+    turns = asyncio.run(scene())
+    assert turns == ["send it", "prepared", "and more and later", "prepared", "sent"]
+    assert repairs(caplog) == ["team_agent_thread_kept", "team_agent_rolled_back"]

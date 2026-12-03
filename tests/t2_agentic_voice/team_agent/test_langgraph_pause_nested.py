@@ -7,16 +7,20 @@ step calls (R2), in a job's approval (R1), and in an approval of one call (R5). 
 the text is said as it is. After a stop said alone, the team's `after_stop` makes the value the
 pause is resumed with, once, from the caller's next words, and no new turn follows; a cut of
 that run is closed. Without it, or when it raises, the stop closes the pause and the words go as
-a new turn. These tests run on real time and threads."""
+a new turn. Words cut while `after_stop` or the close works, before their run began, still
+come after the stop: the next words join them and go the same way. These tests run on real time
+and threads."""
 
 from __future__ import annotations
 
 import asyncio
+import threading
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 from t2_agentic_voice import PauseContext, PauseVoice
+from t2_agentic_voice.adapters import langgraph_repair, langgraph_threads
 from t2_agentic_voice.adapters.langgraph_threads import STOPPED
 from t2_agentic_voice.domain.ports.brain import BrainPause
 
@@ -306,5 +310,64 @@ def test_without_a_working_after_stop_a_stop_closes_the_pause(after_stop: str | 
         "ai: calls=['call-0-0']",
         f"tool:{STOPPED} for=call-0-0",
         "human:something else",
+    )
+    assert r7.effects.done == []
+
+
+async def _stop_cut_then_more(call: Any, entered: Callable[[], bool]) -> str:
+    """R7 asks; a stop, then words cut once `entered` says so, before their run began; then
+    more words, which join them."""
+    await collect(call, turn("book a table for four"))
+    stopped = asyncio.create_task(collect(call, turn("make it eight thirty", after_stop=True)))
+    await until(entered)
+    stopped.cancel()
+    await asyncio.gather(stopped, return_exceptions=True)
+    return said(await collect(call, turn("for six", "make it eight thirty")))
+
+
+def test_a_cut_while_after_stop_works_still_counts_the_stop() -> None:
+    r7 = supervisor_graph(approval=True)
+    stops: list[str] = []
+    release, declining = threading.Event(), _declining(stops)
+
+    def held(words: str) -> object:
+        made = declining(words)
+        release.wait(5)
+        return made
+
+    call = opened(r7.graph, on_pause=_deciding([], held))
+
+    async def scene() -> str:
+        try:
+            return await _stop_cut_then_more(call, lambda: bool(stops))
+        finally:
+            release.set()
+
+    resumed = "Not booked; the caller said: make it eight thirty for six"
+    assert asyncio.run(scene()) == resumed
+    assert stops == ["make it eight thirty", "make it eight thirty for six"]
+    assert r7.supervisor.inputs[-1][-1] == f"tool:{resumed} for=call-0-0"
+
+
+def test_a_cut_while_a_stop_closes_the_pause_still_closes_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    r7 = supervisor_graph(approval=True)
+    call = opened(r7.graph, on_pause=_deciding([]))
+    real, reached = langgraph_threads.closing, list[bool]()
+
+    async def closing(*args: Any, **options: Any) -> Any:  # the stop's close: held, then cut
+        reached.append(True)
+        if len(reached) == 1:
+            await asyncio.sleep(10)
+        return await real(*args, **options)
+
+    monkeypatch.setattr(langgraph_repair, "closing", closing)
+    asyncio.run(_stop_cut_then_more(call, lambda: bool(reached)))
+    assert r7.supervisor.inputs[-1] == (
+        "human:book a table for four",
+        "ai: calls=['call-0-0']",
+        f"tool:{STOPPED} for=call-0-0",
+        "human:make it eight thirty for six",
     )
     assert r7.effects.done == []

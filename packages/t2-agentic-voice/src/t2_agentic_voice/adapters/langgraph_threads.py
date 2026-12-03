@@ -14,7 +14,8 @@ calls.
   run finished a tool when one of its own model's calls (a message not in the thread before it)
   has either. The closing messages are each pending result, as it is, then a result saying it
   was stopped for each call still without one (`STOPPED`). `due` names the thread's open steps,
-  read in the same call. A graph with no `messages` finished no tool and has no closing messages.
+  read in the same call, and `checkpoint` is the checkpoint all of it was read at. A graph with
+  no `messages` finished no tool and has no closing messages.
 """
 
 from __future__ import annotations
@@ -51,12 +52,14 @@ class ThreadNow:
 class Closing:
     """What closes a cancelled run's tool calls (the module's docstring): whether a tool of the
     run `finished`, the `messages` to send before the caller's words, the tool calls `answered`
-    now, saved or pending, and the names of the steps still `due`."""
+    now, saved or pending, the names of the steps still `due`, and the `checkpoint` all of it
+    was read at."""
 
     finished: bool
     messages: tuple[object, ...]
     answered: frozenset[str] = frozenset()
     due: frozenset[str] = frozenset()
+    checkpoint: Checkpoint = THREAD_START
 
 
 def _messages(state: object) -> list[Any]:
@@ -72,14 +75,19 @@ def _ids(messages: list[Any]) -> Iterator[str]:
             yield found
 
 
+def _checkpoint(state: object) -> Checkpoint:
+    """The id of the checkpoint `state` was read at; `THREAD_START` on an empty thread."""
+    configurable = (getattr(state, "config", None) or {}).get("configurable") or {}
+    found = configurable.get("checkpoint_id")
+    return found if isinstance(found, str) else THREAD_START
+
+
 async def thread_now(graph: Any, thread_id: str) -> ThreadNow:
     """What `thread_id` holds now (the module's docstring)."""
     state = await graph.aget_state(run_config(thread_id))
-    configurable = (getattr(state, "config", None) or {}).get("configurable") or {}
-    checkpoint = configurable.get("checkpoint_id")
     messages = _messages(state)
     return ThreadNow(
-        checkpoint if isinstance(checkpoint, str) else THREAD_START,
+        _checkpoint(state),
         frozenset(_ids(messages)),
         _answered(messages, list(_pending(state))),
     )
@@ -139,6 +147,7 @@ async def closing(graph: Any, thread_id: str, *, before: frozenset[str]) -> Clos
         messages=(*pending, *stopped),
         answered=_answered(messages, pending),
         due=frozenset(_due(state)),
+        checkpoint=_checkpoint(state),
     )
 
 

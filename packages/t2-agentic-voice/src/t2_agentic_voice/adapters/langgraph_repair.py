@@ -18,7 +18,9 @@ ended (at most `ABANDON_WAIT_S`). `TeamCall` (adapters/langgraph_call.py) asks i
   resumed with it once; that value is all their agent gets. Otherwise, as for a pause that could
   not be said, or an `answer` or `after_stop` that raised, the pause is closed: the thread is
   kept, and the input is the closing results, then the turn's words as a new turn (a graph with
-  no `messages` gets its `inputs` alone: any new input drops the pause).
+  no `messages` gets its `inputs` alone: any new input drops the pause). The stop is kept with
+  the paused run until a run begins: words cut while `after_stop` or the close works come after
+  the stop too, so the next turn, its words joined, goes the same way.
 - **After a run that resumed a pause and was cut** (new words, a stop, a failure or the
   watchdog), the pause is closed, never answered a second time, and the thread is kept. The
   input is the closing results, then the new words alone when a tool finished in that run or its
@@ -29,7 +31,9 @@ ended (at most `ABANDON_WAIT_S`). `TeamCall` (adapters/langgraph_call.py) asks i
   still needs to.
 - **After any other run that was cut or failed**, the thread is kept when a tool of that run
   finished (`Closing.finished`), its ledger keeps it, or a step named in `writes` is still due at
-  the root (`Closing.due`, for a step whose start never reached the ledger). The input is then
+  the root (`Closing.due`, for a step whose start never reached the ledger) once the thread
+  moved past the run's start (a run cut before LangGraph saved anything leaves the steps the run
+  before it left due, and its words never reached the thread). The input is then
   the closing results and the new words alone: their agent never runs a write twice for our
   restart, and the thread a provider reads stays whole. Otherwise the thread goes back to the
   checkpoint before that run (deleted when that was its start), and the input is the closing
@@ -97,10 +101,13 @@ class Repair:
     ) -> None:
         self._graph, self._thread, self._hooks = graph, thread_id, hooks
         self._messages, self._writes = messages, frozenset(writes)
+        self._stopped: QueuedRun | None = None  # the paused run a stop came after
 
     async def input(self, turn: TeamTurn, last: QueuedRun | None) -> RunInput:
         """The input of the run over `turn`, after `last`, the call's run before it, if any
         (the module's docstring)."""
+        if last is not self._stopped:  # a run began since the stop
+            self._stopped = None
         if last is None:
             return await self._given(turn, _rejoined(turn, ()))
         if last.clean and not last.paused:
@@ -112,7 +119,8 @@ class Repair:
         closed = await closing(self._graph, self._thread, before=last.before)
         if last.resumes is not None:
             return await self._after_resume(turn, last, closed)
-        if closed.finished or last.ledger.keeps or closed.due & self._writes:
+        moved = closed.checkpoint != last.checkpoint  # else `due` is the run before's
+        if closed.finished or last.ledger.keeps or (moved and closed.due & self._writes):
             log.info("team_agent_thread_kept", run_id=last.id)
             return await self._given(turn, turn.words, closed.messages, turn.earlier)
         await fork_back(self._graph, self._thread, to=last.checkpoint)
@@ -121,10 +129,13 @@ class Repair:
 
     async def _answer(self, turn: TeamTurn, last: QueuedRun) -> RunInput:
         """The input after `last`, a run that ended at a pause (the module's docstring)."""
+        if turn.after_stop:
+            self._stopped = last
+        stopped = self._stopped is last
         asked = last.asked
-        if asked is not None and (not turn.after_stop or asked.after_stop is not None):
-            words = turn.text if last.clean else turn.words
-            made = await self._resumed(asked, words, after_stop=turn.after_stop)
+        if asked is not None and (not stopped or asked.after_stop is not None):
+            words = turn.text if last.clean or stopped else turn.words
+            made = await self._resumed(asked, words, after_stop=stopped)
             if made is not None:
                 return made
         return await self._closed(turn)
