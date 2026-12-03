@@ -4167,7 +4167,7 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
     `detected` does at 0.8 (165 right, 0 wrong, 0 on short replies), with one request a turn,
     p50 0.71 s and p95 1.14 s. A mode built on it needs its own registered run.
 
-## D-116 · A yes over the question that ends any reply is answered once the reply ends, for an agent that sets it · 2026-11-17 · Accepted (the owner's ruling of 2026-11-17, "Any yes books"; a library setting, off by default, which the flight app turns on for its lean agent: GP-18)
+## D-116 · A yes over the question that ends any reply is answered once the reply ends, for an agent that sets it · 2026-11-17 · Accepted (the owner's ruling of 2026-11-17, "Any yes books"; a library setting, off by default, which the flight app turns on for its lean agent: GP-18; widened for an agent with a brain by D-155)
 
 - **Context:** the lean flight agent (D-113) ends its summary with "Shall I book it?" /
   «أحجزها لك؟» and has no library read-back. A bare yes said over that question, or in the 0.3 s
@@ -5287,7 +5287,7 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   `tests/agent_lab/knowledge/`, `test_routes_documents.py`, `test_routes_groups.py`,
   `test_page_documents.py`, `test_page_groups.py` and `test_page_real_routes.py`.
 
-## D-150 · A team's own agent as the call's brain: `VoiceAgent(brain=...)`, a LangGraph agent through `TeamAgent` or an async function for any other library; their words spoken as they stream, made speakable by rules only; new words while their agent works restart its run with the words joined; their answer's language, numbers and writes are the team's · 2026-12-01 · Accepted (the owner's approval of plan 014, 2026-12-01; written from the plan's design at the approval, completed by the lead at the merges)
+## D-150 · A team's own agent as the call's brain: `VoiceAgent(brain=...)`, a LangGraph agent through `TeamAgent` or an async function for any other library; their words spoken as they stream, made speakable by rules only; new words while their agent works restart its run with the words joined; their answer's language, numbers and writes are the team's · 2026-12-01 · Accepted (the owner's approval of plan 014, 2026-12-01; written from the plan's design at the approval, completed by the lead at the merges; points 4 and 5 amended by D-152, points 3 and 6 by D-153)
 
 - **Context:** the owner, 2026-11-30: "my team want to use the package to easily integrate there
   Langsmith/Langraph agents (maybe other libraries too) and use our package as a way to add the
@@ -5365,3 +5365,228 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   tests; the example team agent declares its own. ARCH-DEPS is unchanged.
 - **Consequences:** a team's own LangGraph version is used, untested above what our tests pin; the
   version check names the floor, and the guide names the versions tested.
+
+## D-152 · Writes after a restart: a cut resumed pause is closed, never answered again; a tool finished at any depth, or a write the team names (`TeamAgent(writes=...)`), keeps the thread; a team's own value for a pause a stop closes (`PauseVoice.after_stop`); the fallback line in the reply's language · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
+
+- **Context:** a study of three team agents and 15 public agents (2026-12-02) found that our
+  restart notices a finished tool only as a tool message at the root of their graph. A write run by
+  a sub-agent, by node code, or after a resumed pause could run twice. A probe on LangGraph 1.2.22
+  cut a run after a write inside a sub-agent: the pause was answered twice (`heard == ["yes", "yes
+  and the report"]`) and the write ran twice. The owner's page "Voice for team agents: staying
+  general" (2026-12-02) gave ten recommendations, the first on these writes. The owner, 2026-12-03,
+  on drafting a plan from them: "Yes, draft it"; approving plan 015: "I Approve, lets start
+  implementing, and I want to try and test every milestone or major thing to ensure the quality
+  and that we are on the same track." On "hold on" said alone after their agent's question, the
+  owner had chosen "Close it like a stop" (2026-12-02, plan 014).
+- **Decision** (plan 015, "The design", gap 1 and gap 6):
+  1. A resumed pause is never answered twice. When new words, a stop, a failure or the watchdog
+     cut a run that had resumed a pause, the thread is kept and the pause closed: each open tool
+     call gets plan 014's "Stopped" result. Then the new words go alone when a tool finished in
+     the run or the ledger saw a write; otherwise the turns' words go joined (alone after a stop
+     said alone). A graph with no `messages` gets `inputs` of the joined words. Their agent asks
+     again if it still needs to.
+  2. The ledger (`RunLedger`, `adapters/langgraph_ledger.py`) reads the run's stream at every
+     depth: a tool message in any step's update, and a step or tool the team names in `writes`
+     begun, called or finished. A cut or failed run that resumed no pause keeps the thread when a
+     tool finished, the ledger saw a write, or a named write is still due at the root; the closing
+     results then go with the new words alone. Otherwise W2's rollback with the words joined
+     stands. `tasks` is streamed only when a team names `writes` or gives `on_progress`.
+  3. `TeamAgent(writes=[...])` names the team's steps or tools that change the world, at any
+     depth. A plain string, or an empty or non-string item, is a `ConfigurationError`.
+  4. `PauseVoice.after_stop(words)`, optional. When a stop said alone, or the client's Stop, comes
+     between their question and the caller's next words, the pause is resumed once with the
+     team's value, built from those words on a worker thread. Without it, or when it raises, the
+     pause is closed as today. The value is all their agent gets (open question 6, asked before
+     Track A).
+  5. The fixed line for a pause that cannot be said is in the reply's language (English, Saudi
+     Arabic, MSA; the wordings for the owner to confirm, open question 10), and a team may give
+     its own. It pays TD-175.
+  6. The only text of ours that reaches their thread stays plan 014's "Stopped" tool result. It
+     is now sent in more cases: every cut resumed approval and every named write.
+- **Amends:** D-150 point 4: plan 014's fork-back of a cut resumed pause (its Block 3, 2026-12-01)
+  is replaced, and "a tool had finished" now counts at any depth, with the writes the team names.
+  D-150 point 5: a team's own value for a pause a stop closes, as an option (the 2026-12-02 ruling
+  stays the default), and the fixed line per language.
+- **Set aside:** a cut run left to finish muted when unsure, which conflicts with W2's cancel and
+  cannot tell "unsure" (carried to W13's plan as an option); a scan of the checkpoints by our run's
+  tag, which sees only what was saved before the fence closed, never that a step began.
+- **Evidence:** the study (the lead's notes, `generalize-2026-12-02/`) and the probes on 1.2.22
+  named in plan 015's design; Track A's tests (F1 to F9, R5, the nested pauses). TD-176 keeps the
+  write that begins at the very moment of the cut.
+
+## D-153 · What is said, and long runs: three speak modes (`stream`, `steps`, `final`) with a default by the graph's shape; `final` says every reply; the `answer` hook; a model output that is wholly JSON is never said; any step's end keeps a run alive; still lines back off with no cap; `on_progress` puts the team's own words in our waiting slots · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
+
+- **Context:** the study of 2026-12-02 found that a hand-built graph's internal JSON was said, its
+  real replies lost, and long runs went silent after about 32 s and timed out at 90 s. The owner's
+  page recommended a `steps` mode, `final` saying every reply of the run, `steps` by default for a
+  graph with no `model` step and `stream` kept for `create_agent` (decision 2). The owner,
+  2026-12-03: "Yes, draft it"; approving plan 015: "I Approve, lets start implementing [...]".
+- **Decision** (plan 015, "The design", gaps 2 and 3):
+  1. `TeamAgent(speak=None | "stream" | "steps" | "final")`. `stream` is plan 014's. `steps` says
+     each reply a root step adds to `messages`, whole and in order: an AI message, an assistant
+     dict or an ("ai", text) pair, with text, no tool call, not whole JSON, and an id new to the
+     run. `final` says every new reply of the run at its end, oldest first. Each reply ends its
+     clause.
+  2. The default, decided once when `TeamAgent` is made: `answer` given, `final`; `speak_nodes`
+     given, `stream`; a `model` node (`create_agent`), `stream` as today; a `messages` channel,
+     `steps`; otherwise `stream`. A wrong combination is a `ConfigurationError`.
+  3. `answer(values) -> str | None` is called once at the run's end, on a worker thread, and its
+     text is said before a pause's question. It means `final`, and works on a graph with no
+     `messages`.
+  4. A model output that is wholly JSON (one code fence stripped, a dict or a list by
+     `json.loads`) is never said, in any mode. In `stream`, a model call whose first character is
+     "{", "[" or "`" is held to its end, then dropped if whole JSON, else said whole. The `answer`
+     hook's text is not checked.
+  5. A keep-alive (`BrainProgress`) comes from every `updates` part at any depth, every custom part
+     that is not a say line, and each root step's start when `on_progress` is given. It restarts
+     the silence timer and says nothing. `timeout_s` (90 s by default, unchanged) becomes the
+     longest time with no event at all.
+  6. Still lines back off: 10, 20, 40 s, then every 60 s while the run lives, with no cap.
+     Anything of theirs said resets the gap to 10 s. The working line at 2.5 s is unchanged.
+  7. `on_progress(event, turn) -> str | None`, with `TeamProgress(kind, name, data)`, runs on the
+     call's loop as a quick lookup. Its words wait for our next waiting slot (the working line's
+     or a still line's), the newest only, and are never said when they come.
+- **Amends:** D-150 point 3: a graph with no `model` node says its replies by `steps`, not every
+  root step's streamed text. D-150 point 6: the still lines every 10 s, at most 3, become the
+  back-off with no cap, and any event of their run holds the idle limit, not only something said.
+- **Set aside:** LangGraph's prebuilt `create_react_agent` shape defaulting to `stream` (open
+  question 9, recommended no); a `{"answer": piece}` stream part and a `{"say": ..., "status":
+  True}` form (`on_progress` covers status lines); keeping the thread up to a heard `steps` reply
+  (open question 7; TD-179). Open questions 7 to 10 are asked before Track B.
+- **Evidence:** the study's gaps 2 and 3; Track B's tests on the replicas R1 to R3, R10 and R11;
+  the zoo's pictures (D-157).
+
+## D-154 · Per-call hooks: `on_start` seeds the call's thread and bounds every rollback, `on_end` runs once at hang-up, `inputs(turn, values)` and `on_pause(value, context)` read the thread; the hooks run on a worker thread; a fixed runtime `context` · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
+
+- **Context:** the study of 2026-12-02 found no per-call setup or clean-up. Ole5's own app seeds
+  each thread with the caller's identity and a greeting, Web_Agent keeps a context by thread id,
+  and LangChain's ReAct template reads a runtime `context` that `TeamAgent` never passed. The
+  owner's page recommended building `on_start` and `on_end`, since Ole5 needs a seed too
+  (decision 3). The owner, 2026-12-03: "Yes, draft it"; approving plan 015 with its open question
+  3 as recommended (`TeamAgent(context=...)` in Block 0): "I Approve, lets start implementing
+  [...]".
+- **Decision** (plan 015, "The design", gap 4; keyword arguments of `TeamAgent`, the session
+  unchanged):
+  1. `on_start(call, thread_id)` starts at `for_call` on a daemon worker thread, while our greeting
+     plays; the first run awaits it. It returns None, a mapping of state values, or LangGraph's
+     `StateUpdate(values, as_node)`, read by its shape (no import, D-151). Its write is the
+     thread's first checkpoint, and every rollback goes back to it, never to an empty thread. If
+     it raises, every run of the call raises it, so the caller hears the error notice; it is
+     logged once by its type.
+  2. `on_end(call, thread_id)` runs at hang-up, after our run is fenced and the thread deleted, on
+     a worker thread, once per call, even when `on_start` failed.
+  3. `inputs(turn, values)` gets a read-only copy of the thread's values after the repair. Every
+     `inputs` runs on a worker thread, and an awaitable result is awaited. After a clean run the
+     input is `turn.text`.
+  4. `on_pause(value, context)` gets `PauseContext(language, caller, call_id, values)`.
+  5. A hook of one parameter keeps working: `takes_two` reads its signature once, when
+     `TeamAgent` is made.
+  6. `TeamAgent(context=...)`: one fixed runtime context for every run, passed to `astream`.
+- **Amends:** nothing ruled. D-150 point 2 stands (one thread a call, ours, deleted at hang-up);
+  a team may now seed it. `inputs` moves off the event loop.
+- **Set aside:** a per-turn `config(turn)` and a per-turn runtime `context`, until a team asks.
+- **Evidence:** the study's gap 4; Track C's tests on the replicas R1, R3 and R12. TD-177 keeps
+  `on_end` skipped when a call's setup fails after its talker was built.
+
+## D-155 · A brain's question answered by one word said over its end: under `two_step`, any go-on verdict of the caller's own words over the question is held and answered as the next turn, with no yes list and no setting; «استنى», «شوي» and «ثواني» are wait words of a call with a brain · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
+
+- **Context:** the study of 2026-12-02 found that a one-word answer said over the end of their
+  agent's question was dropped: «تمام», «طيب» and «اوكي» count as listening sounds, «ايه» as too
+  short, «لا» as too few words, and D-116 is off by default and keeps yes words only. The owner's
+  page recommended that one-word answers said over the end of their agent's question be kept and
+  answered as the next turn, with no yes list, for team agents only, and that «استنى», «شوي» and
+  «ثواني» join the wait words (decision 4). The owner had ruled the yes rule the team's
+  (2026-12-01, D-150). The owner, 2026-12-03: "Yes, draft it"; approving plan 015: "I Approve,
+  lets start implementing [...]".
+- **Decision** (plan 015, "The design", gap 8):
+  1. For an agent with a brain, under `two_step`, any go-on verdict of the caller's own words over
+     their question is held: the reasons listening, short_output, too_few_words and model. Never
+     our own echo, no words, or a failed transcript. No yes list and no word count.
+  2. The rest of D-116 stands: the word is held until the reply ends and answered once the call is
+     quiet, only when their last clause ends with "?" or "؟" (a text question or their
+     `on_pause` line), the first word only, once a reply. It is answered as a normal turn: a user
+     message after a text question, through their `answer` after a pause.
+  3. No new setting (open question 14). The setting's description says that a brain's question
+     keeps any words.
+  4. A stop or wait word is never held. Said alone after their question it closes it, as the
+     owner's "Close it like a stop" (2026-12-02), unless the team gives `PauseVoice.after_stop`
+     (D-152).
+  5. «استنى» (in the list's rule form «استني»), «شوي» and «ثواني» go in `BRAIN_WAIT`
+     (`domain/words.py`), which `call_words` adds for a call with a brain only. Each stops their
+     reply wherever it is said over it, and the caller's whole words still reach their agent.
+     The presets' lists, and so our own agents, do not change. «استنى» enters the evaluation's
+     allow list with the owner's dated words (open question 12).
+  6. Agents without a brain keep D-116 exactly.
+- **Amends:** D-116, widened for an agent with a brain: any words, not only yes words, with no
+  setting. D-150 point 6 holds: the change reaches only a call with a brain. Open questions 11 to
+  14 are asked before Track D; if the owner picks the library's list in open question 11, this
+  entry also amends D-150 point 6 and rewords two Saudi fixed lines under plan 006's rule.
+- **Set aside:** our yes lists for a brain's question (the yes rule is the team's, D-150).
+- **Evidence:** the study's gap 8; Track D's tests (`test_brain_answer_over_question.py`, the
+  replica R3).
+
+## D-156 · Speech rules for a team's text: in a brain's call a run of 5 or more digits is an ID only when cued, joined to letters or hyphens, or led by 0; bidi marks removed; a bare URL said as its site; a quoted Arabic run in an English clause said in the Arabic voice · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
+
+- **Context:** the study of 2026-12-02 found team text that reads badly: every run of 5 or more
+  digits read as an ID ("12000 units" said digit by digit), bidi marks in Arabic numbers, bare URLs
+  dropped, and a quoted Arabic name inside an English sentence read by the English voice. The
+  owner's page recommended that numbers of 5 or more digits be read as IDs only when cued or
+  joined to letters or hyphens (decision 6). The owner, 2026-12-03: "Yes, draft it"; approving
+  plan 015: "I Approve, lets start implementing [...]".
+- **Decision** (plan 015, "The design", gap 9):
+  1. `speak_digits` and `speak_text` gain `long_ids=True`, and `open_reply.speech_of` passes
+     `long_ids=False` for an agent with a brain. A run of 5 or more digits is then an ID only when
+     today's cues hold, a name cue comes first ("number", "no.", "#", "id", or «رقم» with its
+     usual prefixes and suffixes, at most one word and a colon between), a Latin letter or a
+     hyphen is joined to it, or it starts with 0. Otherwise it is a number. Our own talkers stay
+     byte for byte.
+  2. Bidi marks (U+200E, U+200F, U+061C, U+202A to U+202E, U+2066 to U+2069) are removed before
+     every other rule.
+  3. A bare URL is said as its host: lowercased, without the scheme, "www.", user, port, path and
+     query.
+  4. In an English clause, a quoted run with Arabic letters and no Latin becomes its own clause, in
+     the Arabic voice, without its quote marks. A Latin name inside an Arabic sentence stays one
+     Arabic clause (D-139's one way).
+  5. These rules live in `markdown_speech.py` and `team_speech.py`, which serve only `TeamTalker`.
+- **Amends:** D-150 point 3's rules for speakable text gain these, still rules alone. D-150 point
+  7's "no number guard" stands: this is how digits are read, not a check of the number. The
+  guide's "Your agent's numbers are said as written" is corrected in plan 015's Block 6.
+- **Set aside:** a model that rewrites their text.
+- **Evidence:** the study's gap 9; Track D's tests (`test_speaking_cued_ids.py`,
+  `test_brain_numbers.py`, `test_team_speech.py`). TD-178 keeps a glued range read as two IDs and a
+  bare, uncued long ID said as a number.
+
+## D-157 · The agent zoo: real public LangGraph agents run through `TeamAgent` in a uv project of its own outside our repository and lock, on demand and at fixed points of plan 015, never in `poe check` · 2026-12-03 · Accepted (the owner's word on downloads and installs and the approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
+
+- **Context:** the study of 2026-12-02 planned replicas of public designs, with no downloads (the
+  owner's page, decision 9). The owner, 2026-12-03: "I can approve downloading public agents to
+  save time and make sure it really works as intended instead of building them from scratch."
+  and "I approve the package installs too, go ahead."; approving plan 015 with its open question
+  2 as recommended (the zoo outside our repository, with its own git): "I Approve, lets start
+  implementing [...]".
+- **Decision** (plan 015, "The agent zoo"):
+  1. A separate uv project in `team-agents/zoo/`, beside the repository, with its own git. It is
+     never a member of our workspace or in our `uv.lock`, and `poe check` never runs it. It
+     installs the approved packages and our library editable from a worktree, on its own
+     LangGraph (1.2.25 when drafted); our pins (1.2.22, D-151) stay.
+  2. The public clones are shallow and read only in `team-agents/public/` (MIT and Apache-2.0).
+     Their code is imported by path, never installed into or changed.
+  3. The zoo uses only the library's public API, as a team would.
+  4. Offline runs use a fake model and stubs, with no network. Live runs swap their models for
+     Groq's `openai/gpt-oss-120b`; the stubs stay, so no real search, mail or Google call is made.
+     The Groq key comes through the library's own settings loader, from the main checkout's `.env`
+     passed by its path; the zoo never opens or prints it.
+  5. It writes only under its own `runs/`: never under `var/`, into a clone or into a team's copy.
+  6. It runs on demand: the before picture (Block 1), each track's merge (the agents that show
+     that track's gaps), and a live pass before the Ole5 try. One pass a picture, not a
+     measurement; offline passes take the test lock, live ones the run lock.
+  7. Its gap marks are checked in code from the call's record and their thread, with no judge
+     model.
+- **Amends:** WORKING-RULES.md's rule that nothing in a downloaded repository is run, for the zoo
+  alone, on the owner's word: the clones' agent code runs, in the zoo's venv only, with no real
+  key but Groq's and its write tools stubbed. Their agent-directed files, hooks, scripts and build
+  files are still read as text only, and none of their code is copied into our repository.
+- **Set aside:** the replicas R4, R6, R8, R9 and the baseline (real agents instead); the clones or
+  their packages in our repository or lock; Web_Agent's own venv (open question 4, asked after the
+  Ole5 try); inventory live (its team's demo sheet first).
+- **Evidence:** plan 015's "The agent zoo"; its pictures, kept in plan 015's progress log.

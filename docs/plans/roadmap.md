@@ -28,6 +28,7 @@ decisions (`D-NNN`), which are permanent. Living docs cite only milestones in th
 | M11 | Agent Lab: build and try any voice agent | done ([012](completed/012-agent-lab.md)); its call panel moved to its Future improvements, the hosting its own plan |
 | M12 | Agent Lab: knowledge bases from uploaded documents | done ([013](completed/013-agent-lab-knowledge.md)); its search turns' first audio past target, in its closing entry |
 | M13 | Voice for a team's own agent: their words, restarted on new words | done ([014](completed/014-voice-for-a-teams-agent.md)); the general gaps a study of real team agents found go to the next plan |
+| M14 | Voice for any team's agent: general across their designs | in progress ([015](active/015-voice-for-any-team-agent.md)) |
 
 Status is `planned`, `in progress` (with links to its active plans) or `done` (with links to
 its completed plans). Between milestones, [garbage-collection rounds](../harness/garbage-collection.md)
@@ -464,6 +465,24 @@ their model's language are the team's. Plan 014, approved the same day (D-150, D
 Done on 2026-12-03, by the owner's close ("good enough for now [...] you can merge and move on"):
 the owner's tries passed; the example's own model behaviour is a Future improvement of plan 014,
 to fix if no team or public agent makes a better demo.
+
+**M14 · Voice for any team's agent: general across their designs.** On 2026-12-02 a study of three
+team agents and 15 public agents found where plan 014's voice breaks: real writes run twice after a
+restart, a hand-built graph's internal JSON said and its replies lost, long runs silent and timed
+out, no per-call setup, a one-word answer over their question dropped, and numbers, links and bidi
+marks read badly. On 2026-12-03 the owner said "Yes, draft it" on the study's recommendations, and
+approved the downloads ("I can approve downloading public agents to save time and make sure it
+really works as intended instead of building them from scratch.") and the installs. Plan 015,
+approved the same day ("I Approve, lets start implementing, and I want to try and test every
+milestone or major thing to ensure the quality and that we are on the same track."; D-152 to
+D-157), with the owner's own try after each major step.
+- *Library:* writes kept once after a restart, at any depth and by the team's named writes; three
+  speak modes and the `answer` hook; long runs kept alive, with waiting lines that back off and
+  carry the team's own words; per-call hooks (`on_start`, `on_end`, and `inputs` and `on_pause`
+  that read the thread); one-word answers over their question; speech rules for a team's text.
+- *Outside the repository:* the agent zoo, real public agents run through `TeamAgent` (D-157).
+
+*Done when* plan 015's acceptance criteria hold and the owner's try of Ole5 passes.
 
 ## The next phase, after M7
 
