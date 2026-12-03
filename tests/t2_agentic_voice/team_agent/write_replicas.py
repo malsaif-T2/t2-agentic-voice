@@ -1,5 +1,5 @@
-"""Two design replicas of track A (plan 015, "Tests instead of measurement runs"): small graphs on
-fake models that copy a design from LangChain's docs, for writes and pauses after a restart. Their
+"""Three design replicas for writes and pauses after a restart (plan 015, "Tests instead of
+measurement runs"): small graphs on fake models that copy a design from LangChain's docs. Their
 models are `Minded` (write_support.py), so a test sees what their agent was shown. Every write
 is sync, as a team's usually is, and records what it did (`Effects`); its gates (`Gates`, each
 open unless named shut) let a test hold it before or after the write.
@@ -15,8 +15,14 @@ open unless named shut) let a test hold it before or after the write.
   its tool until its thread holds a result, then says the result. With `approval`, `book` first
   pauses inside the sub-agent with a mapping that holds a text `question` (`QUESTION`) and reads
   only `{"approved": True}` as a yes, as ag-ui's deepagents sub-agent does; a decline that
-  carries the caller's words (`text`) is said back. Gates: book (before the write), booked
-  (after the sub-agent returned).
+  carries the caller's words (`text`) is said back. A test may give the supervisor's own rule
+  (`supervising`), and a second tool beside `booking` (`with_notify`), `notify` (`NOTIFY`), which
+  waits at its gate and says "Noted.". Gates: book (before the write), booked (after the sub-agent
+  returned), notify.
+- **R8, an agent step that shares the thread** (`shared_graph`), as langgraph-swarm's agents
+  are: a root `StateGraph` over `messages` whose one step is a `create_agent` graph, `booker`,
+  with the write `book` and `search` (`SEARCH`), its model chosen by the test's rule. Gates:
+  book (before the write), search.
 """
 
 from __future__ import annotations
@@ -28,14 +34,17 @@ from typing import Any, Final
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain_core.tools import StructuredTool
+from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.types import interrupt
 
 from tests.t2_agentic_voice.team_agent.fake_agent import FakeCall, fake_chat_model
 from tests.t2_agentic_voice.team_agent.langgraph_support import Effects, Gates
-from tests.t2_agentic_voice.team_agent.write_support import Minded, until_answered
+from tests.t2_agentic_voice.team_agent.write_support import Minded, Rule, until_answered
 
 BOOK: Final = FakeCall(name="book", args={"restaurant": "Najd", "people": 4})
 BOOKING: Final = FakeCall(name="booking", args={"request": "a table for four at Najd"})
+NOTIFY: Final = FakeCall(name="notify", args={"note": "a table for four"})
+SEARCH: Final = FakeCall(name="search", args={"restaurant": "Najd"})
 QUESTION: Final = "Shall I book a table for four at Najd?"
 
 
@@ -88,10 +97,16 @@ def _declined(answer: object) -> str:
     return f"Not booked; the caller said: {text}" if text else "Not booked."
 
 
-def supervisor_graph(*, approval: bool = False, gates: Gates | None = None) -> Supervised:
+def supervisor_graph(
+    *,
+    approval: bool = False,
+    gates: Gates | None = None,
+    supervising: Rule | None = None,
+    with_notify: bool = False,
+) -> Supervised:
     """R7 (the module's docstring)."""
     effects, gates = Effects(), gates or Gates()
-    supervisor = Minded(until_answered(BOOKING), words_per_s=1000)
+    supervisor = Minded(supervising or until_answered(BOOKING), words_per_s=1000)
     booker = Minded(until_answered(BOOK), words_per_s=1000)
 
     def book(restaurant: str, people: int) -> str:
@@ -111,5 +126,43 @@ def supervisor_graph(*, approval: bool = False, gates: Gates | None = None) -> S
         gates.passing("booked")
         return str(done["messages"][-1].text)
 
-    graph = create_agent(fake_chat_model(supervisor), tools=[_tool(booking)])
+    def notify(note: str) -> str:
+        gates.passing("notify")
+        return "Noted."
+
+    tools = [_tool(booking), *([_tool(notify)] if with_notify else [])]
+    graph = create_agent(fake_chat_model(supervisor), tools=tools)
     return Supervised(graph, supervisor, booker, effects, gates)
+
+
+@dataclass
+class Shared:
+    """R8 (the module's docstring)."""
+
+    graph: Any
+    agent: Minded
+    effects: Effects
+    gates: Gates
+
+
+def shared_graph(rule: Rule, *, gates: Gates | None = None) -> Shared:
+    """R8 (the module's docstring), its model's calls chosen by `rule`."""
+    effects, gates = Effects(), gates or Gates()
+
+    def book(restaurant: str, people: int) -> str:
+        gates.passing("book")
+        effects.add("booked")
+        return f"Booked {restaurant} for {people}."
+
+    def search(restaurant: str) -> str:
+        gates.passing("search")
+        return f"{restaurant} has tables."
+
+    agent = Minded(rule, words_per_s=1000)
+    tools = [_tool(book), _tool(search)]
+    booker = create_agent(fake_chat_model(agent), tools=tools, name="booker")
+    builder: Any = StateGraph(MessagesState)
+    builder.add_node("booker", booker)
+    builder.add_edge(START, "booker")
+    builder.add_edge("booker", END)
+    return Shared(builder.compile(), agent, effects, gates)

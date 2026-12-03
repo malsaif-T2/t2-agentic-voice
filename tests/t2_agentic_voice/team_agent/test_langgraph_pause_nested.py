@@ -6,10 +6,10 @@ step calls (R2), in a job's approval (R1), and in an approval of one call (R5). 
 (R7) is said in the team's words and resumed once with the team's value; when it gives no voice,
 the text is said as it is. After a stop said alone, the team's `after_stop` makes the value the
 pause is resumed with, once, from the caller's next words, and no new turn follows; a cut of
-that run is closed. Without it, or when it raises, the stop closes the pause and the words go as
-a new turn. Words cut while `after_stop` or the close works, before their run began, still
-come after the stop: the next words join them and go the same way. These tests run on real time
-and threads."""
+that run is closed, its result naming what the sub-agent's tool returned. Without it, or when
+it raises, the stop closes the pause and the words go as a new turn. Words cut while
+`after_stop` or the close works, before their run began, still come after the stop: the next
+words join them and go the same way. These tests run on real time and threads."""
 
 from __future__ import annotations
 
@@ -284,10 +284,11 @@ def test_f9_a_cut_of_the_run_the_teams_value_resumed_is_closed() -> None:
 
     asyncio.run(scene())
     assert stops == ["make it eight thirty"]
+    declined = 'book returned "Not booked; the caller said: make it eight thirty"'
     assert r7.supervisor.inputs[-1] == (
         "human:book a table for four",
         "ai: calls=['call-0-0']",
-        f"tool:{STOPPED} for=call-0-0",
+        f"tool:{STOPPED}\nFinished inside it: {declined} for=call-0-0",
         "human:never mind",
     )
 

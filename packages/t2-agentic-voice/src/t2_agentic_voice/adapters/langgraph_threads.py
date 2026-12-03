@@ -13,9 +13,14 @@ calls.
   drops: so the state's values, which show the pending writes as if saved, never decide it. The
   run finished a tool when one of its own model's calls (a message not in the thread before it)
   has either. The closing messages are each pending result, as it is, then a result saying it
-  was stopped for each call still without one (`STOPPED`). `due` names the thread's open steps,
-  read in the same call, and `checkpoint` is the checkpoint all of it was read at. A graph with
-  no `messages` finished no tool and has no closing messages.
+  was stopped for each call still without one (`STOPPED`, with what finished inside the call),
+  then the messages carried from a step that shares their thread and never ended
+  (adapters/langgraph_inner.py, from the run's ledger, adapters/langgraph_ledger.py). When the
+  ledger read something below the root, the state is read with each open step's own
+  (`subgraphs=True`); when that read fails, it is logged by the error's type
+  (`team_agent_inner_state_unread`) and the root's alone is read. `due` names the thread's open
+  steps, read in the same call, and `checkpoint` is the checkpoint all of it was read at. A
+  graph with no `messages` finished no tool and has no closing messages.
 """
 
 from __future__ import annotations
@@ -26,16 +31,17 @@ from typing import Any, Final
 
 from t2_agentic_voice.adapters.agent_run import Checkpoint
 from t2_agentic_voice.adapters.langgraph_fence import run_config
+from t2_agentic_voice.adapters.langgraph_inner import STOPPED as STOPPED
+from t2_agentic_voice.adapters.langgraph_inner import Below
+from t2_agentic_voice.adapters.langgraph_ledger import RunLedger
+from t2_agentic_voice.core.logging import get_logger
+
+log = get_logger(__name__)
 
 # The checkpoint before a thread's first write; a fork back to it empties the thread.
 THREAD_START: Final[Checkpoint] = "thread-start"
 # LangGraph's step name for an update that copies a checkpoint forward.
 _COPY_NODE: Final = "__copy__"
-# The result a tool call still open at a cancel gets, so their model's provider takes the thread.
-STOPPED: Final = (
-    "Stopped: the caller spoke before this returned. It may have run; check before running it "
-    "again."
-)
 
 
 @dataclass(frozen=True)
@@ -120,10 +126,24 @@ def _pending(state: object) -> Iterator[Any]:
                 yield each
 
 
-async def closing(graph: Any, thread_id: str, *, before: frozenset[str]) -> Closing:
-    """What closes the tool calls of the run that started on `before`'s messages (the module's
-    docstring)."""
-    state = await graph.aget_state(run_config(thread_id))
+async def _read(graph: Any, thread_id: str, *, deep: bool) -> Any:
+    """The thread's state, with each open step's own when `deep` (the module's docstring)."""
+    config = run_config(thread_id)
+    if deep:
+        try:
+            return await graph.aget_state(config, subgraphs=True)
+        except Exception as error:  # a step's own state: read without it
+            log.warning("team_agent_inner_state_unread", error_type=type(error).__name__)
+    return await graph.aget_state(config)
+
+
+async def closing(
+    graph: Any, thread_id: str, *, before: frozenset[str], ledger: RunLedger | None = None
+) -> Closing:
+    """What closes the tool calls of the run that started on `before`'s messages, with what its
+    `ledger` read below the root (the module's docstring)."""
+    ledger = RunLedger() if ledger is None else ledger
+    state = await _read(graph, thread_id, deep=bool(ledger.inner))
     pending = list(_pending(state))
     finished = {getattr(each, "tool_call_id", None) for each in pending}
     messages = _messages(state)
@@ -137,14 +157,11 @@ async def closing(graph: Any, thread_id: str, *, before: frozenset[str]) -> Clos
     ]
     answered = saved | finished
     ran = any(call in answered for message, call in calls if message not in before)
-    stopped = [
-        {"role": "tool", "tool_call_id": call, "content": STOPPED}
-        for _, call in calls
-        if call not in answered
-    ]
+    still = [call for _, call in calls if call not in answered]
+    closed = Below(graph, state, messages, ledger).closed(still)
     return Closing(
         finished=ran,
-        messages=(*pending, *stopped),
+        messages=(*pending, *closed),
         answered=_answered(messages, pending),
         due=frozenset(_due(state)),
         checkpoint=_checkpoint(state),

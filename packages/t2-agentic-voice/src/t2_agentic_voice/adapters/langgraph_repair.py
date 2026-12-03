@@ -35,11 +35,14 @@ ended (at most `ABANDON_WAIT_S`). `TeamCall` (adapters/langgraph_call.py) asks i
   moved past the run's start (a run cut before LangGraph saved anything leaves the steps the run
   before it left due, and its words never reached the thread). The input is then
   the closing results and the new words alone: their agent never runs a write twice for our
-  restart, and the thread a provider reads stays whole. Otherwise the thread goes back to the
-  checkpoint before that run (deleted when that was its start), and the input is the closing
-  results that run's input began with, again, then the turns' words joined (`TeamTurn.text`;
-  the new words alone after a stop said alone), less the earlier turns the thread already keeps.
-  A graph with no `messages` follows the same rule and gets its `inputs`.
+  restart, and the thread a provider reads stays whole. The closing results carry what the run
+  finished below the root (its ledger's, adapters/langgraph_inner.py): a call's result names
+  what finished inside it, and a step that shares their thread and never ended gives its own
+  calls and results. Otherwise the thread goes back to the checkpoint before that run (deleted
+  when that was its start), and the input is the closing results that run's input began with,
+  again, then the turns' words joined (`TeamTurn.text`; the new words alone after a stop said
+  alone), less the earlier turns the thread already keeps. A graph with no `messages` follows
+  the same rule and gets its `inputs`.
 - **Logs**: `team_agent_thread_kept` and `team_agent_rolled_back`, each with the run's id only.
 """
 
@@ -116,7 +119,7 @@ class Repair:
             log.warning("team_agent_run_left_fenced", run_id=last.id)
         if last.paused:
             return await self._answer(turn, last)
-        closed = await closing(self._graph, self._thread, before=last.before)
+        closed = await closing(self._graph, self._thread, before=last.before, ledger=last.ledger)
         if last.resumes is not None:
             return await self._after_resume(turn, last, closed)
         moved = closed.checkpoint != last.checkpoint  # else `due` is the run before's
@@ -138,7 +141,7 @@ class Repair:
             made = await self._resumed(asked, words, after_stop=stopped)
             if made is not None:
                 return made
-        return await self._closed(turn)
+        return await self._closed(turn, last)
 
     async def _after_resume(self, turn: TeamTurn, last: QueuedRun, closed: Closing) -> RunInput:
         """The input after `last`, a run that resumed a pause and was cut: the pause closed,
@@ -163,12 +166,12 @@ class Repair:
             return None
         return RunInput(command, resumes=asked)
 
-    async def _closed(self, turn: TeamTurn) -> RunInput:
-        """The input that closes the pause the thread waits at: its closing results, then the
-        turn's words as a new turn (the module's docstring)."""
+    async def _closed(self, turn: TeamTurn, last: QueuedRun) -> RunInput:
+        """The input that closes the pause the thread waits at, after `last`: its closing
+        results, then the turn's words as a new turn (the module's docstring)."""
         if not self._messages:
             return await self._given(turn, _rejoined(turn, ()))
-        closed = await closing(self._graph, self._thread, before=frozenset())
+        closed = await closing(self._graph, self._thread, before=frozenset(), ledger=last.ledger)
         return await self._given(turn, _rejoined(turn, ()), closed.messages)
 
     async def _given(

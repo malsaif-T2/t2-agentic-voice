@@ -4,7 +4,8 @@ that began, was called or finished keeps the thread; a step that only replays an
 not this run's. A cut run is then kept, its open calls closed and the new words sent alone, so
 their agent never runs the write again for our replay: a submit inside a nested agent (R3), an
 async write named in `writes`, a named step of a graph with no `messages` (R1), a named tool
-inside a nested agent (R3), and a write inside a sub-agent run by a tool (R7). A named step
+inside a nested agent (R3), and a write inside a sub-agent run by a tool (R7), which the call's
+closing result names (test_langgraph_inner_writes.py has the rest). A named step
 still due at the root keeps the thread when its start never reached the ledger, but not one
 left due by the run before, when the cut run saved nothing. With nothing finished or named, the
 run still rolls back and joins the words. These tests run on real time and threads."""
@@ -286,7 +287,7 @@ def test_f5_a_write_inside_a_sub_agent_run_by_a_tool_runs_once() -> None:
     assert r7.supervisor.inputs[-1] == (
         "human:book a table for four",
         "ai: calls=['call-0-0']",
-        f"tool:{STOPPED} for=call-0-0",
+        f'tool:{STOPPED}\nFinished inside it: book returned "Booked Najd for 4." for=call-0-0',
         "human:at eight",
     )
 
