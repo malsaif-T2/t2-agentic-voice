@@ -1,47 +1,60 @@
-"""What of their graph's stream is said (D-150), read one `version="v2"` part at a time: each a
-mapping of `type`, `ns` (the namespace of the graph it came from, `()` for the root) and `data`.
-Nothing here holds LangGraph state or loads LangGraph.
+"""What of their graph's stream is said (D-150, D-153), read one `version="v2"` part at a time:
+each a mapping of `type`, `ns` (the namespace of the graph it came from, `()` for the root) and
+`data`. Nothing here holds LangGraph state or loads LangGraph.
 
-- **Their answer** comes from `messages` parts, as it streams: the text of a piece of an AI
-  message (`AIMessageChunk`) from the root graph and from a speaking step (`speak_nodes`; every
-  root step when None). A whole AI message is said only when its metadata has `ls_model_type`:
-  the answer of a model that does not stream. A message a step returns, or a model tagged
-  `nostream`, comes whole with no such mark and is never said. Never said either: a part marked
-  `lc_internal_call` (LangChain's own model call, such as a middleware's summary of the talk),
-  a tool call's pieces (they hold no text), a tool's result, and anything of an inner graph or an
-  agent used as a tool (`ns` not the root). Text their model writes before a tool call is theirs
-  and is said: it fills the wait.
-- **Model calls are told apart** by the part's namespace and the call's checkpoint namespace,
-  never by message id. A call that gave text ends at the first of: its piece marked
-  `chunk_position="last"`, its whole message, its first tool call's piece (its text is done
-  before a tool call), or the `updates` part of the step it ran in. Its end is `BrainText(text="",
-  ends=True)`: what is pending of its text is said then, before a tool runs, whatever the
-  provider's chunks, and two calls' words never run together.
-- **A line of their own**: a `custom` part that is a mapping with a text `say`, from any
-  namespace, is said apart (`BrainLine`).
-- **`speak="final"`**: nothing of the stream is said but the lines; the answer is the last AI
-  message the run added to the thread, whole (`final_answer`).
 - **How a graph speaks** is decided once, when `TeamAgent` is made (`speak_mode`): the team's
-  `speak`, else `final` for a team that gave `answer`, else `stream`; and the speaking steps,
-  the team's `speak_nodes`, else `model` for a streaming graph with that step (`create_agent`'s),
-  else every root step. `speak="steps"` (each reply a step adds, whole, D-153) is not built yet:
-  a reader for it raises NotImplementedError. The reader is also given the ids of the thread's
-  messages when the run started (`before`) and the team's `on_progress` for the run's turn
-  (`progress`), neither read yet.
+  `speak`; else "final" when they gave `answer`; else "stream" when they named `speak_nodes`, or
+  for a graph with a `model` step (`create_agent`'s), on that step; else "steps" for a graph with
+  a `messages` channel; else "stream", on every root step.
+- **`stream`** says their model's words as they come, from `messages` parts: the text of a piece
+  of an AI message (`AIMessageChunk`) from the root graph and from a speaking step. A whole AI
+  message is said only when its metadata has `ls_model_type`: the answer of a model that does
+  not stream. Never said: a message a step returns, a model tagged `nostream`, a part marked
+  `lc_internal_call` (LangChain's own model call), a tool call's pieces, a tool's result, and
+  anything of an inner graph (`ns` not the root). Text their model writes before a tool call is
+  theirs and is said. Model calls are told apart by their checkpoint namespace. A call ends at
+  the first of: its piece marked `chunk_position="last"`, its whole message, its first tool
+  call's piece, the `updates` part of its step, or the stream's end (`end`). Its end is
+  `BrainText(text="", ends=True)`, so what is pending of its text is said then.
+- **Whole JSON is never said** (adapters/langgraph_replies.py). In stream mode, a call whose
+  first text that is not blank opens with "{", "[" or "`" is held to its end, then dropped when
+  it is wholly JSON, else said whole. Any other call streams with no delay.
+- **`steps`** reads root `updates` parts only, and says each new reply a step adds
+  (adapters/langgraph_replies.py's rule): one whose id the thread did not hold when the run
+  started (`before`), and not yet said. Keys that start with "__" are skipped. Each reply is
+  `BrainText(text, ends=True)`, in the order the updates come. A sub-agent's messages arrive in
+  its parent step's update, where the old ones are skipped by id.
+- **`final`** says nothing of the stream: the drive says every new reply at the run's end, by
+  the same rule, or the team's `answer`.
+- **A line of their own**: a `custom` part that is a mapping with a text `say`, from any
+  namespace, is said apart (`BrainLine`), in every mode.
+- **A keep-alive** (`BrainProgress`) is given for a part that says nothing else: every `updates`
+  part, at any depth; every custom part that is no line; and each root step's start (a `tasks`
+  part with `input`) when the team gave `on_progress`. The team's `on_progress` for the run's
+  turn (`progress`) is shown each such start (`TeamProgress` kind "step", its input read only)
+  and each custom part that is no line (kind "custom"); its words are the keep-alive's line. It
+  raising is logged by its type and counts as no line.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping, Sequence
+from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, Final, Literal
 
+from t2_agentic_voice.adapters.langgraph_replies import messages_of, reply_of, speakable, text_of
+from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.domain.ports.brain import (
     BrainEvent,
     BrainLine,
+    BrainProgress,
     BrainText,
     TeamProgress,
     TeamTurn,
 )
+
+log = get_logger(__name__)
 
 # How a team's graph speaks (the module's docstring).
 type SpeakMode = Literal["stream", "steps", "final"]
@@ -58,11 +71,9 @@ _MODEL_MARK: Final = "ls_model_type"
 _INTERNAL_MARK: Final = "lc_internal_call"
 # A model call's text ended (the module's docstring).
 _ENDED: Final = BrainText(text="", ends=True)
-
-
-def _text(message: object) -> str:
-    text = getattr(message, "text", "")
-    return str(text) if isinstance(text, str) else ""
+_ALIVE: Final = BrainProgress()
+# What a model call held while it may be JSON opens with.
+_HELD: Final = ("{", "[", "`")
 
 
 def speak_mode(
@@ -76,8 +87,15 @@ def speak_mode(
     """How a team's graph speaks (the module's docstring): its mode, and its speaking steps (None:
     every root step), from the team's `speak` and `speak_nodes`, whether it gave `answer`, its
     graph's root `nodes` and whether that graph has a `messages` channel."""
-    del messages  # no default reads it yet
-    mode: SpeakMode = speak if speak is not None else ("final" if answer else "stream")
+    mode: SpeakMode
+    if speak is not None:
+        mode = speak
+    elif answer:
+        mode = "final"
+    elif speak_nodes is not None or MODEL_NODE in nodes or not messages:
+        mode = "stream"
+    else:
+        mode = "steps"
     if speak_nodes is not None:
         return mode, frozenset(speak_nodes)
     if mode == "stream" and MODEL_NODE in nodes:
@@ -85,11 +103,38 @@ def speak_mode(
     return mode, None
 
 
+@dataclass
+class _Call:
+    """One model call of theirs that gave text, in stream mode: its step, and its text while it
+    is held (None once it streams; `opened`, whether its first text that is not blank came)."""
+
+    step: object
+    opened: bool = False
+    held: list[str] | None = None
+
+    def feed(self, text: str) -> list[BrainEvent]:
+        if self.held is not None:
+            self.held.append(text)
+            return []
+        if not self.opened and text.strip():
+            self.opened = True
+            if text.lstrip().startswith(_HELD):
+                self.held = [text]
+                return []
+        return [BrainText(text=text)]
+
+    def end(self) -> list[BrainEvent]:
+        if self.held is None:
+            return [_ENDED]
+        whole = "".join(self.held)
+        return [] if not speakable(whole) else [BrainText(text=whole), _ENDED]
+
+
 class StreamReader:
     """Reads their run's stream parts into what is said (the module's docstring): `speak`, how
-    their graph speaks; `speak_nodes`, the root steps whose model writes the answer (None: every
-    one); `before`, the ids of the thread's messages when the run started; `progress`, the team's
-    `on_progress` for the run's turn."""
+    their graph speaks; `speak_nodes`, the root steps whose model writes the answer in stream
+    mode (None: every one); `before`, the ids of the thread's messages when the run started;
+    `progress`, the team's `on_progress` for the run's turn."""
 
     def __init__(
         self,
@@ -99,52 +144,110 @@ class StreamReader:
         before: frozenset[str] = frozenset(),
         progress: Callable[[TeamProgress], str | None] | None = None,
     ) -> None:
-        if speak == "steps":
-            raise NotImplementedError('TeamAgent(speak="steps") is not built yet')
-        self._speak_nodes = speak_nodes
-        self._stream = speak == "stream"
+        self._speak, self._speak_nodes = speak, speak_nodes
         self._before, self._progress = before, progress
-        self._open: dict[object, object] = {}  # each call that gave text, and its step
+        self._calls: dict[object, _Call] = {}  # stream mode: each call that gave text, by key
+        self._said: set[str] = set()  # steps mode: the ids of the replies said
 
     def read(self, part: Mapping[str, Any]) -> list[BrainEvent]:
         """What one stream part says."""
-        kind, data = part.get("type"), part.get("data")
+        kind, data, root = part.get("type"), part.get("data"), not part.get("ns")
         if kind == "custom":
-            say = data.get("say") if isinstance(data, Mapping) else None
-            return [BrainLine(text=say)] if isinstance(say, str) and say.strip() else []
-        if not self._stream or part.get("ns"):
-            return []
+            return self._custom(data)
+        if kind == "tasks":
+            return self._started(data) if root else []
         if kind == "updates":
-            return self._steps_ended(data)
-        if kind != "messages" or not isinstance(data, tuple | list) or len(data) != 2:
+            said = self._updated(data) if root else []
+            return said or [_ALIVE]
+        if kind == "messages" and root and self._speak == "stream":
+            return self._piece(data)
+        return []
+
+    def end(self) -> list[BrainEvent]:
+        """What is left at the stream's end: each open model call, ended."""
+        calls, self._calls = list(self._calls.values()), {}
+        return [event for call in calls for event in call.end()]
+
+    def _custom(self, data: object) -> list[BrainEvent]:
+        say = data.get("say") if isinstance(data, Mapping) else None
+        if isinstance(say, str):
+            return [BrainLine(text=say)] if say.strip() else [_ALIVE]
+        return [BrainProgress(line=self._status(TeamProgress(kind="custom", name="", data=data)))]
+
+    def _started(self, data: object) -> list[BrainEvent]:
+        """A keep-alive for a root step's start, with the team's line, when they gave
+        `on_progress`."""
+        if self._progress is None or not isinstance(data, Mapping) or "input" not in data:
+            return []
+        name, given = data.get("name"), data.get("input")
+        if not isinstance(name, str) or name.startswith("__"):
+            return []
+        shown = MappingProxyType(dict(given)) if isinstance(given, Mapping) else given
+        return [BrainProgress(line=self._status(TeamProgress(kind="step", name=name, data=shown)))]
+
+    def _status(self, event: TeamProgress) -> str | None:
+        """The team's status line for `event`; None when they gave none, or it raised."""
+        if self._progress is None:
+            return None
+        try:
+            line = self._progress(event)
+        except Exception as error:  # the team's hook: logged by its type only
+            log.warning("team_agent_progress_failed", error_type=type(error).__name__)
+            return None
+        return line if isinstance(line, str) and line.strip() else None
+
+    def _updated(self, data: object) -> list[BrainEvent]:
+        """What a root step's update says: in stream mode the end of its open model calls, in
+        steps mode its new replies."""
+        steps = data if isinstance(data, Mapping) else {}
+        if self._speak == "stream":
+            ended = [key for key, call in self._calls.items() if call.step in steps]
+            return [event for key in ended for event in self._calls.pop(key).end()]
+        if self._speak != "steps":
+            return []
+        said: list[BrainEvent] = []
+        for name, update in steps.items():
+            if isinstance(name, str) and not name.startswith("__"):
+                said += [BrainText(text=text, ends=True) for text in self._new(update)]
+        return said
+
+    def _new(self, update: object) -> list[str]:
+        """The texts of the new replies in a step's `update`, noted as said."""
+        texts: list[str] = []
+        for message in messages_of(update):
+            reply = reply_of(message)
+            if reply is None or not speakable(reply[1]):
+                continue
+            found, text = reply
+            if found is not None:
+                if found in self._before or found in self._said:
+                    continue
+                self._said.add(found)
+            texts.append(text)
+        return texts
+
+    def _piece(self, data: object) -> list[BrainEvent]:
+        """What a piece of a model call says in stream mode (the module's docstring)."""
+        if not isinstance(data, tuple | list) or len(data) != 2:
             return []
         message, metadata = data
         meta = metadata if isinstance(metadata, Mapping) else {}
         if not self._speaks(message, meta):
             return []
         key = meta.get("langgraph_checkpoint_ns", "")
-        text = _text(message)
-        said: list[BrainEvent] = [BrainText(text=text)] if text else []
+        text = text_of(message)
+        said: list[BrainEvent] = []
         if text:
-            self._open[key] = meta.get("langgraph_node")
+            call = self._calls.setdefault(key, _Call(step=meta.get("langgraph_node")))
+            said = call.feed(text)
         ends = (
             getattr(message, "type", None) == "ai"
             or getattr(message, "chunk_position", None) == "last"
             or bool(getattr(message, "tool_call_chunks", None))
         )
-        if ends and key in self._open:
-            del self._open[key]
-            said.append(_ENDED)
+        if ends and key in self._calls:
+            said += self._calls.pop(key).end()
         return said
-
-    def _steps_ended(self, data: object) -> list[BrainEvent]:
-        """The end of each open call of a root step whose `updates` part came: that step is
-        done, its model calls with it."""
-        steps = data if isinstance(data, Mapping) else {}
-        ended = [key for key, step in self._open.items() if step in steps]
-        for key in ended:
-            del self._open[key]
-        return [_ENDED] if ended else []
 
     def _speaks(self, message: object, meta: Mapping[str, Any]) -> bool:
         if _INTERNAL_MARK in meta:
@@ -154,17 +257,3 @@ class StreamReader:
             return False
         kind = getattr(message, "type", None)
         return kind == "AIMessageChunk" or (kind == "ai" and _MODEL_MARK in meta)
-
-
-def final_answer(values: Mapping[str, Any], *, before: frozenset[str]) -> str | None:
-    """The text of the last AI message of `values`'s messages that is not among `before` (the
-    ids of the thread's messages when the run started), when it has text; else None."""
-    messages = values.get("messages")
-    if not isinstance(messages, list):
-        return None
-    for message in reversed(messages):
-        if getattr(message, "id", None) in before:
-            return None
-        if getattr(message, "type", None) == "ai":
-            return _text(message) or None
-    return None

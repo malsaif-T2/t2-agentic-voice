@@ -1,10 +1,11 @@
 """What a brain's talker says while their agent works, and how its reply ends (agent/team_talker.py,
-D-150), in a `TextCall` of a scripted brain on the virtual clock: the working line 2.5 s after the
-caller's turn when nothing was said, then a still line 10 s after the last thing said, a spoken
-preamble included, at most three, none while their text flows; a brain silent past its timeout
-(90 s, or its own `timeout_s`) is cancelled and told as the error notice, and so is a reply that
-said nothing; their markdown is said as plain speech before their run ends, and each clause in
-the voice of its script."""
+D-150, D-153), in a `TextCall` of a scripted brain on the virtual clock: the working line 2.5 s
+after the caller's turn when nothing was said, then still lines that back off, 10 s after the last
+thing said, a spoken preamble included, then 20 s, 40 s and every 60 s, none while their text
+flows; a keep-alive keeps a run alive past the timeout, and a brain silent past it (90 s, or its
+own `timeout_s`) is cancelled and told as the error notice; a reply that said nothing is silent;
+their markdown is said as plain speech before their run ends, and each clause in the voice of its
+script."""
 
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from tests.t2_agentic_voice.agent.brain_support import (
     ScriptedBrain,
     Step,
     Wait,
+    kept_alive,
     phrases_of,
     text,
     words_of,
@@ -33,23 +35,24 @@ def _after(seconds: float) -> ScriptedBrain:
     return ScriptedBrain(lambda turn: [Wait(seconds), *text(f"{ANSWER} ")])
 
 
-def test_the_waiting_lines_come_on_time_and_at_most_three_still_lines() -> None:
-    brain = _after(60.0)
+def test_a_run_kept_alive_for_200_s_hears_still_lines_that_back_off() -> None:
+    brain = ScriptedBrain(lambda turn: [*kept_alive(200.0, every_s=30.0), *text(f"{ANSWER} ")])
 
     async def scene() -> None:
         async with BrainTextCall(brain, language="en") as call:
             turn = await call.user(ASKED)
             counts = []
-            for step in (2.2, 0.2, 10.0, 0.2, 10.0, 10.0, 20.0):
+            for step in (2.2, 0.2, 10.0, 0.2, 20.0, 39.8, 0.2, 60.0, 60.0):
                 await call.advance(step)
                 counts.append(len(phrases_of(turn)))
             # the working line 2.5 s after the caller's speech ended (the turn closed 0.2 s
-            # later, as the speech detector stops), then 12.5, 22.5 and 32.5 s into the reply
-            assert counts == [0, 1, 1, 2, 3, 4, 4]
+            # later, as the speech detector stops), then 12.5, 32.5, 72.5, 132.5 and 192.5 s
+            # into the reply: gaps of 10, 20 and 40 s, then every 60 s
+            assert counts == [0, 1, 1, 2, 3, 3, 4, 5, 6]
             await call.advance(10.0)
             working, *still = phrases_of(turn)
-            assert working in WORKING and still == [STILL] * 3
-            assert words_of(turn) == [ANSWER]
+            assert working in WORKING and still == [STILL] * 5
+            assert words_of(turn) == [ANSWER] and brain.cancelled == []
 
     asyncio.run(scene())
 
@@ -65,8 +68,7 @@ def test_a_still_line_follows_a_spoken_preamble_and_the_working_line_does_not() 
             await call.advance(30.0)
             assert [clause.text for clause in turn.clauses] == [
                 "Let me look that up.",
-                STILL,  # 10 s after the preamble
-                STILL,  # 10 s after the line before
+                STILL,  # 10 s after the preamble; the next would come 20 s after it
                 ANSWER,
             ]
 
@@ -125,14 +127,14 @@ def test_a_brain_names_its_own_timeout() -> None:
     asyncio.run(scene())
 
 
-def test_a_reply_that_said_nothing_is_told_as_the_error_notice() -> None:
-    brain = ScriptedBrain(lambda turn: text("https://help.example.com/tickets "))
+def test_a_reply_that_said_nothing_is_silent() -> None:
+    brain = ScriptedBrain(lambda turn: text("  \n "))
 
     async def scene() -> None:
         async with BrainTextCall(brain, language="en") as call:
             turn = await call.user(ASKED)
             await call.advance(5.0)
-            assert words_of(turn) == [] and phrases_of(turn) == [ERROR]
+            assert turn.clauses == ()
 
     asyncio.run(scene())
 

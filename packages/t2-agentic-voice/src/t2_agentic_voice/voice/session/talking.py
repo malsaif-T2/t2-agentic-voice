@@ -30,11 +30,11 @@ voice/session/call.py.
   `ModelReplied`; an early start's or a kept reply's, dropped unplayed, once it is let go), the
   first one's first token the turn's; and the reply is closed once it is done (`ReplyDone`), the
   `error` notice said first when it said no clause (a model's empty answer, or one cut at its limit
-  before a word), once a reply, so the caller never hears silence after asking. A talker that fails
-  is logged by its failure's kind alone, a provider's failure told (`ProviderFailed`), and the
-  caller hears the failure line, once a reply (`error` when none of the reply was said, else
-  `cut_off`), in the reply's language (its last clause's, else the turn's as agent/language.py
-  reads it); the reply is closed.
+  before a word), once a reply, so the caller never hears silence after asking (a brain's: none,
+  D-153). A talker that fails is logged by its failure's kind alone, a provider's failure told
+  (`ProviderFailed`), and the caller hears the failure line, once a reply (`error` when none of
+  the reply was said, else `cut_off`; a brain's always `error`, D-153), in the reply's language
+  (its last clause's, else the turn's as agent/language.py reads it); the reply is closed.
 - **The early start** (plan 006, Q2; io.py's early start). A turn's `held` transcript starts the
   talker at once, in a scope of its own, while the hold runs: what it gives is kept, and nothing
   is asked for. Speech that resumes in the hold cancels it (`resumed`). When the hold ends (the

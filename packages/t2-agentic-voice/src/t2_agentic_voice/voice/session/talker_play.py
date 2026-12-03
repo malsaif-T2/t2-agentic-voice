@@ -3,7 +3,10 @@ of the talker's as a `Talk` (each reply's run is talk_runner.py's `TalkRunner`).
 
 - **Each event** (`TalkPlayer.play`): the events, and what each does, are talking.py's module
   docstring's "Its events, in order". A reply that fails is told so once at most (`tell`): the
-  `error` notice when none of it was said, else `cut_off` after a beat. An action's read-back
+  `error` notice when none of it was said, else `cut_off` after a beat. For an agent with a
+  brain (D-153) it is always the `error` notice, after a beat when some was said, since their
+  run cannot be said again from its start; and a reply of theirs that ends having said nothing
+  is silent (the owner, 2026-12-03: "Nothing", never the `error` notice). An action's read-back
   (`ReadBackRequested`) starts confirming as it plays, never as it is written, so an early start
   or a kept reply let go before then leaves nothing (read_back.py); it counts as said, so no
   `error` notice follows a reply that only read back. What the stray-script filter took out of a
@@ -119,7 +122,8 @@ class TalkPlayer:
         if not talk.told:
             talk.told = True
             language = language_of(self._setup, tag)
-            line = language.notices["cut_off" if talk.said else "error"]
+            cut = talk.said and self._setup.agent.brain is None  # a brain's: always `error`
+            line = language.notices["cut_off" if cut else "error"]
             await reply.add_phrase(line, language=language.tag, at=at, beat_before=talk.said > 0)
 
     async def play(self, talk: Talk, event: TalkerEvent, at: float) -> None:
@@ -171,8 +175,8 @@ class TalkPlayer:
                     log.warm_connection = event.warm_connection
                 self._stray(log, event)
             case ReplyDone():
-                if not talk.said:  # an empty answer, or one cut before a word: never silence
-                    await self.tell(talk, reply, at)
+                if not talk.said and self._setup.agent.brain is None:  # an empty answer, or one
+                    await self.tell(talk, reply, at)  # cut before a word: never silence (D-153)
                 await reply.finish(at)
 
     async def own(self, talk: Talk, line: MadeLine, tag: LanguageTag, at: float) -> None:
