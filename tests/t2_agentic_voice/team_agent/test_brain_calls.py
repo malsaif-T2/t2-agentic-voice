@@ -10,7 +10,8 @@ together as a call runs them.
 - **A stop between** (the client's Stop, or "hold on" said alone, the owner's ruling) keeps the
   new words apart: the next model call reads them alone.
 - **A listening sound** before the first waiting line leaves the run going: one model call.
-- **Waiting lines** play while a slow tool runs, after their model's own "let me check".
+- **Waiting lines** play while a slow tool runs, after their model's own "let me check": a still
+  line 10 s after it, the next one 20 s later (D-153).
 - **A static interrupt** (`interrupt_before`) says the fixed line, and the next turn works.
 """
 
@@ -22,10 +23,9 @@ from typing import Any
 from t2_agentic_voice import Language, TeamAgent, VoiceAgent
 from t2_agentic_voice.adapters.langgraph_threads import STOPPED
 from t2_agentic_voice.agent.talker import Talker, TalkerCall
-from t2_agentic_voice.agent.team_talker import CANNOT_SAY
 from t2_agentic_voice.core.clock import Clock
 from t2_agentic_voice.core.config import VoiceSettings
-from t2_agentic_voice.domain.brain_lines import WAITING_LINES
+from t2_agentic_voice.domain.brain_lines import CANNOT_SAY_LINES, WAITING_LINES
 from t2_agentic_voice.evals import TextCall, TextTurn
 
 from tests.t2_agentic_voice.agent.brain_support import say_now
@@ -177,7 +177,7 @@ def test_waiting_lines_play_while_a_slow_tool_runs() -> None:
             turn = await call.user(ASKED)
             await call.advance(40.0)
             assert turn.fate == "answered"
-            assert _texts(turn) == ["Let me check.", STILL, STILL, ANSWER]
+            assert _texts(turn) == ["Let me check.", STILL, ANSWER]
 
     asyncio.run(scene())
     assert fake.seen == (SEARCH,)
@@ -194,7 +194,7 @@ def test_a_static_interrupt_says_the_fixed_line_and_the_next_turn_works() -> Non
         async with AgentCall(fake, graph=fake_graph(fake, interrupt_before=["tools"])) as call:
             paused = await call.user("File a ticket for the printer")
             await call.advance(5.0)
-            assert _texts(paused) == ["I will file it.", CANNOT_SAY]
+            assert _texts(paused) == ["I will file it.", CANNOT_SAY_LINES["en"]]
             hours = await call.user(HOURS)
             await call.advance(5.0)
             assert _texts(hours) == [OPEN]

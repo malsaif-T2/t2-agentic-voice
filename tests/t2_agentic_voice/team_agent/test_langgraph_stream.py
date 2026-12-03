@@ -1,15 +1,21 @@
-"""What of a team's agent's stream is said (adapters/langgraph_stream.py, D-150): their model's
-words at the root from a speaking step, as they come, the text before a tool call included; a
-non-streaming model's whole answer once; never a tool call, a tool's result, a message a step
-returns, a `nostream` model, LangChain's own internal call or an inner agent's words; a custom
-`{"say"}` as a line of its own; a model call's text ended at its last piece, its first tool call's
-piece or its own step's update, so two model calls' words are kept apart; and `speak="final"`."""
+"""What of a team's agent's stream is said (adapters/langgraph_stream.py, D-150, D-153): their
+model's words at the root from a speaking step, as they come, the text before a tool call
+included; a non-streaming model's whole answer once; never a tool call, a tool's result, a
+message a step returns, a `nostream` model, LangChain's own internal call or an inner agent's
+words; a custom `{"say"}` as a line of its own; a model call's text ended at its last piece, its
+first tool call's piece or its own step's update, so two model calls' words are kept apart; a
+model call that opens with "{", "[" or "`" held to its end, then dropped when it is wholly JSON
+and said whole when not; a keep-alive for every part that says nothing but a model's piece; the
+team's `on_progress` for each root step's start and each custom part that is no line, its
+failure logged by its type and counted as no line; and `speak="final"`, every reply."""
 
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
 
+import pytest
 from langchain.agents import create_agent
 from langchain.agents.middleware import SummarizationMiddleware
 from langchain_core.messages import AIMessage, AIMessageChunk, ToolMessage
@@ -17,9 +23,17 @@ from langchain_core.messages.tool import tool_call_chunk
 from langchain_core.tools import tool
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, MessagesState, StateGraph
-from t2_agentic_voice.adapters.langgraph_stream import StreamReader, final_answer
-from t2_agentic_voice.domain.ports.brain import BrainEvent, BrainLine, BrainText
+from t2_agentic_voice.adapters.langgraph_stream import StreamReader
+from t2_agentic_voice.domain.ports.brain import (
+    BrainEvent,
+    BrainLine,
+    BrainProgress,
+    BrainText,
+    TeamProgress,
+)
 
+from tests.leaks import holding
+from tests.leaks import shown as shown_of
 from tests.t2_agentic_voice.team_agent.fake_agent import (
     FakeAgent,
     FakeCall,
@@ -36,6 +50,8 @@ from tests.t2_agentic_voice.team_agent.langgraph_support import (
 )
 
 MODEL = {"langgraph_node": "model", "langgraph_checkpoint_ns": "model:1"}
+ALIVE = BrainProgress()
+ENDED = BrainText(text="", ends=True)
 
 
 def _part(message: object, *, ns: tuple[str, ...] = (), **meta: object) -> dict[str, Any]:
@@ -64,10 +80,13 @@ def test_the_reader_says_only_their_models_words_at_the_root() -> None:
     assert events == [
         BrainText(text="Let me "),
         BrainText(text="check."),
-        BrainText(text="", ends=True),
+        ENDED,
         BrainText(text="Whole answer."),
-        BrainText(text="", ends=True),
+        ENDED,
         BrainLine(text="Searching."),
+        ALIVE,  # a blank line
+        ALIVE,  # a custom part that is no line
+        ALIVE,  # a step's end that ended no model call
     ]
 
 
@@ -97,6 +116,7 @@ def test_a_model_calls_text_ends_at_its_tool_call_or_its_steps_update() -> None:
         BrainText(text="Checking"),
         BrainText(text="Billing"),
         ended,  # the router's
+        ALIVE,  # an inner step's end keeps the run alive
         ended,  # the model step's, at its own update only
     ]
 
@@ -110,18 +130,96 @@ def test_every_root_step_speaks_with_no_speaking_steps_and_none_under_final() ->
     assert final.read(part) == [] and final.read(line) == [BrainLine(text="One moment.")]
 
 
-def test_the_final_answer_is_the_last_ai_message_the_run_added() -> None:
-    old = AIMessage(content="Old answer.", id="a-1")
-    draft = AIMessage(content="Draft.", id="a-2")
-    checked = AIMessage(content="Checked answer.", id="a-3")
-    calling = AIMessage(content="", id="a-4", tool_calls=[{"name": "x", "args": {}, "id": "c"}])
-    assert final_answer({"messages": [old, draft, checked]}, before=frozenset({"a-1"})) == (
-        "Checked answer."
-    )
-    assert final_answer({"messages": [old]}, before=frozenset({"a-1"})) is None
-    assert final_answer({"messages": [old, calling]}, before=frozenset({"a-1"})) is None
-    assert final_answer({"messages": "none"}, before=frozenset()) is None
-    assert final_answer({"messages": []}, before=frozenset()) is None
+def test_a_call_that_opens_as_json_is_held_then_dropped_or_said_whole() -> None:
+    reader = StreamReader(speak="stream", speak_nodes=None)
+    parts = [
+        _part(AIMessageChunk(content="\n")),  # blank: said as it is, nothing decided
+        _part(AIMessageChunk(content='{"route": ')),
+        _part(AIMessageChunk(content='"billing"}')),
+        _part(AIMessageChunk(content="", chunk_position="last")),
+        _part(
+            AIMessage(content='```json\n{"a": 1}\n```'),
+            ls_model_type="chat",
+            langgraph_node="router",
+            langgraph_checkpoint_ns="router:1",
+        ),
+        _part(AIMessageChunk(content="[1] See "), langgraph_checkpoint_ns="model:2"),
+        _part(AIMessageChunk(content="the guide."), langgraph_checkpoint_ns="model:2"),
+        {"type": "updates", "ns": (), "data": {"model": {}}},
+        _part(AIMessageChunk(content="`Reset` it."), langgraph_checkpoint_ns="model:3"),
+    ]
+    events = [event for part in parts for event in reader.read(part)]
+    assert events == [
+        BrainText(text="\n"),
+        BrainText(text="[1] See the guide."),  # at its step's end; both JSON calls dropped
+        ENDED,
+    ]
+    assert reader.end() == [BrainText(text="`Reset` it."), ENDED]
+    assert reader.end() == []
+
+
+def test_a_held_json_call_ended_by_its_steps_update_says_nothing() -> None:
+    reader = StreamReader(speak="stream", speak_nodes=None)
+    parts = [
+        _part(AIMessageChunk(content="[")),
+        _part(AIMessageChunk(content="1, 2]")),
+        {"type": "updates", "ns": (), "data": {"model": {}}},
+    ]
+    assert [event for part in parts for event in reader.read(part)] == [ALIVE]
+    assert reader.end() == []
+
+
+def _start(name: str, *, ns: tuple[str, ...] = (), **data: object) -> dict[str, Any]:
+    return {"type": "tasks", "ns": ns, "data": {"id": "t-1", "name": name, "triggers": (), **data}}
+
+
+def test_on_progress_is_shown_each_root_steps_start_and_each_custom_part_that_is_no_line(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.INFO, logger="t2_agentic_voice")
+    shown: list[TeamProgress] = []
+
+    def progress(event: TeamProgress) -> str | None:
+        shown.append(event)
+        if event.name == "broken":
+            raise KeyError("caller@example.test")
+        if event.kind == "custom":
+            return str(event.data)
+        return {"search": "Searching.", "blank": "  "}.get(event.name)
+
+    reader = StreamReader(speak="steps", speak_nodes=None, progress=progress)
+    parts = [
+        _start("search", input={"q": "vpn"}),
+        _start("search", result={"x": 1}, error=None, interrupts=()),  # a result
+        _start("inner", ns=("agent:1",), input={}),
+        _start("__start__", input={}),
+        _start("blank", input={}),
+        _start("broken", input={}),
+        {"type": "custom", "ns": ("agent:1",), "data": "Reading the sheet."},
+        {"type": "custom", "ns": (), "data": {"say": "Said apart."}},
+    ]
+    events = [event for part in parts for event in reader.read(part)]
+    assert events == [
+        BrainProgress(line="Searching."),
+        BrainProgress(),
+        BrainProgress(),
+        BrainProgress(line="Reading the sheet."),
+        BrainLine(text="Said apart."),
+    ]
+    assert [(each.kind, each.name) for each in shown] == [
+        ("step", "search"),
+        ("step", "blank"),
+        ("step", "broken"),
+        ("custom", ""),
+    ]
+    assert shown[0].data == {"q": "vpn"}
+    with pytest.raises(TypeError):
+        shown[0].data["q"] = "other"  # read only
+    (failed,) = [r for r in caplog.records if r.getMessage() == "team_agent_progress_failed"]
+    assert vars(failed)["fields"]["error_type"] == "KeyError"
+    assert holding("caller@example.test", shown_of(caplog=caplog)) == []
+    quiet = StreamReader(speak="steps", speak_nodes=None)
+    assert quiet.read(_start("search", input={})) == []
 
 
 def test_the_first_words_come_before_the_run_ends() -> None:
@@ -226,15 +324,19 @@ def test_a_say_event_is_a_line_of_its_own() -> None:
     assert said(events) == "Restart it."
 
 
-def test_speak_final_says_the_last_answer_whole() -> None:
-    agent = FakeAgent(["A draft with a mistake.", "The checked answer."], words_per_s=1000)
+def _drafted(agent: FakeAgent, *, replace: bool) -> Any:
+    """A draft step and a check step, each adding its model's message; the check's message
+    takes the draft's id when `replace`."""
 
     async def draft(state: MessagesState) -> dict[str, Any]:
         get_stream_writer()({"say": "Checking."})
         return {"messages": [await fake_chat_model(agent).ainvoke(state["messages"])]}
 
     async def check(state: MessagesState) -> dict[str, Any]:
-        return {"messages": [await fake_chat_model(agent).ainvoke(state["messages"])]}
+        checked = await fake_chat_model(agent).ainvoke(state["messages"])
+        if replace:
+            checked.id = state["messages"][-1].id
+        return {"messages": [checked]}
 
     builder: Any = StateGraph(MessagesState)
     builder.add_node("draft", draft)
@@ -242,6 +344,18 @@ def test_speak_final_says_the_last_answer_whole() -> None:
     builder.add_edge(START, "draft")
     builder.add_edge("draft", "check")
     builder.add_edge("check", END)
-    call = opened(builder.compile(), speak="final")
-    events = asyncio.run(collect(call, turn("hi")))
-    assert events == [BrainLine(text="Checking."), BrainText(text="The checked answer.")]
+    return builder.compile()
+
+
+def test_speak_final_says_every_reply_of_the_run_and_a_replaced_one_once() -> None:
+    def agent() -> FakeAgent:
+        return FakeAgent(["A draft with a mistake.", "The checked answer."], words_per_s=1000)
+
+    both = asyncio.run(collect(opened(_drafted(agent(), replace=False), speak="final"), turn("hi")))
+    assert both == [
+        BrainLine(text="Checking."),
+        BrainText(text="A draft with a mistake.", ends=True),
+        BrainText(text="The checked answer.", ends=True),
+    ]
+    once = asyncio.run(collect(opened(_drafted(agent(), replace=True), speak="final"), turn("hi")))
+    assert once == [BrainLine(text="Checking."), BrainText(text="The checked answer.", ends=True)]
