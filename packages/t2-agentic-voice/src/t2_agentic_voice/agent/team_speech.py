@@ -20,8 +20,9 @@ script. Nothing is added to their words: no guard, no question limit, no transla
   no Latin (between guillemets or double quotes): the run is a clause of its own, in the Arabic
   voice, without its quote marks, so 'Press «...» to send.' is said in three clauses, English,
   Arabic, English. A part with no letter or digit joins the part before it, so a question mark
-  after the quote still ends the last clause. An Arabic sentence is never cut: a Latin name or a
-  quote in it stays in its one Arabic clause.
+  after the quote still ends the last clause; a part outside the quotes stays in the English
+  voice, digits alone too ("5?"). An Arabic sentence is never cut: a Latin name or a quote in it
+  stays in its one Arabic clause.
 - **A line apart** (`line`): what is pending is said first, then the line's own clauses.
 """
 
@@ -59,12 +60,13 @@ class ScriptVoice:
         self._arabic, self._english = arabic, english
         self.last = first
 
-    def of(self, clause: str) -> LanguageTag:
-        """The tag `clause`, the reply's next, is said in."""
+    def of(self, clause: str, *, english: bool = False) -> LanguageTag:
+        """The tag `clause`, the reply's next, is said in: `english` for a part of an English
+        clause cut at its quotes, whatever its letters."""
         arabic, latin = script_words(clause)
         if arabic:
             self.last = self._arabic
-        elif latin and self._english:
+        elif (latin or english) and self._english:
             self.last = "en"
         return self.last
 
@@ -105,19 +107,20 @@ class TeamSpeech:
         said: list[SpokenClause] = []
         for clause in clauses:
             text = _COMMAS.sub(r"\1", _LONE_MARK.sub(r"\1", spoken(clause))).lstrip(_OPENING)
-            for part in _quoted_apart(text) if self._english else [text]:
+            for part, english in _quoted_apart(text) if self._english else [(text, False)]:
                 if not any(char.isalnum() for char in part):
                     continue  # never a clause said as silence
-                tag = self._voice.of(part)
+                tag = self._voice.of(part, english=english)
                 register = None if tag == "en" else self._register
                 said.append(SpokenClause(text=part, language=tag, caller_register=register))
         return said
 
 
-def _quoted_apart(text: str) -> list[str]:
+def _quoted_apart(text: str) -> list[tuple[str, bool]]:
     """`text`, a clause, cut at each quoted run with Arabic letters and no Latin when its words
     outside them are Latin and none Arabic: the run without its quote marks, a part with no
-    letter or digit joined to the part before it (the module's docstring); else `text` whole."""
+    letter or digit joined to the part before it (the module's docstring); else `text` whole.
+    Each part with whether it is English words outside the quotes."""
     parts: list[tuple[str, bool]] = []
     at = 0
     for match in _QUOTED.finditer(text):
@@ -129,12 +132,12 @@ def _quoted_apart(text: str) -> list[str]:
     parts.append((text[at:], False))
     arabic, latin = script_words(" ".join(part for part, quoted in parts if not quoted))
     if len(parts) == 1 or arabic or not latin:
-        return [text]
-    cut: list[str] = []
-    for part, _ in parts:
+        return [(text, False)]
+    cut: list[tuple[str, bool]] = []
+    for part, quoted in parts:
         part = part.strip().lstrip(_OPENING)
         if cut and part and not any(char.isalnum() for char in part):
-            cut[-1] += part
+            cut[-1] = (cut[-1][0] + part, cut[-1][1])
         elif part:
-            cut.append(part)
+            cut.append((part, not quoted))
     return cut

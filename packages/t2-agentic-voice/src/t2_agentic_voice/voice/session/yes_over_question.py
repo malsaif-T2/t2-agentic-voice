@@ -43,10 +43,12 @@ book it?" among them. For an agent with a brain (D-150) it is always on, with an
   since their agent owns its yes rule (D-150). Held is any turn the voice went on over for its
   own words: the rule's reasons `listening`, `short_output` and `too_few_words`, or a chat
   model's word to go on (`model`); never the agent's own echo (`own_words`), no words, or a
-  failed transcript. A stop or wait word stops the reply, so it is never held. The rest is as
-  above: what lets one go, the question that ends the reply, the first turn a reply at most.
-  Answered, the words go to their agent as the next turn: a user message after a text question,
-  through their `answer` after a pause.
+  failed transcript. A stop or wait word stops the reply, so it is never held. A turn held for
+  any reason but `listening` lets go each held turn begun before it, as words do (`why`
+  `words`), so the caller's last word is the one answered: eeh (yes) then la (no) answers la;
+  a listening sound after a word keeps it. The rest is as above: what lets one go, the question
+  that ends the reply, the first turn a reply at most. Answered, the words go to their agent as
+  the next turn: a user message after a text question, through their `answer` after a pause.
 """
 
 from __future__ import annotations
@@ -160,6 +162,8 @@ class YesOverQuestion:
         if later is not None and (speech_at is None or speech_at < later):
             self._line("question_yes_let_go", turn, why="words")
             return False
+        if self._brain and verdict.reason != "listening" and speech_at is not None:
+            self._let_go(speech_at)  # the caller's later word takes an earlier one back
         self._held.append(Held(turn=turn, heard=heard, event=event, reply_id=reply_id))
         self._line("question_yes_held", turn)
         return True
@@ -190,8 +194,12 @@ class YesOverQuestion:
         if heard is not None and not answered and self._keeps(heard):
             return
         speech_at = turn.speech_at if heard is None else heard.speech_at
-        if speech_at is None:
-            return
+        if speech_at is not None:
+            self._let_go(speech_at)
+
+    def _let_go(self, speech_at: float) -> None:
+        """Each held turn whose speech began before words begun at `speech_at` let go, settled,
+        and any turn begun before them never held from now (the module's Dropped)."""
         self._after = speech_at if self._after is None else max(self._after, speech_at)
         kept: list[Held] = []
         for held in self._held:

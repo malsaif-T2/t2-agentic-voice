@@ -12,10 +12,12 @@ Arabic-Indic) digits `normalize_digits` reads.
 A team's text (`long_ids=False`, the voice of an agent with a brain: D-156) reads a run of five
 digits or more as an ID only when a cue says so: one that names its last digits, as above; one
 that names an ID right before it ("number", "no.", "id" or "#", or raqm (number) with its Arabic
-prefixes and suffixes, with at most one word and a colon between: "order number: 20261202");
-or a Latin letter or a hyphen written against it ("T-MOCK-20261202-0001", "INV20261202"); or
-when it starts with a zero. Any other run is a number: "12000 units" says "twelve thousand
-units". Our own talkers keep the default, every long run an ID.
+prefixes and suffixes, with at most one word, then "is" or "was" (huwa or hiya in Arabic) and a
+colon between: "order number: 20261202", "order number is 20261202"; or "ticket" with only a
+colon between: "Ticket 20261202 was created."); or a Latin letter or a hyphen written against it
+("T-MOCK-20261202-0001", "INV20261202"); or when it starts with a zero. Any other run is a
+number: "12000 units" says "twelve thousand units". Our own talkers keep the default, every long
+run an ID.
 
 What num2words writes is shaped for speech, since each clause is one request
 (domain/text/clauses.py): the commas of its English thousands ("one thousand, two hundred")
@@ -113,7 +115,9 @@ _LONE_AND = re.compile(r"(?<!\S)\u0648 ")
 _ID_DIGITS = 5
 # What names an ID right before its run, when long runs are not IDs by length alone
 # (`long_ids=False`, D-156): "number", "no.", "id" (in any case) or raqm (number) with an
-# Arabic prefix and a suffix written onto it or none, then at most one word and a colon; or "#".
+# Arabic prefix and a suffix written onto it or none, then at most one word, then "is" or "was"
+# (huwa or hiya, he or she: is) and a colon, each or none; "ticket" and a colon or none ("ticket
+# price 12000" stays a price); or "#".
 _RAQM = "\u0631\u0642\u0645"  # raqm, number: reh, qaf, meem
 # Its suffixes: -uh, -ha, -hum (his, her, their), -ak, -kum (your), -i (my), -na (our).
 _RAQM_ENDS = (
@@ -127,7 +131,11 @@ _RAQM_ENDS = (
 )
 _PREFIXES = "|".join(sorted(ARABIC_PREFIXES, key=len, reverse=True))
 _NAME = rf"(?:(?i:number|no\.|id)|(?:{_PREFIXES})?{_RAQM}(?:{'|'.join(_RAQM_ENDS)})?)"
-_NAMED = re.compile(rf"(?:(?<!\w){_NAME}(?:\s+[^\W\d_]+)?\s*:?|#)\s*\Z")
+_IS = "(?i:is|was)|\u0647\u0648|\u0647\u064a"  # huwa (heh, waw), hiya (heh, yeh)
+_NAMED = re.compile(
+    rf"(?:(?<!\w){_NAME}(?:\s+[^\W\d_]+)?(?:\s+(?:{_IS}))?\s*:?|(?<!\w)(?i:ticket)\s*:?|#)"
+    rf"\s*\Z"
+)
 # How far before a run its name is looked for.
 _NAME_SPAN = 80
 # A Latin letter or a hyphen, written against a run: the run is an ID ("INV20261202").

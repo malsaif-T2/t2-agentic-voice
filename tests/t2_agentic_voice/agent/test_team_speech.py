@@ -161,6 +161,8 @@ def test_a_quoted_arabic_run_in_an_english_clause_is_a_clause_in_the_arabic_voic
     ]
     # a mark alone after it joins it, so the last clause still ends with the question mark
     assert _clauses(f"Do you want «{send}»?") == [("Do you want", "en"), (f"{send}?", "ar-SA")]
+    # an English part with digits and no letter after it stays in the English voice
+    assert _clauses(f"Is it «{send}», 5?") == [("Is it", "en"), (send, "ar-SA"), ("5?", "en")]
 
 
 def test_a_latin_name_or_a_quote_inside_an_arabic_sentence_stays_one_arabic_clause() -> None:

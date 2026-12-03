@@ -5,9 +5,10 @@ sounds, a short output, too few words) begun over their question's last clause, 
 tail, are held and answered as the next turn once the reply ends: «ايه», «لا», «تمام», «اوكي» and
 "okay" among them, with no yes list. The rest of D-116 stands, each pinned here as it was: no
 answer over an earlier clause, nor over a reply with no question, nor for our own echo; of two
-held words only the first. R3, the ticket replica, then takes «ايه» over its text question as
-the caller's next turn and reads its ticket digit by digit. The talker is the tests' fake but in
-R3's call, and every text is made up."""
+held words only the first, unless the later is no listening sound: then it takes the first
+back, as a no after a yes does in D-116, and is the one answered. R3, the ticket replica, then
+takes «ايه» over its text question as the caller's next turn and reads its ticket digit by
+digit. The talker is the tests' fake but in R3's call, and every text is made up."""
 
 from __future__ import annotations
 
@@ -166,6 +167,29 @@ def test_of_two_words_held_over_their_question_only_the_first_is_answered(
     asyncio.run(drive())
     assert handed(talker) == [(0, REQUEST), (1, "ايه")]
     assert fate(session, 2) == "went_on"
+
+
+@pytest.mark.parametrize("moment", ["question", "tail"])
+@pytest.mark.parametrize("first", ["ايه", "تمام"], ids=["yes", "listening"])
+def test_a_later_word_that_is_no_listening_sound_takes_the_held_one_back(
+    settings: VoiceSettings, first: str, moment: str
+) -> None:
+    io, session, talker = _call(settings, "ar-SA")
+
+    async def drive() -> None:
+        await _asked(io, "ar")
+        await said(io, 1, first, language="ar")
+        if moment == "tail":
+            await question_ends(io)
+            await said(io, 2, "لا", language="ar")  # 0.2 s after the reply ended
+        else:
+            await said(io, 2, "لا", language="ar")
+            await question_ends(io)
+        await waited(io)
+
+    asyncio.run(drive())
+    assert handed(talker) == [(0, REQUEST), (2, "لا")]  # their agent hears the no, never a yes
+    assert (fate(session, 1), fate(session, 2)) == ("went_on", "pending")
 
 
 def _speaking(call: TextCall, mark: str) -> bool:

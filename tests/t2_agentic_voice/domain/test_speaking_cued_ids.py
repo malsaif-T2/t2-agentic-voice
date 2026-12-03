@@ -1,8 +1,10 @@
 """A run of digits in a team's text (domain/text/speaking.py's `long_ids`; D-156, plan 015's gap
 9): with `long_ids=False`, as a brain's call reads its text, a run of five digits or more is an
-ID only when a cue says so, a Latin letter or a hyphen is joined to it, or it starts with 0;
-otherwise it is a number. The default, `long_ids=True`, reads every such run as an ID, as our
-own talkers always did (test_speaking.py pins it). Every text is made up."""
+ID only when a cue says so ("number", "no.", "#", "id" or raqm, then at most one word, then
+"is" or huwa, and a colon; or "ticket" right before it), a Latin letter or a hyphen is joined to
+it, or it starts with 0; otherwise it is a number. The default, `long_ids=True`, reads every
+such run as an ID, as our own talkers always did (test_speaking.py pins it). Every text is made
+up."""
 
 from __future__ import annotations
 
@@ -44,6 +46,11 @@ def test_an_uncued_long_run_is_a_number(text: str, language: LanguageTag, said: 
         (f"ID {ID}", "en", f"ID {_id()}"),
         (f"your id: {ID}", "en", f"your id: {_id()}"),
         (f"رقم الطلب {ID}", "ar-SA", f"رقم الطلب {_id('ar-SA')}"),
+        (f"رقم الطلب هو {ID}", "ar-SA", f"رقم الطلب هو {_id('ar-SA')}"),  # huwa, is
+        (f"رقم طلبك هي {ID}", "ar-SA", f"رقم طلبك هي {_id('ar-SA')}"),  # hiya, is
+        (f"Your order number is {ID}.", "en", f"Your order number is {_id()}."),
+        (f"Ticket {ID} was created.", "en", f"Ticket {_id()} was created."),
+        (f"ticket: {ID}", "en", f"ticket: {_id()}"),
         (f"برقم {ID}", "ar-SA", f"برقم {_id('ar-SA')}"),
         (f"رقمه: {ID}", "ar-SA", f"رقمه: {_id('ar-SA')}"),
         (
@@ -63,6 +70,11 @@ def test_an_uncued_long_run_is_a_number(text: str, language: LanguageTag, said: 
         "ID",
         "id-word-colon",
         "raqm-word",
+        "raqm-word-huwa",
+        "raqm-word-hiya",
+        "number-is",
+        "ticket",
+        "ticket-colon",
         "bi-raqm",
         "raqmuh-colon",
         "hyphens",
@@ -80,6 +92,9 @@ def test_a_cued_or_joined_run_is_an_id(text: str, language: LanguageTag, said: s
     ("text", "language"),
     [
         (f"number of items for this order {ID}", "en"),  # more than one word between
+        (f"number of items is {ID}", "en"),  # two words, then "is"
+        (f"ticket costs {ID}", "en"),  # "ticket" names an ID only right before it
+        (f"tickets {ID}", "en"),  # another word than "ticket"
         (f"phone {ID}", "en"),  # no name cue
         (f"idea {ID}", "en"),  # a word that starts as a cue does
         (f"ارقام {ID}", "ar"),  # another word than raqm (arqam, numbers)
