@@ -3,7 +3,8 @@
 
 - **R1** (a job with no `messages`): its answer, kept in its state, said through `answer` after
   150 s of sync steps, each step's end keeping the run alive; each step's `why` a status line of
-  the team's own (`on_progress`), said in our waiting slots.
+  the team's own (`on_progress`), said in our waiting slots; a second job that stops at its
+  approval never says the first job's answer, since its `inputs` clears it.
 - **R2** (a translator pipeline): both replies, in order, never its resolver's JSON; its
   plain-string progress given to `on_progress`.
 - **R3** (draft, validate, finalize): only finalize's reply, never its router's or its check's
@@ -26,7 +27,14 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.func import entrypoint, task
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.types import Command, interrupt
-from t2_agentic_voice import Language, TeamAgent, TeamProgress, TeamTurn, VoiceAgent
+from t2_agentic_voice import (
+    Language,
+    PauseVoice,
+    TeamAgent,
+    TeamProgress,
+    TeamTurn,
+    VoiceAgent,
+)
 from t2_agentic_voice.core.settings.tts import LanguageTag
 from t2_agentic_voice.domain.brain_lines import WAITING_LINES
 from t2_agentic_voice.domain.ports.brain import (
@@ -56,6 +64,7 @@ from tests.t2_agentic_voice.team_agent.langgraph_support import (
     until,
 )
 from tests.t2_agentic_voice.team_agent.replicas import (
+    APPROVAL,
     ASK,
     DRAFTED,
     WORKING_ON,
@@ -180,6 +189,36 @@ def test_r1_says_its_answer_after_150_s_of_sync_steps_and_its_steps_why() -> Non
 def _answer_of(values: Mapping[str, object]) -> str | None:
     answer = values.get("answer")
     return answer if isinstance(answer, str) else None
+
+
+def test_r1_a_second_job_that_stops_at_its_approval_never_says_the_first_jobs_answer() -> None:
+    model = PlainModel(
+        {
+            "plan": ["open the form; fill it"],
+            "answer": ["The order form is sent.", "The invoice is sent."],
+        }
+    )
+    job = job_graph(model=model, write=True)
+
+    def on_pause(value: object) -> PauseVoice | None:
+        if not isinstance(value, Mapping):
+            return None
+        return PauseVoice(line=str(value["message"]), answer=lambda words: {"approved": True})
+
+    call = opened(job.graph, inputs=job_inputs, answer=_answer_of, on_pause=on_pause)
+    job.register(call._thread)
+
+    async def scene() -> list[list[BrainEvent]]:
+        return [
+            await collect(call, turn(words))
+            for words in ("Send the order form.", "yes", "Now send the invoice.")
+        ]
+
+    first, second, third = asyncio.run(scene())
+    approval = BrainPause(line=str(APPROVAL["message"]))
+    assert first == [approval]
+    assert said(second) == "The order form is sent."
+    assert third == [approval]  # never "The order form is sent." again
 
 
 # ------------------------------------------------------------------ R2

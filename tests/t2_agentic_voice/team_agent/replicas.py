@@ -176,8 +176,10 @@ class Job:
 
 
 def job_inputs(turn: TeamTurn) -> dict[str, object]:
-    """R1's input of a turn: the task alone (its other keys stay as the last run left them)."""
-    return {"task": turn.words}
+    """R1's input of a turn: the task, and its last answer cleared, as a team that gives `answer`
+    writes it, since `answer` is read at every run's end, a pause's included (its other keys stay
+    as the last run left them)."""
+    return {"task": turn.words, "answer": None}
 
 
 def job_graph(

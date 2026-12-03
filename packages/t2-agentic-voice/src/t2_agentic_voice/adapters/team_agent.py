@@ -13,16 +13,19 @@ by literal names when it is needed, so the library imports and runs without it. 
   with `answer`; each hook is a function, `answer` and `on_progress` plain ones (not `async`);
   `writes` is a list of names; `timeout_s` is more than 0.
 
-How it speaks (adapters/langgraph_stream.py's `speak_mode`, decided here once): `speak`, else
-"final" when the team gave `answer`, else "stream"; `speak_nodes` names the root steps whose
-model writes the answer, by default `model` for a `create_agent` agent (its steps `model` and
-`tools`), else every root step. `speak="final"` says only the last AI message each run adds,
-whole; `answer(values)` (D-153) says an answer kept in their state instead.
+How it speaks (adapters/langgraph_stream.py's `speak_mode`, decided here once, D-153): `speak`,
+else "final" when the team gave `answer`, else "stream" when it gave `speak_nodes`, its graph has
+a `model` step (a `create_agent` agent) or no `messages` channel, else "steps". "stream" says
+their model's words as they come; `speak_nodes` names the root steps whose model writes the
+answer, by default `model` for a `create_agent` agent, else every root step. "steps" says each
+reply a root step adds, whole, as the step ends. "final" says every reply the run adds, each
+whole, or `answer(values)`, an answer kept in their state, instead.
 
 The team's hooks (D-154, adapters/langgraph_hooks.py): `inputs(turn)` or `inputs(turn, values)`
-shapes a state of the team's own; `on_pause(value)` or `on_pause(value, context)` says a pause of
-theirs we cannot say ourselves, such as LangChain's approval step, as a `PauseVoice`
-(adapters/langgraph_pause.py); `on_progress(event, turn)` gives their own status lines (D-153);
+shapes a state of the team's own; `on_pause(value)` or `on_pause(value, context)` is asked first
+about every pause of theirs, a text question included, and says it as a `PauseVoice`, such as
+LangChain's approval step (adapters/langgraph_pause.py); a text pause it gives no voice for is
+said as it is; `on_progress(event, turn)` gives their own status lines (D-153);
 `on_start(call, thread_id)` seeds each call's thread, and `on_end(call, thread_id)` runs at its
 end. Whether `inputs` and `on_pause` take one parameter or two is read once, here
 (`takes_two`). `writes` names their steps and tools that change the world, at any depth (D-152).

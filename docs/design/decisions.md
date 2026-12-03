@@ -5413,6 +5413,24 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
 - **Evidence:** the study (the lead's notes, `generalize-2026-12-02/`) and the probes on 1.2.22
   named in plan 015's design; Track A's tests (F1 to F9, R5, the nested pauses). TD-176 keeps the
   write that begins at the very moment of the cut.
+- **As built** (plan 015's track A, merged 2026-12-03; open questions 5 and 6 answered as
+  recommended):
+  - The repair is `Repair` in `adapters/langgraph_repair.py`, out of `langgraph_call.py`.
+  - The ledger skips an `updates` part LangGraph marks `__metadata__: {"cached": True}`: a resumed
+    run replays that way a step that finished beside the pause in the run before, which would
+    otherwise keep a cut resumed run as if its own tool had finished.
+  - A step named in `writes` still due at the root (`Closing.due`) keeps the thread only when the
+    thread moved past the cut run's start; a run cut before LangGraph saved anything rolls back
+    and joins its words.
+  - The team's `on_pause` is asked first about every pause, a text question included (the zoo's
+    deepagents sub-agents); a text pause it gives no voice for is said as it is.
+  - A stop is kept with the paused run until a new run begins, so words that cut the turn while
+    `after_stop` or the stop's close works still come after the stop: they go through
+    `after_stop`, or close the pause, never through the pause's `answer`.
+  - A tool called in node code puts no message in the stream; `writes` names it by its node.
+  - A write in node code, or in a sub-agent run as a node, leaves no record in the root thread, so
+    no "Stopped" result reaches it and a live model may ask again (the review's note; the zoo's
+    swarm shows it live).
 
 ## D-153 · What is said, and long runs: three speak modes (`stream`, `steps`, `final`) with a default by the graph's shape; `final` says every reply; the `answer` hook; a model output that is wholly JSON is never said; any step's end keeps a run alive; still lines back off with no cap; `on_progress` puts the team's own words in our waiting slots · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
 
@@ -5455,6 +5473,28 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   (open question 7; TD-179). Open questions 7 to 10 are asked before Track B.
 - **Evidence:** the study's gaps 2 and 3; Track B's tests on the replicas R1 to R3, R10 and R11;
   the zoo's pictures (D-157).
+- **As built** (plan 015's track B, merged 2026-12-03; open questions 7 to 10 answered as
+  recommended, so `create_react_agent`'s shape, which has no `model` step, speaks `steps`):
+  - The reply rule, `whole_json` and `replies()` are in `adapters/langgraph_replies.py`. A reply a
+    step sums from its model's streamed pieces (an `AIMessageChunk`) and a mapping typed "ai" or
+    "assistant" count as replies.
+  - `answer` is read at every run's end, a pause's included. A team that keeps its answer in its
+    state clears it in `inputs` (R1: `{"task": turn.words, "answer": None}`), so an earlier
+    turn's answer is never said before a new question; the library never filters their answer
+    (the lead's ruling at the merge, after the review found the repeat). Anything but text fails
+    the run (`team_agent_answer_not_text`).
+  - A status line from `on_progress` goes through a second `TeamSpeech` per reply, so it passes
+    the speech rules and never cuts a clause of theirs still pending. It is said as an ordinary
+    clause: a repeat request replays it, and the turn's first audio is timed from it (accepted at
+    the merge; the guide says so). Kind "custom" covers custom parts at any depth, kind "step"
+    root steps only.
+  - The fixed line for a pause that cannot be said is `CANNOT_SAY_LINES` in
+    `domain/brain_lines.py`, or the team's own `Language.progress["cannot_say"]` (D-152 point 5).
+  - In the session (`voice/session/talker_play.py`), for an agent with a brain only: a clean reply
+    that said nothing is silent (the owner's "Nothing", 2026-12-03), and a failure is always the
+    `error` notice, after their first words too, never D-077's `cut_off`.
+  - `agent/team_waits.py` (the waits and our slots) and `agent/function_brain.py` were split out of
+    `agent/team_talker.py`.
 
 ## D-154 · Per-call hooks: `on_start` seeds the call's thread and bounds every rollback, `on_end` runs once at hang-up, `inputs(turn, values)` and `on_pause(value, context)` read the thread; the hooks run on a worker thread; a fixed runtime `context` · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
 

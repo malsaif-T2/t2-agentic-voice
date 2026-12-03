@@ -37,17 +37,17 @@ ours in their thread stays plan 014's "Stopped" tool result ("What stays as rule
 Each one is proved by a test on fake models, named in "Tests instead of measurement runs". The
 zoo's pictures and the owner's try come on top.
 
-- [ ] **A write runs once.** When new words, a stop, a failure or the watchdog cut their run, our
+- [x] **A write runs once.** When new words, a stop, a failure or the watchdog cut their run, our
   restart never runs again a write it began. That holds for a tool at any depth, and for a step
   or tool the team names in `writes`. A pause their agent had resumed is closed, never answered
   a second time.
-- [ ] **What is said fits the graph.** `create_agent` streams as today. A hand-built graph with
+- [x] **What is said fits the graph.** `create_agent` streams as today. A hand-built graph with
   `messages` says each reply its steps add, whole and in order (`steps`, its new default).
   `final` says every reply of the run, each ended. `answer` says an answer kept in their state.
   A model output that is wholly JSON is never said, in any mode, and never counts as their first
   words. A run that ends cleanly having given nothing to say is silent, never the error notice
   (the owner, 2026-12-03); a run that fails after its first words says the error notice.
-- [ ] **Long runs stay alive and are never silent.** The end of any step, at any depth, keeps the
+- [x] **Long runs stay alive and are never silent.** The end of any step, at any depth, keeps the
   run alive. Still lines back off (10, 20, 40 s, then every 60 s) with no cap. A team's
   `on_progress` puts their own words in our waiting slots, the newest only.
 - [ ] **Per-call hooks.** `on_start` seeds the call's thread, and a rollback never goes before the
@@ -60,7 +60,7 @@ zoo's pictures and the owner's try come on top.
   11). Like every wait word, each stops their reply wherever it is said over it, and said alone
   after their question it closes that question, «شوي» ("a bit") too. "Hold on" still closes
   their question, unless the team gives `PauseVoice.after_stop`.
-- [ ] **Their pauses.** The fallback line is said in the reply's language, and a team may give
+- [x] **Their pauses.** The fallback line is said in the reply's language, and a team may give
   its own. A pause raised inside a sub-agent is said and resumed once. When a team gives
   `on_pause`, it decides every pause, a text question included.
 - [ ] **Their text is speakable.** In a brain's call, a number of 5 digits or more is an ID only
@@ -1124,6 +1124,66 @@ passes. M13's row already says done, from plan 014's close.
   (c95f2aa5). The review found two nits: `takes_two` counts a defaulted second parameter (the
   guide, Block 6, says so), and two bidi isolates written as literal characters in frozen test
   files, now escaped at the merge.
+- 2026-12-03: Track A built on plan-015-track-a (from 1117b831; 451da3e8, review fixes 4d4998ee):
+  writes and pauses (gap 1, gap 6 b and c).
+  - The ledger reads every `updates` and `tasks` part at any depth: a tool's message, or a step or
+    tool named in `writes` that began, was called or finished, keeps the run. A part LangGraph
+    marks `cached` is skipped (a resumed run replays a step that finished beside the pause).
+  - The repair moved to `adapters/langgraph_repair.py` (`langgraph_call.py` 322 to 203 lines). A
+    cut run that resumed a pause closes it and keeps the thread, never forking back. Any other cut
+    run is kept when a tool finished, the ledger keeps it, or a named write is still due at the
+    root past the run's start; otherwise it rolls back as before. `Asked.anew`,
+    `QueuedRun.beside` and `ThreadNow.pending` are gone. Logs: `team_agent_thread_kept`,
+    `team_agent_rolled_back`.
+  - Pauses: the team's `on_pause` is asked first about every pause, a text one included; after a
+    stop said alone, `PauseVoice.after_stop` resumes the pause once. The review found a race: words
+    cut while `after_stop` (or the stop's close) worked went to the pause's `answer`. Fixed: the
+    stop is kept with the paused run until a new run begins.
+  - Tests: `test_langgraph_writes.py` (F1 to F5), `test_langgraph_pause_nested.py` (F6 to F9, R5,
+    R7), replicas R5 and R7 in `write_replicas.py`, `Minded` in `write_support.py`, three facts on
+    1.2.22, the two planned flips. 25 tests failed first. The gate passed ("13257 passed, 3
+    skipped"); the real-time files passed 5 runs in a row.
+  - Left: a tool approved per call and cut while it runs (R5) goes with the words joined, though it
+    runs once (added to TD-176).
+- 2026-12-03: Track B built on plan-015-track-b (from 1117b831; dfb12c98, review fixes f34f9f48):
+  what is said and long runs (gaps 2 and 3, gap 6 a).
+  - `speak_mode()` gives "steps" to a graph with `messages` and no `model` step,
+    `create_react_agent`'s shape included; "stream" with `speak_nodes`, a `model` step or no
+    `messages`; "final" with `answer`. The reply rule and `whole_json` are in
+    `adapters/langgraph_replies.py`. Whole JSON is never said; in stream mode a call that opens
+    with "{", "[" or "`" is held to its end.
+  - Keep-alives from every step's end at any depth; still lines back off at 10, 20, 40 s, then
+    every 60 s with no cap; `on_progress` status lines in our slots, newest first.
+    `agent/team_waits.py` and `agent/function_brain.py` were split out (`team_talker.py` 298
+    lines).
+  - A brain's clean run that said nothing is silent; a brain's failure is always the error notice
+    (`voice/session/talker_play.py`, two lines scoped to a brain). The fallback line per language
+    (`CANNOT_SAY_LINES`) pays TD-175; its row is marked paid and goes at the close, since this plan
+    still cites it.
+  - The review's must: a reply a step sums from its model's pieces (`AIMessageChunk`) was not said
+    in steps mode. Fixed, with a typed mapping too.
+  - Tests: `test_langgraph_steps.py`, `test_team_agent_speak.py`, `test_replica_speech.py` (R1,
+    R2, R3, R10 pinned, R11), `agent/test_team_talker_progress.py`; the changed ones as the plan
+    says. The gate passed ("13264 passed, 3 skipped"); the real-time files passed 5 runs in a row.
+- 2026-12-03: Tracks A and B merged into plan-015-integration (6178ee32, de5c0c75), no conflict.
+  The two tracks' folders together passed at once (`team_agent`, `agent`, `domain`,
+  `voice/session`, the example: "4175 passed"). At the merge, the lead:
+  - updated `TeamAgent`'s docstring (frozen) for the speak defaults and `on_pause`;
+  - ruled on the review's should (an `answer` kept from an earlier turn said again before a new
+    job's approval): the team clears it in `inputs`, as R1's `job_inputs` now does, and the guide
+    says so; a two-turn R1 test failed first on the old inputs;
+  - accepted the review's nit (a team's status line is an ordinary clause, so a repeat replays it
+    and first audio is timed from it), written in D-153;
+  - completed D-152 and D-153 ("As built") and added the R5 case to TD-176.
+  - For Block 6, the guide must cover: the three modes and their defaults; `answer` read at every
+    run's end (clear it in `inputs`); `Language.progress["cannot_say"]`; status lines pass the
+    speech rules and are ordinary clauses; the back-off; `timeout_s` above the longest single
+    step; a clean run with nothing to say is silent; R10's pin (a model in an `@entrypoint`'s body
+    is said again after a resume, an `@task`'s is not); the restart's new rules (a resumed pause
+    closed, never answered twice; a tool at any depth or a named write keeps the thread; a tool
+    called in node code is named by its node); `on_pause` asked first for every pause;
+    `after_stop` carries the caller's words in its value; a write in node code leaves no record
+    in the root thread.
 
 ## Decision log
 
@@ -1184,3 +1244,11 @@ passes. M13's row already says done, from plan 014's close.
   (`inputs_two`), since only a two-parameter `inputs` needs a read of the thread. `seeded()` is
   awaited before every run, not only the first, so a failed `on_start` fails each run. R3 lives in
   `ticket_replica.py`, exported by `replicas.py`, so both stay under the 400-line cap.
+- 2026-12-03 (tracks A and B's merge): an `answer` kept in a team's state is read at every run's
+  end, pauses included, and the team clears it in `inputs`. The library does not skip an answer
+  equal to the last one said, since that would drop a true repeated answer and filter their words.
+- 2026-12-03 (tracks A and B's merge): a team's status line stays an ordinary clause. Marking it a
+  progress clause needs a flag from the talker through the session's play and history code, for a
+  small gain (a repeat request and the first-audio time).
+- 2026-12-03 (tracks A and B's merge): TD-175's row is marked paid, not removed, until the plan's
+  close: this plan cites it, and DOC-REF fails on a citation of a removed row in a living doc.
