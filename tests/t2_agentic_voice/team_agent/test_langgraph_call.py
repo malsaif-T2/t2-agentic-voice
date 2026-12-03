@@ -1,10 +1,10 @@
 """One call's brain on a team's graph (adapters/langgraph_call.py, D-150): a pause of theirs it
 cannot say, an `interrupt()` whose value is no text and goes to no `on_pause`, or a static
 interrupt, says `BrainPause(None)` and the next turn closes it (the pauses it says:
-test_langgraph_pause.py); a run
-that swallows its cancel is left fenced while the next starts within the wait; a graph with a
-state of its own gets its `inputs` and always rolls back, and on a graph with messages its input
-follows a kept restart's closing results; a run its reader never closed is cut when the next
+test_langgraph_pause.py); a run that swallows its cancel is left fenced while the next starts
+within the wait; a graph with a state of its own gets its `inputs` and rolls back when nothing
+wrote (adapters/langgraph_repair.py, D-152), and on a graph with messages its input follows a
+kept restart's closing results; a run its reader never closed is cut when the next
 starts; a start cut before its run began, after a clean run, has its words sent with the next
 turn's (`TeamTurn.text`); the team's config reaches each run with our thread and tag; `aclose`
 cancels a live run and deletes the call's thread; and the team's own graph, saver and store are
@@ -25,8 +25,8 @@ from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.store.memory import InMemoryStore
 from langgraph.types import interrupt
 from t2_agentic_voice import TeamAgent
-from t2_agentic_voice.adapters.langgraph_call import ABANDON_WAIT_S
 from t2_agentic_voice.adapters.langgraph_fence import RUN_TAG
+from t2_agentic_voice.adapters.langgraph_repair import ABANDON_WAIT_S
 from t2_agentic_voice.adapters.langgraph_threads import STOPPED
 from t2_agentic_voice.domain.ports.brain import BrainPause, TeamTurn
 
@@ -156,7 +156,7 @@ def test_a_run_that_swallows_its_cancel_is_fenced_and_the_next_starts_in_the_wai
     assert "Fresh answer." in stored and "LATE answer." not in stored  # on no checkpoint at all
 
 
-def test_a_graph_of_its_own_state_gets_its_inputs_and_always_rolls_back() -> None:
+def test_a_graph_of_its_own_state_gets_its_inputs_and_rolls_back_when_nothing_wrote() -> None:
     effects = Effects()
 
     async def heard(state: Turns) -> dict[str, list[str]]:

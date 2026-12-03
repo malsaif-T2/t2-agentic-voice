@@ -1,8 +1,10 @@
-"""The restart during a run that resumed a pause (adapters/langgraph_call.py, D-150): with a tool
-finished in it (the approved write ran), the thread is kept and only the new words go, so the
-write has run once; with none, the thread goes back to the paused checkpoint by a fork and the
-pause is answered again with the turns' words joined, or, after a stop said alone, closed; and a
-tool that finished beside the pause is never run again."""
+"""The restart during a run that resumed a pause (adapters/langgraph_repair.py, D-152): the pause
+is closed, never answered a second time, and the thread is kept. With a tool finished in it (the
+approved write ran), only the new words go, so the write has run once; with none, each open call
+gets the "Stopped" result and the turns' words go joined (the new words alone after a stop said
+alone), so a write begun before the cut never starts again, and a text pause is never answered
+twice; a tool that finished beside the pause is never run again; a failed resumed run is closed
+the same way."""
 
 from __future__ import annotations
 
@@ -100,9 +102,7 @@ def _slow_first_write(effects: Effects) -> StructuredTool:
 
 
 @pytest.mark.parametrize("after_stop", [False, True], ids=["new words", "a stop between"])
-def test_new_words_before_the_write_finished_answer_the_pause_again_from_a_fork(
-    after_stop: bool,
-) -> None:
+def test_new_words_before_the_write_finished_close_the_pause(after_stop: bool) -> None:
     effects = Effects()
     heard: list[str] = []
     agent = FakeAgent([FakeReply(calls=(CREATE,)), "Done."], words_per_s=1000)
@@ -119,25 +119,17 @@ def test_new_words_before_the_write_finished_answer_the_pause_again_from_a_fork(
 
     answer, state = asyncio.run(scene())
     assert answer == "Done." and not state.interrupts and not state.next
-    if after_stop:  # the pause is closed: the write never ran, the words are a new turn
-        assert heard == ["yes"] and effects.done == ["started"]
-        assert agent.inputs[-1] == (
-            "human:open a ticket",
-            "ai: calls=['call-0-0']",
-            f"tool:{STOPPED} for=call-0-0",
-            "human:something else",
-        )
-    else:  # answered again with the joined words, from a fork: the write ran once
-        assert heard == ["yes", "yes yes go"]
-        assert effects.done == ["started", "started", "wrote"]
-        assert agent.inputs[-1] == (
-            "human:open a ticket",
-            "ai: calls=['call-0-0']",
-            "tool:created T-9 for=call-0-0",
-        )
+    # the pause is closed: never answered again, the write never started again
+    assert heard == ["yes"] and effects.done == ["started"]
+    assert agent.inputs[-1] == (
+        "human:open a ticket",
+        "ai: calls=['call-0-0']",
+        f"tool:{STOPPED} for=call-0-0",
+        "human:something else" if after_stop else "human:yes yes go",
+    )
 
 
-def test_a_text_pause_restarted_before_its_tool_finished_gets_the_words_joined() -> None:
+def test_a_text_pause_restarted_before_its_tool_finished_is_closed_with_the_words_joined() -> None:
     effects = Effects()
 
     async def weather(day: str) -> str:
@@ -162,11 +154,12 @@ def test_a_text_pause_restarted_before_its_tool_finished_gets_the_words_joined()
 
     answer, texts = asyncio.run(scene())
     assert answer == "Enjoy it."
-    assert effects.done == ["asked Riyadh", "asked Riyadh no I mean Jeddah"]
+    assert effects.done == ["asked Riyadh"]
     assert texts == [
         "human:Weather on Friday?",
         "ai:",
-        "tool:Sunny in Riyadh no I mean Jeddah",
+        f"tool:{STOPPED}",
+        "human:Riyadh no I mean Jeddah",
         "ai:Enjoy it.",
     ]
 
