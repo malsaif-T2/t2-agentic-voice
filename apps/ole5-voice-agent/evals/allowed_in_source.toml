@@ -152,3 +152,15 @@ text = "yeah"
 reason = "A yes word of the English preset's yes list (domain/yes_words.py), which the yes rule reads."
 said = "Allow them, as in M3 (Recommended)"
 on = 2026-11-10
+
+# Plan 015, the wait words of a call with a brain: the owner's answer of 2026-12-03 to open
+# questions 11 to 14, each put with the agent's recommendation and accepted as recommended (the
+# plan's "The owner's decisions"): in 12, the word is allowed as a command word the rule must
+# list, not a pasted answer. The one word of `BRAIN_WAIT` (domain/words.py) that an item's
+# reference holds as its whole text (held-out m07_istanna, and n29_hold_saudi), exempting that
+# whole text only; a longer reference that holds the word stays searched.
+[[allowed]]
+text = "استنى"
+reason = "A word asking the agent to pause, of the wait words a call with a brain reads (domain/words.py's `BRAIN_WAIT`), which the interruption rule reads."
+said = "Accept all four"
+on = 2026-12-03

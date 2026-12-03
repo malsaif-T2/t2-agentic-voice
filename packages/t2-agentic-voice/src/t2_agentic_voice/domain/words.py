@@ -22,6 +22,10 @@ rule's and the talker's); the words a preset's fixed phrase holds, whose echo wo
 agent (the notices ask the caller to say a thing again); and the spellings only Whisper writes
 for the stop word, which the rule reads only as a whole short utterance, since a sentence may
 hold them as other words (domain/interruption_words.py, plan 005's review).
+
+A call with a brain (D-150) reads a few more words asking the agent to pause, beside its
+language's lists (`BRAIN_WAIT`, D-155): Saudi words only its rule reads, so the presets' lists,
+and the library's own agents, do not change.
 """
 
 from __future__ import annotations
@@ -211,6 +215,24 @@ _ENGLISH = Words(
 
 # Each language preset's lists, by its primary code (`Language.words`).
 PRESET_WORDS: Mapping[LanguageCode, Words] = {"ar": _ARABIC, "en": _ENGLISH}
+
+# The words asking the agent to pause that only a call with a brain reads, by primary code,
+# beside its language's own lists (voice/session/overlap.py's `call_words`; D-155, the owner's
+# answer of 2026-12-03 to plan 015's open question 11): Saudi words, in the rule's form, so the
+# presets' lists, and the library's own agents, do not change.
+BRAIN_WAIT: Mapping[LanguageCode, Words] = {
+    "ar": Words(
+        wait=(
+            # istanna, wait (Saudi), alef maksura as yeh: alef, seen, teh, noon, yeh
+            "\u0627\u0633\u062a\u0646\u064a",
+            # istanna as Whisper writes it: alef, seen, teh, noon, alef
+            "\u0627\u0633\u062a\u0646\u0627",
+            "\u0634\u0648\u064a",  # shway, a bit: sheen, waw, yeh
+            "\u062b\u0648\u0627\u0646\u064a",  # thawani, seconds: theh, waw, alef, noon, yeh
+        )
+    ),
+    "en": Words(),
+}
 
 
 class Phrases(BaseModel):

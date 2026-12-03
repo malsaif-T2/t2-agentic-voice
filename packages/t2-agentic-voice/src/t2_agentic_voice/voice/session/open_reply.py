@@ -18,7 +18,8 @@ or at once when a stop or the call's end drops it (closed or not), as every repl
 A clause is said as the echo says the heard words (echo.py's `said`): its numbers spoken by the
 speaking rules (domain/text/speaking.py, after the output guard read its digits: the design's
 8.2; in the caller's register, and its key combinations as their keys, when the
-`tts.spoken_numbers` and `tts.spoken_key_combinations` settings ask), the agent's pronunciation
+`tts.spoken_numbers` and `tts.spoken_key_combinations` settings ask; in a call with a brain, a
+long run of digits as a number unless named or joined, D-156), the agent's pronunciation
 map applied in its language, and cut at the provider's `max_chars`; a clause that fits one
 request is captioned as the talker wrote it, digits and all, and one cut into several is
 captioned as said, part by part. A clause with nothing to say once
@@ -90,16 +91,18 @@ def speech_of(
     """`text`, a clause of the talker's in `tag`, as its requests say it: each request's text as
     the provider takes it and its caption (the module's docstring); none when it says nothing.
     Its numbers are said in `register`, the caller's, when `tts.spoken_numbers` is
-    `by_register` (domain/text/spoken_text.py), else as written; its key combinations as their
-    keys when `tts.spoken_key_combinations` is on (domain/text/keys.py)."""
+    `by_register` (domain/text/spoken_text.py), else as written; in a call with a brain, a long
+    run of digits is an ID only when named or joined (`long_ids=False`, D-156); its key
+    combinations as their keys when `tts.spoken_key_combinations` is on (domain/text/keys.py)."""
     language = language_of(setup, tag)
     tts = setup.settings.tts
     keyed = speak_keys(text, language=tag) if tts.spoken_key_combinations else text
     by_register = tts.spoken_numbers == "by_register"
+    long_ids = setup.agent.brain is None  # a team's text reads long numbers as numbers
     shaped = (
-        speak_text(keyed, language=tag, register=register)
+        speak_text(keyed, language=tag, register=register, long_ids=long_ids)
         if by_register
-        else speak_digits(keyed, language=tag)
+        else speak_digits(keyed, language=tag, long_ids=long_ids)
     )
     requests = said(
         shaped,

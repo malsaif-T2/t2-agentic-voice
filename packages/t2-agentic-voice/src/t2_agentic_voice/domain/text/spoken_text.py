@@ -26,7 +26,8 @@ has one form. In that register:
 - a date written as ISO writes it, "2026-12-17", is said with its weekday and month, never its
   year: «الخميس سبعطعش ديسمبر»; a date that does not exist is read as digits;
 - every other number is said in the register's words (`speak_digits` with the register:
-  «ألفين وأربع مية وخمسين» for 2450 in Saudi), and IDs digit by digit as before; an amount
+  «ألفين وأربع مية وخمسين» for 2450 in Saudi), and IDs digit by digit as before (a team's
+  text, `long_ids=False`, reads a long run as an ID only when named or joined); an amount
   whose thousands a space parts ("total 3 080", "1 140 riyals") is one number, as with a
   comma: the model writes one so now and then (run F's f09, f-dev-lean-4), and its total was
   said "three zero eight zero". Only an amount: one group of one to three digits, with no
@@ -141,9 +142,12 @@ def _ranged(hour: int, minute: int, text: str, end: int) -> int:
     return moved if (moved, minute) <= (later, later_minute) else hour
 
 
-def speak_text(text: str, *, language: LanguageTag, register: Register | None = None) -> str:
+def speak_text(
+    text: str, *, language: LanguageTag, register: Register | None = None, long_ids: bool = True
+) -> str:
     """`text` with its times, dates and numbers said in `language` and `register` (the
-    module's docstring)."""
+    module's docstring); without `long_ids`, a long run of digits is an ID only when named or
+    joined (`speak_digits`'s, as a team's text is read)."""
     arabic: Register | None = None
     if language != "en":
         arabic = register or ("saudi" if language == "ar-SA" else "msa")
@@ -174,4 +178,4 @@ def speak_text(text: str, *, language: LanguageTag, register: Register | None = 
     dated = _DASHED.sub(r" \1 ", _DATE.sub(said_date, text))
     timed = _TIME.sub(said_time, dated)
     joined = _SPACED.sub(_joined, timed)
-    return speak_digits(joined, language=language, register=arabic)
+    return speak_digits(joined, language=language, register=arabic, long_ids=long_ids)

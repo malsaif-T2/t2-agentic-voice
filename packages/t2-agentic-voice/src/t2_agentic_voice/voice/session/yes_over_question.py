@@ -1,7 +1,7 @@
 """A yes said over the question that ends a reply (D-116, the owner's ruling of 2026-11-17, "Any
 yes books"), for interrupter.py, only under `interruptions.answer_yes_over_question`, off by
 default (GP-18): any agent's yes/no question with no read-back, the lean flight agent's "Shall I
-book it?" among them.
+book it?" among them. For an agent with a brain (D-150) it is always on, with any words (below).
 
 - **Held** (`hold`). A turn the agent's voice went on over (a go-on overlap: interrupter.py's
   `_hand_over`), that is not the read-back's yes rule's (read_back_heard.py's `takes` is asked
@@ -38,6 +38,15 @@ book it?" among them.
 - **What an app sees**: the turn's `UserTurnEnded` goes out when its words are heard, so before
   the reply's `AgentSpeechEnded` when they come while it plays; its `reply_played` holds what of
   the reply had played when its speech began (reply_played.py).
+- **An agent with a brain** (D-155, plan 015's gap 8): their agent's question gets any one-word
+  answer, a yes as much as a no or a listening sound, with no setting and no yes list of ours,
+  since their agent owns its yes rule (D-150). Held is any turn the voice went on over for its
+  own words: the rule's reasons `listening`, `short_output` and `too_few_words`, or a chat
+  model's word to go on (`model`); never the agent's own echo (`own_words`), no words, or a
+  failed transcript. A stop or wait word stops the reply, so it is never held. The rest is as
+  above: what lets one go, the question that ends the reply, the first turn a reply at most.
+  Answered, the words go to their agent as the next turn: a user message after a text question,
+  through their `answer` after a pause.
 """
 
 from __future__ import annotations
@@ -50,7 +59,7 @@ from t2_agentic_voice.core.events import ReplyId
 from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.core.yes_inputs import HeardWords
 from t2_agentic_voice.domain.interruption_words import QUESTION_MARKS
-from t2_agentic_voice.domain.interruptions import Verdict
+from t2_agentic_voice.domain.interruptions import Verdict, VerdictReason
 from t2_agentic_voice.domain.words import heard_code
 from t2_agentic_voice.domain.yes_kinds import question_yes
 from t2_agentic_voice.domain.yes_words import ConsentWords, consent_words, covered
@@ -65,6 +74,10 @@ from t2_agentic_voice.voice.session.session_events import Transcribed
 from t2_agentic_voice.voice.session.turn_book import TurnBook
 
 _log = get_logger(__name__)
+# The rule's reasons to go on for the caller's own words, which a brain's question holds.
+_BRAIN_HELD: frozenset[VerdictReason] = frozenset(
+    {"listening", "short_output", "too_few_words", "model"}
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -113,7 +126,8 @@ class YesOverQuestion:
         self._setup, self._playback, self._turns = setup, playback, turns
         self._follows, self._answer = follows, answer
         self._guarded, self._sync, self._clock = guarded, sync, setup.clock
-        self._on = setup.settings.interruptions.answer_yes_over_question
+        self._brain = setup.agent.brain is not None  # any words, always (D-155)
+        self._on = setup.settings.interruptions.answer_yes_over_question or self._brain
         self._wait_s = setup.settings.turns.vad_start_ms / 1000 + LAG_S
         self._held: list[Held] = []
         self._answered: set[ReplyId] = set()
@@ -130,12 +144,17 @@ class YesOverQuestion:
     ) -> bool:
         """Whether `turn`, its overlap's `verdict` to go on, its words `heard` in `event` as
         the agent's lines `played` were heard, is held until its reply ends (the module's
-        Held); a yes begun before words that let one go is not (the module's Dropped)."""
+        Held, and for an agent with a brain any words of the caller's own); a yes begun before
+        words that let one go is not (the module's Dropped)."""
         reply_id = turn.over_reply
         if not self._on or heard is None or reply_id is None or event.failure is not None:
             return False
-        words = self._words(heard)
-        if verdict.reason == "own_words" or not question_yes(heard.text, words, played=played):
+        if self._brain:
+            if verdict.reason not in _BRAIN_HELD:
+                return False
+        elif verdict.reason == "own_words" or not question_yes(
+            heard.text, self._words(heard), played=played
+        ):
             return False
         later, speech_at = self._after, heard.speech_at
         if later is not None and (speech_at is None or speech_at < later):

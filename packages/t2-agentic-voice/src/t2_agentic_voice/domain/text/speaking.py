@@ -9,6 +9,14 @@ number's last digits, in Arabic or in English; any other run is a number (plan 0
 log). ASCII and Arabic-Indic digits are both read, and so are the Persian (Extended
 Arabic-Indic) digits `normalize_digits` reads.
 
+A team's text (`long_ids=False`, the voice of an agent with a brain: D-156) reads a run of five
+digits or more as an ID only when a cue says so: one that names its last digits, as above; one
+that names an ID right before it ("number", "no.", "id" or "#", or raqm (number) with its Arabic
+prefixes and suffixes, with at most one word and a colon between: "order number: 20261202");
+or a Latin letter or a hyphen written against it ("T-MOCK-20261202-0001", "INV20261202"); or
+when it starts with a zero. Any other run is a number: "12000 units" says "twelve thousand
+units". Our own talkers keep the default, every long run an ID.
+
 What num2words writes is shaped for speech, since each clause is one request
 (domain/text/clauses.py): the commas of its English thousands ("one thousand, two hundred")
 are dropped, so the splitter never cuts a number, and the Arabic "and" it writes as a word of
@@ -103,6 +111,27 @@ _MINUS = {"ar": "\u0633\u0627\u0644\u0628", "en": "minus"}
 _LONE_AND = re.compile(r"(?<!\S)\u0648 ")
 # A digit run's shortest length read as an ID with no cue and no leading zero.
 _ID_DIGITS = 5
+# What names an ID right before its run, when long runs are not IDs by length alone
+# (`long_ids=False`, D-156): "number", "no.", "id" (in any case) or raqm (number) with an
+# Arabic prefix and a suffix written onto it or none, then at most one word and a colon; or "#".
+_RAQM = "\u0631\u0642\u0645"  # raqm, number: reh, qaf, meem
+# Its suffixes: -uh, -ha, -hum (his, her, their), -ak, -kum (your), -i (my), -na (our).
+_RAQM_ENDS = (
+    "\u0647",
+    "\u0647\u0627",
+    "\u0647\u0645",
+    "\u0643",
+    "\u0643\u0645",
+    "\u064a",
+    "\u0646\u0627",
+)
+_PREFIXES = "|".join(sorted(ARABIC_PREFIXES, key=len, reverse=True))
+_NAME = rf"(?:(?i:number|no\.|id)|(?:{_PREFIXES})?{_RAQM}(?:{'|'.join(_RAQM_ENDS)})?)"
+_NAMED = re.compile(rf"(?:(?<!\w){_NAME}(?:\s+[^\W\d_]+)?\s*:?|#)\s*\Z")
+# How far before a run its name is looked for.
+_NAME_SPAN = 80
+# A Latin letter or a hyphen, written against a run: the run is an ID ("INV20261202").
+_JOINED = re.compile("[A-Za-z-]")
 # The numbers num2words says, by language: in Arabic, below 10**51 (from there it raises
 # OverflowError, or for a number below zero fails an assertion of its own); in English it says
 # every number tried, and an OverflowError it may raise is read as the same.
@@ -150,9 +179,19 @@ def speak_id(digits: str, *, language: LanguageTag) -> str:
     return " ".join(names[int(digit)] for digit in ascii_digits)
 
 
-def _is_id(run: str, *, cued: bool) -> bool:
-    """Whether a run of digits is read as an ID (the rule above)."""
-    return cued or len(run) >= _ID_DIGITS or run.translate(DIGIT_CHARACTERS).startswith("0")
+def _is_id(run: str, *, cued: bool, long: bool = True) -> bool:
+    """Whether a run of digits is read as an ID (the rule above); a long one only when `long`
+    says so."""
+    long = long and len(run) >= _ID_DIGITS
+    return cued or long or run.translate(DIGIT_CHARACTERS).startswith("0")
+
+
+def _named_or_joined(text: str, start: int, end: int) -> bool:
+    """Whether the run of digits from `start` to `end` in `text` is named an ID right before it,
+    or has a Latin letter or a hyphen written against it (`long_ids=False`)."""
+    if _NAMED.search(text, max(0, start - _NAME_SPAN), start) is not None:
+        return True
+    return any(_JOINED.fullmatch(text[at : at + 1]) for at in (start - 1, end) if at >= 0)
 
 
 def _glued(text: str, at: int) -> bool:
@@ -179,26 +218,30 @@ def _amount(
     return f"{words} {_POINT[primary_code(language)]} {speak_id(fraction, language=language)}"
 
 
-def speak_digits(text: str, *, language: LanguageTag, register: Register | None = None) -> str:
+def speak_digits(
+    text: str, *, language: LanguageTag, register: Register | None = None, long_ids: bool = True
+) -> str:
     """`text` with every run of digits in words, each an ID or a number by the rule above, a
     decimal and a number with thousands separators as amounts (the module's docstring), the
     rest of the text as it was, but a space put between the words and a letter or digit the run
     was written against ("T2" says "T two"), unless that letter is an Arabic prefix written onto
     the number, which stays on its first word. A `register` says each number in its words
-    (`speak_number`'s)."""
+    (`speak_number`'s). Without `long_ids`, a run of five digits or more is an ID only when it
+    is named or joined (the module's docstring), as a team's text is read."""
 
     def said(match: re.Match[str]) -> str:
         cue = match.group("cue") or ""
         whole, fraction, run = match.group("whole"), match.group("fraction"), match.group("run")
         digits = run if whole is None else whole
+        start = match.start("run" if whole is None else "whole")
+        long = long_ids or _named_or_joined(text, start, match.end())
         if whole is not None and (fraction is not None or re.search(_SEPARATORS, whole)):
             words = _amount(whole, fraction, language=language, register=register)
-        elif _is_id(digits, cued=bool(cue)):
+        elif _is_id(digits, cued=bool(cue), long=long):
             words = speak_id(digits, language=language)
         else:
             number = int(digits.translate(DIGIT_CHARACTERS))
             words = speak_number(number, language=language, register=register)
-        start = match.start("run" if whole is None else "whole")
         before = cue[-1:] if cue else text[start - 1 : start]
         after = text[match.end() : match.end() + 1]
         glued = not cue and _glued(text, start)

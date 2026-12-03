@@ -16,7 +16,8 @@ and O2).
 here because the read-back is a reply, and a yes over it is speech over a reply that the session
 takes, under `two_step` only. `answer_yes_over_question` (D-116, off by default) is the same ruling
 for any reply that ends with a question: a bare yes said over that question, which the agent's
-voice goes on over, is answered once the reply ends.
+voice goes on over, is answered once the reply ends. An agent with a brain needs no setting: its
+question keeps any words the voice goes on over, whatever this one says (D-155).
 """
 
 from __future__ import annotations
@@ -114,6 +115,9 @@ class InterruptionSettings(Group):
             "the caller's next turn once the reply's tail and the speech detector's lag have "
             "passed, never when the reply was stopped or other words were said after it: the "
             "owner's 'Any yes books' for agents with no read-back (D-116). An action's "
-            "read-back keeps its own rule (yes_over_read_back). Off: such a yes is not answered."
+            "read-back keeps its own rule (yes_over_read_back). Off: such a yes is not answered. "
+            "An agent with a brain (a team's own agent) is not ruled by this: its question keeps "
+            "any of the caller's own words the voice goes on over, not only a yes, on or off "
+            "(D-155)."
         ),
     )
