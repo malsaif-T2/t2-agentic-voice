@@ -1,8 +1,9 @@
 """A team's agent's text made speakable by rules only (agent/markdown_speech.py,
-agent/team_speech.py; D-150): markdown marks, headings, list markers, tables, code marks, links,
-bare URLs and emoji out, odd characters made plain, each line said as a clause; the same however
-the text was cut into pieces, with nothing held past the word not yet ended (or a link not yet
-whole); and each clause in the voice of its script, an Arabic one with the caller's register."""
+agent/team_speech.py; D-150, D-156): markdown marks, headings, list markers, tables, code marks,
+links, bidi marks and emoji out, a bare URL said as its site, odd characters made plain, each line
+said as a clause; the same however the text was cut into pieces, with nothing held past the word
+not yet ended (or a link not yet whole); and each clause in the voice of its script, an Arabic
+one with the caller's register, a quoted Arabic run in an English clause a clause of its own."""
 
 from __future__ import annotations
 
@@ -11,6 +12,8 @@ from t2_agentic_voice.agent.events import SpokenClause
 from t2_agentic_voice.agent.markdown_speech import MAX_LINK, MarkdownSpeech
 from t2_agentic_voice.agent.team_speech import TeamSpeech
 from t2_agentic_voice.core.settings.tts import LanguageTag
+
+from tests.t2_agentic_voice.team_agent.replicas import isolated
 
 
 def _speech(language: LanguageTag = "en", *, english: bool = True) -> TeamSpeech:
@@ -48,7 +51,7 @@ SAID = [
     "Plan, Price.",
     "Basic, 10 SAR.",
     "reset --all.",
-    "More at.",
+    "More at help.example.com.",
     '"It\'s quick"...',
     "9-12 minutes, snake_case kept init.",
 ]
@@ -112,3 +115,59 @@ def test_a_line_apart_says_what_is_pending_first() -> None:
         "Let me",
         "Searching the guides.",
     ]
+
+
+def _clauses(text: str, language: LanguageTag = "en") -> list[tuple[str, LanguageTag]]:
+    """`text`'s clauses, fed whole, each with the tag it is said in."""
+    speech = _speech(language)
+    return [(c.text, c.language) for c in speech.feed(text) + speech.close()]
+
+
+def test_bidi_marks_are_taken_out_before_any_rule() -> None:
+    """R2's numbers in bidi isolates, and the marks pasted Arabic carries (D-156)."""
+    assert _said(isolated("Stock is 12000 units, 3 left.")) == ["Stock is 12000 units, 3 left."]
+    # every mark removed, each written as its escape: RLM, LRM, LRI, PDI, ALM, RLE, PDF, LRE,
+    # LRO, RLO, RLI, FSI
+    marked = "\u200fالمخزون\u200e \u206612000\u2069\u061c"
+    marked += " \u202bوحدة\u202c.\u202a\u202d\u202e\u2067\u2068"
+    assert _said(marked, language="ar-SA") == ["المخزون 12000 وحدة."]
+
+
+@pytest.mark.parametrize("pieces", [0, 1, 4])
+@pytest.mark.parametrize(
+    ("text", "said"),
+    [
+        ("Click Send on https://www.amazon.sa/dp/B0X?ref=1.", "Click Send on amazon.sa."),
+        ("More at https://help.example.com.", "More at help.example.com."),
+        ("Log in at <http://user@Portal.Example.com:8443/login>!", "Log in at portal.example.com!"),
+        ("See www.Example.org/a/b, then call.", "See example.org, then call."),
+    ],
+)
+def test_a_bare_url_is_said_as_its_site_its_marks_kept(text: str, said: str, pieces: int) -> None:
+    assert _said(text, pieces=pieces) == [said]
+
+
+def test_a_quoted_arabic_run_in_an_english_clause_is_a_clause_in_the_arabic_voice() -> None:
+    send = "إرسال"  # irsaal, send
+    assert _clauses(f"Press «{send}» to send.") == [
+        ("Press", "en"),
+        (send, "ar-SA"),
+        ("to send.", "en"),
+    ]
+    assert _clauses(f"Press \u201c{send}\u201d, then wait.") == [  # curly quotes
+        ("Press", "en"),
+        (send, "ar-SA"),
+        ("then wait.", "en"),
+    ]
+    # a mark alone after it joins it, so the last clause still ends with the question mark
+    assert _clauses(f"Do you want «{send}»?") == [("Do you want", "en"), (f"{send}?", "ar-SA")]
+    # an English part with digits and no letter after it stays in the English voice
+    assert _clauses(f"Is it «{send}», 5?") == [("Is it", "en"), (send, "ar-SA"), ("5?", "en")]
+
+
+def test_a_latin_name_or_a_quote_inside_an_arabic_sentence_stays_one_arabic_clause() -> None:
+    open_now = 'افتح "Outlook" الآن.'  # iftah, al-aan
+    press = "اضغط «إرسال»."  # idghat
+    assert _clauses(open_now, "ar-SA") == [(open_now, "ar-SA")]
+    assert _clauses(press, "ar-SA") == [(press, "ar-SA")]
+    assert _clauses("Open «Outlook» now.") == [("Open «Outlook» now.", "en")]

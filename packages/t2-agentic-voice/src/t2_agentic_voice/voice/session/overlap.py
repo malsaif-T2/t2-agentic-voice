@@ -49,7 +49,7 @@ from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.domain.interruptions import Overlap, Verdict, goes_on, judge
 from t2_agentic_voice.domain.silence import CAPTIONS
 from t2_agentic_voice.domain.uncertain_overlaps import is_uncertain
-from t2_agentic_voice.domain.words import WORD_KINDS, Words
+from t2_agentic_voice.domain.words import BRAIN_WAIT, WORD_KINDS, Words
 from t2_agentic_voice.voice.protocol import Duck, ReplyId
 from t2_agentic_voice.voice.session.commands import Command, HearOverlap, Send
 from t2_agentic_voice.voice.session.io import CallSetup
@@ -76,10 +76,12 @@ def answers(verdict: Verdict) -> bool:
 
 def call_words(setup: CallSetup) -> Words:
     """The words a call's rule reads, for its language's primary code: the language preset's,
-    the agent's `phrases` and the `words` settings group's additions, each kind in that order,
+    the agent's `phrases`, for an agent with a brain its own wait words (domain/words.py's
+    `BRAIN_WAIT`, D-155), and the `words` settings group's additions, each kind in that order,
     none twice."""
     code = setup.now.language.primary
-    sources = (setup.now.language.words, setup.agent.phrases.words(code))
+    brain = (BRAIN_WAIT[code],) if setup.agent.brain is not None else ()  # D-150 point 6
+    sources = (setup.now.language.words, setup.agent.phrases.words(code), *brain)
     added = setup.settings.words
     lists: dict[str, tuple[str, ...]] = {}
     for kind in WORD_KINDS:

@@ -27,7 +27,7 @@ from ole5_voice.evals.knowledge_set import KNOWLEDGE_DIR, load_knowledge_items
 from ole5_voice.evals.takes import Script
 from pydantic import BaseModel, ConfigDict, Field
 from t2_agentic_voice.domain.scoring import scored_form
-from t2_agentic_voice.domain.words import PRESET_WORDS, WORD_KINDS
+from t2_agentic_voice.domain.words import BRAIN_WAIT, PRESET_WORDS, WORD_KINDS
 from t2_agentic_voice.languages import normalize_digits
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -155,15 +155,19 @@ def test_the_scan_takes_each_apps_widget_folder(tmp_path: Path) -> None:
 def test_the_allow_list_holds_only_the_owners_ruling(tmp_path: Path) -> None:
     """The owner's answer to Q6 of plan 003: "stop", the protocol's message and the client's
     method; to Q1 of plan 005: each word of the language presets' lists that an item's text
-    is, quoting it; and to plan 007's yes words: the four yes words that are items' whole texts.
-    Every other text an item holds stays searched."""
+    is, quoting it; to plan 007's yes words: the four yes words that are items' whole texts;
+    and to plan 015's open question 12: the wait word of a call with a brain that two items'
+    texts are (domain/words.py's `BRAIN_WAIT`). Every other text an item holds stays
+    searched."""
     with (EVALS / "allowed_in_source.toml").open("rb") as file:
         entries = AllowList.model_validate(tomllib.load(file)).allowed
     q1 = [entry for entry in entries if entry.on == date(2026, 11, 3)]
     presets = {fold(entry.text) for entry in q1}
     yes = [entry for entry in entries if entry.on == date(2026, 11, 10)]
     yes_words = {fold(entry.text) for entry in yes}
-    assert allowed(EVALS / "allowed_in_source.toml") == {"stop"} | presets | yes_words
+    brain = [entry for entry in entries if entry.on == date(2026, 12, 3)]
+    brain_words = {fold(entry.text) for entry in brain}
+    assert allowed(EVALS / "allowed_in_source.toml") == {"stop"} | presets | yes_words | brain_words
     assert len(presets) == len(q1) == 16
     assert {entry.said for entry in q1} == {
         "Go with your recommendation for Q1, Q2, Q3, Q4, Q5 and Q7."
@@ -178,6 +182,10 @@ def test_the_allow_list_holds_only_the_owners_ruling(tmp_path: Path) -> None:
         for word in getattr(words, kind)
     }
     assert presets <= listed  # the ruling covers the presets' words only
+    # istanna (wait), the one word of a brain's wait words that items' whole texts hold
+    assert brain_words == {fold("استنى")} and len(brain) == 1
+    assert {entry.said for entry in brain} == {"Accept all four"}
+    assert brain_words <= {fold(word) for words in BRAIN_WAIT.values() for word in words.wait}
     path = tmp_path / "allowed.toml"
     path.write_text(
         '[[allowed]]\ntext = "Okay!"\nreason = "a made-up case"\nsaid = "made up"\n'

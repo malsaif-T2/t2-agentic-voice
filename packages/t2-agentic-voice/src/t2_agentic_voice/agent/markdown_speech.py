@@ -10,10 +10,14 @@ before the clause splitter, and takes the clauses' marks out with `spoken`.
 - **Tables.** A row's bars between its cells become commas, its outer bars go, and a separator
   row ("|---|:---:|") goes whole.
 - **Links.** A markdown link (`[text](url)`, an image's `![text](url)` too) becomes its text, and
-  a bare URL ("https://...", "www....", "<https://...>") is dropped, a mark after it kept.
-- **Characters.** Curly quotes become straight ones; an en dash, a figure dash and a minus sign
-  become "-", and an em dash a comma (a pause in speech); the ellipsis character becomes "...";
-  a no-break, narrow or other fixed-width space a space; emoji go.
+  a bare URL ("https://...", "www....", "<https://...>") is said as its site (D-156): its host,
+  lowercased, without the scheme, "www.", a user, a port, a path or a query, a mark after it
+  kept ("More at https://help.example.com." says "More at help.example.com."); lowercase keeps
+  the clause splitter from cutting inside it. A URL with no host is dropped.
+- **Characters.** The bidi marks (LRM, RLM, ALM, the embeddings, overrides and isolates) go
+  before any other rule (D-156); curly quotes become straight ones; an en dash, a figure dash
+  and a minus sign become "-", and an em dash a comma (a pause in speech); the ellipsis
+  character becomes "..."; a no-break, narrow or other fixed-width space a space; emoji go.
 - **Lines.** A line that said something and ends with no clause's mark ends with a full stop, so a
   list's items, a heading and a table's rows are each said as a clause, never run together.
 
@@ -32,7 +36,9 @@ from t2_agentic_voice.domain.text.clauses import CLOSERS
 
 # The longest a link is held, from its "[", waiting for its ")": past it, the "[" is plain text.
 MAX_LINK: Final = 300
-# The characters made plain (the module's docstring): LEFT and RIGHT SINGLE QUOTATION MARK,
+# The characters made plain (the module's docstring): the bidi marks (LEFT-TO-RIGHT MARK,
+# RIGHT-TO-LEFT MARK, ARABIC LETTER MARK, the embeddings, PDF and overrides U+202A to U+202E,
+# and the isolates U+2066 to U+2069), taken out; LEFT and RIGHT SINGLE QUOTATION MARK,
 # SINGLE LOW-9 and SINGLE HIGH-REVERSED-9 QUOTATION MARK; their double ones; EN DASH, FIGURE
 # DASH, MINUS SIGN; EM DASH and HORIZONTAL BAR; HORIZONTAL ELLIPSIS; NO-BREAK SPACE, NARROW
 # NO-BREAK SPACE, EN SPACE to HAIR SPACE (but ZERO WIDTH SPACE, which `spoken` takes out); and
@@ -40,6 +46,7 @@ MAX_LINK: Final = 300
 # was told by its own).
 _PLAIN: Final = str.maketrans(
     {
+        **dict.fromkeys("\u200e\u200f\u061c\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"),
         **dict.fromkeys("\u2018\u2019\u201a\u201b", "'"),
         **dict.fromkeys("\u201c\u201d\u201e\u201f", '"'),
         **dict.fromkeys("\u2013\u2012\u2212", "-"),
@@ -67,6 +74,9 @@ _TOKEN: Final = re.compile(r"[^\s]+|\n")
 _LINE_MARK: Final = re.compile(r"#{1,6}|[-+>\u2022\u25e6\u25aa\u2023\u00b7]|\d{1,3}[.)]")
 # A bare URL, the marks after it kept.
 _URL: Final = re.compile(r"<?(?:https?://|www\.)\S*?>?([.,;:!?]*)", re.IGNORECASE)
+# What a URL holds before its host, and its host: a scheme, a user; then the host, its letters,
+# digits, dots and hyphens, up to a port, a path, a query or a fragment.
+_HOST: Final = re.compile(r"<?(?:https?://)?(?:[^/?#@\s]*@)?(?:www\.)?([\w.-]*)", re.IGNORECASE)
 # Underscores at a word's start, after what opens it, and at its end, before its marks.
 _LEAD: Final = re.compile(r"^(\W*)_+")
 _TRAIL: Final = re.compile(r"_+(?=\W*$)")
@@ -147,9 +157,16 @@ class MarkdownSpeech:
 
 
 def _said_part(word: str) -> str:
-    """`word`, a part between a table's bars, as said: a bare URL out, a mark after it kept;
-    a code mark out; underscores at its edges out."""
+    """`word`, a part between a table's bars, as said: a bare URL as its site, a mark after it
+    kept; a code mark out; underscores at its edges out."""
     url = _URL.fullmatch(word)
     if url is not None:
-        return url.group(1)
+        return _site(word[: url.start(1)]) + url.group(1)
     return _TRAIL.sub("", _LEAD.sub(r"\1", word.replace("`", "")))
+
+
+def _site(url: str) -> str:
+    """The site a bare `url` names, as said: its host, lowercased, with no "www." (the module's
+    docstring); "" when it names none."""
+    host = _HOST.match(url)
+    return "" if host is None else host.group(1).lower().strip(".")
