@@ -10,7 +10,8 @@ words and asks it again.
   and cut into clauses as it comes, each clause in the voice of its script (agent/team_speech.py);
   a piece that `ends` (a model call of theirs ended, a tool may run next) has what is pending
   said at once; a line of the brain's own (`BrainLine`) and the question of a pause
-  (`BrainPause`) are said apart. Nothing is added: no prompt, no output guard, no question limit.
+  (`BrainPause`) are said apart; a keep-alive (`BrainProgress`) says nothing and is never their
+  words. Nothing is added: no prompt, no output guard, no question limit.
 - **The restart.** A turn's `TeamTurn` carries the words of the turns whose run new words
   cancelled, and whether a stop came since the last run's turn: a command said alone ("stop",
   "hold on") or the client's Stop (agent/team_turns.py's join rule; the session tells the
@@ -74,6 +75,7 @@ from t2_agentic_voice.domain.ports.brain import (
     BrainFunction,
     BrainLine,
     BrainPause,
+    BrainProgress,
     BrainText,
     CallBrain,
     TeamTurn,
@@ -338,8 +340,10 @@ class TeamTalker:
 
 def _theirs(event: BrainEvent) -> bool:
     """Whether `event` holds their agent's words: a piece with a letter or a digit, a line, or a
-    pause."""
-    return not isinstance(event, BrainText) or any(char.isalnum() for char in event.text)
+    pause; never a keep-alive."""
+    if isinstance(event, BrainText):
+        return any(char.isalnum() for char in event.text)
+    return not isinstance(event, BrainProgress)
 
 
 def _said(speech: TeamSpeech, event: BrainEvent) -> list[SpokenClause]:
@@ -350,6 +354,8 @@ def _said(speech: TeamSpeech, event: BrainEvent) -> list[SpokenClause]:
         return [*said, *speech.close()] if event.ends else said
     if isinstance(event, BrainLine):
         return speech.line(event.text)
+    if isinstance(event, BrainProgress):
+        return []  # a keep-alive says nothing
     return speech.line(_pause_line(event))
 
 

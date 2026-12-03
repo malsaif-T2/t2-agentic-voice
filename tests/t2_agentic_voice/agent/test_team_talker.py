@@ -1,7 +1,8 @@
 """The talker of an agent with a brain (agent/team_talker.py, D-150), held in a `TextCall` with no
 chat model: the brain gets each turn as a `TeamTurn`, in the language it is answered in, and
 what it yields is said, clause by clause, before its run ends; a line of its own and a pause's
-question are said apart; a brain that fails is told as the error notice, and the call goes on."""
+question are said apart; a keep-alive says nothing and is never their words, so the working line
+is still said; a brain that fails is told as the error notice, and the call goes on."""
 
 from __future__ import annotations
 
@@ -18,6 +19,16 @@ from t2_agentic_voice.domain.ports.brain import (
     CallBrain,
 )
 from t2_agentic_voice.evals import TextCall
+
+from tests.t2_agentic_voice.agent.brain_support import (
+    WORKING,
+    BrainTextCall,
+    ScriptedBrain,
+    kept_alive,
+    phrases_of,
+    text,
+    words_of,
+)
 
 LANGUAGES = [Language.english(greeting="Hello."), Language.saudi_arabic(greeting="هلا.")]
 seen: list[TeamTurn] = []
@@ -142,5 +153,18 @@ def test_a_failing_brain_is_told_as_the_error_notice_and_the_call_goes_on() -> N
             again = await call.user("Are you there?")
             await call.advance(10.0)
             assert again.clauses
+
+    asyncio.run(scene())
+
+
+def test_a_keep_alive_says_nothing_and_is_never_their_words() -> None:
+    brain = ScriptedBrain(lambda turn: [*kept_alive(3.0, every_s=1.0), *text("Done. ")])
+
+    async def scene() -> None:
+        async with BrainTextCall(brain, language="en") as call:
+            turn = await call.user("Check the stock.")
+            await call.advance(10.0)
+            (working,) = phrases_of(turn)
+            assert working in WORKING and words_of(turn) == ["Done."]
 
     asyncio.run(scene())

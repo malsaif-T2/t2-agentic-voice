@@ -5,15 +5,18 @@
   (adapters/langgraph_drive.py), and what it says read from its queue as it comes. The input is
   the words as one user message (`{"messages": [{"role": "user", "content": ...}]}`), or the
   team's `inputs` of the turn, handed a turn whose `words` are the words to send and whose
-  `earlier` is empty; or, when the last run ended at a pause the caller was asked
-  (adapters/langgraph_pause.py), the turn's words as the answer, `Command(resume=...)`.
+  `earlier` is empty (the call's hooks' `given`, adapters/langgraph_hooks.py); or, when the last
+  run ended at a pause the caller was asked (adapters/langgraph_pause.py), the turn's words as
+  the answer, `Command(resume=...)`. Before each run the call's hooks seed the thread
+  (`seeded`), and at the call's end they run the team's `on_end` (`ended`).
 - **A cancel** (the talker closed the stream before its end: the caller's new words, a stop, the
   watchdog) puts the run's tag on the fence and cancels its task, without waiting: the reply's
   cancel scope waits 0.1 s. A run that failed is left the same way. Nothing is repaired then.
 - **The repair**, at the next run's start, once the old task has ended (at most
   `ABANDON_WAIT_S`), from what was recorded of that run:
-  - it was read to its end: nothing to repair, and the new words go alone (an answer the caller
-    cut as it played stays whole in their thread);
+  - it was read to its end: nothing to repair, and the turn's words go joined (`TeamTurn.text`:
+    the words alone, unless a start was cut before its run began; an answer the caller cut as it
+    played stays whole in their thread);
   - it ended at a pause the caller was asked: the words answer it, unless a stop said alone came
     between or the team's `answer` failed. The team's `answer` works on a thread, so a cancel can
     land while it does, before any run began: when the paused run was read to its end, the words
@@ -42,12 +45,13 @@
     (a stop, a failure, the watchdog), the pause is closed. The plain rule would run an
     approved write twice, and a fork would drop a result that finished beside the pause.
 - **`aclose`** fences every run of the call, cancels a live one, waits for it at most
-  `ABANDON_WAIT_S`, and deletes the call's thread.
+  `ABANDON_WAIT_S`, deletes the call's thread, then runs the team's `on_end`.
 - **The run's config** is the team's `config`, with our thread, our run's tag (the fence's) and
   the language tag the turn is answered in (`TeamTurn.language`: read from its words, not the
   one it was heard in) under `LANGUAGE_KEY` in its `configurable`, so a tool of theirs can word a
   line of its own in the caller's language (`get_config()`); their own keys are kept, and the
-  tag never reaches their thread's messages.
+  tag never reaches their thread's messages. The team's fixed runtime `context`, when given, goes
+  to every run (D-154).
 """
 
 from __future__ import annotations
@@ -57,13 +61,20 @@ from dataclasses import dataclass
 from typing import Any, Final
 
 from t2_agentic_voice.adapters.agent_run import QueuedRun, RunBook, guarded, new_run_id
-from t2_agentic_voice.adapters.langgraph_drive import drive
+from t2_agentic_voice.adapters.langgraph_drive import drive, stream_modes
 from t2_agentic_voice.adapters.langgraph_fence import RUN_TAG, Fence
+from t2_agentic_voice.adapters.langgraph_hooks import CallHooks, Inputs, OnEnd, OnStart
+from t2_agentic_voice.adapters.langgraph_ledger import RunLedger
 from t2_agentic_voice.adapters.langgraph_pause import Asked, OnPause
-from t2_agentic_voice.adapters.langgraph_stream import StreamReader
+from t2_agentic_voice.adapters.langgraph_stream import Answer, OnProgress, SpeakMode, StreamReader
 from t2_agentic_voice.adapters.langgraph_threads import closing, fork_back, thread_now
 from t2_agentic_voice.core.logging import get_logger
-from t2_agentic_voice.domain.ports.brain import BrainEvent, TeamTurn
+from t2_agentic_voice.domain.ports.brain import (
+    BrainCall,
+    BrainEvent,
+    TeamProgress,
+    TeamTurn,
+)
 
 log = get_logger(__name__)
 
@@ -72,22 +83,33 @@ ABANDON_WAIT_S: Final = 1.0
 # The `configurable` key that carries the turn's language tag (the module's docstring).
 LANGUAGE_KEY: Final = "t2v_language"
 
-# A team's own input for a turn.
-type Inputs = Callable[[TeamTurn], Mapping[str, object]]
-
 
 @dataclass(frozen=True)
 class GraphPlan:
-    """How every call runs a team's graph: `speak_nodes` (None: every root step), `final`
-    (`speak="final"`), whether the graph has `messages`, the team's `inputs`, the team's
-    `config` merged into each run's, and the team's `on_pause`."""
+    """How every call runs a team's graph (adapters/team_agent.py): how it speaks (`speak`, and
+    `speak_nodes`, None: every root step), whether the graph has `messages`, the team's `inputs`
+    (`inputs_two`: of the turn and the thread's values), the team's `config` merged into each
+    run's, the team's `on_pause` (of two parameters), `answer`, `on_progress`, `on_start` and
+    `on_end`, the steps and tools it names as `writes`, and its fixed runtime `context`."""
 
+    speak: SpeakMode
     speak_nodes: frozenset[str] | None
-    final: bool
     messages: bool
     inputs: Inputs | None
     config: Mapping[str, Any]
     on_pause: OnPause | None = None
+    inputs_two: bool = False
+    answer: Answer | None = None
+    on_progress: OnProgress | None = None
+    on_start: OnStart | None = None
+    on_end: OnEnd | None = None
+    writes: frozenset[str] = frozenset()
+    context: object = None
+
+    @property
+    def final(self) -> bool:
+        """Whether the graph speaks at its run's end (`speak="final"`)."""
+        return self.speak == "final"
 
 
 @dataclass(frozen=True)
@@ -111,10 +133,21 @@ def _rejoined(turn: TeamTurn, kept: tuple[str, ...]) -> str:
 
 class TeamCall:
     """One call's brain on our copy of their graph (the module's docstring): `graph`, the copy;
-    `fence`, the call's fence; `thread_id`, the call's thread; `plan`, how it runs."""
+    `fence`, the call's fence; `thread_id`, the call's thread; `plan`, how it runs; `call`, the
+    call; `hooks`, the team's hooks for it."""
 
-    def __init__(self, *, graph: Any, fence: Fence, thread_id: str, plan: GraphPlan) -> None:
+    def __init__(
+        self,
+        *,
+        graph: Any,
+        fence: Fence,
+        thread_id: str,
+        plan: GraphPlan,
+        call: BrainCall,
+        hooks: CallHooks,
+    ) -> None:
         self._graph, self._fence, self._thread, self._plan = graph, fence, thread_id, plan
+        self._call, self._hooks = call, hooks
         self._book = RunBook()
 
     async def run(self, turn: TeamTurn) -> AsyncIterator[BrainEvent]:
@@ -139,14 +172,23 @@ class TeamCall:
             if not await last.wait(wait_s=ABANDON_WAIT_S):
                 log.warning("team_agent_run_left_fenced", run_id=last.id)
         await self._graph.checkpointer.adelete_thread(self._thread)
+        await self._hooks.ended()
 
     def _cut(self, run: QueuedRun) -> None:
         self._fence.close(run.id)
         run.abandon()
 
     async def _start(self, turn: TeamTurn) -> QueuedRun:
+        await self._hooks.seeded()
         made = await self._input(turn)
         now = await thread_now(self._graph, self._thread)
+        plan = self._plan
+        reader = StreamReader(
+            speak=plan.speak,
+            speak_nodes=plan.speak_nodes,
+            before=now.message_ids,
+            progress=_progress_of(plan.on_progress, turn),
+        )
         run = QueuedRun(
             id=new_run_id(),
             checkpoint=now.checkpoint,
@@ -156,10 +198,9 @@ class TeamCall:
             resumes=made.resumes,
             answered=now.answered,
             beside=now.pending,
+            ledger=RunLedger(plan.writes),
         )
         self._book.begin(run)
-        plan = self._plan
-        reader = StreamReader(speak_nodes=plan.speak_nodes, stream=not plan.final)
         work = drive(
             self._graph,
             made.given,
@@ -168,7 +209,11 @@ class TeamCall:
             thread_id=self._thread,
             reader=reader,
             final=plan.final,
+            turn=turn,
             on_pause=plan.on_pause,
+            answer=plan.answer,
+            modes=stream_modes(plan.writes, plan.on_progress),
+            context=plan.context,
         )
         run.drive(guarded(run, work))
         return run
@@ -180,9 +225,9 @@ class TeamCall:
             self._cut(live)
         last = self._book.last
         if last is None:
-            return self._given(turn, _rejoined(turn, ()))
+            return await self._given(turn, _rejoined(turn, ()))
         if last.clean and not last.paused:
-            return self._given(turn, turn.words)
+            return await self._given(turn, turn.text)
         if not await last.wait(wait_s=ABANDON_WAIT_S):
             log.warning("team_agent_run_left_fenced", run_id=last.id)
         if last.paused:
@@ -192,10 +237,10 @@ class TeamCall:
         if self._plan.messages:
             closed = await closing(self._graph, self._thread, before=last.before)
             if closed.finished:
-                return self._given(turn, turn.words, closed.messages, turn.earlier)
+                return await self._given(turn, turn.words, closed.messages, turn.earlier)
         await fork_back(self._graph, self._thread, to=last.checkpoint)
         log.info("team_agent_rolled_back", run_id=last.id)
-        return self._given(turn, _rejoined(turn, last.kept), last.prefix, last.kept)
+        return await self._given(turn, _rejoined(turn, last.kept), last.prefix, last.kept)
 
     async def _answer(self, turn: TeamTurn, last: QueuedRun) -> _Input:
         """The input after `last`, a run that ended at a pause (the module's docstring)."""
@@ -212,9 +257,9 @@ class TeamCall:
         if self._plan.messages:
             closed = await closing(self._graph, self._thread, before=last.before)
             if closed.answered - last.answered:  # a tool finished in it
-                return self._given(turn, turn.words, closed.messages, turn.earlier)
+                return await self._given(turn, turn.words, closed.messages, turn.earlier)
             if last.beside:
-                return self._given(turn, _rejoined(turn, ()), closed.messages)
+                return await self._given(turn, _rejoined(turn, ()), closed.messages)
         await fork_back(self._graph, self._thread, to=last.checkpoint)
         log.info("team_agent_rolled_back", run_id=last.id)
         if turn.earlier and not turn.after_stop:  # the caller's new words restarted it
@@ -237,22 +282,22 @@ class TeamCall:
         """The input that closes the pause the thread waits at: its closing results, then the
         turn's words as a new turn (the module's docstring)."""
         if not self._plan.messages:
-            return self._given(turn, _rejoined(turn, ()))
+            return await self._given(turn, _rejoined(turn, ()))
         closed = await closing(self._graph, self._thread, before=frozenset())
-        return self._given(turn, _rejoined(turn, ()), closed.messages)
+        return await self._given(turn, _rejoined(turn, ()), closed.messages)
 
-    def _given(
+    async def _given(
         self,
         turn: TeamTurn,
         words: str,
         prefix: tuple[object, ...] = (),
         kept: tuple[str, ...] = (),
     ) -> _Input:
-        inputs = self._plan.inputs
-        if inputs is None:
+        shaped = await self._hooks.given(turn.model_copy(update={"words": words, "earlier": ()}))
+        if shaped is None:
             given: dict[str, Any] = {"messages": [*prefix, {"role": "user", "content": words}]}
             return _Input(given, prefix, kept)
-        given = dict(inputs(turn.model_copy(update={"words": words, "earlier": ()})))
+        given = dict(shaped)
         if prefix:
             sent = given.get("messages")
             given["messages"] = [*prefix, *(sent if isinstance(sent, list) else [])]
@@ -266,3 +311,12 @@ class TeamCall:
         ours = {"thread_id": self._thread, RUN_TAG: run_id, LANGUAGE_KEY: language}
         config["configurable"] = {**theirs, **ours}
         return config
+
+
+def _progress_of(
+    on_progress: OnProgress | None, turn: TeamTurn
+) -> Callable[[TeamProgress], str | None] | None:
+    """The team's `on_progress` for the run over `turn`, if they gave one."""
+    if on_progress is None:
+        return None
+    return lambda event: on_progress(event, turn)

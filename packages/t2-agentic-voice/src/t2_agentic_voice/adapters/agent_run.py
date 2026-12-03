@@ -10,7 +10,8 @@ run lives apart from whoever reads what it says.
   earlier turns' words its thread already held (`kept`), the pause it answers when it resumes
   one (`resumes`), the tool calls the thread had a result for (`answered`), and whether one of
   those results was only a pending write of the step still open (`beside`: a tool that finished
-  beside a pause), for the repair a restart makes. A run that ends at a pause notes it, with the
+  beside a pause), for the repair a restart makes, and its ledger of what it did at every depth
+  (`ledger`, adapters/langgraph_ledger.py, D-152). A run that ends at a pause notes it, with the
   way to ask the caller when there is one (`pause`, `asked`), unless it was abandoned first.
 - **`guarded`** runs a run's work: a cancel goes through, any other exception is kept on the run
   for its reader to raise (their failure, never retried) and logged by its type only, never its
@@ -27,6 +28,7 @@ import secrets
 from collections.abc import Coroutine
 from typing import Any
 
+from t2_agentic_voice.adapters.langgraph_ledger import RunLedger
 from t2_agentic_voice.adapters.langgraph_pause import Asked
 from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.domain.ports.brain import BrainEvent
@@ -58,10 +60,12 @@ class QueuedRun:
         resumes: Asked | None = None,
         answered: frozenset[str] = frozenset(),
         beside: bool = False,
+        ledger: RunLedger | None = None,
     ) -> None:
         self.id, self.checkpoint, self.before = id, checkpoint, before
         self.prefix, self.kept = prefix, kept
         self.resumes, self.answered, self.beside = resumes, answered, beside
+        self.ledger = RunLedger() if ledger is None else ledger
         self._queue: asyncio.Queue[BrainEvent | None] = asyncio.Queue()
         self._task: asyncio.Task[None] | None = None
         self._ended = self._abandoned = self._read = self._paused = False

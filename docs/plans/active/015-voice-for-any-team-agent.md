@@ -1055,6 +1055,37 @@ passes. M13's row already says done, from plan 014's close.
   and section, D-152 to D-157 (written from "The design" and this log, completed by the lead at
   the merges) and TD-176 to TD-179. The draft's debt rows "TD-173 onward" became TD-176 onward,
   since plan 014's close took TD-173 to TD-175; gap 6 (a) pays TD-175. Block 0 and Block 1 start.
+- 2026-12-03: Block 0 built on plan-015-block-0 (worktree `.claude/worktrees/plan-015-block-0`,
+  from edc2792f). It lands the shared signatures, inert, and one change: after a clean run the
+  input is `TeamTurn.text`, so a start cut before its run began keeps its words. Its test failed
+  first on `turn.words`.
+  - `TeamAgent`'s whole signature and every check, each refusal in one line. `speak=None`
+    resolves through `speak_mode()`: "final" when `answer` is given, else "stream", as before.
+    `context` reaches every run as `astream(context=...)`.
+  - The port: `PauseVoice.after_stop`, `PauseContext`, `TeamProgress`, and `BrainProgress` in
+    `BrainEvent`. The package root exports `PauseContext` and `TeamProgress`; the `ports` facade
+    exports `BrainProgress`. The talker says nothing for a keep-alive and never counts it as
+    their words.
+  - New modules: `adapters/langgraph_hooks.py` (`takes_two`, `with_context`, `CallHooks`) and
+    `adapters/langgraph_ledger.py` (`RunLedger`, inert). The drive gives every part to the run's
+    ledger, and builds `PauseContext` for a two-parameter `on_pause`. `stream_modes` adds `tasks`
+    only for `writes` or `on_progress`. Until their tracks build them, `speak="steps"`, `answer`,
+    `on_start`, `on_end` and a two-parameter `inputs` raise NotImplementedError.
+  - Tests: the replicas in `team_agent/replicas.py` (R3 in `team_agent/ticket_replica.py`),
+    pinned in `test_replicas.py`; the checks in `test_team_agent.py`; the defaults, the hook
+    shapes, the pause's context and the fixed context in `test_team_agent_defaults.py`; a
+    keep-alive in `agent/test_team_talker.py`. Helpers: `json_chat_model` and `json_reply`,
+    `Gate` and `Gates`, `kept_alive`; `collect` and `cut` leave out keep-alives unless
+    `keep_alive=True`.
+  - Existing tests changed: `test_langgraph_stream.py` builds `StreamReader` with `speak=`;
+    `test_facades.py` and `facade_names.py` list the new names. No other.
+  - Baselines beside the branch, in `.claude/worktrees/plan-015-baselines/`: the model inputs of
+    the two pause-restart tests that flip, `STOPPED` byte for byte, and the refusal messages
+    before and after.
+  - The gate passed: "13226 passed, 3 skipped" (`poe check`). The four files of Block 0's tests
+    that run threads or real time passed 5 runs in a row ("50 passed" each, `pytest`).
+  - For Track A: `adapters/langgraph_call.py` is now 322 lines, past the 300-line watch, so its
+    repair moves to `adapters/langgraph_repair.py` as planned.
 
 ## Decision log
 
@@ -1109,3 +1140,9 @@ passes. M13's row already says done, from plan 014's close.
     For the zoo alone, on the owner's word, the clones' agent code runs, where WORKING-RULES.md
     says nothing in a downloaded repository is run; their agent-directed files, hooks, scripts
     and build files stay text only (added at the approval commit).
+- 2026-12-03 (Block 0): `collect` and `cut` leave out keep-alives, so the tests written before
+  them still compare what a run says once the reader gives them. `on_pause` is made a hook of
+  two parameters when `TeamAgent` is made (`with_context`); `inputs` keeps a flag instead
+  (`inputs_two`), since only a two-parameter `inputs` needs a read of the thread. `seeded()` is
+  awaited before every run, not only the first, so a failed `on_start` fails each run. R3 lives in
+  `ticket_replica.py`, exported by `replicas.py`, so both stay under the 400-line cap.

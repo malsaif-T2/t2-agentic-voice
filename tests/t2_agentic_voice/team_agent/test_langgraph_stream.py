@@ -43,7 +43,7 @@ def _part(message: object, *, ns: tuple[str, ...] = (), **meta: object) -> dict[
 
 
 def test_the_reader_says_only_their_models_words_at_the_root() -> None:
-    reader = StreamReader(speak_nodes=frozenset({"model"}), stream=True)
+    reader = StreamReader(speak="stream", speak_nodes=frozenset({"model"}))
     parts = [
         _part(AIMessageChunk(content="Let me ")),
         _part(AIMessageChunk(content="INNER words")),
@@ -73,7 +73,7 @@ def test_the_reader_says_only_their_models_words_at_the_root() -> None:
 
 def test_a_model_calls_text_ends_at_its_tool_call_or_its_steps_update() -> None:
     ended = BrainText(text="", ends=True)
-    reader = StreamReader(speak_nodes=None, stream=True)
+    reader = StreamReader(speak="stream", speak_nodes=None)
     chunk = tool_call_chunk(name="search", args="{}", id="c-1", index=0)
     calling = AIMessageChunk(content="", tool_call_chunks=[chunk])
     by_tool_call = [
@@ -102,8 +102,8 @@ def test_a_model_calls_text_ends_at_its_tool_call_or_its_steps_update() -> None:
 
 
 def test_every_root_step_speaks_with_no_speaking_steps_and_none_under_final() -> None:
-    every = StreamReader(speak_nodes=None, stream=True)
-    final = StreamReader(speak_nodes=None, stream=False)
+    every = StreamReader(speak="stream", speak_nodes=None)
+    final = StreamReader(speak="final", speak_nodes=None)
     part = _part(AIMessageChunk(content="Routing. "), langgraph_node="router")
     line = {"type": "custom", "ns": (), "data": {"say": "One moment."}}
     assert every.read(part) == [BrainText(text="Routing. ")]

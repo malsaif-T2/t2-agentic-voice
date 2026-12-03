@@ -17,6 +17,11 @@ team's agent runs. LangChain is the tests' (the root's `dev` group, D-151), neve
   `str` answers at once. Each run of a tool is recorded (`FakeAgent.seen`), with its arguments.
 - **`FakeAgent.inputs`** holds, for each model call in order, its messages as short texts
   (`human:...`, `ai:... calls=[...]`, `tool:... for=<call id>`).
+- **`json_chat_model`** is the fake chat model in JSON mode, as a team's router or checker calls
+  ChatGroq bound with `response_format` (langchain-groq 1.2.1's rule): so bound, a call gives its
+  whole message at once, never streamed; unbound, it streams its pieces, from a sync caller too
+  (a model a sync step of theirs calls with `.invoke`, whose pieces LangGraph streams), where the
+  seconds it waits are real ones. `json_reply` writes a reply whose text is a value as JSON.
 
 Ported from the team's-agent branch (`plan-009-track-a`, adapters/fake_agent.py) into the tests,
 with the tool's wait and the model that does not stream added.
@@ -28,7 +33,8 @@ import asyncio
 import json
 import re
 import threading
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
+import time
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Mapping, Sequence
 from typing import Any
 
 from langchain.agents import create_agent
@@ -46,6 +52,8 @@ _PIECES = re.compile(r"\S+\s*|\s+")
 _TOKENS = re.compile(r"\s*\S+|\s+")
 # The empty pieces a ChatGroq call gave first, while its model reasoned.
 REASONING_PIECES = 18
+# The `response_format` types under which ChatGroq never streams (langchain-groq 1.2.1).
+_JSON_MODES = frozenset({"json_object", "json_schema"})
 
 
 class _Script(BaseModel):
@@ -145,16 +153,23 @@ def _call_id(number: int, at: int) -> str:
     return f"call-{number}-{at}"
 
 
+def _whole(number: int, reply: FakeReply) -> ChatResult:
+    calls = [
+        tool_call(name=each.name, args=dict(each.args), id=_call_id(number, at))
+        for at, each in enumerate(reply.calls)
+    ]
+    message = AIMessage(content=reply.text, tool_calls=calls)
+    return ChatResult(generations=[ChatGeneration(message=message)])
+
+
 def fake_chat_model(agent: FakeAgent) -> BaseChatModel:
     """The chat model that answers `agent`'s model calls (the module's docstring)."""
+    plain, streaming = _model_classes(agent)
+    return streaming() if agent.streaming else plain()
 
-    def whole(number: int, reply: FakeReply) -> ChatResult:
-        calls = [
-            tool_call(name=each.name, args=dict(each.args), id=_call_id(number, at))
-            for at, each in enumerate(reply.calls)
-        ]
-        message = AIMessage(content=reply.text, tool_calls=calls)
-        return ChatResult(generations=[ChatGeneration(message=message)])
+
+def _model_classes(agent: FakeAgent) -> tuple[type[BaseChatModel], type[BaseChatModel]]:
+    """The classes of `agent`'s chat model: one that does not stream, and one that does."""
 
     class FakeChatModel(BaseChatModel):
         @property
@@ -170,7 +185,7 @@ def fake_chat_model(agent: FakeAgent) -> BaseChatModel:
             number, reply = agent.take(messages)
             if reply.fails:
                 raise RuntimeError("the fake model was told to fail")
-            return whole(number, reply)
+            return _whole(number, reply)
 
         async def _agenerate(
             self, messages: list[BaseMessage], stop: Any = None, run_manager: Any = None, **_: Any
@@ -180,10 +195,7 @@ def fake_chat_model(agent: FakeAgent) -> BaseChatModel:
                 await agent.sleep(reply.after_s)
             if reply.fails:
                 raise RuntimeError("the fake model was told to fail")
-            return whole(number, reply)
-
-    if not agent.streaming:
-        return FakeChatModel()
+            return _whole(number, reply)
 
     class StreamingFakeChatModel(FakeChatModel):
         async def _astream(
@@ -215,7 +227,7 @@ def fake_chat_model(agent: FakeAgent) -> BaseChatModel:
                 done = AIMessageChunk(content="", response_metadata={"finish_reason": finish})
                 yield ChatGenerationChunk(message=done)
 
-    return StreamingFakeChatModel()
+    return FakeChatModel, StreamingFakeChatModel
 
 
 def fake_graph(agent: FakeAgent, **create: Any) -> Any:
@@ -252,3 +264,58 @@ def _tool(agent: FakeAgent, name: str, answer: FakeTool) -> Callable[..., Awaita
         return answer.text
 
     return run
+
+
+def json_reply(value: JsonValue, *, after_s: float = 0.0) -> FakeReply:
+    """A model call whose text is `value` as JSON, written as a model in JSON mode writes it."""
+    return FakeReply(text=json.dumps(value, ensure_ascii=False), after_s=after_s)
+
+
+def json_chat_model(agent: FakeAgent) -> BaseChatModel:
+    """The chat model of `agent`'s calls in JSON mode (the module's docstring), which streams
+    unless so bound, whatever `agent.streaming` says."""
+    _, streaming = _model_classes(agent)
+
+    class JsonModeFakeChatModel(streaming):  # type: ignore[misc, valid-type]
+        def _should_stream(
+            self, *, async_api: bool, run_manager: Any = None, **kwargs: Any
+        ) -> bool:
+            form = kwargs.get("response_format")
+            if isinstance(form, Mapping) and form.get("type") in _JSON_MODES:
+                return False
+            return bool(
+                super()._should_stream(async_api=async_api, run_manager=run_manager, **kwargs)
+            )
+
+        def _generate(
+            self, messages: list[BaseMessage], stop: Any = None, run_manager: Any = None, **_: Any
+        ) -> ChatResult:
+            number, reply = agent.take(messages)
+            if reply.after_s:
+                time.sleep(reply.after_s)
+            if reply.fails:
+                raise RuntimeError("the fake model was told to fail")
+            return _whole(number, reply)
+
+        def _stream(
+            self, messages: list[BaseMessage], stop: Any = None, run_manager: Any = None, **_: Any
+        ) -> Iterator[ChatGenerationChunk]:
+            number, reply = agent.take(messages)
+            if reply.after_s:
+                time.sleep(reply.after_s)
+            if reply.fails:
+                raise RuntimeError("the fake model was told to fail")
+            for piece in _PIECES.findall(reply.text):
+                yield ChatGenerationChunk(message=AIMessageChunk(content=piece))
+            for at, each in enumerate(reply.calls):
+                chunk = tool_call_chunk(
+                    name=each.name,
+                    args=json.dumps(dict(each.args)),
+                    id=_call_id(number, at),
+                    index=at,
+                )
+                yield ChatGenerationChunk(
+                    message=AIMessageChunk(content="", tool_call_chunks=[chunk])
+                )
+
+    return JsonModeFakeChatModel()

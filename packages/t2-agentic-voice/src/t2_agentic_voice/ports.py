@@ -12,6 +12,7 @@ from t2_agentic_voice.domain.ports.brain import (
     BrainFunction,
     BrainLine,
     BrainPause,
+    BrainProgress,
     BrainText,
     CallBrain,
 )
@@ -49,6 +50,7 @@ __all__ = [
     "BrainFunction",
     "BrainLine",
     "BrainPause",
+    "BrainProgress",
     "BrainText",
     "CallBrain",
     "ChatEvent",

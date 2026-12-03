@@ -14,6 +14,7 @@ NAMES = {
         "BrainFunction",
         "BrainLine",
         "BrainPause",
+        "BrainProgress",
         "BrainText",
         "CallBrain",
         "ChatEvent",

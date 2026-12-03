@@ -1,26 +1,42 @@
-"""`TeamAgent` (adapters/team_agent.py, D-150, D-151): made, it checks that LangGraph is installed
-and new enough, refuses what it cannot copy onto our saver (a hosted agent) and a graph with no
-messages that gives no `inputs` or speaks `final`; its speaking steps default to `model` for a
-`create_agent` agent and to every step otherwise; the talker reads its `timeout_s`; importing
-the library imports no LangGraph; and a `TextCall` of a `VoiceAgent` with it as its brain says
-their agent's answer, and its question, which the caller's next words answer."""
+"""`TeamAgent` (adapters/team_agent.py, D-150 to D-154): made, it checks that LangGraph is
+installed and new enough, refuses what it cannot copy onto our saver (a hosted agent) and a graph
+with no messages that gives no `inputs`, speaks "steps", or speaks "final" with no `answer`; it
+refuses an unknown `speak`, `speak_nodes` with anything but streaming, `answer` with anything but
+"final", a hook that is no function, an async `answer` or `on_progress`, and `writes` that is not
+a list of names, each in one line; `answer` alone makes it speak "final"; its speaking steps
+default to `model` for a `create_agent` agent and to every step otherwise; the talker reads its
+`timeout_s`; importing the library imports no LangGraph; and a `TextCall` of a `VoiceAgent` with
+it as its brain says their agent's answer, and its question, which the caller's next words
+answer."""
 
 from __future__ import annotations
 
 import asyncio
 import json
+import re
 import subprocess
 import sys
+from collections.abc import Callable, Mapping
 from importlib import metadata
 from pathlib import Path
 from typing import Any
 
 import pytest
 from langchain.agents import create_agent
+from langchain_core.messages import AIMessage
 from langchain_core.tools import tool
+from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.pregel.remote import RemoteGraph
 from langgraph.types import interrupt
-from t2_agentic_voice import ConfigurationError, Language, PauseVoice, TeamAgent, VoiceAgent
+from t2_agentic_voice import (
+    ConfigurationError,
+    Language,
+    PauseVoice,
+    TeamAgent,
+    TeamTurn,
+    VoiceAgent,
+)
+from t2_agentic_voice.adapters.langgraph_stream import SpeakMode
 from t2_agentic_voice.evals import TextCall
 
 from tests.isolation import child_shell
@@ -114,6 +130,90 @@ def test_the_speaking_steps_default_to_model_for_create_agent_else_every_step() 
     assert named._plan.speak_nodes == frozenset({"model", "draft"})
     every = TeamAgent(line_graph(("answer", _turns)), inputs=lambda turn: {"turns": []})
     assert every._plan.speak_nodes is None and not every._plan.messages
+
+
+def _messages_graph() -> Any:
+    """A hand-built graph with `messages` and no `model` step."""
+    builder: Any = StateGraph(MessagesState)
+    builder.add_node("answer", lambda state: {"messages": [AIMessage(content="Done.")]})
+    builder.add_edge(START, "answer")
+    builder.add_edge("answer", END)
+    return builder.compile()
+
+
+def _shaped(turn: TeamTurn) -> dict[str, list[str]]:
+    return {"turns": [turn.words]}
+
+
+def _answer(values: Mapping[str, object]) -> str | None:
+    return None
+
+
+async def _async_answer(values: Mapping[str, object]) -> str | None:
+    return None
+
+
+def test_how_it_speaks_is_checked_in_one_line() -> None:
+    graph, plain = _messages_graph(), line_graph(("answer", _turns))
+    refused: list[tuple[str, Callable[[], object]]] = [
+        ('"steps", "stream" or "final"', lambda: TeamAgent(graph, speak="all")),  # type: ignore[arg-type]
+        ("speak_nodes", lambda: TeamAgent(graph, speak="steps", speak_nodes=["answer"])),
+        ("speak_nodes", lambda: TeamAgent(graph, speak="final", speak_nodes=["answer"])),
+        ("speak_nodes", lambda: TeamAgent(graph, answer=_answer, speak_nodes=["answer"])),
+        ('goes with speak="final"', lambda: TeamAgent(graph, speak="stream", answer=_answer)),
+        ('goes with speak="final"', lambda: TeamAgent(graph, speak="steps", answer=_answer)),
+        ("inputs=...", lambda: TeamAgent(plain, answer=_answer)),
+        ("step by step", lambda: TeamAgent(plain, speak="steps", inputs=_shaped)),
+        ("answer=...", lambda: TeamAgent(plain, speak="final", inputs=_shaped)),
+    ]
+    for match, build in refused:
+        with pytest.raises(ConfigurationError, match=re.escape(match)) as error:
+            build()
+        assert len(str(error.value).splitlines()) == 1
+    speaks: tuple[SpeakMode, ...] = ("steps", "stream", "final")
+    for speak in speaks:
+        assert TeamAgent(graph, speak=speak)._plan.speak == speak
+    assert TeamAgent(graph, answer=_answer)._plan.speak == "final"
+    assert TeamAgent(plain, answer=_answer, inputs=_shaped)._plan.speak == "final"
+    assert TeamAgent(plain, inputs=_shaped)._plan.speak == "stream"
+
+
+def test_every_hook_is_a_function_and_answer_and_on_progress_plain_ones() -> None:
+    graph = _graph()
+    for name in ("answer", "inputs", "on_pause", "on_progress", "on_start", "on_end"):
+        with pytest.raises(ConfigurationError, match=f"TeamAgent's {name} is a function"):
+            TeamAgent(graph, **{name: "not a function"})  # type: ignore[arg-type]
+
+    async def progress(event: object, turn: object) -> str | None:
+        return None
+
+    class Later:
+        async def __call__(self, event: object, turn: object) -> str | None:
+            return None
+
+    hooks: tuple[tuple[str, Any], ...] = (
+        ("answer", _async_answer),
+        ("on_progress", progress),
+        ("on_progress", Later()),
+    )
+    for name, hook in hooks:
+        with pytest.raises(ConfigurationError, match=f"TeamAgent's {name} is a plain function"):
+            TeamAgent(graph, speak="final", **{name: hook})
+
+
+@pytest.mark.parametrize("writes", ["send_email", ["send_email", ""], ["send_email", 3], [" "], 7])
+def test_writes_that_are_not_a_list_of_names_are_refused(writes: Any) -> None:
+    with pytest.raises(ConfigurationError) as refused:
+        TeamAgent(_graph(), writes=writes)
+    assert str(refused.value) == (
+        'TeamAgent\'s writes names steps or tools, such as writes=["send_email"]'
+    )
+
+
+def test_named_writes_are_kept_as_names() -> None:
+    agent = TeamAgent(_graph(), writes=("send_email", "execute", "send_email"))
+    assert agent._plan.writes == frozenset({"send_email", "execute"})
+    assert TeamAgent(_graph())._plan.writes == frozenset()
 
 
 _CHILD = """

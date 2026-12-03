@@ -7,14 +7,27 @@ by literal names when it is needed, so the library imports and runs without it. 
 - that LangGraph is installed and at least `LANGGRAPH_FLOOR`, else a ConfigurationError in one
   line ("TeamAgent needs langgraph 1.2.16 or newer; you have 1.2.9");
 - that the graph can be copied onto our own saver, which a hosted agent (`RemoteGraph`) cannot;
-- that a graph with no `messages` channel gives `inputs` and speaks its stream.
+- that each argument fits (every refusal is a ConfigurationError in one line): `speak` is
+  "steps", "stream" or "final"; `speak_nodes` goes with streaming; `answer` with "final"; a
+  graph with no `messages` channel gives `inputs`, never speaks "steps", and speaks "final" only
+  with `answer`; each hook is a function, `answer` and `on_progress` plain ones (not `async`);
+  `writes` is a list of names; `timeout_s` is more than 0.
 
-`speak_nodes` names the root steps whose model writes the answer: by default `model` for a
-`create_agent` agent (its steps `model` and `tools`), else every root step. `speak="final"` says
-only the last AI message each run adds, whole. `inputs(turn)` shapes a state of the team's own;
-`config` is merged into each run's config; `timeout_s` is how long the talker waits on a silent
-run; `on_pause(value)` says a pause of theirs we cannot say ourselves, such as LangChain's
-approval step, as a `PauseVoice` (adapters/langgraph_pause.py).
+How it speaks (adapters/langgraph_stream.py's `speak_mode`, decided here once): `speak`, else
+"final" when the team gave `answer`, else "stream"; `speak_nodes` names the root steps whose
+model writes the answer, by default `model` for a `create_agent` agent (its steps `model` and
+`tools`), else every root step. `speak="final"` says only the last AI message each run adds,
+whole; `answer(values)` (D-153) says an answer kept in their state instead.
+
+The team's hooks (D-154, adapters/langgraph_hooks.py): `inputs(turn)` or `inputs(turn, values)`
+shapes a state of the team's own; `on_pause(value)` or `on_pause(value, context)` says a pause of
+theirs we cannot say ourselves, such as LangChain's approval step, as a `PauseVoice`
+(adapters/langgraph_pause.py); `on_progress(event, turn)` gives their own status lines (D-153);
+`on_start(call, thread_id)` seeds each call's thread, and `on_end(call, thread_id)` runs at its
+end. Whether `inputs` and `on_pause` take one parameter or two is read once, here
+(`takes_two`). `writes` names their steps and tools that change the world, at any depth (D-152).
+`config` is merged into each run's config, and `context`, one fixed value, is each run's runtime
+context (LangGraph's `context=`). `timeout_s` is how long the talker waits on a silent run.
 
 Each run's config carries the language tag the turn is answered in (`TeamTurn.language`) under
 `TeamAgent.LANGUAGE_KEY` (`"t2v_language"`) in its `configurable`, for a tool that says a line of
@@ -22,31 +35,43 @@ its own in the caller's language (adapters/langgraph_call.py).
 
 `for_call` opens one call (adapters/langgraph_call.py): its own copy of their graph on a fenced
 in-memory saver (adapters/langgraph_fence.py), with their saver's serializer when they compiled it
-with one, and a fresh thread. Their object, their saver and their threads are never touched;
-their store is kept.
+with one, a fresh thread, and the call's hooks. Their object, their saver and their threads are
+never touched; their store is kept.
 """
 
 from __future__ import annotations
 
+import inspect
 import re
 import secrets
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from importlib import metadata
-from typing import Any, ClassVar, Final, Literal
+from typing import Any, ClassVar, Final
 
 from t2_agentic_voice.adapters.langgraph_call import LANGUAGE_KEY, GraphPlan, TeamCall
 from t2_agentic_voice.adapters.langgraph_fence import Fence, fenced_saver
+from t2_agentic_voice.adapters.langgraph_hooks import (
+    CallHooks,
+    Inputs,
+    OnEnd,
+    OnStart,
+    TeamOnPause,
+    takes_two,
+    with_context,
+)
+from t2_agentic_voice.adapters.langgraph_stream import Answer, OnProgress, SpeakMode, speak_mode
 from t2_agentic_voice.core.errors import ConfigurationError
-from t2_agentic_voice.domain.ports.brain import BrainCall, CallBrain, PauseVoice, TeamTurn
+from t2_agentic_voice.domain.ports.brain import BrainCall, CallBrain
 
 # The oldest LangGraph a team's agent runs on (D-151).
 LANGGRAPH_FLOOR: Final = (1, 2, 16)
-# The step `create_agent` calls their model in.
-_MODEL_NODE: Final = "model"
+_SPEAKS: Final = ("steps", "stream", "final")
 _HOSTED = (
     "TeamAgent takes a LangGraph agent that runs in this process (a create_agent agent or a "
     "compiled StateGraph); a hosted agent (RemoteGraph) is not supported"
 )
+_WRITES = 'TeamAgent\'s writes names steps or tools, such as writes=["send_email"]'
+_NO_MESSAGES = 'a graph with no "messages" channel'
 
 
 def _floor() -> str:
@@ -86,6 +111,63 @@ def _copied(graph: Any, fence: Fence) -> Any:
     return copy
 
 
+def _is_async(hook: object) -> bool:
+    """Whether `hook` is an async function, or an object whose call is one."""
+    return inspect.iscoroutinefunction(hook) or inspect.iscoroutinefunction(type(hook).__call__)
+
+
+def _check_hooks(hooks: Mapping[str, object]) -> None:
+    """Each hook given is a function, and `answer` and `on_progress` are plain ones."""
+    for name, hook in hooks.items():
+        if hook is None:
+            continue
+        if not callable(hook):
+            raise ConfigurationError(f"TeamAgent's {name} is a function")
+        if name in ("answer", "on_progress") and _is_async(hook):
+            raise ConfigurationError(f"TeamAgent's {name} is a plain function, not an async one")
+
+
+def _checked_writes(writes: object) -> frozenset[str]:
+    """The names in `writes`: a list of names, never a plain string, an empty name or another
+    value."""
+    if isinstance(writes, str | bytes) or not isinstance(writes, Iterable):
+        raise ConfigurationError(_WRITES)
+    names = tuple(writes)
+    if not all(isinstance(each, str) and each.strip() for each in names):
+        raise ConfigurationError(_WRITES)
+    return frozenset(names)
+
+
+def _check_speaking(
+    mode: SpeakMode, *, speak_nodes: bool, answer: bool, messages: bool, inputs: bool
+) -> None:
+    """The refusals of how a graph speaks (the module's docstring)."""
+    if speak_nodes and mode != "stream":
+        raise ConfigurationError(
+            "TeamAgent's speak_nodes names the steps whose words stream; it goes with "
+            'speak="stream"'
+        )
+    if answer and mode != "final":
+        raise ConfigurationError(
+            'TeamAgent\'s answer is said at the end of each run; it goes with speak="final"'
+        )
+    if messages:
+        return
+    if not inputs:
+        raise ConfigurationError(
+            f"{_NO_MESSAGES} needs TeamAgent(..., inputs=...) to shape its input"
+        )
+    if mode == "steps":
+        raise ConfigurationError(
+            f'{_NO_MESSAGES} has no replies to say step by step: speak="stream", or "final" with '
+            "TeamAgent(..., answer=...)"
+        )
+    if mode == "final" and not answer:
+        raise ConfigurationError(
+            f'{_NO_MESSAGES} needs TeamAgent(..., answer=...) to speak "final"'
+        )
+
+
 class TeamAgent:
     """A team's LangGraph agent as a call's brain (the module's docstring)."""
 
@@ -96,48 +178,81 @@ class TeamAgent:
         self,
         graph: object,
         *,
-        speak: Literal["stream", "final"] = "stream",
+        speak: SpeakMode | None = None,
         speak_nodes: Sequence[str] | None = None,
-        inputs: Callable[[TeamTurn], Mapping[str, object]] | None = None,
-        on_pause: Callable[[object], PauseVoice | None] | None = None,
+        answer: Answer | None = None,
+        inputs: Inputs | None = None,
+        on_pause: TeamOnPause | None = None,
+        on_progress: OnProgress | None = None,
+        on_start: OnStart | None = None,
+        on_end: OnEnd | None = None,
+        writes: Sequence[str] = (),
         config: Mapping[str, object] | None = None,
+        context: object = None,
         timeout_s: float = 90.0,
     ) -> None:
         check_langgraph()
-        if speak not in ("stream", "final"):
-            raise ConfigurationError('TeamAgent speaks "stream" or "final"')
+        if speak is not None and speak not in _SPEAKS:
+            raise ConfigurationError('TeamAgent speaks "steps", "stream" or "final"')
         if timeout_s <= 0:
             raise ConfigurationError("TeamAgent's timeout_s is more than 0")
+        _check_hooks(
+            {
+                "answer": answer,
+                "inputs": inputs,
+                "on_pause": on_pause,
+                "on_progress": on_progress,
+                "on_start": on_start,
+                "on_end": on_end,
+            }
+        )
+        named = _checked_writes(writes)
         _copied(graph, Fence())
-        channels = getattr(graph, "channels", None)
+        channels, nodes = getattr(graph, "channels", None), getattr(graph, "nodes", None)
         messages = isinstance(channels, Mapping) and "messages" in channels
-        if not messages and (speak == "final" or inputs is None):
-            raise ConfigurationError(
-                'a graph with no "messages" channel needs TeamAgent(..., inputs=...) to shape '
-                'its input, and speaks its stream (speak="stream")'
-            )
-        nodes = getattr(graph, "nodes", None)
-        if speak_nodes is None and isinstance(nodes, Mapping) and _MODEL_NODE in nodes:
-            speak_nodes = (_MODEL_NODE,)
+        mode, speaking = speak_mode(
+            speak,
+            speak_nodes=speak_nodes,
+            answer=answer is not None,
+            nodes=tuple(nodes) if isinstance(nodes, Mapping) else (),
+            messages=messages,
+        )
+        _check_speaking(
+            mode,
+            speak_nodes=speak_nodes is not None,
+            answer=answer is not None,
+            messages=messages,
+            inputs=inputs is not None,
+        )
         self._graph: Any = graph
         self._plan = GraphPlan(
-            speak_nodes=None if speak_nodes is None else frozenset(speak_nodes),
-            final=speak == "final",
+            speak=mode,
+            speak_nodes=speaking,
             messages=messages,
             inputs=inputs,
             config=dict(config or {}),
-            on_pause=on_pause,
+            on_pause=None if on_pause is None else with_context(on_pause),
+            inputs_two=inputs is not None and takes_two(inputs),
+            answer=answer,
+            on_progress=on_progress,
+            on_start=on_start,
+            on_end=on_end,
+            writes=named,
+            context=context,
         )
         self.on_pause = on_pause
         self.timeout_s = timeout_s
 
     def for_call(self, call: BrainCall) -> CallBrain:
         """The brain of one call (the module's docstring)."""
-        del call  # the thread is the call's own, named by us
         fence = Fence()
+        graph = _copied(self._graph, fence)
+        thread_id = f"call-{secrets.token_hex(8)}"
         return TeamCall(
-            graph=_copied(self._graph, fence),
+            graph=graph,
             fence=fence,
-            thread_id=f"call-{secrets.token_hex(8)}",
+            thread_id=thread_id,
             plan=self._plan,
+            call=call,
+            hooks=CallHooks(graph, thread_id, call, self._plan),
         )

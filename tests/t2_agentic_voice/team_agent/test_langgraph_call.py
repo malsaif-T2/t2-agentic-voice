@@ -5,8 +5,10 @@ test_langgraph_pause.py); a run
 that swallows its cancel is left fenced while the next starts within the wait; a graph with a
 state of its own gets its `inputs` and always rolls back, and on a graph with messages its input
 follows a kept restart's closing results; a run its reader never closed is cut when the next
-starts; the team's config reaches each run with our thread and tag; `aclose` cancels a live run
-and deletes the call's thread; and the team's own graph, saver and store are never touched."""
+starts; a start cut before its run began, after a clean run, has its words sent with the next
+turn's (`TeamTurn.text`); the team's config reaches each run with our thread and tag; `aclose`
+cancels a live run and deletes the call's thread; and the team's own graph, saver and store are
+never touched."""
 
 from __future__ import annotations
 
@@ -292,3 +294,25 @@ def test_a_run_its_reader_never_closed_is_cut_when_the_next_starts() -> None:
 
     assert asyncio.run(scene()) == []
     assert agent.inputs[-1] == ("human:first words new words",)
+
+
+def test_a_start_cut_before_its_run_began_sends_its_words_with_the_next_turn() -> None:
+    agent = FakeAgent(["First answer.", "Joined answer."], words_per_s=1000)
+    call = opened(fake_graph(agent))
+    read = call._graph.aget_state
+    entered: list[bool] = []
+
+    async def held(*given: Any, **options: Any) -> Any:  # the start's read of the thread
+        entered.append(True)
+        await asyncio.sleep(10)
+
+    async def scene() -> str:
+        await collect(call, turn("hello"))
+        call._graph.aget_state = held
+        await cut(call, turn("first words"), lambda seen: bool(entered))
+        call._graph.aget_state = read
+        return said(await collect(call, turn("new words", "first words")))
+
+    assert asyncio.run(scene()) == "Joined answer."
+    assert len(agent.inputs) == 2  # the cut start never reached their model
+    assert agent.inputs[-1] == ("human:hello", "ai:First answer.", "human:first words new words")
