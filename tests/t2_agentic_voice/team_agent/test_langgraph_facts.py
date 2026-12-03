@@ -23,7 +23,9 @@ root's `dev` group pins langgraph 1.2.22, langchain-core 1.6.12, langchain 1.4.6
   tool's message named; a `tasks` part that starts a step has `input`, one that ends it
   `result`. A resumed run replays the update of a step that finished beside the pause, marked
   `__metadata__: {"cached": True}`. New input on a cut resumed thread drops the pause and the
-  steps still due.
+  steps still due. A step that is a graph, cut after its tool finished, keeps its own messages,
+  the root's first (same ids), in its task's `state` (`aget_state(subgraphs=True)`), which the
+  root's values lack; `create_agent` starts its `tools` step a call with a list holding the call.
 """
 
 from __future__ import annotations
@@ -70,13 +72,15 @@ async def _all(graph: Any, given: Any, config: dict[str, Any]) -> list[Part]:
 
 
 async def _until(
-    graph: Any, given: Any, config: dict[str, Any], stop: Callable[[list[Part]], bool]
+    graph: Any, given: Any, config: dict[str, Any], stop: Callable[[list[Part]], bool], **deep: Any
 ) -> list[Part]:
-    """The parts read until `stop` says so; then the reading task is cancelled and awaited."""
+    """The parts read until `stop` says so; then the reading task is cancelled and awaited.
+    `deep`: more of `astream`'s options (its modes too)."""
     seen: list[Part] = []
+    options = {"stream_mode": MODES, "version": "v2", **deep}
 
     async def read() -> None:
-        async for part in graph.astream(given, config, stream_mode=MODES, version="v2"):
+        async for part in graph.astream(given, config, **options):
             seen.append(part)
 
     task = asyncio.create_task(read())
@@ -366,3 +370,28 @@ def test_new_input_on_a_cut_resumed_thread_drops_the_pause_and_the_due_steps() -
     assert cut_state.interrupts and cut_state.next == ("tools",)
     assert asked == ["Riyadh"] and not done.interrupts and not done.next
     assert _texts(done)[-2:] == ["human:never mind", "ai:Fresh answer."]
+
+
+def test_a_cut_step_that_is_a_graph_keeps_its_own_messages_in_its_tasks_state() -> None:
+    agent = FakeAgent(
+        [FakeReply(calls=(FakeCall(name="book", args={"x": "a"}),)), FakeReply(after_s=5)],
+        tools={"book": "BOOKED T-1"},
+    )
+    builder: Any = StateGraph(MessagesState)
+    builder.add_node("agent", fake_graph(agent))
+    builder.add_edge(START, "agent")
+    builder.add_edge("agent", END)
+    graph, config = _ours(builder.compile()), _config("t")
+
+    async def scene() -> tuple[list[Part], Any]:
+        went_on = lambda seen: len(agent.inputs) >= 2  # noqa: E731  # the step went past its tool
+        parts = await _until(graph, _user("hi"), config, went_on, stream_mode=DEPTH, subgraphs=True)
+        return parts, await graph.aget_state(config, subgraphs=True)
+
+    parts, state = asyncio.run(scene())
+    [step] = state.tasks
+    assert _texts(state) == ["human:hi"] and step.name == "agent"
+    assert _texts(step.state) == ["human:hi", "ai:", "tool:BOOKED T-1"]
+    assert step.state.values["messages"][0].id == state.values["messages"][0].id
+    tools = [p["data"] for p in parts if p["type"] == "tasks" and p["data"]["name"] == "tools"]
+    assert [each["input"][0]["id"] for each in tools if "input" in each] == ["call-0-0"]

@@ -1,5 +1,5 @@
-"""Two design replicas of track A (plan 015, "Tests instead of measurement runs"): small graphs on
-fake models that copy a design from LangChain's docs, for writes and pauses after a restart. Their
+"""Three design replicas for writes and pauses after a restart (plan 015, "Tests instead of
+measurement runs"): small graphs on fake models that copy a design from LangChain's docs. Their
 models are `Minded` (write_support.py), so a test sees what their agent was shown. Every write
 is sync, as a team's usually is, and records what it did (`Effects`); its gates (`Gates`, each
 open unless named shut) let a test hold it before or after the write.
@@ -15,28 +15,45 @@ open unless named shut) let a test hold it before or after the write.
   its tool until its thread holds a result, then says the result. With `approval`, `book` first
   pauses inside the sub-agent with a mapping that holds a text `question` (`QUESTION`) and reads
   only `{"approved": True}` as a yes, as ag-ui's deepagents sub-agent does; a decline that
-  carries the caller's words (`text`) is said back. Gates: book (before the write), booked
-  (after the sub-agent returned).
+  carries the caller's words (`text`) is said back. A test may give the supervisor's own rule
+  (`supervising`), and a second tool beside `booking` (`with_notify`), `notify` (`NOTIFY`), which
+  waits at its gate and says "Noted.". With `texting`, the booker books, then texts the caller
+  (`TEXT`), a tool that pauses to ask (`TEXTING`) and says "Texted." once answered, then says
+  what it did. Gates: book (before the write), booked (after the sub-agent returned), notify.
+- **R8, an agent step that shares the thread** (`shared_graph`), as langgraph-swarm's agents
+  are: a root `StateGraph` over `messages` whose one step is a `create_agent` graph, `booker`,
+  with the write `book`, `search` (`SEARCH`) and `notify` (`NOTIFY`, which pauses to ask
+  `TEXTING` first when `asks`, then waits at its gate and says "Texted."), its model chosen by
+  the test's rule, with the test's `middleware`. With `deeper`, the booker is one graph deeper:
+  the root's step is a `StateGraph` over `messages` whose one step is the booker. With
+  `beside`, a second agent step, `greeter`, says it at once, beside the booker. Gates: book
+  (before the write), search, notify.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain_core.tools import StructuredTool
+from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.types import interrupt
 
 from tests.t2_agentic_voice.team_agent.fake_agent import FakeCall, fake_chat_model
 from tests.t2_agentic_voice.team_agent.langgraph_support import Effects, Gates
-from tests.t2_agentic_voice.team_agent.write_support import Minded, until_answered
+from tests.t2_agentic_voice.team_agent.write_support import Minded, Rule, one_by_one, until_answered
 
 BOOK: Final = FakeCall(name="book", args={"restaurant": "Najd", "people": 4})
 BOOKING: Final = FakeCall(name="booking", args={"request": "a table for four at Najd"})
+NOTIFY: Final = FakeCall(name="notify", args={"note": "a table for four"})
+SEARCH: Final = FakeCall(name="search", args={"restaurant": "Najd"})
+TEXT: Final = FakeCall(name="text_caller", args={"note": "the booking"})
 QUESTION: Final = "Shall I book a table for four at Najd?"
+TEXTING: Final = "Shall I text you the booking?"
+BOOKED_AND_TEXTED: Final = "Booked Najd for 4 and texted you."
 
 
 def _tool(function: Callable[..., str]) -> StructuredTool:
@@ -88,11 +105,19 @@ def _declined(answer: object) -> str:
     return f"Not booked; the caller said: {text}" if text else "Not booked."
 
 
-def supervisor_graph(*, approval: bool = False, gates: Gates | None = None) -> Supervised:
+def supervisor_graph(
+    *,
+    approval: bool = False,
+    gates: Gates | None = None,
+    supervising: Rule | None = None,
+    with_notify: bool = False,
+    texting: bool = False,
+) -> Supervised:
     """R7 (the module's docstring)."""
     effects, gates = Effects(), gates or Gates()
-    supervisor = Minded(until_answered(BOOKING), words_per_s=1000)
-    booker = Minded(until_answered(BOOK), words_per_s=1000)
+    supervisor = Minded(supervising or until_answered(BOOKING), words_per_s=1000)
+    booking_rule = one_by_one(((BOOK, "Booked"), (TEXT, "Texted")), BOOKED_AND_TEXTED)
+    booker = Minded(booking_rule if texting else until_answered(BOOK), words_per_s=1000)
 
     def book(restaurant: str, people: int) -> str:
         if approval:
@@ -104,12 +129,81 @@ def supervisor_graph(*, approval: bool = False, gates: Gates | None = None) -> S
         effects.add("booked")
         return f"Booked {restaurant} for {people}."
 
-    sub_agent = create_agent(fake_chat_model(booker), tools=[_tool(book)], name="booker")
+    def text_caller(note: str) -> str:
+        interrupt({"type": "texting", "question": TEXTING})
+        effects.add("texted")
+        return "Texted."
+
+    booker_tools = [_tool(book), *([_tool(text_caller)] if texting else [])]
+    sub_agent = create_agent(fake_chat_model(booker), tools=booker_tools, name="booker")
 
     def booking(request: str) -> str:
         done = sub_agent.invoke({"messages": [{"role": "user", "content": request}]})
         gates.passing("booked")
         return str(done["messages"][-1].text)
 
-    graph = create_agent(fake_chat_model(supervisor), tools=[_tool(booking)])
+    def notify(note: str) -> str:
+        gates.passing("notify")
+        return "Noted."
+
+    tools = [_tool(booking), *([_tool(notify)] if with_notify else [])]
+    graph = create_agent(fake_chat_model(supervisor), tools=tools)
     return Supervised(graph, supervisor, booker, effects, gates)
+
+
+@dataclass
+class Shared:
+    """R8 (the module's docstring)."""
+
+    graph: Any
+    agent: Minded
+    effects: Effects
+    gates: Gates
+
+
+def _around(*steps: tuple[str, Any]) -> Any:
+    """A `StateGraph` over `messages` whose `steps` all start at its start."""
+    builder: Any = StateGraph(MessagesState)
+    for name, step in steps:
+        builder.add_node(name, step)
+        builder.add_edge(START, name)
+        builder.add_edge(name, END)
+    return builder.compile()
+
+
+def shared_graph(
+    rule: Rule,
+    *,
+    gates: Gates | None = None,
+    asks: bool = False,
+    middleware: Sequence[Any] = (),
+    deeper: bool = False,
+    beside: str | None = None,
+) -> Shared:
+    """R8 (the module's docstring), its model's calls chosen by `rule`."""
+    effects, gates = Effects(), gates or Gates()
+
+    def book(restaurant: str, people: int) -> str:
+        gates.passing("book")
+        effects.add("booked")
+        return f"Booked {restaurant} for {people}."
+
+    def search(restaurant: str) -> str:
+        gates.passing("search")
+        return f"{restaurant} has tables."
+
+    def notify(note: str) -> str:
+        if asks:
+            interrupt({"type": "texting", "question": TEXTING})
+        gates.passing("notify")
+        effects.add("texted")
+        return "Texted."
+
+    agent = Minded(rule, words_per_s=1000)
+    tools = [_tool(book), _tool(search), _tool(notify)]
+    model = fake_chat_model(agent)
+    booker = create_agent(model, tools=tools, middleware=list(middleware), name="booker")
+    step = ("outer", _around(("booker", booker))) if deeper else ("booker", booker)
+    greeter = Minded(lambda messages: beside or "", words_per_s=1000)
+    greeting = ("greeter", create_agent(fake_chat_model(greeter), tools=[], name="greeter"))
+    return Shared(_around(step, *([greeting] if beside else [])), agent, effects, gates)

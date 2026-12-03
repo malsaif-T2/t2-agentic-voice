@@ -6,9 +6,15 @@
   (a kept one), whatever ran in between. Its calls are recorded and its tools named as
   `FakeAgent`'s are.
 - **The rules**: `until_answered`, a model that calls a tool until its thread holds a tool's
-  result, then answers (a "Stopped" result included: it was told to check); `by_words`, a model
-  whose reply is chosen by the words of the newest human message.
+  result, then answers (a "Stopped" result included: it was told to check); `until_told`, a
+  model that makes its calls again until a tool's result in its thread says the words it waits
+  for (a "Stopped" result alone does not), which can take its time right after that result, so
+  a test cuts the step there; `one_by_one`, a model that makes each call in turn until a tool's
+  result says its words; `by_words`, a model whose reply is chosen by the words of the newest
+  human message.
 - **`repairs`**: the repair's log lines a test caught, in order.
+- **`read_inner`**: whether the call's newest run's ledger read a tool that finished, so a cut
+  of it keeps the thread.
 - **`without_starts`**: a graph's stream with the start parts of the steps named left out, as
   when a cut lands before they reach us.
 """
@@ -54,6 +60,36 @@ def until_answered(call: FakeCall, then: str | None = None) -> Rule:
     return rule
 
 
+def until_told(
+    calls: FakeCall | Sequence[FakeCall], told: str, then: str, *, held_s: float = 0.0
+) -> Rule:
+    """A model that makes `calls` until a tool's result in its messages holds `told`, then says
+    `then`, after `held_s` seconds when that result is its newest message."""
+    made = (calls,) if isinstance(calls, FakeCall) else tuple(calls)
+
+    def rule(messages: Sequence[BaseMessage]) -> FakeReply | str:
+        results = [each.text for each in messages if each.type == "tool"]
+        if not any(told in each for each in results):
+            return FakeReply(calls=made)
+        return FakeReply(text=then, after_s=held_s if messages[-1].type == "tool" else 0.0)
+
+    return rule
+
+
+def one_by_one(steps: Sequence[tuple[FakeCall, str]], then: str) -> Rule:
+    """A model that makes each call of `steps` in turn, until a tool's result in its messages
+    holds that call's words, then says `then`."""
+
+    def rule(messages: Sequence[BaseMessage]) -> FakeReply | str:
+        results = [each.text for each in messages if each.type == "tool"]
+        for call, told in steps:
+            if not any(told in each for each in results):
+                return FakeReply(calls=(call,))
+        return then
+
+    return rule
+
+
 def by_words(choices: Mapping[str, FakeReply | str], otherwise: FakeReply | str) -> Rule:
     """A model whose reply is the first of `choices` whose key is in the newest human message's
     words (lowercased), else `otherwise`."""
@@ -69,6 +105,13 @@ def by_words(choices: Mapping[str, FakeReply | str], otherwise: FakeReply | str)
 def repairs(caplog: pytest.LogCaptureFixture) -> list[str]:
     """The repair's log lines `caplog` caught, in order."""
     return [each.getMessage() for each in caplog.records if each.getMessage() in REPAIRS]
+
+
+def read_inner(call: Any) -> bool:
+    """Whether the call's newest run's ledger read a tool that finished (the module's
+    docstring)."""
+    last = call._book.last
+    return last is not None and bool(last.ledger.keeps)
 
 
 def without_starts(call: Any, *names: str) -> None:
