@@ -12,9 +12,10 @@
 // the rest of them above Save; hints show beside their tool and never block. Save is off while the draft has
 // problems, while it is unchanged, while it saves (app.js's `save`) and during a call. A check
 // is sent the draft without its servers' tokens, which go with a save alone. A built-in agent
-// (D-146) is shown read only, as text in the form's place (builtin.js). Every text is set as text.
+// (D-146) is shown read only, as text in the form's place, its voice alone picked in Options and
+// kept as it is picked (builtin.js' `keepVoice`). Every text is set as text.
 
-import { draftOf, panel, savedOf, showBuiltIn } from "./builtin.js";
+import { draftOf, keepVoice, panel, savedOf, showBuiltIn, voiceProblem } from "./builtin.js";
 import { canonical, editorsUi, el, place, request, said, same } from "./form.js";
 import { Groups } from "./groups.js";
 import { Servers, withoutTokens } from "./servers.js";
@@ -97,12 +98,13 @@ export class Builder {
   }
 
   // A built-in agent's read-only `view` (builtin.js): kept as a saved agent with no unsaved
-  // change, so the call takes it; nothing of it is edited, checked or saved.
+  // change, so the call takes it; nothing of it is edited, checked or saved but its voice.
   builtIn(view) {
     Object.assign(this, { draft: draftOf(view), checked: null });
     this.saved = savedOf(view, this.draft);
     showBuiltIn(this.$, view, (id) => this.choices.name(id));
-    this.choices.showVoice(null);
+    voiceProblem(this.$, "");
+    this.choices.showVoice(this.draft);
     this.hooks.changed();
   }
 
@@ -133,6 +135,7 @@ export class Builder {
   async check() {
     clearTimeout(this.#timer);
     if (this.draft === null) return;
+    if (this.saved?.builtIn === true) return keepVoice(this); // nothing else of it changes
     this.#controller?.abort();
     const controller = new AbortController();
     this.#controller = controller;

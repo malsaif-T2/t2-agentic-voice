@@ -13,7 +13,8 @@ each answering JSON in the one error shape (answers.py), never cached:
   saved, check.py's `{ok, problems, hints, counts, told}`, 200 whatever its problems.
 - `GET /api/agents/{id}`: one saved agent with its definition and, beside it, whether each of
   its MCP servers holds a saved token (views.py's `detail`, `has_token`); no route reads a token.
-  A built-in agent's is its read-only view (built_in.py's `view`), with no definition.
+  A built-in agent's is its read-only view (built_in.py's `view`), with no definition, and its
+  `voice`: the one kept for it, or null for the server's own.
 - `PUT /api/agents/{id}?revision=N` (`MAX_DEFINITION_BYTES`): the definition saved as the next
   revision over revision N, the one the page edited: 409 `edited_meanwhile` when another was
   saved since, 409 `newer` for an agent a newer Agent Lab saved (never rewritten), 404 when
@@ -22,6 +23,11 @@ each answering JSON in the one error shape (answers.py), never cached:
 - `DELETE /api/agents/{id}`: its row and its tokens deleted and the agent removed from the
   registry; 204, or 404. A save or a delete of a built-in agent is 409 `built_in`, before its
   body is read.
+- `PUT /api/agents/{id}/voice` (`MAX_PREPARE_BYTES`): `{"voice": <an offer's id, or null>}` kept
+  for a built-in agent (store.py's `keep_built_in_voice`), the voice its calls from the page and
+  its talk page speak, as a saved agent's is saved with it; 200 with its view. Anyone may change
+  it, as any saved agent. 409 `not_built_in` for a saved agent, whose voice goes with its save;
+  400 for a voice this server does not offer.
 - `POST /api/agents/{id}/prepare` (`MAX_PREPARE_BYTES`): `{"voice": <an offer's id, or null for
   the server's own>}`; the agent's fixed phrases made on that voice (registry.py's `prepare`)
   and, meanwhile, each of its MCP servers' link opened (`Pool.connect`, within
@@ -167,7 +173,7 @@ def lab_router(
         held = lab()
         agent_id = _agent_id(request, held)
         if agent_id in held.built_in:
-            return json_answer(held.built_in[agent_id].view())
+            return json_answer(await _built_in_view(held, agent_id))
         stored = await held.store.get(agent_id)
         if stored is None:
             raise RefusedError("not_found")
@@ -203,6 +209,15 @@ def lab_router(
             raise RefusedError("not_found")
         await held.registry.removed(agent_id)
         return Response(status_code=204, headers=NO_STORE)
+
+    async def voice_kept(request: Request) -> Response:
+        held = lab()
+        agent_id = _agent_id(request, held)
+        if agent_id not in held.built_in:
+            raise RefusedError("not_built_in")
+        voice = _voice(await read_json(request, MAX_PREPARE_BYTES))
+        await held.store.keep_built_in_voice(agent_id, voice)
+        return json_answer(await _built_in_view(held, agent_id))
 
     async def agent_prepared(request: Request) -> Response:
         held = lab()
@@ -260,6 +275,7 @@ def lab_router(
         ("/api/agents/{agent_id}", "GET", agent_read),
         ("/api/agents/{agent_id}", "PUT", agent_saved),
         ("/api/agents/{agent_id}", "DELETE", agent_deleted),
+        ("/api/agents/{agent_id}/voice", "PUT", voice_kept),
         ("/api/agents/{agent_id}/prepare", "POST", agent_prepared),
         ("/api/examples", "GET", examples_listed),
         ("/api/examples/{slug}", "GET", example_read),
@@ -277,6 +293,13 @@ def _agent_id(request: Request, held: Lab) -> str:
     if not ID.fullmatch(agent_id) and agent_id not in held.built_in:
         raise RefusedError("not_found")
     return agent_id
+
+
+async def _built_in_view(held: Lab, agent_id: str) -> dict[str, object]:
+    """The built-in agent of `agent_id`'s view with the voice kept for it, when this server still
+    offers that voice (else null, the server's own)."""
+    kept = await held.store.built_in_voice(agent_id)
+    return held.built_in[agent_id].view() | {"voice": kept if kept in VOICE_IDS else None}
 
 
 def _changed(request: Request, held: Lab) -> str:
@@ -311,7 +334,7 @@ def _definition(raw: object) -> Definition:
 
 
 def _voice(raw: object) -> str | None:
-    """The voice a prepare asks for; 400 with its problems."""
+    """The voice a prepare or a built-in agent's kept voice asks for; 400 with its problems."""
     try:
         return PrepareAsk.model_validate_json(json.dumps(raw)).voice
     except ValidationError as error:

@@ -8,7 +8,9 @@ runtime's registry of call agents as the saved agents are (D-141).
   which the page and its talk page send in the choice for it.
 - **Shown read only** (`view`): its title, languages, greetings and its tools' names and
   descriptions, and no definition, so nothing on the page can export, copy or save it; every
-  change the routes take (a save, a delete) is refused (answers.py's `built_in`).
+  change the routes take (a save, a delete) is refused (answers.py's `built_in`). Its voice
+  alone is picked on the page like a saved agent's, kept in the store rather than in a
+  definition (routes.py's `PUT /api/agents/{id}/voice`, which adds it to the view).
 - **Its observers** see the events of its own calls alone (`its_own`): the runtime's
   `call_choice` names the agent a call chose, so a saved agent's call never reaches them.
 - **What it holds open** (`closing`) is closed as the app's lifespan ends, after the runtime's.

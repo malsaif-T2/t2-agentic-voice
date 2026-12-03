@@ -5093,6 +5093,14 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   test_routes_built_in.py (listed built in, read only, every change refused 409), test_page_built_in.py,
   test_page_cards.py, test_page_menu.py, test_choices.py (the medium offer); plan 012's progress log
   of 2026-11-25 (Block 4 merged, b09e0db5; the review found nothing that breaks a call).
+- **Amendment (2026-12-03, the owner: "Saad ... doesn't have the option to change its voice ...
+  Add this option like the rest of the agents"; asked whether to keep it on the server or on the
+  page alone, they picked "Kept, like the others"):** a built-in agent's voice is picked under
+  Options as a saved agent's and kept on the server as it is picked, in the store's `meta` table
+  (`voice:<id>`, no schema step), through `PUT /api/agents/{id}/voice` (409 `not_built_in` for a
+  saved agent); its view carries it, so its talk page speaks it too. Everything else of it stays
+  read only. Evidence: test_store.py, test_routes_built_in.py, test_page_built_in.py and
+  test_page_talk.py's built-in agent.
 
 ## D-147 · The agent's own working line: each tool call carries a short line for the caller, said as the progress line (`session.model_progress_line`, `Tool.model_line`); progress captions marked; progress lines out of the model's history · 2026-11-26 · Accepted (the owner after try 3: "I want sentences like "Let me check", "One moment" or "ثواني بس" to be generated with the context of the tool or the conversation or the model reasoning to invoke it. The idea to be more natural and less robotic. Also the phrase merge into the agent next reply which doesn't look good, maybe hide it or make it as a separate agent message."; approving the lead's proposal, "I approve everything else. Start implementing", 2026-11-25; on G22's results with two targets missed, "Try it as built", 2026-11-26; a library setting, off by default, GP-18; Agent Lab turns it on)
 

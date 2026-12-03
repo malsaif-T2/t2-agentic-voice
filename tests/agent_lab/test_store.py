@@ -4,8 +4,9 @@ leave 100; a delete takes its row; a newer `schema_version` stops the start with
 for byte as it was, and an older one takes its additive steps (a first version's database gains
 its `tokens` table, its rows kept); six seeded rows listed, each with
 its state, and a read rewrites none; a pretend format step read upgraded, the stored bytes
-unchanged; a restart reads every agent back; the file its owner's alone where the system
-allows."""
+unchanged; a restart reads every agent back; a built-in agent's voice kept, replaced, read back
+after a restart and removed, the schema's version unchanged; the file its owner's alone where
+the system allows."""
 
 from __future__ import annotations
 
@@ -286,3 +287,29 @@ def test_the_file_is_its_owners_alone(tmp_path: Path) -> None:
     asyncio.run(_made(tmp_path))
     mode = stat.S_IMODE((tmp_path / STORE_FILE).stat().st_mode)
     assert mode & 0o077 == 0
+
+
+def test_a_built_in_agents_voice_is_kept_replaced_read_again_and_removed(tmp_path: Path) -> None:
+    async def kept() -> list[str | None]:
+        agents = await AgentStore.open(tmp_path, most=100)
+        seen = [await agents.built_in_voice("flight-lean")]
+        await agents.keep_built_in_voice("flight-lean", "orpheus-f")
+        await agents.keep_built_in_voice("flight-lean", "eleven-v4-turbo")
+        seen.append(await agents.built_in_voice("flight-lean"))
+        seen.append(await agents.built_in_voice("another"))
+        await agents.close()
+        return seen
+
+    async def removed() -> list[str | None]:
+        agents = await AgentStore.open(tmp_path, most=100)
+        seen = [await agents.built_in_voice("flight-lean")]
+        await agents.keep_built_in_voice("flight-lean", None)
+        seen.append(await agents.built_in_voice("flight-lean"))
+        await agents.close()
+        return seen
+
+    assert asyncio.run(kept()) == [None, "eleven-v4-turbo", None]
+    assert asyncio.run(removed()) == ["eleven-v4-turbo", None]
+    with _connected(tmp_path) as connection:
+        version = connection.execute("SELECT value FROM meta WHERE key = 'schema_version'")
+        assert version.fetchone()[0] == str(store.SCHEMA_VERSION)

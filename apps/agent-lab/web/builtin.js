@@ -2,11 +2,12 @@
 // api/agents/{id}` of it: its title, languages, greetings, its tools' names and descriptions and
 // the model offer its calls use) shown as text in the form's place, never as a field, so nothing
 // of it is edited, checked, saved, exported or copied. The call reads it as a saved agent with no
-// unsaved change (`draftOf`): its title and languages, no voice of its own (the server's), no
-// tool or server the page could change. The builder shows one of its three panels at a time
+// unsaved change (`draftOf`): its title and languages, the voice kept for it (`view.voice`, null
+// for the server's own), no tool or server the page could change. Its voice alone is picked, in
+// Options as a saved agent's, and kept on the server at once (`keepVoice`), since it has no Save. The builder shows one of its three panels at a time
 // (`panel`): the empty note, the form, or this view. Every text is set as text.
 
-import { el } from "./form.js";
+import { el, request, said } from "./form.js";
 import { LANGUAGES, WORDS, fill } from "./texts.js";
 
 const PANELS = ["builder-empty", "form", "built-in"];
@@ -20,7 +21,8 @@ export function panel($, id) {
 export function draftOf(view) {
   const languages = Array.isArray(view.languages) ? [...view.languages] : [];
   const greetings = view.greetings && typeof view.greetings === "object" ? { ...view.greetings } : {};
-  return { title: view.title ?? view.id, languages, greetings, voice: null, tools: [], mcp_servers: [] };
+  const voice = typeof view.voice === "string" && view.voice !== "" ? view.voice : null;
+  return { title: view.title ?? view.id, languages, greetings, voice, tools: [], mcp_servers: [] };
 }
 
 // The saved agent the builder keeps for `view`, its draft `draft` (`draftOf`'s).
@@ -46,4 +48,34 @@ export function showBuiltIn($, view, name) {
   if (typeof view.model === "string") rows.push(el("dt", { text: WORDS.builtInModel }), el("dd", { text: name(view.model) }));
   $("built-in-view").replaceChildren(...rows);
   panel($, "built-in");
+}
+
+// The built-in agent's voice, just picked in `builder`'s draft, kept on the server (`PUT
+// api/agents/{id}/voice`): the saved agent takes it at once, so the call sends it and nothing is
+// left unsaved; a refusal puts the pick back and says why under the select.
+export async function keepVoice(builder) {
+  const { saved, draft, $ } = builder;
+  const voice = draft.voice ?? null;
+  const was = saved.definition.voice ?? null;
+  if (voice === was) return;
+  saved.definition.voice = voice;
+  voiceProblem($, "");
+  builder.hooks.changed();
+  try {
+    await request(`api/agents/${encodeURIComponent(saved.id)}/voice`, { method: "PUT", body: { voice } });
+  } catch (error) {
+    if (builder.saved !== saved || (saved.definition.voice ?? null) !== voice) return; // picked again since
+    saved.definition.voice = was;
+    draft.voice = was;
+    builder.choices.showVoice(draft);
+    voiceProblem($, said(error));
+    builder.hooks.changed();
+    $("voice").dispatchEvent(new Event("change")); // the call prepares the voice put back
+  }
+}
+
+// `text` said under the voice's select, hidden when empty.
+export function voiceProblem($, text) {
+  $("voice-problem").textContent = text;
+  $("voice-problem").hidden = text === "";
 }
