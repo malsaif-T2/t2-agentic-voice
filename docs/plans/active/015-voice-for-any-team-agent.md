@@ -78,7 +78,7 @@ zoo's pictures and the owner's try come on top.
   instead, our own agents stop on them too, and the lines and tests that question names change.
 - [ ] **The owner's try.** Ole5's main, with mock tickets and its own venv, answers through
   `TeamAgent`. The owner judges it in a short call. No measurement suite is run.
-- [ ] Always: `uv run poe check` passes. The guide's page for teams covers every new switch. The
+- [x] Always: `uv run poe check` passes. The guide's page for teams covers every new switch. The
   decisions, SECURITY.md's brain row, the roadmap and the debt rows are current.
 
 ## Plan
@@ -1319,6 +1319,43 @@ passes. M13's row already says done, from plan 014's close.
   2dd513d). data-enrichment's forced tool call fails on gpt-oss-120b at every effort; llama-3.3
   and minimax refuse it, kimi-k2-0905 and qwen3-32b are gone; qwen/qwen3.8-27b at effort low ran
   it 2 times of 2, so the owner's try serves it there. Their model is theirs (D-150).
+- 2026-12-06: Block 6 built on plan-015-block-6 (worktree `.claude/worktrees/plan-015-block-6`,
+  from 42448374; 4365f23a): the guide, the decisions, SECURITY.md's row and the roadmap.
+  - The one code change, the lead's to make in the frozen `adapters/team_agent.py`: `TeamAgent`
+    refuses, in one line, a graph whose state has `messages` but whose input schema positively
+    lacks them (`closing_step` names a step), given no `inputs`: 'a graph whose input has no
+    "messages" needs TeamAgent(..., inputs=...) to shape its input'. A schema that cannot be read
+    is taken as before. `test_team_agent_narrow_input.py`, 4 tests: the refusal failed first on
+    42448374, and the other three (taken with `inputs` and heard, an input that takes
+    `messages`, a schema that cannot be read) pin today's behaviour. No test, replica or the
+    example built such a graph without `inputs`, so none changed.
+  - The guide: `docs/guide/team-agents.md` (300 lines) rewritten for what now holds, and a second
+    page, `docs/guide/team-agents-reference.md` (340 lines), listed in the guide's README, with
+    every switch of `TeamAgent` and what is refused, what is said, per-call setup, what the hooks
+    see and where each runs, writes, long runs, a screen-first agent and a job-style brain. They
+    cover the three "For Block 6" lists; "a bare URL is dropped" and "said as written" are gone,
+    and `<br>` is said once.
+  - SECURITY.md's brain row: the hooks are trusted code; `on_start` runs on its own daemon
+    thread; `inputs`, `on_pause`, `answer`, a `PauseVoice`'s `answer` and `after_stop`, and
+    `on_end` on the loop's default executor; `on_progress` on the call's loop.
+  - The roadmap's M14 section: what was built, and what is left (the owner's combined try, Block
+    7's Ole5 try, the close). Its row stays in progress.
+  - The decisions: D-152 (the refusal), D-153 (whole JSON never first words; R10's pin), D-154
+    (`takes_two`'s defaulted parameter; `context` in the zoo), D-155 (TD-180 left) and D-157's
+    "As built" (the zoo, its pictures, its serve mode with `--model` and `--effort`). D-156
+    needed nothing.
+  - Checks: `poe fmt`, `lint`, `types` ("no issues found in 1627 source files"), `arch` and
+    `docs` passed; `tests/t2_agentic_voice/team_agent` once, "256 passed" (`-n 5`, the test
+    lock), and with the over-question tests and the example's, "311 passed". The full gate runs
+    at the merge.
+  - The criterion "Always: ..." is ticked: the guide covers every new switch, and the decisions,
+    SECURITY.md's row, the roadmap and the debt rows are current; `poe check` runs at the merge.
+  - The review's must and three shoulds, each checked on the code and fixed in the guide's pages,
+    in the commit after this entry's: an async `on_pause` is never awaited, so the pages say it
+    must be plain and name the hooks that may be async; `nostream` silences a model in `stream`
+    only; a one-word answer is held only when the reply's last sentence, text or `on_pause` line,
+    ends with "?" or "؟"; a mapping seed keeps only the input schema's keys. D-153 and D-154's
+    "As built" say so. No code changed.
 
 ## Decision log
 

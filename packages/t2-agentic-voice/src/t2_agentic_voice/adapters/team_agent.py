@@ -12,9 +12,12 @@ by literal names when it is needed, so the library imports and runs without it. 
   before the next run, since LangGraph would drop them from its input;
 - that each argument fits (every refusal is a ConfigurationError in one line): `speak` is
   "steps", "stream" or "final"; `speak_nodes` goes with streaming; `answer` with "final"; a
-  graph with no `messages` channel gives `inputs`, never speaks "steps", and speaks "final" only
-  with `answer`; each hook is a function, `answer` and `on_progress` plain ones (not `async`);
-  `writes` is a list of names; `timeout_s` is more than 0.
+  graph whose input positively has no `messages` (its state has them, its input schema not)
+  gives `inputs`, since LangGraph would drop the caller's words from our default input too (an
+  input schema that cannot be read is taken as it is); a graph with no `messages` channel gives
+  `inputs`, never speaks "steps", and speaks "final" only with `answer`; each hook is a
+  function, `answer` and `on_progress` plain ones (not `async`); `writes` is a list of names;
+  `timeout_s` is more than 0.
 
 How it speaks (adapters/langgraph_stream.py's `speak_mode`, decided here once, D-153): `speak`,
 else "final" when the team gave `answer`, else "stream" when it gave `speak_nodes`, its graph has
@@ -79,6 +82,7 @@ _HOSTED = (
 )
 _WRITES = 'TeamAgent\'s writes names steps or tools, such as writes=["send_email"]'
 _NO_MESSAGES = 'a graph with no "messages" channel'
+_NARROW = 'a graph whose input has no "messages"'
 
 
 def _floor() -> str:
@@ -146,9 +150,18 @@ def _checked_writes(writes: object) -> frozenset[str]:
 
 
 def _check_speaking(
-    mode: SpeakMode, *, speak_nodes: bool, answer: bool, messages: bool, inputs: bool
+    mode: SpeakMode,
+    *,
+    speak_nodes: bool,
+    answer: bool,
+    messages: bool,
+    narrow: bool,
+    inputs: bool,
 ) -> None:
-    """The refusals of how a graph speaks (the module's docstring)."""
+    """The refusals of how a graph speaks and what it is given (the module's docstring);
+    `narrow`, whether its input positively has no `messages` though its state has them."""
+    if narrow and not inputs:
+        raise ConfigurationError(f"{_NARROW} needs TeamAgent(..., inputs=...) to shape its input")
     if speak_nodes and mode != "stream":
         raise ConfigurationError(
             "TeamAgent's speak_nodes names the steps whose words stream; it goes with "
@@ -224,11 +237,13 @@ class TeamAgent:
             nodes=tuple(nodes) if isinstance(nodes, Mapping) else (),
             messages=messages,
         )
+        closing_as = closing_step(graph) if messages else None
         _check_speaking(
             mode,
             speak_nodes=speak_nodes is not None,
             answer=answer is not None,
             messages=messages,
+            narrow=closing_as is not None,
             inputs=inputs is not None,
         )
         self._graph: Any = graph
@@ -246,7 +261,7 @@ class TeamAgent:
             on_end=on_end,
             writes=named,
             context=context,
-            closing_as=closing_step(graph) if messages else None,
+            closing_as=closing_as,
         )
         self.on_pause = on_pause
         self.timeout_s = timeout_s

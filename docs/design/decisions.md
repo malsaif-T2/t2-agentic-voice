@@ -5490,12 +5490,19 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   - Left (the review's nits): when every root step branches, a route that reads the last
     message's `tool_calls` can raise on the written result, and each later turn repeats it; a
     join's mark and a deferred step's trigger outlive the new input. Neither zoo graph has these
-    shapes. A graph whose input lacks `messages`, given without `inputs`, is not refused yet
-    (plan 015's Block 6).
+    shapes. A graph whose input lacks `messages`, given without `inputs`, was not refused yet
+    (plan 015's Block 6, below).
   - Evidence: `test_langgraph_input_schema.py` (13 tests on R9, `narrow_graph`; 12 failed on the
     base); the zoo's probes through `TeamAgent` on both graphs (the response model saw the
     caller's feedback; data-enrichment made 17 live research calls after a cut, none sent with a
     call left open); the zoo's after-fixes runs (`AFTER.md`, zoo 7d96d49).
+  - Refused since plan 015's Block 6 (2026-12-06): `TeamAgent(...)` refuses, in one line, a graph
+    whose state has `messages` and whose input schema positively lacks them (`closing_step`
+    names a step) when the team gives no `inputs`: 'a graph whose input has no "messages" needs
+    TeamAgent(..., inputs=...) to shape its input'. Our default input `{"messages": [...]}` would
+    be dropped whole by LangGraph's start, so the caller's words never reached their agent. A
+    schema that cannot be read is taken as before. `test_team_agent_narrow_input.py` (its refusal
+    failed first on 42448374); no other test or the example built such a graph without `inputs`.
 
 ## D-153 · What is said, and long runs: three speak modes (`stream`, `steps`, `final`) with a default by the graph's shape; `final` says every reply; the `answer` hook; a model output that is wholly JSON is never said; any step's end keeps a run alive; still lines back off with no cap; `on_progress` puts the team's own words in our waiting slots · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
 
@@ -5560,6 +5567,15 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
     `error` notice, after their first words too, never D-077's `cut_off`.
   - `agent/team_waits.py` (the waits and our slots) and `agent/function_brain.py` were split out of
     `agent/team_talker.py`.
+  - Whole JSON held or dropped is never their first words, so the working line still comes (the
+    before picture's Gemini quickstart heard none).
+  - The functional API (R10, pinned): a model called in an `@task` is said once across a resume;
+    one in the `@entrypoint`'s body runs again on the resume and is said again. The guide tells
+    teams to call their models in tasks.
+  - The `nostream` tag silences a model in `stream` only, as LangGraph's `messages` stream skips
+    it. `steps` and `final` say every reply a step adds to `messages`, whatever its model's tag,
+    so the guide tells teams to keep a router's or a grader's words out of `messages` (Block 6's
+    review).
 
 ## D-154 · Per-call hooks: `on_start` seeds the call's thread and bounds every rollback, `on_end` runs once at hang-up, `inputs(turn, values)` and `on_pause(value, context)` read the thread; the hooks run on a worker thread; a fixed runtime `context` · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
 
@@ -5611,6 +5627,16 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
     asyncio never logs the team's error text (GP-19).
   - Every `inputs` runs on a worker thread. `values` is a fresh read of the thread taken after the
     repair, given as a read-only copy.
+  - `takes_two` counts a defaulted second parameter as two (`def inputs(turn, values=None)` gets
+    the values; Block 0's review), and the guide says so.
+  - `context` reaches every run as `astream(context=...)` (Block 0). The zoo's react-agent, which
+    reads `runtime.context.model`, failed every turn without it and runs with it (D-157).
+  - A mapping seed is the graph's input: written as `__start__`, it keeps only the keys of the
+    input schema and drops any other with no error; `StateUpdate(values, as_node=...)` keeps
+    every key (Block 6's review, on langgraph 1.2.22). The guide says so.
+  - `on_pause` is called as a plain function, on a worker thread: the coroutine an async one
+    gives is never awaited, so it gives no voice, and `TeamAgent` does not refuse it. The guide
+    says it must be plain (Block 6's review).
 
 ## D-155 · A brain's question answered by one word said over its end: under `two_step`, any go-on verdict of the caller's own words over the question is held and answered as the next turn, with no yes list and no setting; «استنى», «شوي» and «ثواني» are wait words of a call with a brain · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
 
@@ -5657,6 +5683,8 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
     taken back. Agents without a brain keep D-116 exactly.
   - `BRAIN_WAIT` also holds Whisper's spelling «استنا».
   - «استنى» is in the evaluation's allow list, dated 2026-12-03, on the owner's "Accept all four".
+  - Left (the review's): an English question that ends in a quoted Arabic run is two clauses
+    (D-156), so a word begun over its English part is not held as over the question (TD-180).
 
 ## D-156 · Speech rules for a team's text: in a brain's call a run of 5 or more digits is an ID only when cued, joined to letters or hyphens, or led by 0; bidi marks removed; a bare URL said as its site; a quoted Arabic run in an English clause said in the Arabic voice · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
 
@@ -5744,3 +5772,35 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   their packages in our repository or lock; Web_Agent's own venv (open question 4, asked after the
   Ole5 try); inventory live (its team's demo sheet first).
 - **Evidence:** plan 015's "The agent zoo"; its pictures, kept in plan 015's progress log.
+- **As built** (plan 015's Block 1 and the merges, 2026-12-03 and 2026-12-04; the zoo's own git,
+  0343e74 to 7d96d49):
+  - It lives in `team-agents/zoo/`, beside the repository: `pyproject.toml` and `uv.lock` on
+    langgraph 1.2.25, langchain 1.5.2, langchain-core 1.8.5, deepagents 0.7.44 and
+    langgraph-swarm 0.1.0, Python 3.12, and the library installed editable from this plan's
+    worktree. Its package `zoo/` holds the runner (`run.py`), the scripted fake model
+    (`fakes.py`), the write and search stubs (`stubs.py`), the swap points (`swap.py`), the gap
+    marks (`marks.py`) and one adapter per agent in `zoo/agents/`. Each agent runs in its own
+    process with `python -B`.
+  - It ran 13 agents: react-agent, agents-from-scratch, data-enrichment, langgraph-swarm, the
+    Gemini quickstart, deepagents, five ag-ui agents, Ole5's main and inventory; offline on the
+    fake model, stubs and the virtual clock, and live on gpt-oss-120b (reasoning effort low)
+    where allowed. Not live: the Gemini quickstart (no Gemini key), inventory (never live);
+    Web_Agent not at all (decision 3). Each agent's `before` variant is plan 014's
+    `TeamAgent(...)`; its `after` variant adds the switch a team needs (react-agent `context=`;
+    data-enrichment, ag-ui shared-state and tool UI `answer=`; Ole5 `on_start` and `inputs`;
+    agents-from-scratch `after_stop`).
+  - The pictures, each a page of what a caller hears and the gaps marked: `BEFORE.md` (Block 1,
+    at plan 014's code; an independent re-run gave the same results, nothing written into a clone
+    or a team's copy, no key), `AFTER-AB.md` (tracks A and B, at f5527e76), and `AFTER.md` (all
+    four tracks at 4b648b31, then after the two fixes at 4f4f4300). The runs' records stay in
+    `runs/<when>-<label>/`, outside the zoo's git.
+  - What it found that the tests had not: the cases now in plan 015's criteria (a clean run told
+    as a failure, a text pause that skipped `on_pause`, a tool's own model text said, JSON
+    counted as first words, a failure after first words given the cut-off notice), the writes
+    lost inside an inner agent (D-152's inner-writes fix), a graph whose input has no `messages`
+    and a spoken `<br>` (D-152, D-156).
+  - The serve mode, for the owner's calls: `uv run python -B -m zoo.serve <agent>` serves one
+    agent with the dev page on 127.0.0.1:7866, live, on gpt-oss-120b. `--model` and `--effort`
+    (2dd513d) pick another Groq model and its reasoning effort: data-enrichment's forced tool
+    call fails on gpt-oss-120b at every effort, and ran on qwen/qwen3.8-27b at effort low 2 times
+    of 2, so the owner's try serves it there. Their model is theirs (D-150).
