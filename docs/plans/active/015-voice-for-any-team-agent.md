@@ -622,7 +622,9 @@ The owner tries each milestone before the next one starts (2026-12-03):
 
 Tries 3 and 4 are one combined try, after all four tracks and the inner-writes fix merged, on
 the owner's word ("One combined try", 2026-12-03): the owner calls the agents the four tracks'
-gaps hit, an approval and a text question included.
+gaps hit, an approval and a text question included. The Ole5 try joins the same sitting
+(2026-12-06): it was ready before the owner's combined try, so the owner calls it with the
+others, and its box on the try page replaces the zoo's stand-in Ole5 (stub KB, the zoo's model).
 
 ### Blocks, in order
 
@@ -1014,6 +1016,8 @@ word on this dated word).
     library went into it. Does the install approval cover this venv, and `ragent2` from the
     wheel? **Recommended:** yes; the real KB if the owner places the wheel and its login works,
     else the stub KB with its four questions. Mock tickets either way.
+    **Answered** (2026-12-06): "Real KB (Recommended)". No wheel was on the laptop, so `ragent2`
+    0.2.0 was copied from the older checkout's venv, which stays unchanged.
 
 ## Not in this plan
 
@@ -1356,6 +1360,39 @@ passes. M13's row already says done, from plan 014's close.
     only; a one-word answer is held only when the reply's last sentence, text or `on_pause` line,
     ends with "?" or "؟"; a mapping seed keeps only the input schema's keys. D-153 and D-154's
     "As built" say so. No code changed.
+- 2026-12-06: Block 6 merged into plan-015-integration (7869c953). The gate: "13480 passed, 3
+  skipped", coverage 98.63%; the narrow-input tests passed 5 runs in a row ("17 passed" each).
+  The merged worktrees and branches of Block 0, tracks A to D and Block 6 are removed. The zoo
+  after Block 6 (`AFTER.md`, zoo 877cb4f): no zoo variant is refused, since every graph whose
+  input drops `messages` (agents-from-scratch, data-enrichment) already gives `inputs`; built
+  without them, both are refused with the one line; 24 variants of 13 agents say what they said
+  before.
+- 2026-12-06: Block 7, the Ole5 try (zoo 556d964, `zoo/ole5_try.py`).
+  - Open question 15: the owner chose the real knowledge base. The copy is at
+    `OTRS-voice-agent/ole5-try/`, outside `team-agents/` and our repo. Its own venv: its
+    requirements, `ragent2`'s (torch 2.15.0, sentence-transformers 6.3.0), langchain and our
+    library editable from this plan's worktree, with the groq override; `ragent2` 0.2.0 copied
+    from the older checkout's venv.
+  - Its key file: the owner asked the lead to copy it ("copy it yourself"), so `Ole5-chatbot/.env`
+    was copied, never opened. It holds five keys of Ole5's older voice prototype, which this
+    export's settings refuse (`extra="forbid"`); an edit of the copy was refused by the
+    permission check, so the launcher reads Ole5's settings through a subclass that ignores
+    unknown keys. Its values are its own; no setting is printed (a settings error by its fields
+    and kinds only).
+  - Its `TeamAgent` arguments are a team's: `on_start` (its first state as `finalize`, its
+    greeting in the call's language), `inputs` (each turn as its app sends it),
+    `writes=["submit_ticket"]`, `on_progress` from its own node labels, `timeout_s=300`; the
+    caller hears its product's introduction as our greeting. The caller is its OLE5 customer, the
+    product its knowledge base searches. Mock tickets are set and checked before anything runs.
+  - Live, through `TextCall`: the knowledge base ready in 104 s. Its answers come from the real
+    knowledge base, in English and in Arabic in the Arabic voice, with its labels as waiting
+    lines, 15 to 60 s a turn. Its own checker rejected its drafts once and said its own fallback
+    line ("Sorry, something went wrong on my side ..."), not ours. Asked for a ticket and
+    answered as a caller would, it submitted one to the mock in 3 turns, once (0 tickets, then
+    1). Its summary is screen-first (its prompt says it is shown), so the fields are not said:
+    theirs.
+  - Served on 127.0.0.1:7871 (7868 serves data-enrichment) for the combined try; the zoo's
+    stand-in Ole5 on 7870 is stopped.
 
 ## Decision log
 
@@ -1444,3 +1481,9 @@ passes. M13's row already says done, from plan 014's close.
 - 2026-12-04 (the `<br>` fix): a `<br>` is a line break in any text of a brain, not in a table's
   cell alone, since a model writes it in lists too; no other HTML is read, so "a < b" and other
   tags stay as written.
+- 2026-12-06 (Block 7, the owner: "Real KB (Recommended)", then "copy it yourself"): the Ole5 try
+  uses the real knowledge base with `ragent2` copied from the older venv, and Ole5's own key file
+  copied unopened by the lead. Its old keys are ignored by the try's launcher rather than removed
+  from the file, so the file stays as Ole5's checkout has it.
+- 2026-12-06 (Block 7): the Ole5 try joins the combined try's sitting, on 7871, in place of the
+  zoo's stand-in, so the owner calls Ole5 once, as its team would run it.
