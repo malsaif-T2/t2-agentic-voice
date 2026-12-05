@@ -483,6 +483,16 @@ D-157), with the owner's own try after each major step.
 - *Outside the repository:* the agent zoo, real public agents run through `TeamAgent` (D-157).
 
 *Done when* plan 015's acceptance criteria hold and the owner's try of Ole5 passes.
+Built by 2026-12-06 on plan-015-integration: in the library, the ledger that keeps a write once
+at any depth, `writes`, a cut resumed pause closed, inner writes carried into the kept thread and
+closing results written into a graph whose input has no `messages` (D-152); the `steps` mode,
+`final` for every reply, `answer`, whole JSON never said, keep-alives, the back-off and
+`on_progress` (D-153); `on_start`, `on_end`, and `inputs` and `on_pause` that read the thread
+(D-154); one-word answers over their question and the brain's wait words (D-155); cued IDs, bidi
+marks, URLs said as their site, quoted Arabic and `<br>` (D-156); the guide's two pages for teams.
+The zoo ran 13 agents before the tracks and after them, offline and live on gpt-oss-120b, with a
+serve mode for the owner's calls (D-157). Left: the owner's combined try of the zoo's agents,
+Ole5's try (plan 015's Block 7), and the plan's close.
 
 ## The next phase, after M7
 
