@@ -25,11 +25,14 @@ TeamAgent(graph, *, speak=None, speak_nodes=None, answer=None, inputs=None, on_p
   (`StateGraph(State, input_schema=Input)`). After a cut, the results that close its tool calls
   go before the `messages` your input gives.
 - **`on_pause(value)` or `on_pause(value, context)`**: says a pause of your agent's
-  (`interrupt()`), such as `HumanInTheLoopMiddleware`'s request. It returns
-  `PauseVoice(line, answer, after_stop=None)`, or None to leave the pause to the library
-  ([its question](team-agents.md#your-agents-own-question)). `line` is said, and
-  `answer(words)` turns the caller's heard words into the value your agent resumes with: whether
-  they agree is your rule. The call waits on it, so keep it quick. The example's
+  (`interrupt()`), such as `HumanInTheLoopMiddleware`'s request. It is a plain function: an async
+  one is never awaited, so it counts as None, and an approval request gets the fixed line. It
+  returns `PauseVoice(line, answer, after_stop=None)`, or None to leave the pause to the library
+  ([its question](team-agents.md#your-agents-own-question)). `line` is said: end it with the
+  question ("... Shall I file it?"), since a one-word answer said early is held only when the
+  last sentence ends with "?" or "؟". `answer(words)` turns the caller's heard words into the
+  value your agent resumes with: whether they agree is your rule. The call waits on it, so keep
+  it quick. The example's
   [approval.py](../../examples/team-agent/src/team_agent_example/approval.py):
 
   ```python
@@ -53,7 +56,8 @@ TeamAgent(graph, *, speak=None, speak_nodes=None, answer=None, inputs=None, on_p
 
 Outside `TeamAgent`:
 - **`nostream`**: tag a model whose words must stay silent (a router, a grader) with
-  `model.with_config(tags=["nostream"])`, in `"stream"`.
+  `model.with_config(tags=["nostream"])`, in `"stream"`. In `"steps"` and `"final"` the tag does
+  nothing: keep its output out of `messages` ([Drafts](#what-is-said)).
 - **A line of your own**: from any step or tool, at any depth,
   `get_stream_writer()({"say": "..."})` says a line apart from the answer, in every mode.
 - **The waiting lines' words**: `Language.saudi_arabic(greeting=..., progress={"working": ...,
@@ -126,11 +130,15 @@ again when a pause is resumed, and is said again: call your models in tasks.
 - It starts when the call's brain is made, on its own daemon thread, `t2v-team-start` (context
   variables copied), so it runs while our greeting plays. An async one is awaited on the call's
   loop. The first run waits for it.
-- It returns None, a mapping of state values, or LangGraph's `StateUpdate(values, as_node=...)`
+- It returns None, a mapping, or LangGraph's `StateUpdate(values, as_node=...)`
   (`langgraph.types`). A mapping is written as LangGraph picks the step, `__start__` on an empty
-  thread, so your START branches run on the seed. When your START routes (a router that reads
-  the caller's message), give `StateUpdate` with a step that ends the graph, as Ole5 would with
-  `as_node="finalize"`; else the router runs on the seed, and every turn fails.
+  thread, so it is your graph's input, and your START branches run on the seed. Only your input
+  schema's keys are kept: any other is dropped with no error (with
+  `StateGraph(State, input_schema=Input)`, a `user` key is lost, and with no `messages` in the
+  input, the greeting too). To seed any other key, give `StateUpdate`, as the snippet below does.
+  When your START routes (a router that reads the caller's message), give `StateUpdate` with a
+  step that ends the graph, as Ole5 would with `as_node="finalize"`; else the router runs on the
+  seed, and every turn fails.
 - The seed is the thread's first checkpoint: a rollback never goes before it.
 - A failed `on_start`, or a seed that cannot be written, fails every run of the call, so the
   caller hears the error notice each turn. It is logged once, by its type alone
@@ -178,7 +186,10 @@ skipped when the call fails while it is set up, after its talker was built (TD-1
   parameters, or `*args`, mean two, so a defaulted second one counts (`def inputs(turn,
   values=None)` gets the values). Hooks of one parameter keep working.
 - **A worker thread** is the loop's default executor: a model call or a database read there never
-  holds the caller's audio. A hook that gives an awaitable has it awaited on the call's loop.
+  holds the caller's audio. `inputs`, `on_start`, `on_end` and a `PauseVoice`'s `answer` and
+  `after_stop` may be async: what they give is awaited on the call's loop. `on_pause`, `answer`
+  and `on_progress` are plain functions: an async `on_pause` is never awaited
+  ([The switches](#the-switches)), and an async `answer` or `on_progress` is refused.
   `on_progress` runs on the call's loop as each part comes, so it is a quick lookup, with no I/O.
   Your hooks are trusted code in our process, as your agent is.
 

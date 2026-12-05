@@ -1350,6 +1350,12 @@ passes. M13's row already says done, from plan 014's close.
     at the merge.
   - The criterion "Always: ..." is ticked: the guide covers every new switch, and the decisions,
     SECURITY.md's row, the roadmap and the debt rows are current; `poe check` runs at the merge.
+  - The review's must and three shoulds, each checked on the code and fixed in the guide's pages,
+    in the commit after this entry's: an async `on_pause` is never awaited, so the pages say it
+    must be plain and name the hooks that may be async; `nostream` silences a model in `stream`
+    only; a one-word answer is held only when the reply's last sentence, text or `on_pause` line,
+    ends with "?" or "؟"; a mapping seed keeps only the input schema's keys. D-153 and D-154's
+    "As built" say so. No code changed.
 
 ## Decision log
 

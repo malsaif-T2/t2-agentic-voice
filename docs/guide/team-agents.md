@@ -114,10 +114,12 @@ its run: they decide when a turn ends, and our waiting lines.
   streams: the first sentence plays before your agent has finished, and what its model writes
   before a tool call ("let me check that") is said as soon as that model call ends, before the
   tool runs. A hand-built graph says each reply a step adds to `messages`, whole, as the step
-  ends. Never said: a tool call, a tool's result, a model inside a tool, a model tagged
-  `nostream`, LangChain's own model calls (such as a summary of the history), and a model output
-  that is wholly JSON (a router's, a grader's). The three ways to speak, and how to pick one, are
-  in [What is said](team-agents-reference.md#what-is-said).
+  ends. Never said: a tool call, a tool's result, a model inside a tool, LangChain's own model
+  calls (such as a summary of the history), and a model output that is wholly JSON (a router's,
+  a grader's). A model tagged `nostream` is silent only when your graph streams: in `"steps"`
+  and `"final"`, every reply a step adds to `messages` is said, whatever its model's tag, so keep
+  a router's or a grader's words out of `messages`. The three ways to speak, how to pick one, and
+  where to keep drafts are in [What is said](team-agents-reference.md#what-is-said).
 - **Plain speech, by rules only.** Markdown marks, list bullets, headings, table bars, code marks
   and emoji are taken out; a `<br>` (in a table's cell too) is a line break; a link becomes its
   words, and a bare URL is said as its site ("More at https://www.help.example.com/a?b=1." says
@@ -214,9 +216,12 @@ none for it.
 
 ## Your agent's own question
 
-When your agent asks the caller something, its question ends its reply: a text question that
-ends with "?" or "؟", or a pause (LangGraph's `interrupt()`) said by your `on_pause`
-([What your hooks see](team-agents-reference.md#what-your-hooks-see)).
+When your agent asks the caller something, its question ends its reply: the reply's last
+sentence, your agent's text or the line your `on_pause` gives for a pause (LangGraph's
+`interrupt()`), ends with "?" or "؟"
+([What your hooks see](team-agents-reference.md#what-your-hooks-see)). Put nothing after the
+question: after "Shall I file it? Say yes or no.", a word said early is dropped, and the caller
+has to say it again.
 - **A one-word answer said early goes to your agent.** A word begun over the question's last
   clause, or in the 0.3 s after it, is held until the reply ends, then answered as the caller's
   next turn: «ايه», «لا», «تمام», "okay", "two", any word. There is no yes list: whether it

@@ -5572,6 +5572,10 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   - The functional API (R10, pinned): a model called in an `@task` is said once across a resume;
     one in the `@entrypoint`'s body runs again on the resume and is said again. The guide tells
     teams to call their models in tasks.
+  - The `nostream` tag silences a model in `stream` only, as LangGraph's `messages` stream skips
+    it. `steps` and `final` say every reply a step adds to `messages`, whatever its model's tag,
+    so the guide tells teams to keep a router's or a grader's words out of `messages` (Block 6's
+    review).
 
 ## D-154 · Per-call hooks: `on_start` seeds the call's thread and bounds every rollback, `on_end` runs once at hang-up, `inputs(turn, values)` and `on_pause(value, context)` read the thread; the hooks run on a worker thread; a fixed runtime `context` · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
 
@@ -5627,6 +5631,12 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
     the values; Block 0's review), and the guide says so.
   - `context` reaches every run as `astream(context=...)` (Block 0). The zoo's react-agent, which
     reads `runtime.context.model`, failed every turn without it and runs with it (D-157).
+  - A mapping seed is the graph's input: written as `__start__`, it keeps only the keys of the
+    input schema and drops any other with no error; `StateUpdate(values, as_node=...)` keeps
+    every key (Block 6's review, on langgraph 1.2.22). The guide says so.
+  - `on_pause` is called as a plain function, on a worker thread: the coroutine an async one
+    gives is never awaited, so it gives no voice, and `TeamAgent` does not refuse it. The guide
+    says it must be plain (Block 6's review).
 
 ## D-155 · A brain's question answered by one word said over its end: under `two_step`, any go-on verdict of the caller's own words over the question is held and answered as the next turn, with no yes list and no setting; «استنى», «شوي» and «ثواني» are wait words of a call with a brain · 2026-12-03 · Accepted (the owner's approval of plan 015, 2026-12-03; written from the plan's design at the approval, completed by the lead at the merges)
 
