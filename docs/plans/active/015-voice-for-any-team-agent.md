@@ -1427,6 +1427,28 @@ passes. M13's row already says done, from plan 014's close.
     by the next line: the try's checks wait for the real reply instead.
   - Served on 127.0.0.1:7872 with a visible Edge window, its test site on 7873; its box added to
     the try page.
+- 2026-12-06: Web_Agent's own app with `TeamAgent` as its call's brain (zoo 55044f0,
+  `zoo/web_app.py`, on 127.0.0.1:8020), for the owner's demo in its own page.
+  - Its page, API, database and call routes as they are; only `voice_call.make_agent` is replaced
+    before its app is imported (its runtime is built at import). Each caller turn is one of its
+    tasks, so its page shows it as any task: bubble, plan, steps, live picture, approval card,
+    answer. Its page's narration of a voice task and its fillers are answered quietly while a call
+    is on, so one voice speaks; a click on its card is used when it comes before the spoken answer.
+  - Live in its page through the browser pane's fake microphone: the capital of Australia from
+    Wikipedia; the lab booking with its approval card, then "Yes, go ahead." said, booked once;
+    an Arabic question answered in Arabic from Wikipedia, its step lines said in Arabic.
+  - **A sentence cut into turns.** Smart Turn called a pause after "port 7873," finished (0.97),
+    so the line became three turns; the thread was kept (a tool had run), the library sent the
+    new words alone, and Web_Agent's input replaces its `task`, so the last task lost the address.
+    The team's `inputs` now puts the cut run's request first (`web_try.request_of`, when the kept
+    state is still running); checked live, the last task carried the whole line.
+  - **Idle.** The call ended for idleness 50 s after a 75 s task's answer: `limits.idle_s` counts
+    from the caller's last words and holds off only while an answer is under way at its deadline.
+    The app sets 600 s for now; the library's rule (the clock again from a brain's answer's end)
+    is a follow-up with its tests, after the demo.
+  - **Its page's language button** hangs up the new call too (the old call's `ended` arrives up
+    to 3 s after its hang-up, and its page stops whatever call is on): its page's, not ours. The
+    language is saved, so Voice again calls in it.
 
 ## Decision log
 
