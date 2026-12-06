@@ -1,6 +1,6 @@
 # 015 · Voice for any team's agent: general across their designs
 
-Status: active · Milestone: M14 · Started: 2026-12-03
+Status: completed · Milestone: M14 · Started: 2026-12-03 · Completed: 2026-12-06
 
 *Approved by the owner on 2026-12-03 ("The owner's decisions"). The study of 2026-12-02 behind it
 (three team agents, read-only copies in `team-agents/`, and 15 public agents) lives in the lead's
@@ -67,17 +67,25 @@ zoo's pictures and the owner's try come on top.
   when cued, joined to letters or hyphens, or led by 0. Bidi marks are removed. A bare
   URL is said as its site. A quoted Arabic name in an English sentence is said in the Arabic
   voice.
-- [ ] **The zoo.** Every listed public agent, and each team agent it can run, goes through
+- [x] **The zoo.** Every listed public agent, and each team agent it can run, goes through
   `VoiceAgent(brain=TeamAgent(...))` in a `TextCall`: offline, and live for a few turns where
   allowed (never inventory). An agent that cannot run says why in the log. The before picture is
   in the progress log before the tracks start. At each track's merge, the agents that showed that
   track's gaps run again. The after picture shows each gap gone, or the log says why not.
-- [ ] **The rest of the library does not move.** Agents without a brain speak and take turns as
+  *Met: the before picture and the after pictures for tracks A and B and for all four
+  (`team-agents/zoo/AFTER-AB.md`, `AFTER.md`), in the progress log.*
+- [x] **The rest of the library does not move.** Agents without a brain speak and take turns as
   before, and their tests pass unchanged (D-150 point 6). This holds if open question 11 keeps the
   new wait words to calls with a brain, as recommended. If the owner picks the library's list
   instead, our own agents stop on them too, and the lines and tests that question names change.
-- [ ] **The owner's try.** Ole5's main, with mock tickets and its own venv, answers through
+  *Met: the new wait words stayed with calls with a brain, and at the close the gate's 13,481
+  tests pass, those of agents without a brain unchanged.*
+- [x] **The owner's try.** Ole5's main, with mock tickets and its own venv, answers through
   `TeamAgent`. The owner judges it in a short call. No measurement suite is run.
+  *Met on 2026-12-06, in the owner's combined try: Ole5 answered on its real knowledge base;
+  its missing ticket was the try's stale mock sheet (Ole5's own duplicate check), fixed in the
+  zoo; of two reruns on new sheets, one opened a ticket, the other stopped at Ole5's own guard
+  (its model's order of steps).*
 - [x] Always: `uv run poe check` passes. The guide's page for teams covers every new switch. The
   decisions, SECURITY.md's brain row, the roadmap and the debt rows are current.
 
@@ -1509,6 +1517,12 @@ passes. M13's row already says done, from plan 014's close.
   from the process's variables alone and fell back to Groq; the launcher puts the library's
   ElevenLabs key there, in-process. Its health reads `elevenlabs:scribe_v3` and
   `elevenlabs:eleven_v4_turbo`.
+- 2026-12-06: Closed (M14 done), after the owner's combined try and "If everything is done lets
+  try to finish everything". The gate passes on plan-015-integration (13,481 tests, coverage
+  98.63%). TD-175's row, paid by gap 6 (a), leaves the debt table; TD-176 to TD-181 stay open.
+  Main moves to this branch as a fast-forward, not pushed. Left outside the plan: Web_Agent's
+  page's language button, which hangs up the new call too (its page's race, not ours), and the
+  zoo's older lint findings (the zoo has no gate).
 
 ## Decision log
 
@@ -1616,3 +1630,6 @@ passes. M13's row already says done, from plan 014's close.
 - 2026-12-06 (the idle rule): the clock starts again at the end of a brain's answer only, not of
   every reply: the hold-off it extends is already a brain's alone (D-150), and agents without a
   brain keep their timing (the acceptance criterion "the rest of the library does not move").
+- 2026-12-06, the owner: "Make the web-agent use the elevenlabs voice". Its app's launcher gives
+  it the library's ElevenLabs key in-process; its app's own rule (Groq without that key) is
+  left as its team wrote it.

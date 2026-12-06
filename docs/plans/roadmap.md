@@ -28,7 +28,7 @@ decisions (`D-NNN`), which are permanent. Living docs cite only milestones in th
 | M11 | Agent Lab: build and try any voice agent | done ([012](completed/012-agent-lab.md)); its call panel moved to its Future improvements, the hosting its own plan |
 | M12 | Agent Lab: knowledge bases from uploaded documents | done ([013](completed/013-agent-lab-knowledge.md)); its search turns' first audio past target, in its closing entry |
 | M13 | Voice for a team's own agent: their words, restarted on new words | done ([014](completed/014-voice-for-a-teams-agent.md)); the general gaps a study of real team agents found go to the next plan |
-| M14 | Voice for any team's agent: general across their designs | in progress ([015](active/015-voice-for-any-team-agent.md)) |
+| M14 | Voice for any team's agent: general across their designs | done ([015](completed/015-voice-for-any-team-agent.md)); Web_Agent given a voice in its own page for the owner's demo |
 
 Status is `planned`, `in progress` (with links to its active plans) or `done` (with links to
 its completed plans). Between milestones, [garbage-collection rounds](../harness/garbage-collection.md)
@@ -491,8 +491,13 @@ closing results written into a graph whose input has no `messages` (D-152); the 
 (D-154); one-word answers over their question and the brain's wait words (D-155); cued IDs, bidi
 marks, URLs said as their site, quoted Arabic and `<br>` (D-156); the guide's two pages for teams.
 The zoo ran 13 agents before the tracks and after them, offline and live on gpt-oss-120b, with a
-serve mode for the owner's calls (D-157). Left: the owner's combined try of the zoo's agents,
-Ole5's try (plan 015's Block 7), and the plan's close.
+serve mode for the owner's calls (D-157).
+Done on 2026-12-06, after the owner's combined try: the swarm, deepagents, react-agent, Ole5's
+agent on its real knowledge base, and Web_Agent in its own page (its demo) answered through
+`TeamAgent`. Its two problems were traced: data-enrichment's one-form design, and Ole5's
+missing ticket, the try's stale mock sheet (fixed). Added with the close: a brain's answer
+restarts the idle limit, Web_Agent's calls follow the caller's language (`detected`), and the
+guide's pages for teams were rewritten around a quick start.
 
 ## The next phase, after M7
 
