@@ -955,7 +955,10 @@ owner's decisions").
    browses real websites and can click and type for real. **Recommended:** read the approval as
    the zoo's packages; ask about Web_Agent's venv after the Ole5 try, in decision 10's order.
    **Answered:** the approval covers the zoo's packages; Web_Agent's own environment is asked
-   after the Ole5 try.
+   after the Ole5 try. **Asked and answered** (2026-12-06, after the Ole5 try, for the owner's
+   demo of this feature on Web_Agent the same day): "Approve (Recommended)", its own venv and
+   live browsing; the demo is "Today", so the fastest working setup first, checked live, its
+   tests and review after the demo.
 
 **Before track A** (5 and 6 answered on 2026-12-03 as recommended: "Accept both").
 5. **A cut resumed text pause** is closed too, so their agent may ask the same question again.
@@ -1028,8 +1031,9 @@ word on this dated word).
   that conflicts with W2's cancel, so not here.
 - **The public clones in our repo.** They stay read only in `team-agents/public/`, and their
   packages stay out of our lock. They run only in the zoo.
-- **Web_Agent's own path.** Its voice call on our talker stays as it is (decision 3). A live try of
-  Web_Agent through `TeamAgent` waits for the owner's approval of its own venv (open question 4).
+- **Web_Agent's own path.** Its voice call on our talker stays as it is (decision 3). The live try of
+  Web_Agent through `TeamAgent` came after the owner's approval of its own venv (open question 4,
+  2026-12-06): the launcher is the zoo's, not ours, and Web_Agent's repo is unchanged.
 - **inventory live.** It waits for its team's demo sheet and token (decision 10).
 - **A per-turn `config(turn)` and a per-turn runtime `context`** (the study's gap 4c).
 - **A `{"answer": piece}` stream part** for a raw-SDK node (the study's gap 2d), and the status
@@ -1393,6 +1397,36 @@ passes. M13's row already says done, from plan 014's close.
     theirs.
   - Served on 127.0.0.1:7871 (7868 serves data-enrichment) for the combined try; the zoo's
     stand-in Ole5 on 7870 is stopped.
+- 2026-12-06: the Web_Agent try (zoo 148a942, `zoo/web_try.py`), for the owner's demo the same
+  day (open question 4).
+  - Its copy is at `OTRS-voice-agent/web-try/`, without its git; its own venv: its requirements
+    (212 packages, 11 of them downloaded, on the owner's word) and our library editable from this
+    plan's worktree. Its browser is the installed Edge. Its key is the library's Groq key, put in
+    its environment in the launcher's process only. Its tracing, desktop apps, shared Edge window
+    and accounts are off; each process has its own SQLite file (two processes starting on one
+    file hit its lock: a check's first run failed with `OperationalError`).
+  - **Its browser on one thread.** Web_Agent drives Edge with Playwright's sync API, whose objects
+    work only on the thread that started them, and LangGraph runs a sync step on any worker
+    thread. The launcher starts each call's browser on a thread of its own, and the `Ctx` holds a
+    wrapper that runs every use of it there (its helper agents' child browsers too). No library
+    change: a team with a thread-bound client writes the same wrapper. A guide note may follow.
+  - Its `TeamAgent` arguments are a team's: `on_start` opens the call's browser and registers its
+    `Ctx` under the thread id, `on_end` closes it; `inputs(turn, values)` makes each turn a new
+    task on the call's thread as its runner makes one per request (its per-task keys fresh, its
+    earlier finished tasks as its `history`); `speak="final"` with `answer` (its answer, without
+    the notes it adds for its screen); `on_pause` with its question as asked, its approval read
+    back from its own action text, approved only by its own yes rule, never for money, a sign-in
+    skipped; `on_progress` from its own step data; `writes=["execute"]`; `timeout_s=420`.
+  - Live, through `TextCall`: on real sites, "Hello" (its whole graph, 15 s), the capital of
+    Australia from Wikipedia, a follow-up that used the earlier answer (Canberra's population),
+    and an Arabic question answered in Arabic in the Arabic voice. On its team's own local test
+    site (`tests/fixtures/lab`): a booking asked by voice, its question for a name answered, its
+    approval read back ("Click button Book table ... Shall I go ahead?") and approved by voice,
+    the table booked once; a spoken address ("localhost port 7874, the booking page") works.
+  - The zoo's scene player moves on after a second of quiet, so a long browsing run would be cut
+    by the next line: the try's checks wait for the real reply instead.
+  - Served on 127.0.0.1:7872 with a visible Edge window, its test site on 7873; its box added to
+    the try page.
 
 ## Decision log
 
@@ -1487,3 +1521,9 @@ passes. M13's row already says done, from plan 014's close.
   from the file, so the file stays as Ole5's checkout has it.
 - 2026-12-06 (Block 7): the Ole5 try joins the combined try's sitting, on 7871, in place of the
   zoo's stand-in, so the owner calls Ole5 once, as its team would run it.
+- 2026-12-06, the owner: "Ok, is the plan done? If so I have a demo of this feature on the
+  web-agent. I have to show it is working properly on it." Answered that the plan is built but
+  not closed (the combined try waits) and that Web_Agent was outside it; the owner then chose
+  "Approve (Recommended)" for its venv and live browsing and "Today" for the demo. So the
+  Web_Agent try was built at once, checked live, and joins the combined try on 7872; its tests
+  and review come after the demo.
