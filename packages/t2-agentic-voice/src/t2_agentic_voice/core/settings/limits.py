@@ -22,7 +22,11 @@ class LimitSettings(Group):
         default=120.0,
         gt=0,
         allow_inf_nan=False,
-        description="The longest a call may go with nothing heard from the caller; then it ends.",
+        description=(
+            "The longest a call may go with nothing heard from the caller; then it ends. It "
+            "counts from the caller's last words, and for an agent with a brain from the end "
+            "of its last answer too, and never ends the call while that agent works."
+        ),
     )
     actions_per_caller_per_day: int = Field(
         default=20,

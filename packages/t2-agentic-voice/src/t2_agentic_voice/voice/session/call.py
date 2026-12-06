@@ -262,10 +262,13 @@ class CallSession:
         await self._interrupter.asks.stopped(at)
 
     async def _reply_ended(self, reply: Reply) -> None:
-        """A reply ended, however (the speaker's word): its turn settles, and an `ended` notice
-        ends the call."""
+        """A reply ended, however (the speaker's word): its turn settles, a brain's answer starts
+        the time with nothing heard again (D-150), and an `ended` notice ends the call."""
         self._turns.reply_ended(reply)
         self._confirming.reply_ended(reply)
+        brain = self._setup.agent.brain is not None
+        if brain and reply.kind == "answer" and reply.ended_at is not None:
+            self._limits.answered(reply.ended_at)
         if reply.notice == "ended" and reply.ended_at is not None:
             await self._close.end(self._close.ending or "max_call", reply.ended_at, tell=True)
 

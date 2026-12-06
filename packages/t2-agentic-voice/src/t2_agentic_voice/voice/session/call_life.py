@@ -5,7 +5,8 @@
   0), and its limits start (limits.py's timers, `limits.max_call_s` and `limits.idle_s`).
 - **A limit** plays the `ended` notice, then the call ends once it has played (or at once when
   the cache does not hold it); `idle` holds off while the caller's turn is open, and for an
-  agent with a brain while its reply is written or said (D-150): their agent may work longer.
+  agent with a brain while its reply is written or said, and starts again when it ends (D-150):
+  their agent may work longer, and the caller answers after hearing it.
 - **The end**, for whatever reason: its timers stop, every reply still asked for is cut, every
   turn not yet heard is unfinished, then the `ended` message when the caller is told, and the
   `HangUp` last (io.py's end).

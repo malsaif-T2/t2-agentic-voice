@@ -1,6 +1,8 @@
 """The session's own timers (plan 003, Q4), for one call's session (voice/session/call.py): the
 call's length, `limits.max_call_s` from its start, and the time with nothing heard from the caller,
-`limits.idle_s`, which a turn's opening or closing starts again. Each is a deadline on the call's
+`limits.idle_s`, which a turn's opening or closing starts again, and for an agent with a brain the
+end of its answer too (D-150: the caller hears the answer of a long run, then speaks). Each is a
+deadline on the call's
 clock that a task of its own sleeps until; once it passes, the session's `reached` runs (the
 `ended` notice, then the end), unless the call has ended or is ending (`over`), and the timer
 sleeps again when `reached` moved the deadline on (`idle` holds off while a turn is open).
@@ -42,6 +44,12 @@ class CallLimits:
     def heard(self, at: float) -> None:
         """The caller was heard at `at`: the time with nothing heard starts again."""
         self._deadlines["idle"] = at + self._limits.idle_s
+
+    def answered(self, at: float) -> None:
+        """A brain's answer ended at `at`: the time with nothing heard starts again from its end,
+        never earlier than it would have."""
+        if "idle" in self._deadlines:
+            self._deadlines["idle"] = max(self._deadlines["idle"], at + self._limits.idle_s)
 
     def passed(self, limit: Limit, now: float) -> bool:
         """Whether `limit`'s deadline has passed at `now`."""

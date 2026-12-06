@@ -1,10 +1,10 @@
 """The session's parts that apply only to an agent with a brain (D-150; voice/session/talking.py,
 interrupter.py, call_life.py, books.py, speaker.py): the idle limit waits while their agent
-works; a repeat request said while the agent is silent, with no reply in progress, is the
-session's own replay of what was heard, the waiting line left out, their agent not asked again,
-while one said as their agent works restarts it; no early start on held words; the waiting lines
-out of the heard history the talker reads, never out of what the caller heard; and the brain
-closed at the call's end, its run cancelled."""
+works, and starts again when its answer ends; a repeat request said while the agent is silent,
+with no reply in progress, is the session's own replay of what was heard, the waiting line left
+out, their agent not asked again, while one said as their agent works restarts it; no early
+start on held words; the waiting lines out of the heard history the talker reads, never out of
+what the caller heard; and the brain closed at the call's end, its run cancelled."""
 
 from __future__ import annotations
 
@@ -50,6 +50,25 @@ def test_the_idle_limit_waits_while_the_brain_works() -> None:
             side, _ = call._parts()
             assert side.ended is None and words_of(turn) == [ANSWER]
             await call.advance(30.0)  # then nothing heard for the limit: the call ends
+            assert side.ended == "idle"
+
+    asyncio.run(scene())
+
+
+def test_the_idle_limit_starts_again_when_the_brains_answer_ends() -> None:
+    settings = VoiceSettings(env="test")
+    limits = settings.limits.model_copy(update={"idle_s": 20.0})
+    brain = _after(15.0)  # its answer said a few seconds before the caller's 20 s were up
+
+    async def scene() -> None:
+        async with BrainTextCall(
+            brain, language="en", settings=settings.model_copy(update={"limits": limits})
+        ) as call:
+            turn = await call.user(ASKED)
+            await call.advance(30.0)  # 20 s after the caller's words, not after the answer
+            side, _ = call._parts()
+            assert side.ended is None and words_of(turn) == [ANSWER]
+            await call.advance(15.0)  # then 20 s with nothing heard after the answer
             assert side.ended == "idle"
 
     asyncio.run(scene())

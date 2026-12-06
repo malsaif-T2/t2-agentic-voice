@@ -1449,6 +1449,66 @@ passes. M13's row already says done, from plan 014's close.
   - **Its page's language button** hangs up the new call too (the old call's `ended` arrives up
     to 3 s after its hang-up, and its page stops whatever call is on): its page's, not ours. The
     language is saved, so Voice again calls in it.
+- 2026-12-06: the owner's combined try, the try page's seven boxes (the Web_Agent try on 7872
+  skipped). The swarm, deepagents, react-agent and Web_Agent in its own page: "Good". Two
+  problems and a request, each traced in the calls' event logs:
+  - **data-enrichment said the same answer to every line.** Its design, not the library's: it is
+    a one-shot research agent that fills one form (year, size, CEO) a run, so every sentence,
+    "Thanks, that is all" too, was a new topic to research, and the zoo's search stub always
+    returns Acme's page. The owner spoke each line over the last answer, so every answer was cut
+    and the next began with its waiting line. The try page says so now.
+  - **Ole5 opened no ticket.** Its ticket flow checks the caller's tickets first, and the try's
+    mock sheet still held Block 7's ticket for the same problem, so it said "already logged
+    under ticket T-MOCK-...", Ole5's own duplicate check. Fixed in the try: each command's run
+    starts from new sheets (`SHEETS_DIR`, `runs/_ole5_try/sheets-<command>/`, its customers and
+    values copied). The ticket scene, run twice on new sheets: the first opened none (Ole5's
+    operator model called `submit_ticket` before its `show_summary` step, its own guard refused
+    it, "no displayed summary is awaiting confirmation", and later turns found no draft: its
+    model's choice, the words reaching it as its app sends them); the second opened
+    T-MOCK-20261206120407-0001 in three turns (the request, "Yes, please open the ticket.", "Yes,
+    submit it."). With Block 7's run, two of three opened a ticket.
+  - **Web_Agent kept the call's language** (the owner: "for the web-agent I think the language
+    mode is session. Make it detected to have language-switching."). Under the library's default
+    `stt.live_language = session`, Arabic said in an English call reached it translated into
+    English, and was answered in English. Both Web_Agent launchers now set `detected` (D-103, as
+    Agent Lab does). Checked live in its page: an English question answered (Tokyo), then an
+    Arabic question in the same call moved it to `ar-SA` (`language_by: detected`) and was
+    answered in Arabic (Canberra).
+  - **The call's length.** `limits.max_call_s` (600 s) would end a demo of several browsing runs;
+    both Web_Agent launchers set 1800 s.
+- 2026-12-06: the idle rule, the library's follow-up from the demo. For an agent with a brain,
+  the time with nothing heard now starts again when its answer ends (`CallLimits.answered`,
+  called from the session's `_reply_ended` for a brain's `answer` reply), never earlier than it
+  would have, so a long run's answer leaves the caller the whole `idle_s`. Agents without a brain
+  do not move. Test: `test_the_idle_limit_starts_again_when_the_brains_answer_ends` (it fails
+  without the change); the idle setting's description and the settings reference say so. The
+  session, agent and example tests pass (1450).
+- 2026-12-06: the review of today's code (two reviewers, each finding put to a skeptic; call-
+  breaking issues only). Confirmed and fixed: the try's `request_of` joined a task the caller
+  had stopped with "stop" alone to the next request, so Web_Agent ran the stopped task again; it
+  now joins nothing after a stop, as the library joins nothing then, and the stopped request goes
+  into the next task's history instead (`stopped_turns`); and a test docstring line past the
+  lint's 100 columns. Refuted: a cut sync step's helpers reading the next task's cancel flag
+  (TD-176's known case, no call breaks).
+- 2026-12-06: the guide's pages for teams rewritten (the owner: "Make sure the docs and guide are
+  simple to use, informative and obvious"). Three readers (a newcomer, accuracy against the code,
+  gaps from today's tries), a writer, two reviewers and a fixer, each claim checked in the code.
+  - `team-agents.md` opens with a five-step quick start (the library, the keys, the one line, the
+    command, the call), then the words a team meets, a "Pick your case" table from the agent's
+    shape to the switch it needs, the server's settings with what each does (the call's language
+    and long runs included), a checklist, what happens on a call and when the caller speaks over
+    it, pauses with a whole `on_pause`, troubleshooting (what you see, why, the fix), and the
+    decisions and history last.
+  - `team-agents-reference.md`: a table of every switch, the refusals with their exact messages
+    and fixes, the three speak modes, "A sentence cut in two" with a tested `inputs(turn, values)`
+    recipe (nothing joined after a stop), and how a team's text is said.
+  - Twelve review findings fixed, among them: listing both languages for `detected`; the cut
+    recipe's stop and failure cases; a graph left uncompiled; what restarts a run.
+- 2026-12-06: Web_Agent's own app (8020) hears and speaks with ElevenLabs, as the other tries (the
+  owner: "Make the web-agent use the elevenlabs voice"; zoo c357be0). Its app reads its speech key
+  from the process's variables alone and fell back to Groq; the launcher puts the library's
+  ElevenLabs key there, in-process. Its health reads `elevenlabs:scribe_v3` and
+  `elevenlabs:eleven_v4_turbo`.
 
 ## Decision log
 
@@ -1549,3 +1609,10 @@ passes. M13's row already says done, from plan 014's close.
   "Approve (Recommended)" for its venv and live browsing and "Today" for the demo. So the
   Web_Agent try was built at once, checked live, and joins the combined try on 7872; its tests
   and review come after the demo.
+- 2026-12-06, the owner: "Make it detected to have language-switching" (Web_Agent). Its two
+  launchers set `stt.live_language = detected`; the library's default stays `session` (a
+  registered value, GP-18), and the guide tells a team to pick `detected` when its callers may
+  switch language in a call, `session` when each call keeps one.
+- 2026-12-06 (the idle rule): the clock starts again at the end of a brain's answer only, not of
+  every reply: the hold-off it extends is already a brain's alone (D-150), and agents without a
+  brain keep their timing (the acceptance criterion "the rest of the library does not move").
