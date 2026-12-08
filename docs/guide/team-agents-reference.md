@@ -92,6 +92,11 @@ your longest single step ([Long runs](#long-runs)).
   "still": ..., "cannot_say": ...})`. `working` and `still` are each a line or a list of lines
   said in turn; `cannot_say` is one line (of a list, the first is said). A key you leave out
   keeps the library's wording.
+- **While your agent works**: `VoiceAgent(..., brain=..., while_waiting="talker")` has our own
+  model answer the caller while a run is pending ("hello?", "how long?"), your run going on; it
+  cancels the run on "never mind" and restarts it with the words joined on a change. The default,
+  `"lines"`, restarts the run on the caller's new words
+  ([While your agent works](team-agents.md#while-your-agent-works)).
 - **One-word restarts**: `T2V_INTERRUPTIONS__MIN_WORDS=1` together with
   `T2V_INTERRUPTIONS__SHORT_WORDS=0` lets one word ("Jeddah") restart a run once part of the reply
   has played, for every agent of the runtime. With `MIN_WORDS=1` alone, a word said in under

@@ -117,6 +117,7 @@ Or run the example first: [The example help desk](#the-example-help-desk).
 | Asks for approval (`HumanInTheLoopMiddleware`) or calls `interrupt()` | `on_pause=`, a plain function that returns `PauseVoice(line, answer)`. | [When your agent asks the caller](#when-your-agent-asks-the-caller) |
 | Has a slow tool | A say line as the tool starts. | [Your own waiting lines](#your-own-waiting-lines) |
 | Runs for a minute or more | `timeout_s=` above its longest single step, `on_progress=`, and a longer call. | [Long runs](#long-runs) |
+| Works long enough that callers talk to it meanwhile ("hello?", "how long?") | `while_waiting="talker"` on your `VoiceAgent`: our model answers them, and your run goes on. | [While your agent works](#while-your-agent-works) |
 | Needs something per call (the caller's id, a browser, a registry) | `on_start=` and `on_end=`. | [Per-call setup](team-agents-reference.md#per-call-setup) |
 | Reads a per-user key from `config` | Seed it into state with `on_start`, from `call.caller`: `config` is one value for every call. | [config and context](team-agents-reference.md#config-and-context) |
 | Changes the world (tickets, emails, bookings) | `writes=[...]`, and key each write outside the thread. | [Writes and the restart](team-agents-reference.md#writes-and-the-restart) |
@@ -298,6 +299,48 @@ in its thread (TD-176). If your graph's input replaces a key, put the cut run's 
 ([A sentence cut in two](team-agents-reference.md#a-sentence-cut-in-two)). When the caller cuts
 your agent's finished answer while it plays, the answer stays whole in your agent's memory.
 Details: [Writes and the restart](team-agents-reference.md#writes-and-the-restart).
+
+## While your agent works
+
+By default, anything the caller says while your agent works restarts its run (the tables
+above). A caller who says "hello?" during a 40-second search costs that search, and the wait
+starts again. With one setting, our own model answers the caller instead, and your agent's run
+goes on:
+
+```python
+agent = VoiceAgent(
+    name="my-agent",
+    languages=[Language.english(greeting="Hi, this is the help desk. How can I help?")],
+    brain=TeamAgent(graph),
+    while_waiting="talker",  # the default is "lines": the restart above
+)
+```
+
+**What the caller hears while your agent works.**
+
+| The caller says | They hear | Your agent's run |
+| --- | --- | --- |
+| "Hello?", "how long?", "what did you find?", "thanks" | A short reply of ours ("I'm here, it's still being checked."), then your agent's answer when it comes | Goes on. Your agent never sees these words. |
+| A change or more detail ("actually make it Jeddah", "and add my email") | A short yes ("Okay, I'll add that.") | Restarts with the words joined, as the restart does ([What the next run gets](#when-the-caller-speaks-over-your-agent)) |
+| "Never mind", "cancel it" | "Okay, it's cancelled." | Is cancelled. Its next turn comes after a stop. |
+| "Stop" or "hold on", alone, or the page's Stop | Nothing | Is cancelled |
+
+**What our model knows.** Only the words your agent works on, how long ago they were asked, and
+your latest status line from `on_progress`. It never sees your agent's thread, steps or tools, so
+it never gives an answer, a price or a time. When your answer is ready as the caller speaks, our
+model says a few words and your answer follows them.
+
+**Your answer is never lost.** It is said after our reply, once, and never over the caller. Words
+of yours the caller did not hear (they were speaking, or they cut them while your agent still
+worked) are said in the next reply, a cut sentence again whole. Once your agent's answer has
+ended, a caller who cuts it with new words is heard as without the setting: the rest is dropped,
+and the new words go to your agent.
+
+**What it needs.** The runtime's chat model (`T2V_LLM__*`, Groq's `openai/gpt-oss-120b` by
+default), at medium effort whatever the call's own: one or two short requests each time the
+caller speaks while your agent works. A runtime with no chat model refuses the setting at its
+start, naming `while_waiting`. A brain of your own ([Your own
+brain](team-agents-reference.md#your-own-brain)) can use it too.
 
 ## When your agent asks the caller
 

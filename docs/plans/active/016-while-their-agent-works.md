@@ -376,6 +376,24 @@ fake brain and a scripted fake chat model:
   and failed `types` on two lines of the new tests and `docs` on this plan's line endings; each
   fixed, then `types`, `docs` and `arch` passed, the three new test files 30 passed, and the two
   of Block 1 five times, 19 passed each time.
+- 2026-12-08: Block 2's docs and zoo. The guide's section "While your agent works" in
+  docs/guide/team-agents.md, its row in "Pick your case", and a bullet under "Outside TeamAgent"
+  in team-agents-reference.md. In the zoo (its own repository), `while_waiting` is `"talker"`
+  for Web_Agent's page (8020) and try (7872) and Ole5's try (7871), `ZOO_WHILE_WAITING=lines`
+  giving W2 back; its README says so, and the web-try and ole5-try venvs now load the library
+  from this worktree (`uv pip install --offline --no-deps -e`).
+- 2026-12-08: The agent's live check, on the browser pane's fake microphone: a scratchpad rig
+  served `t2v dev`'s app for a function brain that works 25 s a turn, with `while_waiting=
+  "talker"`, the caller's clips spoken by ElevenLabs (English). From the call's dev-console
+  record: "Hello? Are you still there?" heard "I'm still here and working on it." (first audio
+  1829 ms after the caller stopped); "How long is this going to take?" heard "I'm still looking
+  into it." (1437 ms), then their answer, quoting the first request alone (no restart), and no
+  second `brain` request for that reading; "Actually, also check if it was assigned to the
+  printer team." called `add_to_request` (1841 ms), and the restarted run's answer quoted both
+  turns joined; "Never mind, I don't need it anymore." called `cancel_request` and heard "Your
+  request has been cancelled." (2190 ms), and nothing of the cancelled run came in the next
+  30 s. One request clip, played over the tail of an answer that quoted it, was taken for the
+  agent's own voice (`own_words`) and not answered: the rig's clip, not W13.
 - 2026-12-08: The open edge of "Debt rows" checked: a turn whose transcript fails leaves their
   run going with no reader, and the caller hears the `error` notice, which asks them to say it
   again; their next turn then hears our talker and their answer. No row.
