@@ -397,6 +397,22 @@ fake brain and a scripted fake chat model:
 - 2026-12-08: The open edge of "Debt rows" checked: a turn whose transcript fails leaves their
   run going with no reader, and the caller hears the `error` notice, which asks them to say it
   again; their next turn then hears our talker and their answer. No row.
+- 2026-12-08: The review (a workflow: three readers by area, each finding verified by an agent
+  told to refute it, with a test of its own): 4 confirmed, all call-breaking, 3 refuted (minor,
+  or W2's behaviour too). The 4 had two causes. (1) An addition once their run had ended read the
+  ended run before starting the new one, and `unplayed` handed back only to the new run, so a
+  barge-in over our words lost their answer, and a cut while our model wrote lost the addition.
+  (2) A waiting turn whose reply was stopped before its tool began reached neither their agent
+  nor the turn chain, so "actually make it Jeddah" then "and for two people" sent only the
+  second part (and "never mind" so cut could be lost too). Fixed: the new run starts as the tool
+  begins, the ended one kept `before` it while its words are owed (read first, handed back
+  first, carried over a later restart); the cancelled run's close is awaited by the new run's
+  task, so nothing is awaited between the tool and the start; a waiting turn not judged is
+  `waited` in the turn chain and joins the next run, until our model answers a later turn with
+  no tool (`judged`). New tests: test_while_waiting_cuts.py (5), three of them failing on the
+  code before the fix; the reviewers' repro tests pass but one, whose barge-in lands on their
+  answer as it plays (the drop rule's case, as designed). `poe check` under the test lock:
+  "All checks passed!", 13516 passed, 3 skipped in 552.17s.
 
 ## Decision log
 
@@ -424,3 +440,12 @@ fake brain and a scripted fake chat model:
   untouched.
 - 2026-12-08: **The speech belongs to the run**, not to the reply that reads it, so a clause half
   made when a reply stops is finished by the next reader.
+- 2026-12-08: **An addition starts the new run as the tool begins, ended run or not** (the
+  review; it replaces "a reply cut then leaves the next turn to restart it" above, which the
+  review showed false: a waiting turn never entered the turn chain). An ended run's owed answer
+  stays `before` the new run, rather than being moved into it, so the barge-in rule still reads
+  it as their answer.
+- 2026-12-08: **A waiting turn not judged joins the next run** (`TurnChain.waited`), and is let
+  go once our model answers a later turn with no tool (`judged`): it saw those words in the
+  history and judged them. The waiting talker still reads the caller's words alone; the earlier
+  turn is in its history as its own message.

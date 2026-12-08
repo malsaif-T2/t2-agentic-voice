@@ -18,6 +18,10 @@ earlier turns' words a turn's `TeamTurn` carries (`earlier`), and whether a stop
   broken by a stop, since only a stop ends a reply in progress before its run ends.
 - **Never by the turns' fates** `rolled_back` or `cut`: a waiting line that played makes a
   cancelled turn's fate `cut`, though their agent's run never ended.
+- **A turn our waiting talker did not judge** (`while_waiting="talker"`, D-158): one whose reply
+  was stopped before its tool began, or whose model failed, joins the next run as a cancelled
+  run's turn does (`waited`), so a correction said in two parts reaches their agent whole; once
+  the waiting talker has answered a later turn with no tool, it judged them too (`judged`).
 """
 
 from __future__ import annotations
@@ -34,6 +38,7 @@ class BrainRun:
 
     turn_id: TurnId
     words: str
+    waited: bool = False  # a turn the waiting talker did not judge, with no run of its own
 
 
 class TurnChain:
@@ -64,6 +69,17 @@ class TurnChain:
     def stopped(self) -> None:
         """The client's Stop, a stop with no turn: the next turn comes after a stop."""
         self._stop = self._last is not None
+
+    def waited(self, turn: TalkerTurn) -> None:
+        """`turn` went to the waiting talker, which did not judge it: its words join the next
+        run (the module's docstring)."""
+        self._open = [*self._open, BrainRun(turn_id=turn.turn_id, words=turn.words, waited=True)]
+
+    def judged(self) -> None:
+        """The waiting talker answered a turn with no tool: the turns it did not judge since the
+        last run join none."""
+        while self._open and self._open[-1].waited:
+            self._open.pop()
 
 
 def _command_after(turn: TalkerTurn, turn_id: TurnId) -> bool:

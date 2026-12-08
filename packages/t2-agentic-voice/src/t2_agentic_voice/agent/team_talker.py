@@ -48,7 +48,9 @@ words and asks it again.
   same reply reading their run: still lines, then their words, the ones owed first. Its tools
   cancel their run (`cancel_request`: nothing more of it is said, and the next turn comes after
   a stop) or restart it with the turn's words joined (`add_to_request`, W2's restart; once their
-  run has ended, its answer is said first and the words go to a new run). A stop said alone, or
+  run has ended, the words go to a new run at once and its answer is said first). A turn it did
+  not judge, its reply stopped before a tool began, joins the next run (agent/team_turns.py's
+  `waited`). A stop said alone, or
   the client's Stop, cancels it (`stopped`, the owner's answer to plan 016's open question 1);
   so do its silence past `timeout_s` and the call's end. A reply that reads it and is stopped
   leaves it working (`brain_run_kept`), and the session says which of the reply's clauses did
@@ -72,7 +74,16 @@ from t2_agentic_voice.agent.function_brain import as_brain
 from t2_agentic_voice.agent.language import Register, call_register, reply_language, tag_of
 from t2_agentic_voice.agent.team_company import ADD, CANCEL, Company
 from t2_agentic_voice.agent.team_reader import Reading, RunStalled, read
-from t2_agentic_voice.agent.team_runs import Ended, HeldRun, dropped, put_event, run_into
+from t2_agentic_voice.agent.team_runs import (
+    Ended,
+    HeldRun,
+    cancelled,
+    dropped,
+    ended,
+    in_line,
+    put_event,
+    run_into,
+)
 from t2_agentic_voice.agent.team_speech import TeamSpeech
 from t2_agentic_voice.agent.team_turns import TurnChain
 from t2_agentic_voice.agent.team_waits import TIMEOUT_S
@@ -139,18 +150,20 @@ class TeamTalker:
             return
         company = Company(self.waiting, self._call, self._clock)
         act = partial(self._act, turn, held, scope)
-        async for event in company.reply(turn, held, scope, act=act):
-            yield event
-        tool, restarted = company.tool, self._held
-        if tool == CANCEL:
+        try:
+            async for event in company.reply(turn, held, scope, act=act):
+                yield event
+        finally:
+            if company.tool is None and company.judged:
+                self._chain.judged()
+            elif company.tool is None:  # stopped before a tool began, or its model failed
+                self._chain.waited(turn)
+        restarted = self._held
+        if company.tool == CANCEL or (company.tool == ADD and restarted is None):
             yield ReplyDone()
             return
-        if tool == ADD and restarted is not None and restarted is not held:  # by `_act`
+        if company.tool == ADD and restarted is not None:  # by `_act`, the ended run before it
             held, fresh = restarted, True
-        elif tool == ADD:  # their run had ended: its answer first, then the words go to them
-            async for event in self._read(turn, held, after=True, last=False):
-                yield event
-            held, fresh = self._start(turn, scope), True
         else:
             fresh = False
         async for event in self._read(turn, held, fresh=fresh, after=True):
@@ -159,28 +172,38 @@ class TeamTalker:
     async def _act(self, turn: TalkerTurn, held: HeldRun, scope: ReplyScope, tool: str) -> None:
         """The waiting talker called `tool` (its reply goes on): their run cancelled, the next
         turn after a stop (`cancel_request`), or restarted with `turn`'s words joined
-        (`add_to_request`), unless it has ended, when its answer is said first. Nothing of it is
-        held while it is cancelled, so a reply cut then leaves the next turn to restart it
-        (W2's join)."""
-        if tool != CANCEL and held.done:
-            return
+        (`add_to_request`); once it has ended, a new run starts with them, and the ended one's
+        answer is said first. Each is done before anything is awaited, so a reply cut then loses
+        none of it."""
         if tool == CANCEL:
             self._chain.stopped()
-        self._held = None
-        await dropped(held, self._clock)
-        if tool == ADD:
-            self._start(turn, scope)
+            self._held = None
+            await dropped(held, self._clock)
+        elif held.done:
+            self._start(turn, scope, before=held)
+        else:
+            closing = cancelled(held)
+            self._start(turn, scope, before=held.before, after=closing)
 
-    def _start(self, turn: TalkerTurn, scope: ReplyScope) -> HeldRun:
+    def _start(
+        self,
+        turn: TalkerTurn,
+        scope: ReplyScope,
+        *,
+        before: HeldRun | None = None,
+        after: asyncio.Task[None] | None = None,
+    ) -> HeldRun:
         """The brain's run over `turn` started (agent/team_runs.py), joined as the turn chain
-        says: in the reply's scope under "lines", held under "talker"."""
+        says: in the reply's scope under "lines", held under "talker", the ended run whose words
+        are owed `before` it, once the cancelled run's task (`after`) has closed."""
         run, earlier, stopped = self._chain.start(turn)
         tag = reply_language(turn, call=self._call.language, spoken=self._spoken)
         team_turn = self._team_turn(turn, earlier, stopped, tag)
         now = self._clock.now()
         speech = self._speech(tag, self._register(turn))
         held = HeldRun(run=run, request=team_turn.text, asked_at=now, speech=speech, last_at=now)
-        work, name = self._produce(team_turn, held), f"brain-{turn.turn_id}"
+        held.before = before
+        work, name = self._produce(team_turn, held, after), f"brain-{turn.turn_id}"
         if self.waiting is None:
             held.task = scope.start(work, name=name)
             return held
@@ -188,25 +211,24 @@ class TeamTalker:
         self._held = held
         return held
 
-    async def _produce(self, turn: TeamTurn, held: HeldRun) -> None:
-        """The brain's run over `turn`, its events on `held`'s queue, then its end; a cancel
-        closes its stream there, and the run never ends in the turn chain."""
+    async def _produce(
+        self, turn: TeamTurn, held: HeldRun, after: asyncio.Task[None] | None = None
+    ) -> None:
+        """The brain's run over `turn`, once the run it replaces (`after`) has closed, its events
+        on `held`'s queue, then its end; a cancel closes its stream there, and the run never ends
+        in the turn chain."""
+        await ended(after, self._clock)
         failure = await run_into(self._brain, turn, put_event(held, self._clock))
         self._chain.ended(held.run)
         held.done = True
         held.queue.put_nowait(Ended(failure))
 
     async def _read(
-        self,
-        turn: TalkerTurn,
-        held: HeldRun,
-        *,
-        fresh: bool = False,
-        after: bool = False,
-        last: bool = True,
+        self, turn: TalkerTurn, held: HeldRun, *, fresh: bool = False, after: bool = False
     ) -> AsyncIterator[TalkerEvent]:
-        """Read `held`'s run for the reply to `turn` (agent/team_reader.py): `fresh`, a run this
-        reply started; `after` the waiting talker's reply; `last`, the reply ends with it."""
+        """Read `held`'s run for the reply to `turn` (agent/team_reader.py), the ended runs whose
+        words are owed before it first: `fresh`, a run this reply started; `after`, the waiting
+        talker's reply; the reply ends with it."""
         tag = reply_language(turn, call=self._call.language, spoken=self._spoken)
         reading = Reading(
             clock=self._clock,
@@ -216,8 +238,12 @@ class TeamTalker:
             cannot_say=self._cannot_say.get(tag, CANNOT_SAY_LINES["en"]),
             lines=self._speech(tag, self._register(turn)),
         )
+        *owed, held = in_line(held)
         try:
-            async for event in read(reading, turn, held, fresh=fresh, after=after, last=last):
+            for run in owed:
+                async for event in read(reading, turn, run, fresh=False, after=after, last=False):
+                    yield event
+            async for event in read(reading, turn, held, fresh=fresh, after=after, last=True):
                 yield event
         except RunStalled:
             raise await self._timed_out(turn, held) from None
@@ -265,9 +291,8 @@ class TeamTalker:
         self._chain.stopped()
         held, self._held = self._held, None
         if held is not None:
-            held.kept, held.front = [], None
-            if held.task is not None and not held.task.done():
-                held.task.cancel()
+            held.before = None
+            cancelled(held)
 
     def unplayed(self, clauses: Sequence[SpokenClause], *, cut: SpokenClause | None) -> None:
         """The session's word on the last reply, stopped or not: `clauses`, those of its clauses

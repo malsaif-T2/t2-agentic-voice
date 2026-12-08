@@ -5829,6 +5829,11 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
      stopped them, are handed back by the session and said by the next reply, the cut clause
      again whole; once their run has ended and part of its answer was heard, the rest is dropped,
      as in W2.
+  5. Nothing is lost to a cut of our talker's reply (plan 016's review): an addition once their
+     run has ended starts the new run as the tool begins, the ended run's answer said and handed
+     back before it; a turn our talker did not judge, its reply stopped before a tool began or
+     its model failed, joins the next run as a cancelled run's turn does, so a correction said
+     in two parts reaches their agent whole, until our talker answers a later turn with no tool.
 - **Consequences:** a team's call keeps their run through "hello?" and "how long?"; our model
   speaks in their call, which W2 never did, bounded by its prompt, its two tools and X5's keep
   rule (0 invented facts, at most 1 wrong tool in 30 turns). TD-176's main case (a restart on any

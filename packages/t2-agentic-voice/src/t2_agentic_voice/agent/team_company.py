@@ -39,11 +39,13 @@ _log = get_logger(__name__)
 
 class Company:
     """One waiting reply of the call's waiting talker `waiting` (the module's docstring), on the
-    call's `clock`; `tool`, the tool it called, if any, once its reply has run."""
+    call's `clock`; `tool`, the tool it called, if any, once its reply has run; `judged`, whether
+    its reply ran to its end, its model's failure aside."""
 
     def __init__(self, waiting: Talker, call: TalkerCall, clock: Clock) -> None:
         self._waiting, self._call, self._clock = waiting, call, clock
         self.tool: str | None = None
+        self.judged = False
 
     async def reply(
         self,
@@ -70,6 +72,7 @@ class Company:
                     await act(event.tool)
                 if not isinstance(event, ReplyDone):
                     yield event
+            self.judged = True
         except ProviderError as error:
             _log.warning("waiting_talker_failed", **ids, failure=type(error).__qualname__)
         _log.info("waiting_talker_replied", **ids, tool=self.tool or "none", ready=held.done)

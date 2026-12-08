@@ -334,7 +334,9 @@ model says a few words and your answer follows them.
 of yours the caller did not hear (they were speaking, or they cut them while your agent still
 worked) are said in the next reply, a cut sentence again whole. Once your agent's answer has
 ended, a caller who cuts it with new words is heard as without the setting: the rest is dropped,
-and the new words go to your agent.
+and the new words go to your agent. A change said once your answer is ready goes to your agent at
+once, and your answer is said first. A change said in two quick parts ("actually make it
+Jeddah", "and for two people") reaches your agent whole.
 
 **What it needs.** The runtime's chat model (`T2V_LLM__*`, Groq's `openai/gpt-oss-120b` by
 default), at medium effort whatever the call's own: one or two short requests each time the

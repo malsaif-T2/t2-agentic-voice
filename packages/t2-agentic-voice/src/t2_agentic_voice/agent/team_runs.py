@@ -15,6 +15,8 @@ its words the caller has not heard yet (plan 016, D-158).
   never given, first in line for the next reader (`kept`), unless their run had ended and the
   caller heard part of its answer: that is a barge-in over their answer, and the rest is dropped,
   as in W2.
+- **An addition once it has ended.** The new run starts at once, and the ended one stays
+  `before` it while its words are owed: read first, handed back first (plan 016's review).
 - **What it tells the board** (agent/waiting_talker.py): the words their agent works on
   (`request`, the turn's and the earlier turns' it joins), when they were asked, the team's last
   status line (`status`, from a keep-alive), and whether the run has ended (`done`).
@@ -68,6 +70,7 @@ class HeldRun:
     read_end: bool = False
     first_words: bool = False
     front: Item | None = None
+    before: HeldRun | None = None
     kept: list[SpokenClause] = field(default_factory=list)
     produced: list[SpokenClause] = field(default_factory=list)
     yielded: set[int] = field(default_factory=set)
@@ -75,8 +78,9 @@ class HeldRun:
     @property
     def pending(self) -> bool:
         """Whether the caller is still owed words of it: it has not ended for its reader, or
-        words of it wait (`kept`)."""
-        return not self.read_end or bool(self.kept)
+        words of it wait (`kept`), or of the run `before` it."""
+        owed_before = self.before is not None and self.before.pending
+        return not self.read_end or bool(self.kept) or owed_before
 
     async def next_item(self) -> Item:
         """The next item to read: one put back first, else the queue's next."""
@@ -104,7 +108,10 @@ class HeldRun:
     def handed_back(self, unplayed: Sequence[SpokenClause], cut: SpokenClause | None) -> bool:
         """The session's word on the last reply that read it (the module's docstring):
         `unplayed`, its clauses that did not play to their end, `cut` the one cut as it played;
-        whether words of it are still owed (False when the rest is dropped)."""
+        whether words of it, or of the run before it, are still owed (not when the rest is
+        dropped)."""
+        if self.before is not None and not self.before.handed_back(unplayed, cut):
+            self.before = None
         gone = {id(clause) for clause in unplayed}
         theirs = self.produced
         kept = [c for c in theirs if id(c) not in self.yielded or id(c) in gone]
@@ -113,7 +120,7 @@ class HeldRun:
         self.produced, self.yielded = [], set()
         if self.read_end and heard:  # a barge-in over their answer: the rest is dropped (W2)
             self.kept = []
-            return False
+            return self.pending
         self.kept = [*kept, *self.kept]
         return self.pending
 
@@ -150,12 +157,31 @@ def put_event(held: HeldRun, clock: Clock) -> Callable[[BrainEvent], None]:
     return put
 
 
-async def dropped(held: HeldRun, clock: Clock) -> None:
-    """`held`'s run cancelled, awaited at most `CANCEL_WAIT_S` on `clock`; its words go with
-    it."""
+def in_line(held: HeldRun) -> list[HeldRun]:
+    """The ended runs before `held` whose words are still owed, oldest first, then `held`."""
+    runs = [held]
+    while (before := runs[0].before) is not None:
+        runs.insert(0, before)
+    return [run for run in runs[:-1] if run.pending] + [held]
+
+
+def cancelled(held: HeldRun) -> asyncio.Task[None] | None:
+    """`held`'s run cancelled, its words gone with it; its task, while it closes."""
     held.kept, held.front = [], None
     task = held.task
     if task is None or task.done():
-        return
+        return None
     task.cancel()
-    await within(task, CANCEL_WAIT_S, clock)
+    return task
+
+
+async def ended(task: asyncio.Task[None] | None, clock: Clock) -> None:
+    """A cancelled run's `task` awaited at most `CANCEL_WAIT_S` on `clock`."""
+    if task is not None:
+        await within(task, CANCEL_WAIT_S, clock)
+
+
+async def dropped(held: HeldRun, clock: Clock) -> None:
+    """`held`'s run cancelled, awaited at most `CANCEL_WAIT_S` on `clock`; its words go with
+    it."""
+    await ended(cancelled(held), clock)
