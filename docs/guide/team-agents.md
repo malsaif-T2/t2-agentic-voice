@@ -320,15 +320,16 @@ agent = VoiceAgent(
 
 | The caller says | They hear | Your agent's run |
 | --- | --- | --- |
-| "Hello?", "how long?", "what did you find?", "thanks" | A short reply of ours ("I'm here, it's still being checked."), then your agent's answer when it comes | Goes on. Your agent never sees these words. |
+| "Hello?", "what did you find?", "thanks" | A short reply of ours ("I'm here, it's still being checked."), then your agent's answer when it comes | Goes on. Your agent never sees these words. |
+| "How long?", "what is it doing?" | How long your agent has worked and its latest status line ("It's been about a minute, and it's reading the page now."), never when it will finish | Goes on. |
 | A change or more detail ("actually make it Jeddah", "and add my email") | A short yes ("Okay, I'll add that.") | Restarts with the words joined, as the restart does ([What the next run gets](#when-the-caller-speaks-over-your-agent)) |
 | "Never mind", "cancel it" | "Okay, it's cancelled." | Is cancelled. Its next turn comes after a stop. |
 | "Stop" or "hold on", alone, or the page's Stop | Nothing | Is cancelled |
 
 **What our model knows.** Only the words your agent works on, how long ago they were asked, and
 your latest status line from `on_progress`. It never sees your agent's thread, steps or tools, so
-it never gives an answer, a price or a time. When your answer is ready as the caller speaks, our
-model says a few words and your answer follows them.
+it never gives an answer, a price or a finish time. When your answer is ready as the caller
+speaks, our model says a few words and your answer follows them.
 
 **Your answer is never lost.** It is said after our reply, once, and never over the caller. Words
 of yours the caller did not hear (they were speaking, or they cut them while your agent still

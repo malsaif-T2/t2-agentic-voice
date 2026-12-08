@@ -122,8 +122,8 @@ def test_the_board_says_what_is_pending_or_that_the_answer_is_ready() -> None:
     )
     assert "Its last status" not in board_note("Book it.", asked_s=3)
     ready = board_note("Book it.", asked_s=30, ready=True)
-    assert ready.startswith('[The agent has finished the caller\'s request: "Book it."')
-    assert "do not give it" in ready and ready.endswith("]")
+    assert ready.startswith('[The agent\'s answer to the caller\'s request "Book it." is ready')
+    assert "not even whether it worked" in ready and ready.endswith("]")
 
 
 def test_the_board_quotes_the_words_on_one_line_with_no_bracket_and_cut_when_long() -> None:

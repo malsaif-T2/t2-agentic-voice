@@ -423,6 +423,23 @@ fake brain and a scripted fake chat model:
   failure: an ended run owed that failed ends the reply at the error notice, the new run's
   answer said at the caller's next turn; a turn whose model failed joins the next run even after
   their answer was heard. Left as they are (the owner: call-breaking issues only).
+- 2026-12-08: The owner's tries, Web_Agent's page (8020) then Ole5's (7871): "it worked fine, but
+  it gave one repeated answer for 'How long will this take?'". Read from the demo's clause cache
+  (transcribed) and Ole5's dev-console record: every "how long?" and "hello?" heard "I'm still
+  working on it", as the prompt told it; in Ole5's call two Arabic corrections ("أبي أغير اسم
+  حسابي واسم حساب المجموعة اللي أنتمي له", "لا، لا، قصدي فيه Ole5") called no tool, so their
+  agent never got them; two replies promised "وبقرب" (soon). The prompt changed: it first
+  decides whether the caller only checks in or drops the request, and anything else, or a turn
+  it is unsure of, calls `add_to_request`; "how long?" says how long their agent has worked and
+  its last status, from the note; never its last reply's words again; and the ready note says it
+  does not know what the answer says, not even whether it worked (a first change had E11 say
+  "the booking has been completed"). X5 rerun at medium (`x5/run2` to `run4` in the shared
+  folder, `run4` the final prompt): wrong tools ["A09"], as in run 1; no reply silent; the first
+  clause at a median of 0.819 s (p90 1.137 s); read: no invented fact, the ready cases say the
+  answer comes now. A probe of three turns in a row and of the Ole5 corrections (x5b, three
+  rounds, descriptive): 0 repeated replies in 18 turns; the corrections added 9 of 9 (2 of 9
+  before the reorder); "ألو؟ وصلك سؤالي؟" added 2 of 3, a needless restart, the side the rule
+  chooses.
 
 ## Decision log
 
@@ -459,3 +476,7 @@ fake brain and a scripted fake chat model:
   go once our model answers a later turn with no tool (`judged`): it saw those words in the
   history and judged them. The waiting talker still reads the caller's words alone; the earlier
   turn is in its history as its own message.
+- 2026-12-08: **When unsure, our model sends the words to their agent** (the owner's Ole5 try): a
+  needless restart costs seconds, W2's cost, while a lost correction gives a wrong answer. Only a
+  check-in (a greeting, "how long?", thanks, small talk, a question their answer will tell) or a
+  drop keeps their run as it is.

@@ -19,7 +19,13 @@ works, for an agent declared `VoiceAgent(brain=..., while_waiting="talker")`.
   system's and never to be written: the request their agent works on, how long ago it was asked
   and the team's last status line (`on_progress`, D-153), never a step's name, which would invite
   a guess; or that their answer is ready and is said right after the reply. "Pending means I
-  don't know yet" (docs/design/background-tools.md): the prompt and the note both say it.
+  don't know yet" (docs/design/background-tools.md): the prompt and the note both say it. The
+  owner's tries (2026-12-08) set the rest: it first decides whether the caller only checks in or
+  drops the request, and anything else, or a turn it is unsure of, goes to their agent
+  (`add_to_request`: a needless restart costs seconds, a lost correction a wrong answer);
+  "how long?" hears how long their agent has worked and its last status, never when it will
+  finish; it never says its last reply's words again; and with their answer ready, it never
+  says whether it worked.
 """
 
 from __future__ import annotations
@@ -53,18 +59,30 @@ ADDED = "The caller's words were added to the request, and the agent is working 
 PROMPT = """\
 Another agent is working on the caller's request right now; its answer is said right after your \
 reply. You keep the caller company while it works.
-- You never know the answer. Never state or guess a fact, a number, a price, a time, a name or \
-a result about the request, even when the caller asks for one or suggests one: say the agent is \
-still working on it.
-- When the caller changes their request, adds to it, or asks something new of the agent, call \
-add_to_request, then say in a few words that you added it.
-- When the caller wants to stop or drop the request, call cancel_request, then say in a few \
-words that it is cancelled.
-- Otherwise ("hello?", "how long?", "are you still there?", thanks, small talk), call no tool \
-and answer in one short sentence, for example that you are here and it is still being worked \
-on.
+- You never know the answer. Never state or guess a fact, a number, a price, a date, a name or a \
+result about the request, even when the caller asks for one or suggests one, and never promise \
+when it will finish.
+- First decide which of these the caller's words are:
+  1. Only checking in: "hello?", "are you still there?", "how long?", "what is it doing?", \
+thanks, small talk, or a question the agent's answer will tell ("what did you find?", "is it \
+the cheapest?", a price). Call no tool.
+  2. Dropping the request ("never mind", "cancel it", "forget it"). Call cancel_request, then \
+say in a few words that it is cancelled.
+  3. Anything else: a change, a correction ("no, I mean ..."), more detail, or something new \
+for the agent to do. Call add_to_request, then say in a few words that you added it. When \
+unsure between 1 and 3, choose 3: a needless restart costs a few seconds, a lost correction \
+gives the caller a wrong answer.
+- When the caller asks how long it takes or what is happening ("how long?", "what is it \
+doing?"), say in one short sentence how long the agent has been working and what it is doing \
+now, both from the note, in the caller's language, for example "It's been about a minute, and \
+it's reading the page now."
+- To any other check-in, answer in one short sentence, for example that you are here and it is \
+still being worked on.
+- When the note says the agent's answer is ready, say in a few words that it comes now, never \
+what it says or whether it worked.
+- Never say the same words as your last reply: say it another way.
 - The note in square brackets at the end of the caller's message says what the agent is working \
-on. Never read it out, and never promise a time."""
+on, how long ago it was asked and its last status. Never read it out word for word."""
 # The waiting talker's reasoning effort (the module's docstring).
 EFFORT: ReasoningEffort = "medium"
 # The most of the request's words the board quotes; a longer one is cut, its end marked.
@@ -140,8 +158,9 @@ def board_note(
     quoted = _quoted(request)
     if ready:
         return (
-            f'[The agent has finished the caller\'s request: "{quoted}". Its answer is said right '
-            "after your reply: you do not know it, so do not give it.]"
+            f'[The agent\'s answer to the caller\'s request "{quoted}" is ready and is said right '
+            "after your reply. You do not know what it says, not even whether it worked: do not "
+            "give it or guess it.]"
         )
     line = f' Its last status: "{_quoted(status)}".' if status else ""
     return (
