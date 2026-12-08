@@ -29,6 +29,7 @@ decisions (`D-NNN`), which are permanent. Living docs cite only milestones in th
 | M12 | Agent Lab: knowledge bases from uploaded documents | done ([013](completed/013-agent-lab-knowledge.md)); its search turns' first audio past target, in its closing entry |
 | M13 | Voice for a team's own agent: their words, restarted on new words | done ([014](completed/014-voice-for-a-teams-agent.md)); the general gaps a study of real team agents found go to the next plan |
 | M14 | Voice for any team's agent: general across their designs | done ([015](completed/015-voice-for-any-team-agent.md)); Web_Agent given a voice in its own page for the owner's demo |
+| M15 | Our talker keeps the caller company while their agent works (W13) | in progress ([016](active/016-while-their-agent-works.md)) |
 
 Status is `planned`, `in progress` (with links to its active plans) or `done` (with links to
 its completed plans). Between milestones, [garbage-collection rounds](../harness/garbage-collection.md)
@@ -498,6 +499,18 @@ agent on its real knowledge base, and Web_Agent in its own page (its demo) answe
 missing ticket, the try's stale mock sheet (fixed). Added with the close: a brain's answer
 restarts the idle limit, Web_Agent's calls follow the caller's language (`detected`), and the
 guide's pages for teams were rewritten around a quick start.
+
+**M15 · Our talker keeps the caller company while their agent works (W13).** On 2026-12-08 the
+owner said "We are done with W2, It is time to implement W13 (restart)", and approved plan 016 the
+same day ("Approve"; D-158). Under W2, anything the caller says while a team's agent works cancels
+its run and starts it again.
+- *Library:* `VoiceAgent(while_waiting="talker")`: while their run is pending, our own talker
+  answers the caller ("hello?", "how long?"), with a tool to cancel their run and one to add the
+  caller's words to it (W2's restart); their run goes on, and their answer is said after our
+  reply, never lost. The default stays W2's lines (GP-18).
+- *Outside the repository:* the zoo's Web_Agent page and Ole5's try serve with the setting on.
+
+*Done when* plan 016's acceptance criteria hold and the owner's try passes.
 
 ## The next phase, after M7
 

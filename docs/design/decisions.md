@@ -5804,3 +5804,38 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
     (2dd513d) pick another Groq model and its reasoning effort: data-enrichment's forced tool
     call fails on gpt-oss-120b at every effort, and ran on qwen/qwen3.8-27b at effort low 2 times
     of 2, so the owner's try serves it there. Their model is theirs (D-150).
+
+## D-158 · While a team's agent works, our own talker answers the caller: `VoiceAgent(while_waiting="talker")`; their run is held by the call's talker, not by the reply; two tools, cancel and add; their answer said after our reply and never lost; the default stays W2's lines · 2026-12-08 · Accepted (the owner's approval of plan 016, 2026-12-08; written from the plan's design at the approval, completed by the lead at the merges)
+
+- **Context:** under W2 (D-150), anything the caller says while a team's agent works cancels its
+  run, and the run starts again with the words joined, so "hello?" during a 40-second browse
+  costs that browse. D-150 set W13 aside as the later step; the owner, 2026-12-08: "We are done
+  with W2, It is time to implement W13 (restart)"; approving plan 016: "Approve".
+- **Decision** (plan 016, "The design"):
+  1. One setting, `VoiceAgent.while_waiting`: `"lines"` (the default, W2 as it is) or `"talker"`.
+     `"talker"` needs a brain and a chat model, else a `ConfigurationError` that names the field.
+  2. In `"talker"` mode their run is a task the call's `TeamTalker` holds, outside the reply's
+     cancel scope, as `action_job.py` holds a write. It is cancelled only by the cancel tool, the
+     add tool (then restarted), a stop said alone or the client's Stop (open question 1), their
+     silence past `timeout_s`, and the call's end.
+  3. While a run is pending, each new turn goes to our waiting talker, a `ChatTalker` on the
+     call's chat model with a short prompt of ours and two tools that take no arguments:
+     `cancel_request` and `add_to_request` (W2's restart, the turn's own words joined). Their
+     agent never sees the turns it answers. A note at the end of the turn's message says what is
+     pending, for how long, and the team's last status line, never a step's name; "pending means
+     I don't know yet".
+  4. After our talker's words, the same reply reads their run: still lines, then their answer.
+     Words of theirs that a reply did not play to their end, because the caller's speech kept or
+     stopped them, are handed back by the session and said by the next reply, the cut clause
+     again whole; once their run has ended and part of its answer was heard, the rest is dropped,
+     as in W2.
+- **Consequences:** a team's call keeps their run through "hello?" and "how long?"; our model
+  speaks in their call, which W2 never did, bounded by its prompt, its two tools and X5's keep
+  rule (0 invented facts, at most 1 wrong tool in 30 turns). TD-176's main case (a restart on any
+  words) is gone in `"talker"` mode; a cancel or a correction still cuts a run with W2's fence
+  (open question 3).
+- **Set aside:** a reader opened on its own at a turn boundary (the answer follows our reply
+  instead); the background-tools board for the library's own tools; a fixed list for "hello?"
+  before the model; our talker answering from the call's history; LangGraph's step names on the
+  board; the muted run, unless open question 3 says otherwise.
+- **Evidence:** plan 016; the study of 2026-11-30 ("W13"); plan 014's and plan 015's W13 notes.
