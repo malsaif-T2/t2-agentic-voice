@@ -50,6 +50,7 @@ from t2_agentic_voice.core.settings.tts import LanguageTag
 from t2_agentic_voice.core.tracing_tts import CallTrace
 from t2_agentic_voice.domain.declared_phrases import wordings
 from t2_agentic_voice.domain.text.scripts import MAX_LABELS
+from t2_agentic_voice.voice.protocol import ClauseIndex
 from t2_agentic_voice.voice.session.io import CallSetup
 from t2_agentic_voice.voice.session.language_moves import tool_moved
 from t2_agentic_voice.voice.session.open_reply import OpenReply, language_of
@@ -71,7 +72,9 @@ class Talk:
     (`pending`), whether the talker's stream ended and how (`written`, `failure`), the clauses
     said, whether the guard's line was said, when its last model request went, whether the
     early start began it (`early`), the language it is said in (its last clause's, else its
-    turn's), and the wait for its progress line (`waiting`: talking.py's progress line)."""
+    turn's), the wait for its progress line (`waiting`: talking.py's progress line), and, for a
+    brain's reply, each clause the talker gave (`spoken`) and the indexes the voice was asked for
+    of each played (`asked`, by the clause's id; unplayed.py)."""
 
     turn_id: TurnId
     words: str
@@ -87,6 +90,8 @@ class Talk:
     request_at: float | None = None
     language: LanguageTag | None = None
     waiting: asyncio.Task[None] | None = None
+    spoken: list[SpokenClause] = field(default_factory=list)
+    asked: dict[int, tuple[ClauseIndex, ...]] = field(default_factory=dict)
 
     @property
     def held(self) -> bool:
@@ -140,7 +145,8 @@ class TalkPlayer:
                 log = self._turns.turn(turn_id)
                 if tag not in log.spoken_languages:  # for its record in the call's report
                     log.spoken_languages = (*log.spoken_languages, tag)
-                await reply.add_clause(text, language=tag, at=at, register=register)
+                indexes = await reply.add_clause(text, language=tag, at=at, register=register)
+                talk.asked[id(event)] = indexes
             case ShownCard(card=card):
                 await reply.card(card)
             case ToolBegan():

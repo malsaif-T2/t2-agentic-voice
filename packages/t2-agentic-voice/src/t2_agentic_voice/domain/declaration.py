@@ -131,7 +131,11 @@ class VoiceAgent(Declared):
     an async function (domain/ports/brain.py), which then writes every word the agent says and
     stands alone, with no `instructions` and no `tools`; each of its languages then has the
     waiting lines its brain's talker says while their agent works, the library's wording of each
-    its team gave none of (domain/brain_lines.py). It runs the talker when it declares
+    its team gave none of (domain/brain_lines.py); and `while_waiting` (D-158), what answers the
+    caller's new words while their agent works: "lines" (the default, D-150's restart: new words
+    cancel their run and start it again, joined, and only waiting lines are said) or "talker"
+    (our own talker answers them, on the call's chat model, while their run goes on;
+    agent/waiting_talker.py), which needs a brain. It runs the talker when it declares
     instructions or a brain (`talks`). Frozen, with no IO; built once and handed to the
     runtime."""
 
@@ -150,6 +154,7 @@ class VoiceAgent(Declared):
     framing: Literal["support", "general"] = "support"
     instructions_as_evidence: bool = False
     brain: Annotated[Brain | BrainFunction | None, PlainValidator(a_brain)] = None
+    while_waiting: Literal["lines", "talker"] = "lines"
 
     @field_validator("name")
     @classmethod
@@ -191,6 +196,13 @@ class VoiceAgent(Declared):
         cls, value: Brain | BrainFunction | None, info: ValidationInfo
     ) -> Brain | BrainFunction | None:
         brain_alone(value, info.data)
+        return value
+
+    @field_validator("while_waiting")
+    @classmethod
+    def _waits_on_a_brain(cls, value: str, info: ValidationInfo) -> str:
+        if value == "talker" and info.data.get("brain") is None:
+            raise ValueError("our talker answers while a team's agent works, so it needs a brain")
         return value
 
     @model_validator(mode="after")

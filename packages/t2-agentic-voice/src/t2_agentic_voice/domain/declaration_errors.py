@@ -79,6 +79,10 @@ _FIXES: dict[str, str] = {
         "give `brain` a TeamAgent(graph) of the team's LangGraph agent, or an async function "
         "that takes a TeamTurn and yields text, and leave out `instructions` and `tools`."
     ),
+    "while_waiting": (
+        'give `while_waiting` "lines" or "talker", and "talker" only beside a `brain`; the '
+        "runtime's chat model then answers the caller while their agent works."
+    ),
 }
 # The notices' FIX, by the way the language was built: through its preset, which gives the text
 # of each kind it is not given, or without one (`model_validate`), which gives none.

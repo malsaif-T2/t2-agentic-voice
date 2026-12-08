@@ -65,7 +65,7 @@ from collections.abc import AsyncIterator, Callable
 from typing import Protocol
 
 from t2_agentic_voice.actions.action_runner import ActionRunner
-from t2_agentic_voice.actions.agent_tools import talker_tools
+from t2_agentic_voice.actions.agent_tools import talker_tools, tools_of
 from t2_agentic_voice.actions.runner import ToolRunner
 from t2_agentic_voice.agent.events import (
     ClauseBlocked,
@@ -87,9 +87,11 @@ from t2_agentic_voice.agent.speech_guard import instruction_evidence
 from t2_agentic_voice.agent.team_talker import team_talkers
 from t2_agentic_voice.agent.tool_calls import Memory
 from t2_agentic_voice.agent.turn import Turn
+from t2_agentic_voice.agent.waiting_talker import waiting_agent, waiting_settings
 from t2_agentic_voice.core.clock import Clock
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.conversation import TalkerTurn
+from t2_agentic_voice.core.errors import ConfigurationError
 from t2_agentic_voice.core.events import CallId
 from t2_agentic_voice.core.identity import Caller
 from t2_agentic_voice.core.settings.tts import LanguageTag
@@ -113,6 +115,7 @@ __all__ = [
     "TalkerEvent",
     "ToolBegan",
     "ToolEnded",
+    "brain_talkers",
     "chat_talkers",
     "talker_factory",
 ]
@@ -197,8 +200,8 @@ def chat_talkers(
     mode = settings.session.mode_for(instructed=agent.talks, prefix=settings.prefix)
     if mode != "talker":
         return None
-    if agent.brain is not None:  # a team's own agent writes its words, with no chat model (D-150)
-        return team_talkers(agent, settings.words)
+    if agent.brain is not None:  # a team's own agent writes its words (D-150)
+        return brain_talkers(agent, settings, chat)
     if chat is None:
         return None
     return talker_factory(agent, settings, chat, actions, runner=runner)
@@ -215,9 +218,9 @@ def talker_factory(
     """The factory of each call's `ChatTalker` of an agent whose calls run the talker: on
     `model`, with `runner` (one of the talker's tools unless given: actions/agent_tools.py's
     `talker_tools`) and `actions`, the agent's action runner, for every call. For an agent with
-    a brain, each call's `TeamTalker` instead (agent/team_talker.py), and `model` goes unused."""
+    a brain, each call's `TeamTalker` instead (`brain_talkers`), `model` its waiting talker's."""
     if agent.brain is not None:
-        return team_talkers(agent, settings.words)
+        return brain_talkers(agent, settings, model)
     tools = runner if runner is not None else ToolRunner(talker_tools(agent, settings))
 
     def build(call: TalkerCall, clock: Clock) -> Talker:
@@ -232,3 +235,25 @@ def talker_factory(
         )
 
     return build
+
+
+def brain_talkers(
+    agent: VoiceAgent, settings: VoiceSettings, chat: ChatModel | None
+) -> Callable[[TalkerCall, Clock], Talker]:
+    """The factory of each call's `TeamTalker` of `agent`, an agent with a brain (D-150,
+    agent/team_talker.py); under `while_waiting="talker"` (D-158), with each call's waiting
+    talker, a `ChatTalker` on `chat` of the agent `waiting_agent` derives, its two tools alone,
+    at its own effort (agent/waiting_talker.py). A ConfigurationError naming `while_waiting`
+    when it is "talker" with no chat model."""
+    if agent.while_waiting == "lines":
+        return team_talkers(agent, settings.words)
+    if chat is None:
+        raise ConfigurationError(
+            'An agent with while_waiting="talker" needs a chat model for our talker. FIX: give '
+            'the runtime a chat model (the Groq key), or while_waiting="lines".',
+            details={"field": "while_waiting"},
+        )
+    declared = waiting_agent(agent)
+    runner = ToolRunner(tools_of(declared))
+    waiting = talker_factory(declared, waiting_settings(settings), chat, runner=runner)
+    return team_talkers(agent, settings.words, waiting=waiting)

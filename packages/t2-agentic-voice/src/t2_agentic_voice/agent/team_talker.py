@@ -4,16 +4,17 @@ library's `ChatTalker`. The session around it is the same: turn-taking, the two-
 stop at any moment, and the restart, which cancels this talker's reply when the caller says new
 words and asks it again.
 
-- **Their words, as they come.** The brain's run is read in the reply's cancel scope, on a task
-  of its own, so the reply can say a waiting line while it waits; a cancel of the reply cancels
-  the run and closes its stream there. Each piece of the answer (`BrainText`) is made speakable
-  and cut into clauses as it comes, each clause in the voice of its script (agent/team_speech.py);
-  a piece that `ends` (a model call of theirs ended, a tool may run next) has what is pending
-  said at once; a line of the brain's own (`BrainLine`) and the question of a pause
-  (`BrainPause`) are said apart. A pause the brain cannot say gets the line for it in the
-  reply's language (`Language.progress["cannot_say"]`: the team's wording, else the library's,
-  domain/brain_lines.py; the English one for a tag with none). Nothing is added: no prompt, no
-  output guard, no question limit.
+- **Their words, as they come.** The brain's run is read on a task of its own (agent/team_runs.py),
+  so the reply can say a waiting line while it waits: under `while_waiting="lines"` in the
+  reply's cancel scope, so a cancel of the reply cancels the run and closes its stream there;
+  under `"talker"` held by this talker, outside every scope (below). Each piece of the answer
+  (`BrainText`) is made speakable and cut into clauses as it comes, each clause in the voice of
+  its script (agent/team_speech.py); a piece that `ends` (a model call of theirs ended, a tool
+  may run next) has what is pending said at once; a line of the brain's own (`BrainLine`) and
+  the question of a pause (`BrainPause`) are said apart. A pause the brain cannot say gets the
+  line for it in the reply's language (`Language.progress["cannot_say"]`: the team's wording,
+  else the library's, domain/brain_lines.py; the English one for a tag with none). Nothing is
+  added: no prompt, no output guard, no question limit.
 - **A keep-alive** (`BrainProgress`) says nothing and is never their words; like every event it
   restarts the brain's silence. Its `line`, the team's status line, waits for the next waiting
   slot.
@@ -41,6 +42,20 @@ words and asks it again.
   session says the error notice, after their first words too. So is a brain that gives no event
   at all for its `timeout_s` (`TIMEOUT_S` unless the brain object has its own): its run is
   cancelled (`BrainTimeoutError`). `aclose` ends the call's brain at the call's end.
+- **While their agent works** (`while_waiting="talker"`, D-158). A turn while their run is
+  pending, its end not read or words of it owed, goes to the call's waiting talker
+  (agent/team_company.py), our own `ChatTalker`, never to their agent; its reply ends with the
+  same reply reading their run: still lines, then their words, the ones owed first. Its tools
+  cancel their run (`cancel_request`: nothing more of it is said, and the next turn comes after
+  a stop) or restart it with the turn's words joined (`add_to_request`, W2's restart; once their
+  run has ended, its answer is said first and the words go to a new run). A stop said alone, or
+  the client's Stop, cancels it (`stopped`, the owner's answer to plan 016's open question 1);
+  so do its silence past `timeout_s` and the call's end. A reply that reads it and is stopped
+  leaves it working (`brain_run_kept`), and the session says which of the reply's clauses did
+  not play to their end (`unplayed`): their words among them, and those never given, are said
+  by the next reader (`brain_words_returned`), unless their run had ended and part of its answer
+  was heard, a barge-in that drops the rest, as in W2. A reader after the waiting talker's reply
+  says no working line, and counts no `brain` request unless it starts a run.
 - **A function brain** (`BrainFunction`) is made a brain with no memory of the call
   (agent/function_brain.py).
 """
@@ -48,32 +63,19 @@ words and asks it again.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Callable, Mapping
-from dataclasses import dataclass
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from functools import partial
 from typing import TYPE_CHECKING
 
-from t2_agentic_voice.actions.runner import within
-from t2_agentic_voice.agent.events import (
-    ModelReplied,
-    ModelRequested,
-    ReplyDone,
-    ReplyScope,
-    SpokenClause,
-)
+from t2_agentic_voice.agent.events import ReplyDone, ReplyScope, SpokenClause
 from t2_agentic_voice.agent.function_brain import as_brain
 from t2_agentic_voice.agent.language import Register, call_register, reply_language, tag_of
+from t2_agentic_voice.agent.team_company import ADD, CANCEL, Company
+from t2_agentic_voice.agent.team_reader import Reading, RunStalled, read
+from t2_agentic_voice.agent.team_runs import Ended, HeldRun, dropped, put_event, run_into
 from t2_agentic_voice.agent.team_speech import TeamSpeech
-from t2_agentic_voice.agent.team_turns import BrainRun, TurnChain
-from t2_agentic_voice.agent.team_waits import (
-    BRAIN,
-    THEIR_TIME_S,
-    TIMEOUT_S,
-    WORKING_AFTER_S,
-    Slots,
-    Statuses,
-    Waits,
-)
+from t2_agentic_voice.agent.team_turns import TurnChain
+from t2_agentic_voice.agent.team_waits import TIMEOUT_S
 from t2_agentic_voice.core.clock import Clock
 from t2_agentic_voice.core.conversation import TalkerTurn
 from t2_agentic_voice.core.logging import get_logger
@@ -81,15 +83,7 @@ from t2_agentic_voice.core.settings.tts import LanguageTag
 from t2_agentic_voice.core.settings.words import WordSettings
 from t2_agentic_voice.domain.brain_lines import CANNOT_SAY_LINES, cannot_say_lines
 from t2_agentic_voice.domain.declaration import VoiceAgent
-from t2_agentic_voice.domain.ports.brain import (
-    BrainCall,
-    BrainEvent,
-    BrainLine,
-    BrainProgress,
-    BrainText,
-    CallBrain,
-    TeamTurn,
-)
+from t2_agentic_voice.domain.ports.brain import BrainCall, CallBrain, TeamTurn
 
 if TYPE_CHECKING:  # agent/talker.py builds this module's talkers, so only for the types
     from t2_agentic_voice.agent.talker import Talker, TalkerCall, TalkerEvent
@@ -103,22 +97,14 @@ class BrainTimeoutError(TimeoutError):
     """The brain gave nothing for its `timeout_s`: its run was cancelled."""
 
 
-@dataclass(frozen=True)
-class _Ended:
-    """The brain's run ended: whole, or with its `failure`."""
-
-    failure: Exception | None = None
-
-
-type _Item = BrainEvent | _Ended
-
-
 class TeamTalker:
     """The talker of one call of an agent with a brain (the module's docstring): `brain`, the
     call's brain; `call`, the call; `spoken`, the tags of the agent's languages; `clock`, the
     call's; `words`, the settings the caller's Arabic register is read by; `timeout_s`, the
     brain's silence that fails a reply; `cannot_say`, the line for a pause the brain cannot say,
-    by the reply's tag (the library's by default). A `Talker`."""
+    by the reply's tag (the library's by default); `waiting`, the call's waiting talker under
+    `while_waiting="talker"` (agent/waiting_talker.py, D-158), None under "lines". A
+    `Talker`."""
 
     def __init__(
         self,
@@ -130,80 +116,121 @@ class TeamTalker:
         words: WordSettings | None = None,
         timeout_s: float = TIMEOUT_S,
         cannot_say: Mapping[LanguageTag, str] = CANNOT_SAY_LINES,
+        waiting: Talker | None = None,
     ) -> None:
         self._brain, self._call, self._spoken = brain, call, spoken
         self._clock, self._words, self._timeout_s = clock, words, timeout_s
-        self._cannot_say = cannot_say
+        self._cannot_say, self.waiting = cannot_say, waiting
         self._arabic = tag_of("ar", call=call.language, spoken=spoken)
         self._chain = TurnChain()
+        self._held: HeldRun | None = None  # the run held under "talker" (the module's docstring)
 
     def reply(self, turn: TalkerTurn, *, scope: ReplyScope) -> AsyncIterator[TalkerEvent]:
         """The reply to `turn`: the working line, what the brain says, clause by clause, a still
-        line while it gives nothing, then `ReplyDone` (the module's docstring)."""
+        line while it gives nothing, then `ReplyDone`; while their run is pending under
+        "talker", the waiting talker's reply first (the module's docstring)."""
         return self._reply(turn, scope)
 
     async def _reply(self, turn: TalkerTurn, scope: ReplyScope) -> AsyncIterator[TalkerEvent]:
+        held = self._held
+        if self.waiting is None or held is None or not held.pending:
+            async for event in self._read(turn, self._start(turn, scope), fresh=True):
+                yield event
+            return
+        company = Company(self.waiting, self._call, self._clock)
+        act = partial(self._act, turn, held, scope)
+        async for event in company.reply(turn, held, scope, act=act):
+            yield event
+        tool, restarted = company.tool, self._held
+        if tool == CANCEL:
+            yield ReplyDone()
+            return
+        if tool == ADD and restarted is not None and restarted is not held:  # by `_act`
+            held, fresh = restarted, True
+        elif tool == ADD:  # their run had ended: its answer first, then the words go to them
+            async for event in self._read(turn, held, after=True, last=False):
+                yield event
+            held, fresh = self._start(turn, scope), True
+        else:
+            fresh = False
+        async for event in self._read(turn, held, fresh=fresh, after=True):
+            yield event
+
+    async def _act(self, turn: TalkerTurn, held: HeldRun, scope: ReplyScope, tool: str) -> None:
+        """The waiting talker called `tool` (its reply goes on): their run cancelled, the next
+        turn after a stop (`cancel_request`), or restarted with `turn`'s words joined
+        (`add_to_request`), unless it has ended, when its answer is said first. Nothing of it is
+        held while it is cancelled, so a reply cut then leaves the next turn to restart it
+        (W2's join)."""
+        if tool != CANCEL and held.done:
+            return
+        if tool == CANCEL:
+            self._chain.stopped()
+        self._held = None
+        await dropped(held, self._clock)
+        if tool == ADD:
+            self._start(turn, scope)
+
+    def _start(self, turn: TalkerTurn, scope: ReplyScope) -> HeldRun:
+        """The brain's run over `turn` started (agent/team_runs.py), joined as the turn chain
+        says: in the reply's scope under "lines", held under "talker"."""
         run, earlier, stopped = self._chain.start(turn)
         tag = reply_language(turn, call=self._call.language, spoken=self._spoken)
-        heard = [t.words for t in turn.conversation.turns if t.fate != "dropped" and t.words]
-        register = call_register((*heard, turn.words), self._words)
-        speech = self._speech(tag, register)
-        queue: asyncio.Queue[_Item] = asyncio.Queue()
         team_turn = self._team_turn(turn, earlier, stopped, tag)
-        running = scope.start(self._run(team_turn, run, queue), name=f"brain-{turn.turn_id}")
-        spoken, now = turn.spoken_at, self._clock.now()  # unknown: given now, the session times it
-        working_at = now if spoken is None else max(spoken + WORKING_AFTER_S, now + THEIR_TIME_S)
-        slots = Slots(
-            Waits(self._clock, self._timeout_s, working_at=working_at),
-            Statuses(),
-            self._speech(tag, register),
-            tag,
+        now = self._clock.now()
+        speech = self._speech(tag, self._register(turn))
+        held = HeldRun(run=run, request=team_turn.text, asked_at=now, speech=speech, last_at=now)
+        work, name = self._produce(team_turn, held), f"brain-{turn.turn_id}"
+        if self.waiting is None:
+            held.task = scope.start(work, name=name)
+            return held
+        held.task = asyncio.create_task(work, name=name)
+        self._held = held
+        return held
+
+    async def _produce(self, turn: TeamTurn, held: HeldRun) -> None:
+        """The brain's run over `turn`, its events on `held`'s queue, then its end; a cancel
+        closes its stream there, and the run never ends in the turn chain."""
+        failure = await run_into(self._brain, turn, put_event(held, self._clock))
+        self._chain.ended(held.run)
+        held.done = True
+        held.queue.put_nowait(Ended(failure))
+
+    async def _read(
+        self,
+        turn: TalkerTurn,
+        held: HeldRun,
+        *,
+        fresh: bool = False,
+        after: bool = False,
+        last: bool = True,
+    ) -> AsyncIterator[TalkerEvent]:
+        """Read `held`'s run for the reply to `turn` (agent/team_reader.py): `fresh`, a run this
+        reply started; `after` the waiting talker's reply; `last`, the reply ends with it."""
+        tag = reply_language(turn, call=self._call.language, spoken=self._spoken)
+        reading = Reading(
+            clock=self._clock,
+            timeout_s=self._timeout_s,
+            call_id=self._call.call_id,
+            holds=self.waiting is not None,
+            cannot_say=self._cannot_say.get(tag, CANNOT_SAY_LINES["en"]),
+            lines=self._speech(tag, self._register(turn)),
         )
-        waits, cannot_say = slots.waits, self._cannot_say.get(tag, CANNOT_SAY_LINES["en"])
-        yield ModelRequested(model=BRAIN)
-        got: asyncio.Task[_Item] | None = None
         try:
-            while True:
-                got = got or asyncio.ensure_future(queue.get())
-                if not got.done():
-                    await within(got, waits.left(), self._clock)
-                if not got.done():
-                    if waits.stalled():
-                        self._chain.ended(run)  # failed: the caller hears the error notice
-                        raise self._timed_out(turn)
-                    for event in slots.due(speech.language):
-                        yield event
-                    continue
-                item, got = got.result(), None
-                waits.heard()
-                if isinstance(item, _Ended):
-                    if item.failure is not None:
-                        raise item.failure
-                    break
-                if isinstance(item, BrainProgress):
-                    slots.statuses.offer(item.line)
-                    continue
-                if _theirs(item):
-                    slots.statuses.drop()
-                    if waits.theirs():
-                        yield ModelReplied(model=BRAIN, first_token_s=waits.first_words_s)
-                for clause in _said(speech, item, cannot_say):
-                    yield clause
-                    waits.said()
-            for clause in speech.close():
-                yield clause
-            if waits.first_words_s is None:
-                yield ModelReplied(model=BRAIN)
-            yield ReplyDone()
-        finally:
-            if got is not None:
-                got.cancel()
-            running.cancel()
+            async for event in read(reading, turn, held, fresh=fresh, after=after, last=last):
+                yield event
+        except RunStalled:
+            raise await self._timed_out(turn, held) from None
 
     def _speech(self, tag: LanguageTag, register: Register) -> TeamSpeech:
         """A reply's speech in `tag`, its Arabic numbers in the caller's `register`."""
         english = "en" in self._spoken
         return TeamSpeech(language=tag, arabic=self._arabic, english=english, register=register)
+
+    def _register(self, turn: TalkerTurn) -> Register:
+        """The register of the caller's Arabic over the call, `turn` included."""
+        heard = [t.words for t in turn.conversation.turns if t.fate != "dropped" and t.words]
+        return call_register((*heard, turn.words), self._words)
 
     def _team_turn(
         self, turn: TalkerTurn, earlier: tuple[str, ...], stopped: bool, tag: LanguageTag
@@ -220,66 +247,59 @@ class TeamTalker:
             caller=self._call.caller,
         )
 
-    async def _run(self, turn: TeamTurn, run: BrainRun, queue: asyncio.Queue[_Item]) -> None:
-        """The brain's run over `turn`, each event put on `queue` as it comes, then its end (its
-        failure, if any); a cancel closes its stream here, and the run never ends."""
-        events: AsyncIterator[BrainEvent] | None = None
-        failure: Exception | None = None
-        try:
-            events = self._brain.run(turn)
-            async for event in events:
-                queue.put_nowait(event)
-        except Exception as error:  # their agent's: raised by the reply
-            failure = error
-        finally:
-            close = getattr(events, "aclose", None)  # an async generator's, as a run's is
-            if close is not None:
-                await close()
-        self._chain.ended(run)
-        queue.put_nowait(_Ended(failure))
-
-    def _timed_out(self, turn: TalkerTurn) -> BrainTimeoutError:
+    async def _timed_out(self, turn: TalkerTurn, held: HeldRun) -> BrainTimeoutError:
+        """The brain gave nothing for `timeout_s`: its run ended in the chain (the caller hears
+        the error notice) and cancelled."""
+        self._chain.ended(held.run)
+        if held is self._held:
+            self._held = None
+            await dropped(held, self._clock)
         call_id, timeout_s = self._call.call_id, self._timeout_s
         _log.warning("brain_timed_out", call_id=call_id, turn_id=turn.turn_id, timeout_s=timeout_s)
         return BrainTimeoutError(f"the brain gave nothing for {timeout_s:g} s")
 
     def stopped(self) -> None:
-        """The client's Stop: the next turn comes after a stop, and the words of the runs it
-        cancelled join no later turn."""
+        """A stop said alone, or the client's Stop: the next turn comes after a stop, and the
+        words of the runs it cancelled join no later turn; under "talker", their run pending is
+        cancelled and its words owed dropped."""
         self._chain.stopped()
+        held, self._held = self._held, None
+        if held is not None:
+            held.kept, held.front = [], None
+            if held.task is not None and not held.task.done():
+                held.task.cancel()
+
+    def unplayed(self, clauses: Sequence[SpokenClause], *, cut: SpokenClause | None) -> None:
+        """The session's word on the last reply, stopped or not: `clauses`, those of its clauses
+        that did not play to their end, in order, `cut` the one cut as it played (the module's
+        docstring); nothing under "lines"."""
+        held = self._held
+        if held is None or self.waiting is None:
+            return
+        owed = held.handed_back(clauses, cut)
+        call_id = self._call.call_id
+        if held.kept:
+            _log.info("brain_words_returned", call_id=call_id, clauses=len(held.kept))
+        if not owed:
+            self._held = None
 
     async def aclose(self) -> None:
-        """Ends the call's brain (the call ended)."""
+        """Ends the call's brain (the call ended), a run held cancelled first."""
+        held, self._held = self._held, None
+        if held is not None:
+            await dropped(held, self._clock)
         await self._brain.aclose()
 
 
-def _theirs(event: BrainEvent) -> bool:
-    """Whether `event` holds their agent's words: a piece with a letter or a digit, a line, or a
-    pause; never a keep-alive."""
-    if isinstance(event, BrainText):
-        return any(char.isalnum() for char in event.text)
-    return not isinstance(event, BrainProgress)
-
-
-def _said(speech: TeamSpeech, event: BrainEvent, cannot_say: str) -> list[SpokenClause]:
-    """The clauses `event` says: a piece of the answer's (and what is pending, when it ends a
-    model call of theirs), or a line's or a pause's apart (`cannot_say` for one the brain cannot
-    say)."""
-    if isinstance(event, BrainText):
-        said = speech.feed(event.text)
-        return [*said, *speech.close()] if event.ends else said
-    if isinstance(event, BrainLine):
-        return speech.line(event.text)
-    if isinstance(event, BrainProgress):
-        return []  # a keep-alive says nothing
-    return speech.line(event.line or cannot_say)
-
-
 def team_talkers(
-    agent: VoiceAgent, words: WordSettings | None = None
+    agent: VoiceAgent,
+    words: WordSettings | None = None,
+    *,
+    waiting: Callable[[TalkerCall, Clock], Talker] | None = None,
 ) -> Callable[[TalkerCall, Clock], Talker]:
     """The factory of each call's `TeamTalker` of `agent`, an agent with a brain, the caller's
-    Arabic register read by `words` (the settings' `words`)."""
+    Arabic register read by `words` (the settings' `words`), with the call's waiting talker
+    `waiting` builds, if given (agent/talker.py's `brain_talkers`)."""
     brain = as_brain(agent.brain)
     made = partial(
         TeamTalker,
@@ -293,6 +313,7 @@ def team_talkers(
         opened = brain.for_call(
             BrainCall(call_id=call.call_id, caller=call.caller, language=call.language)
         )
-        return made(opened, call=call, clock=clock)
+        company = None if waiting is None else waiting(call, clock)
+        return made(opened, call=call, clock=clock, waiting=company)
 
     return build

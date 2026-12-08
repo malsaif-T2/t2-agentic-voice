@@ -49,22 +49,30 @@ TIMEOUT_S: Final = 90.0
 # The play a clock's sleep may leave, so a time due is never missed by a rounding; a time that
 # never comes.
 _SLACK_S: Final = 1e-6
-_NEVER: Final = float("inf")
+NEVER: Final = float("inf")
 
 
 class Waits:
     """One reply's times on `clock` (the module's docstring): the working line due at
-    `working_at`, the brain's silence that fails the reply `timeout_s`; and how long their
-    agent's first words took (`first_words_s`)."""
+    `working_at`, the brain's silence that fails the reply `timeout_s`, counted from its last
+    event (`heard_at`, now unless given); and how long their agent's first words took
+    (`first_words_s`)."""
 
-    def __init__(self, clock: Clock, timeout_s: float, *, working_at: float) -> None:
+    def __init__(
+        self,
+        clock: Clock,
+        timeout_s: float,
+        *,
+        working_at: float,
+        heard_at: float | None = None,
+    ) -> None:
         self._clock, self._timeout_s = clock, timeout_s
         now = clock.now()
         self._started = now
         self._working_at = working_at
         self._gap = STILL_AFTER_S
         self._still_at = now + WORKING_AFTER_S + STILL_AFTER_S  # after the working line's time
-        self._stalled_at = now + timeout_s
+        self._stalled_at = (now if heard_at is None else min(now, heard_at)) + timeout_s
         self.first_words_s: float | None = None
 
     def left(self) -> float:
@@ -78,7 +86,7 @@ class Waits:
 
     def theirs(self) -> bool:
         """Their agent gave words: the working line is due no more; True the first time."""
-        self._working_at = _NEVER
+        self._working_at = NEVER
         if self.first_words_s is not None:
             return False
         self.first_words_s = max(0.0, self._clock.now() - self._started)
@@ -88,7 +96,7 @@ class Waits:
         """Whether the working line is due now; never again once it was."""
         if self._clock.now() < self._working_at - _SLACK_S:
             return False
-        self._working_at = _NEVER
+        self._working_at = NEVER
         return True
 
     def said(self) -> None:

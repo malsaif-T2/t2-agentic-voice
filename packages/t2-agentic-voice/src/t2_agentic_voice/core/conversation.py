@@ -140,7 +140,10 @@ class TalkerTurn(_Plain):
     stopped none; a turn said alone may stop a reply to an earlier turn before it played); the
     action this turn declined, if any; the call so far; and when the caller stopped speaking, on
     the call's clock (`spoken_at`, the moment a progress line's `after_s` is timed from; None
-    when not known), for a talker that times a line of its own from it."""
+    when not known), for a talker that times a line of its own from it; and a `note` of the
+    system's, in square brackets, that the turn's own message ends with (None for none): the
+    waiting talker's board, what a team's agent is still working on (agent/waiting_talker.py,
+    D-158)."""
 
     turn_id: TurnId
     words: str = Field(min_length=1)
@@ -152,3 +155,4 @@ class TalkerTurn(_Plain):
     declined: DeclinedAction | None = None
     conversation: Conversation = Field(default_factory=Conversation)
     spoken_at: float | None = None
+    note: str | None = Field(default=None, min_length=1)

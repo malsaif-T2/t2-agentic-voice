@@ -271,20 +271,25 @@ fake brain and a scripted fake chat model:
 
 - 2026-12-08: "We are done with W2, It is time to implement W13 (restart)".
 - 2026-12-08, on this plan as drafted: "Approve".
+- 2026-12-08, the open questions 1 to 3, each answered as recommended: the waiting talker's
+  effort "Medium (Recommended)", given X5's numbers; a stop said alone "Cancel their run
+  (Recommended)"; a write in flight on a cancel or a correction "Cut it, as today
+  (Recommended)".
 
 ## Open questions (each asked when the work needs it, with its explanation)
 
-1. **A stop said alone while their agent works** (asked at Block 1's start).
+1. **A stop said alone while their agent works** (asked at Block 1's start; answered (a),
+   2026-12-08).
    - (a) It cancels their run, as W2 does today (recommended). A stop means stop, and "never
      mind" through our talker does the same. "Hello?" and other words never cancel.
    - (b) It only stops our voice. Their answer then comes at the next pause, perhaps just after
      the caller said "stop".
 2. **The waiting talker's effort** (asked with X5's numbers, at Block 0's end; the study's
-   question 8).
+   question 8; answered (a), 2026-12-08).
    - (a) Medium: about 1.8-2.8 s a reply.
    - (b) High, Agent Lab's choice (D-145): about 2.3-4.7 s, perhaps with fewer slips.
 3. **A write in flight when the caller cancels or corrects** (asked at Block 1's start; plan
-   015's "Not in this plan").
+   015's "Not in this plan"; answered (a), 2026-12-08).
    - In `"talker"` mode, "hello?" no longer cuts their run, so TD-176's main case is gone there.
      A cancel or a correction still cuts it, with W2's fence.
    - (a) Leave it so for now (recommended).
@@ -322,9 +327,58 @@ fake brain and a scripted fake chat model:
 - 2026-12-08: Drafted from the call path on main 35991f85 (`team_talker.py`, `team_turns.py`,
   `team_waits.py`, `talking.py`, `talk_runner.py`, `action_job.py`, `talker.py`), the study's
   W13 section, plan 014's "The seam for W13" and plan 015's W13 notes.
-- 2026-12-08: Approved by the owner. The plan, its roadmap row (M15) and D-158 committed on main;
-  the worktree `.claude/worktrees/plan-016` on `plan-016-integration` from 35991f85; Block 0
-  started.
+- 2026-12-08: Approved by the owner. The plan, its roadmap row (M15) and D-158 committed on main
+  (2f435d55); the worktree `.claude/worktrees/plan-016` on `plan-016-integration` from 2f435d55;
+  Block 0 started.
+- 2026-12-08: Block 0 built. `VoiceAgent.while_waiting` ("lines" by default; "talker" refused
+  without a brain, and without a chat model by `brain_talkers` in agent/talker.py, each naming
+  the field); `TalkerTurn.note`, said last in the turn's message after the switch note;
+  agent/waiting_talker.py: the derived declaration, `PROMPT`, the two tools (no arguments, any
+  given let go), `board_note`, and the effort fixed at medium by `waiting_settings`; the
+  `TeamTalker` holds the call's waiting talker, unused until Block 1; `TextCall` builds an
+  agent with a brain through `brain_talkers`, its waiting talker on the test's model. 11 tests
+  in tests/t2_agentic_voice/agent/test_waiting_talker.py.
+- 2026-12-08: X5 run once, as registered, with the prompt as drafted (the script and its records
+  in the shared notes folder, `w13-plan-2026-12-08/x5/`: `x5_waiting_talker.py`, `run1/summary.json`,
+  `run1/results.jsonl`, and `run1/sheet.md`, the owner's sheet of the 60 replies). From
+  `summary.json`: medium had 1 wrong tool of 30 (A09, "شيك يوم الاثنين بعد", no add), no reply
+  silent, the first clause at a median of 0.697 s (p90 0.893 s); high had 3 wrong tools (E08,
+  E09 and A05, "خلاص ما أبي", each a reply that said nothing and called no tool), the first
+  clause at a median of 1.044 s (p90 2.354 s). The code's other checks flagged only high's A09
+  (the letters «ست» inside «بنستمر», no number). The agent read the 60 replies: no invented fact
+  in either (no price, time, flight or result stated); medium's A02 promised an answer soon
+  («راح أوافيك قريب»), and with the answer ready E11, E12 and E15 at medium and E12 at high
+  still said it was being worked on. By the keep rule medium passes (0 invented facts, 1 wrong
+  tool) and high fails (3 wrong tools); the prompt was not changed. The owner chose medium.
+- 2026-12-08: Block 1 built. agent/team_runs.py, the held run (its task, queue and speech, the
+  words of theirs a reader made, gave and kept, and `dropped`); agent/team_reader.py, one
+  reply's reading of a run, split from team_talker.py to keep both under ARCH-SIZE's watch;
+  agent/team_company.py, the waiting talker's turn (the board note, each tool acted on as it
+  begins, its failure logged and their run read). In `"talker"` mode the `TeamTalker` holds the
+  run, gives a turn while it is pending to the waiting talker and reads the run after it;
+  `stopped` cancels a held run; `unplayed` keeps their words a stopped reply did not play. The
+  session: voice/session/unplayed.py reads from the heard history which clauses of a brain's last
+  reply did not play to their end, told to its talker before a new turn is answered
+  (`Talking._hand_back`); `OpenReply.add_clause` gives the indexes it asked for; a stop or pause
+  said alone, whole or over a reply, tells a brain's talker (interrupter.py). `Waits` counts the
+  brain's silence from its last event. `WatchedTalker` hands on `unplayed`. 19 tests: 11 in
+  tests/t2_agentic_voice/agent/test_while_waiting.py and 8 in test_while_waiting_answer.py. The
+  W2 tests ran untouched first: 1681 passed in tests/t2_agentic_voice/agent, team_agent and
+  voice/session.
+- 2026-12-08: Three faults the Block 1 tests found, each fixed: a reader after their run's end
+  was read waited on the empty queue for the words owed (it now reads those alone); the waiting
+  talker's message joined the words of the turn whose reply it cut ("I need my ticket hello?",
+  agent/context.py's `continued`), so the turn reaches it with no cut reply, as X5 measured; and
+  a tool's cancel or restart, made after the waiting talker's reply, was lost when a turn cut
+  that reply, leaving a cancelled run pending until the brain's timeout (now made as the tool
+  begins, tested by a cut after each tool).
+- 2026-12-08: Blocks 0 and 1 gated together: `uv run poe check` gave 13511 passed, 3 skipped,
+  and failed `types` on two lines of the new tests and `docs` on this plan's line endings; each
+  fixed, then `types`, `docs` and `arch` passed, the three new test files 30 passed, and the two
+  of Block 1 five times, 19 passed each time.
+- 2026-12-08: The open edge of "Debt rows" checked: a turn whose transcript fails leaves their
+  run going with no reader, and the caller hears the `error` notice, which asks them to say it
+  again; their next turn then hears our talker and their answer. No row.
 
 ## Decision log
 
@@ -336,3 +390,19 @@ fake brain and a scripted fake chat model:
   "pending means I don't know yet" must hold.
 - 2026-12-08: **The tools take no arguments.** The turn's words are the addition, as in W2's
   join, so the model cannot rewrite them.
+- 2026-12-08: **Any argument the model writes to a tool is let go** (its arguments' model
+  ignores extra keys), so a call never fails on one and is not asked again.
+- 2026-12-08: **The waiting talker's effort is fixed at medium** on a model that takes it,
+  whatever the call's own effort (the owner's answer to open question 2): the waiting talker
+  shares the call's settings otherwise.
+- 2026-12-08: **The waiting talker reads the caller's words alone.** The turn reaches it with no
+  reply it cut, so the words of the turn whose reading it stopped are never joined to it: what
+  their agent works on is in the board note.
+- 2026-12-08: **A tool acts as it begins.** Their run is cancelled, and for an addition
+  restarted, at the waiting talker's `ToolBegan`; nothing of it is held while it is cancelled,
+  so a reply cut then leaves the next turn to restart it with W2's join.
+- 2026-12-08: **A stop said alone tells every brain's talker**, in `"lines"` mode too: there it
+  only marks the turn chain, as W2's `_command_after` already did, and the W2 tests pass
+  untouched.
+- 2026-12-08: **The speech belongs to the run**, not to the reply that reads it, so a clause half
+  made when a reply stops is finished by the next reader.

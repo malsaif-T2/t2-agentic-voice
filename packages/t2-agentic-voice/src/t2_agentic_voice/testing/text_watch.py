@@ -22,6 +22,7 @@ from t2_agentic_voice.actions.tools import CallContext, Tool, ToolResult
 from t2_agentic_voice.agent.events import ReadBackRequested
 from t2_agentic_voice.agent.talker import (
     ReplyScope,
+    SpokenClause,
     Talker,
     TalkerEvent,
 )
@@ -52,8 +53,8 @@ class WatchedTalker:
     `talks`, timed on `clock`, and the first AssertionError a reply raised (`failure`: a fake
     model's script that ran out), which the session would tell as its `error` notice; `inner`'s
     stream is closed in the reply's own task, even when it is cancelled. Its `stopped`, at the
-    client's Stop, and its `aclose`, at the call's end, are `inner`'s when it has them (a
-    brain's talker, agent/team_talker.py)."""
+    client's Stop, its `unplayed`, before a new turn is answered, and its `aclose`, at the call's
+    end, are `inner`'s when it has them (a brain's talker, agent/team_talker.py)."""
 
     def __init__(self, inner: Talker, clock: Clock) -> None:
         self.inner, self.clock = inner, clock
@@ -83,6 +84,11 @@ class WatchedTalker:
         stop = getattr(self.inner, "stopped", None)
         if stop is not None:
             stop()
+
+    def unplayed(self, clauses: Sequence[SpokenClause], *, cut: SpokenClause | None) -> None:
+        told = getattr(self.inner, "unplayed", None)
+        if told is not None:
+            told(clauses, cut=cut)
 
     async def aclose(self) -> None:
         close = getattr(self.inner, "aclose", None)

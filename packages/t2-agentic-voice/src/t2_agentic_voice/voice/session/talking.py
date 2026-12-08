@@ -101,6 +101,7 @@ from t2_agentic_voice.voice.session.talk_runner import TalkRunner
 from t2_agentic_voice.voice.session.talker_play import Talk, TalkPlayer
 from t2_agentic_voice.voice.session.talker_progress import ProgressLines
 from t2_agentic_voice.voice.session.turn_book import TurnBook
+from t2_agentic_voice.voice.session.unplayed import unplayed_of
 from t2_agentic_voice.voice.session.yes_turns import Receipt, YesTurns
 
 _log = get_logger(__name__)
@@ -162,6 +163,7 @@ class Talking(KeptReplies):
         self._holding: set[TurnId] = set()  # the turns whose hold began and has not resumed
         self._open: set[TurnId] = set()  # the turns open, no overlap, not yet taken (kept replies)
         self._closing: asyncio.Future[None] | None = None  # a brain's talker's close (D-150)
+        self._last: Talk | None = None  # a brain's last reply, for `_hand_back` (D-158)
 
     async def answer(self, turn: TurnLog, heard: HeardWords, at: float) -> None:
         """Answer `turn`, its words `heard`, with the talker, unless they answer an action's
@@ -183,6 +185,7 @@ class Talking(KeptReplies):
             if talk.reply is not None:  # its reply said other words: stopped
                 await self._speaker.stop(at, client=False)
         await self._stop_earlier(turn, at)
+        self._hand_back()
         handed = self._turn(turn, heard)
         reply = await self._speaker.open_reply(at, turn_id=turn.turn_id)
         turn.reply_id = reply.reply_id
@@ -302,7 +305,17 @@ class Talking(KeptReplies):
             spoken_at=turn.spoken_at,
         )
 
+    def _hand_back(self) -> None:
+        """Before a brain's talker answers a new turn: it is told which clauses of its last
+        reply did not play to their end (unplayed.py), once a reply."""
+        talk, self._last = self._last, None
+        told = getattr(self._talker, "unplayed", None)
+        if talk is not None and told is not None:
+            unplayed, cut = unplayed_of(talk, self._history)
+            told(unplayed, cut=cut)
+
     def _start(self, talk: Talk, turn: TalkerTurn) -> None:
+        self._last = talk if self._brain else None
         now = self._setup.now  # the call's current language, and the agent's (call_language.py)
         talk.language = reply_language(turn, call=now.tag, spoken=now.spoken)  # as the talker
         self._turns.turn(talk.turn_id).reply_language = talk.language  # the report's (report.py)

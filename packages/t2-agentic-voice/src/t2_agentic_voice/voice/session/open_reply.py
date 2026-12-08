@@ -128,17 +128,20 @@ class OpenReply:
 
     async def add_clause(
         self, text: str, *, language: LanguageTag, at: float, register: Register | None = None
-    ) -> None:
+    ) -> tuple[ClauseIndex, ...]:
         """Ask for the reply's next clause, `text` in `language`'s voice, at `at`, its numbers
         in the caller's `register` when the setting asks, marked the talker's (a streaming
-        text-to-speech may say it on its socket); nothing once a stop or the call's end dropped
-        the reply."""
+        text-to-speech may say it on its socket); the indexes asked for, none once a stop or the
+        call's end dropped the reply."""
+        asked: list[ClauseIndex] = []
         for request, caption in speech_of(self._setup, text, language, register):
-            asked = await self._writer.write(
+            index = await self._writer.write(
                 self.reply_id, text=request, caption=caption, language=language, at=at, talker=True
             )
-            if asked is None:
-                return
+            if index is None:
+                break
+            asked.append(index)
+        return tuple(asked)
 
     async def add_line(
         self,
