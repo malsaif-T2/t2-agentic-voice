@@ -413,6 +413,16 @@ fake brain and a scripted fake chat model:
   code before the fix; the reviewers' repro tests pass but one, whose barge-in lands on their
   answer as it plays (the drop rule's case, as designed). `poe check` under the test lock:
   "All checks passed!", 13516 passed, 3 skipped in 552.17s.
+- 2026-12-08: The fix checked the same way (three lenses: the owed answer, waited turns, races
+  and "lines"; each call-breaking claim given to an agent told to refute it): no call-breaking
+  regression, in about 1000 scenarios run through the test lock (750 of them fuzzed: one run at
+  a time, no hang, no words twice in a `TeamTurn`, each answer heard at most once); "lines"
+  unchanged. One claim refuted as minor: "never mind" after an addition to an ended run drops
+  that run's ready answer with the new run, as a cancel of a run still working drops its joined
+  turns, and W2 loses it too; the board shows only the newest request. Two more minor, both on a
+  failure: an ended run owed that failed ends the reply at the error notice, the new run's
+  answer said at the caller's next turn; a turn whose model failed joins the next run even after
+  their answer was heard. Left as they are (the owner: call-breaking issues only).
 
 ## Decision log
 
