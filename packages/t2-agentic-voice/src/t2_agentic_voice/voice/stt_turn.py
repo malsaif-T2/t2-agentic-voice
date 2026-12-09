@@ -33,8 +33,9 @@ class HeldTurn:
     opened); `full` once `MAX_TURN_S` was reached; its `overlap`, once marked one; its `held`
     request, sent when its hold began (the early start), with the detector's starts heard by
     then (`held_starts`); and under `turns.early_at_stop` the request sent at the detector's
-    last stop, its answer handed only once Smart Turn calls the turn complete (`ahead`, its
-    starts `ahead_starts`: stt_held.py)."""
+    last stop, its answer handed only once Smart Turn calls the turn complete, or taken by the
+    turn's close after a pause Smart Turn called unfinished (`ahead`, its starts
+    `ahead_starts`: stt_held.py)."""
 
     turn_id: int
     audio: bytearray
@@ -95,6 +96,15 @@ class HeldTurn:
         if self.held is not None and self.held_starts == self.starts:
             return self.held
         return None
+
+    def kept(self) -> asyncio.Task[Transcribed] | None:
+        """The request sent at the detector's last stop (`ahead`), when no hold took it, the turn
+        is no overlap and no speech followed its audio: kept through a pause Smart Turn called
+        unfinished, its result is the turn's own (stt_held.py). None otherwise."""
+        ahead = self.ahead
+        if ahead is None or self.held is not None or self.overlap is not None:
+            return None
+        return ahead if self.ahead_starts == self.starts else None
 
     def request(self, trail: int) -> bytes:
         """The turn's own request's audio: all of it, trimmed `trail` bytes after the detector's

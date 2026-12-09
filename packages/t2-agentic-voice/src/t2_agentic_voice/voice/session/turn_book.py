@@ -12,7 +12,9 @@ carried out or dropped (`judged`), so the reply its verdict says is the one it s
 Only a turn's `turn` transcript is its own: an overlap's `window` and `overlap` parts are counted
 here, as every request is, and judged by the overlaps (overlap.py). A turn's transcript that
 reuses its overlap's (no request of its own) is counted and told failed only as that request
-was, so one request is never counted or reported twice. A transcript the filter for
+was, so one request is never counted or reported twice; one that takes the request an
+unfinished pause kept (`Transcribed.kept`, voice/stt_held.py), whose answer was never handed, is
+told failed as its own would be. A transcript the filter for
 text from silence takes for no words (domain/silence.py, under `stt.no_speech_max` and
 `stt.caption_filter`, both on by default) is heard as nothing, so it is said back as nothing.
 
@@ -134,7 +136,7 @@ class TurnBook(TurnAudio):
         words (None when nothing was heard, or when the filter takes the transcript for text from
         silence)."""
         turn, transcript = self.turn(event.turn_id), event.transcript
-        turn.transcribed_at = event.at
+        turn.transcribed_at, turn.kept = event.at, event.kept
         self._usage.transcribed(event)
         self._trace.stt_heard(
             event.turn_id,
@@ -145,7 +147,7 @@ class TurnBook(TurnAudio):
         heard = self._unless_silence(heard_words(event, speech_at=turn.speech_at), event)
         turn.heard = "" if heard is None else heard.text
         self._recorder.heard(event.at, event.turn_id, turn.heard, dropped=turn.dropped)
-        if event.failure is not None and turn.requested:
+        if event.failure is not None and (turn.requested or event.kept):  # never handed before
             self._events.failed(event.failure, event.retryable, event.turn_id)
         if heard is not None:
             self._history.heard(heard)

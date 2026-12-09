@@ -15,8 +15,10 @@
   requests answered by commits of the stream (voice/stt_streamed.py's `StreamedRequests`). Each
   commits the audio since the last commit, unless no speech came since the turn's last one, and
   its answer is the words of every commit the turn made, joined: a pause Smart Turn calls
-  unfinished (D-120), or speech resumed in the hold, leaves its commit's words to the turn's next
-  request, never handed alone, as a request sent again with the whole turn would hear them.
+  unfinished (D-120) followed by speech, or speech resumed in the hold, leaves its commit's words
+  to the turn's next request, never handed alone, as a request sent again with the whole turn
+  would hear them; a turn the silence closes after such a pause takes that commit's request as
+  its own, with no commit or request more (stt_held.py; plan 018's Fix 1).
 - **By request, as before:** an overlap turn (`overlap`), a turn opened before the stream was
   ready, and a turn whose audio since the last commit reached `SPAN_S` (Scribe commits on its
   own after about 36 s). Their audio, fed already, is committed as the turn closes, its words

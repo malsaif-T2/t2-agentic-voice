@@ -26,7 +26,7 @@ pause that reads its words (Fix 2).
 
 ## Acceptance criteria
 
-- [ ] **Fix 1.** With `turns.early_at_stop` on, a pause called unfinished keeps its request; a
+- [x] **Fix 1.** With `turns.early_at_stop` on, a pause called unfinished keeps its request; a
   turn the silence then closes with no new speech takes that request's words, with no second
   request, and the language that request decided. Speech resumed drops it, as today. Tests on
   fake providers prove one request and the right language.
@@ -135,6 +135,34 @@ cancels it, it runs out unhanded, `voice/stt_held.py`.)
 
 - 2026-12-09: Drafted from the study's measurements (scratch `turnend/`) and its judge's
   proposal, approved by the owner as above.
+- 2026-12-09: **Block 1 (Fix 1) built.** `voice/stt_held.py`: an unfinished pause keeps
+  `turn.ahead` unhanded and undoes the stop's language (`TurnLanguages.unfinished`, which keeps
+  the decision); at the close, when no hold took a request and no speech followed the stop
+  (`HeldTurn.kept`), the turn's own `Transcribed` reuses it, marked `kept`, with no request, and
+  `TurnLanguages.kept` makes the stop's decision again; under `detected`, `hinted` or `single`
+  the reuse as the turn's own moves the call as before (`SttRequests._reused`). Speech after the
+  stop leaves it unused, the next stop sending again with the whole turn. The streaming path
+  needed no code of its own: the reuse sits above `StreamedRequests`, so the close takes the
+  stop's commit with no second `Transcribing` (it used to hand one and re-read the commit). The
+  call report times a kept turn's `stt_ms` from its close (`TurnLog.kept`), and a kept request's
+  failure, never handed before, is told at the turn's transcript. D-120 amended inline (the
+  owner's words; "is cancelled" corrected: it ran out unhanded); the setting's description,
+  `docs/generated/settings.md`, the guide (concepts, latency) and the team-agent example's
+  docstring updated. Tests: `tests/t2_agentic_voice/voice/test_stt_kept_at_stop.py` (one
+  request in flight or answered, speech after the pause, complete unchanged, the setting off,
+  `classified` late and in hand, `detected` with its twin), the stream's close test rewritten
+  for the new behaviour, and the report's time and the failure in
+  `voice/session/test_talker_early_at_stop.py`. Two mutants (the close not taking the kept
+  request; `TurnLanguages.kept` a no-op) fail them. The gate also failed on two leftovers of
+  W13's c554646b in this branch's base, not Fix 1's: `ruff format` of `agent/waiting_talker.py`
+  and `tests/t2_agentic_voice/agent/test_waiting_talker.py` (quotes only, `poe fmt`), and two
+  asserts in `tests/t2_agentic_voice/agent/test_while_waiting_answer.py` still expecting the
+  old "has finished" note, now its "is ready and is said right after your reply". Plan 016's
+  worktree rewrites the same lines in work not yet committed: at the merge, take plan 016's.
+  Gate, under the test lock: format, lint, types, arch and docs pass; 13,525 tests passed and
+  one failed, `test_stt_bridge.py`'s real-time check that a turn closes at least 50 ms after
+  the detector's stop (39 ms on a laptop loaded by other sessions' gates; a call with no early
+  start, so not Fix 1's path; it passed in the first gate), which then passed 6 of 6 runs.
 
 ## Decision log
 
@@ -143,3 +171,10 @@ cancels it, it runs out unhanded, `voice/stt_held.py`.)
   The silence limit stays as the last resort.
 - 2026-12-09: **At 1.2 s of silence**, the owner's choice: past every golden mid-sentence pause
   (all resumed within 0.82 s).
+- 2026-12-09 (the agent's, Block 1): **the kept turn's language is the stop's decision made
+  again, never a new one.** Under `classified` a verdict may arrive between the stop and the
+  close; deciding anew would name a language the turn's words were not asked in, so the close
+  restores the decision the stop made (the plan's "set again").
+- 2026-12-09 (the agent's, Block 1): **`Transcribed.kept` marks the turn.** The session sees no
+  `Transcribing` of the turn's own and no held answer, so the report needs a flag to time it
+  from the close rather than across the silence (or not at all), and to tell its failure once.

@@ -68,11 +68,14 @@ result, before step 5.
   default). The turn's speech goes to speech-to-text as the speech detector hears the caller
   stop, Smart Turn's time before its verdict (on the flight agent's calls of 2026-11-17, about
   230 ms at the median), so the transcript is in hand that much sooner on every turn. Its answer
-  is kept only when Smart Turn then calls the turn complete; when it calls the pause unfinished,
-  or the caller speaks again, its answer is never used, and the next pause sends again with the
-  whole turn. The dropped request is left to run out, never cancelled, since a request cancelled
-  in flight closes its connection and the next one would pay a new handshake. So each turn's words are answered once, and a pause
-  Smart Turn calls unfinished costs one more speech-to-text request. Under
+  is kept when Smart Turn then calls the turn complete, and through a pause it calls unfinished:
+  when the caller says nothing more and the silence ends the turn, the turn's words are that
+  request's, in hand at its end, with no second request (plan 018's Fix 1). When the caller
+  speaks again its answer is never used, and the next pause sends again with the whole turn.
+  The dropped request is left to run out, never cancelled, since a request cancelled in flight
+  closes its connection and the next one would pay a new handshake. So each turn's words are
+  answered once, and a pause Smart Turn calls unfinished costs one more speech-to-text request
+  only when the caller goes on. Under
   `stt.live_language = "classified"` the turn's language is decided at the stop, so the
   classifier's verdict has Smart Turn's time less to come. It needs a hold
   (`turns.complete_hold_ms` above 0).

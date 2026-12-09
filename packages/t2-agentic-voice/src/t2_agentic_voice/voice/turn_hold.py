@@ -41,7 +41,9 @@ event (session_events.py's `TurnHeld` and `HoldResumed`), in a call with a talke
 (stt_bridge.py's `early`). A hold the turn's end dropped otherwise (the stop timeout) or the
 cleanup signals nothing. With `tell_unfinished` (`turns.early_at_stop`, plan 010's 2.2, where the
 bridge sends the held request at the detector's stop), a pause Smart Turn judges unfinished is
-signalled too (`TurnUnfinishedFrame`, behind the detector's stop), so that request is dropped.
+signalled too (`TurnUnfinishedFrame`, behind the detector's stop), so that request is kept for
+the turn's close by the silence, with the language decided at the stop undone until then
+(stt_held.py; plan 018's Fix 1).
 """
 
 from __future__ import annotations

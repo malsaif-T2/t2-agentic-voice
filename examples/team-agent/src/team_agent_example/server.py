@@ -24,8 +24,9 @@ its run (D-150): they decide when a turn ends, and our own waiting lines' langua
 - **A sooner end of a turn** (D-119, D-120): Smart Turn judges each pause on two threads
   (`turns.smart_turn_threads`), about 40 ms against 60 ms on one; and a turn's speech goes to
   speech-to-text as the speech detector hears it stop (`turns.early_at_stop`), Smart Turn's time
-  before its verdict (about 230 ms on the owner's calls of 2026-11-17), its answer kept only
-  when Smart Turn calls the turn finished, dropped when it calls the pause unfinished. Only the
+  before its verdict (about 230 ms on the owner's calls of 2026-11-17), its answer kept when
+  Smart Turn calls the turn finished, or through a pause it calls unfinished for the turn's end
+  by the silence, dropped when the caller speaks again (plan 018's Fix 1). Only the
   transcript comes sooner: their agent's run still starts at the turn's end, on the turn's own
   transcript, since a call with a brain has no early start (the session's `Talking.held`). So it
   is not the early start the owner turned off for their agent (which would run it on held

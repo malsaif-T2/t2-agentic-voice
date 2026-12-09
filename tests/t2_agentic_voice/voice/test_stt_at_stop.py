@@ -3,11 +3,12 @@ turn_hold.py's `TurnUnfinishedFrame`; plan 010's 2.2): the real turn processors 
 Smart Turn calls unfinished behind the detector's stop, only when asked; the bridge sends the
 turn's speech so far at the stop, its `Transcribing` before `TurnHeld`, and hands its answer
 only once Smart Turn calls the turn complete, after `TurnHeld` even when it came first, the
-turn's own transcript reusing it with no request; a pause called unfinished drops it unhanded,
-in flight or done, and the next stop sends again with the whole turn; speech resumed in the hold
-drops it; a turn marked an overlap sends none, and one marked after its stop drops it; a dropped
-request is never cancelled, so it runs out (its connection kept warm), unless the call ends
-first; and with the setting off the bridge does as it did, whatever frames come."""
+turn's own transcript reusing it with no request; a pause called unfinished keeps it unhanded
+(test_stt_kept_at_stop.py: plan 018's Fix 1), and speech after it leaves it unused, in flight or
+done, the next stop sending again with the whole turn; speech resumed in the hold drops it; a
+turn marked an overlap sends none, and one marked after its stop drops it; a request left unused
+is never cancelled, so it runs out (its connection kept warm), unless the call ends first; and
+with the setting off the bridge does as it did, whatever frames come."""
 
 from __future__ import annotations
 
@@ -222,7 +223,7 @@ def test_an_answer_that_comes_before_the_verdict_waits_for_it() -> None:
 
 
 @pytest.mark.parametrize("delay_s", [0.3, 0.0], ids=["in flight", "answered"])
-def test_a_pause_called_unfinished_drops_the_request_and_the_next_stop_sends_all(
+def test_speech_after_a_pause_called_unfinished_leaves_the_request_and_the_next_stop_sends_all(
     delay_s: float,
 ) -> None:
     port = _Watched(["I want to", FULL], delay_s=delay_s)
@@ -238,7 +239,7 @@ def test_a_pause_called_unfinished_drops_the_request_and_the_next_stop_sends_all
     assert (port.finished, port.cancelled) == (2, 0)  # the dropped one ran out, never cancelled
 
 
-def test_the_calls_end_cancels_a_dropped_request_still_in_flight() -> None:
+def test_the_calls_end_cancels_a_kept_request_still_in_flight() -> None:
     port, seen = _Watched(["I want to"], delay_s=0.5), list[tuple[int, int]]()
     steps: list[Step] = [*_opened(), *_stopped(), 0.1, TurnUnfinishedFrame(), 0.1]
     steps.append(lambda _: seen.append((port.finished, port.cancelled)))

@@ -30,8 +30,9 @@ is counted in the audio held, never on the clock, which the turn analyzer stalls
 
 With `early` (a call with a talker: plan 006's early start), a turn that is no overlap sends
 its `held` request at its hold, which the turn's own `Transcribed` reuses when no speech followed
-it, or with `at_stop` (`turns.early_at_stop`) at the detector's stop, kept only when Smart Turn
-then calls the turn complete: stt_held.py's `HeldRequests`.
+it, or with `at_stop` (`turns.early_at_stop`) at the detector's stop, kept when Smart Turn then
+calls the turn complete, or through a pause it calls unfinished for a close with no speech since,
+which takes it as the turn's own (`kept`): stt_held.py's `HeldRequests`.
 
 Every request is stt_requests.py's: each names the language `languages` gives it, with its
 Whisper prompt (`call_prompts`), and under `detect` a turn's own, held and whole-overlap ones
@@ -267,10 +268,13 @@ class TurnSTTBridge(STTService):
         self._events.hand(TurnClosed(turn_id=turn.turn_id, at=now, speech_ended_at=ended))
         if turn.overlap is not None and turn.overlap.part is None:  # no stop came since marked
             self._send_overlap(turn, turn.overlap)
-        self._languages.closed(turn, self.sample_rate)
         reused = turn.reused()
+        kept = None if reused is not None else self._holds.kept(turn)  # its language again
+        self._languages.closed(turn, self.sample_rate)
         if reused is not None:
             request = self._requests.reuse(reused, "turn")
+        elif kept is not None:
+            request = self._requests.reuse(kept, "turn", kept=True)
         else:
             audio = turn.request(int(TRAIL_S * self.sample_rate) * 2)
             voiced_s, overlap = turn.voiced_s(self.sample_rate), turn.overlap is not None

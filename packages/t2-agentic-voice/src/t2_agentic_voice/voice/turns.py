@@ -24,7 +24,8 @@ the CPU through onnxruntime, with no torch, from the settings' `turns` group.
   at `longer`'s seconds instead (`turns.read_back_silence_ms`, turn_hold.py's `LongerWait`).
 - `stops_early` says whether a talker call's held request may go at the detector's stop
   (`turns.early_at_stop`): only under the hold, whose strategy then signals each pause Smart Turn
-  judges unfinished (`tell_unfinished`), so the bridge drops that request.
+  judges unfinished (`tell_unfinished`), so the bridge keeps that request for a close by the
+  silence (stt_held.py).
 """
 
 from __future__ import annotations

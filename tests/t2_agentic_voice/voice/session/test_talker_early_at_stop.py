@@ -1,15 +1,17 @@
 """The session's side of plan 010's 2.2 on the fake session I/O: under `turns.early_at_stop` a
 turn's `held` request goes at the detector's stop, so its `Transcribing` comes before `TurnHeld`,
-and one dropped at a pause Smart Turn called unfinished names nothing of the turn: the report
-names the language of the request its hold kept, or of the turn's own when no hold came
-(turn_book.py). Under `session.early_over_reply` a turn held while a reply to an earlier turn is
-still in progress starts the talker early too: that reply is stopped first, as the turn's answer
-would stop it, so the talker reads it as cut and its turn as rolled back (TD-117), nothing plays
-before the hold ends, and the turn's own transcript starts nothing more; speech resumed in the
-hold drops that early work and the turn is answered once, whole; while the call is confirming,
-or with the setting off, the turn starts nothing early, as before. A finish tool called by the
-stopped reply while it was kept, which ends in the gap between the held words' stop and the
-turn's own transcript, is told start first, then end, once the reply is let go."""
+and one left unused after a pause Smart Turn called unfinished names nothing of the turn: the
+report names the language of the request its hold kept, or of the turn's own when no hold came
+(turn_book.py); a turn the silence closes, taking the request its unfinished pause kept, is timed
+from its close and tells that request's failure once. Under `session.early_over_reply` a turn
+held while a reply to an earlier turn is still in progress starts the talker early too: that
+reply is stopped first, as the turn's answer would stop it, so the talker reads it as cut and its
+turn as rolled back (TD-117), nothing plays before the hold ends, and the turn's own transcript
+starts nothing more; speech resumed in the hold drops that early work and the turn is answered
+once, whole; while the call is confirming, or with the setting off, the turn starts nothing
+early, as before. A finish tool called by the stopped reply while it was kept, which ends in the
+gap between the held words' stop and the turn's own transcript, is told start first, then end,
+once the reply is let go."""
 
 from __future__ import annotations
 
@@ -26,7 +28,7 @@ from t2_agentic_voice.agent.talker import (
 )
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.conversation import TalkerTurn
-from t2_agentic_voice.core.events import Interrupted, LanguageBy, ToolStarted
+from t2_agentic_voice.core.events import Interrupted, LanguageBy, ProviderFailed, ToolStarted
 from t2_agentic_voice.core.settings.session import SessionSettings
 from t2_agentic_voice.voice.session.read_back import Confirming
 from t2_agentic_voice.voice.session.session_events import Transcribing
@@ -34,7 +36,13 @@ from t2_agentic_voice.voice.session.yes_turns import YesTurns
 
 from tests.t2_agentic_voice.session_fakes import FakeSessionIO
 from tests.t2_agentic_voice.voice.session.overlap_support import two_step
-from tests.t2_agentic_voice.voice.session.session_support import emitted, greeted, speaks
+from tests.t2_agentic_voice.voice.session.session_support import (
+    emitted,
+    greeted,
+    play,
+    report,
+    speaks,
+)
 from tests.t2_agentic_voice.voice.session.talker_support import (
     Step,
     Work,
@@ -92,6 +100,52 @@ def test_a_request_dropped_at_an_unfinished_pause_names_nothing_of_the_turn(
     asyncio.run(drive())
     turn = session._turns.turn(0)
     assert (turn.language, turn.language_by) == ("en", "classified")
+
+
+def test_a_turn_that_takes_its_unfinished_pauses_request_is_timed_from_its_close(
+    settings: VoiceSettings,
+) -> None:
+    """Plan 018's Fix 1: the turn the silence closed takes the request sent at its stop
+    (`kept`), so its speech-to-text time runs from the close, not across the silence."""
+    io, _, _ = talker_call(two_step(settings))
+
+    async def drive() -> None:
+        await greeted(io)
+        await io.turn_opened(0)
+        await io.clock.advance(1.0)
+        stopped = io.clock.now()
+        await _sent(io, 0, "held", "en", "classified")  # at the stop; Smart Turn: unfinished
+        await io.clock.advance(3.0)  # the silence ends the turn, its answer in hand
+        await io.turn_closed(0, speech_ended_at=stopped)
+        await io.clock.advance(0.05)
+        await io.transcribed(0, "please check my ticket", language="en", kept=True)
+        await settle()
+        await play(io, 1)
+        await io.ending()
+        await io.close()
+
+    asyncio.run(drive())
+    (turn,) = report(io).turns
+    assert turn.times.stt_ms == pytest.approx(50) and turn.heard == "please check my ticket"
+    assert emitted(io, ProviderFailed) == []
+
+
+def test_a_kept_requests_failure_is_told_once(settings: VoiceSettings) -> None:
+    """Its answer was never handed as a `held` transcript, so the turn's tells its failure."""
+    io, _, _ = talker_call(two_step(settings))
+
+    async def drive() -> None:
+        await greeted(io)
+        await io.turn_opened(0)
+        await io.clock.advance(1.0)
+        await _sent(io, 0, "held", "en", "classified")
+        await io.clock.advance(3.0)
+        await io.turn_closed(0)
+        await io.transcribed(0, None, failure="timeout", retryable=True, kept=True)
+        await settle()
+
+    asyncio.run(drive())
+    assert [e.turn_id for e in emitted(io, ProviderFailed)] == [0]
 
 
 def _over_reply(settings: VoiceSettings, *, on: bool = True) -> VoiceSettings:

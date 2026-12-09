@@ -259,9 +259,11 @@ class FakeSessionIO:
         retryable: bool = False,
         part: TranscriptPart = "turn",
         switched: bool = False,
+        kept: bool = False,
     ) -> Transcribed:
         """The turn's transcript of `part`, `text` heard in `language` (a detecting request's,
-        moving the call, when `switched`), its request's audio billed as Groq bills it; or
+        moving the call, when `switched`; the request an unfinished pause kept, when `kept`),
+        its request's audio billed as Groq bills it; or
         None, with `failure` when the request failed and with no request otherwise. A request
         that went is the turn's last `Transcribing` of `part`, which gives the result its audio
         and when it went, or for the `turn` part of an overlap's turn with none of its own, the
@@ -293,6 +295,7 @@ class FakeSessionIO:
             retryable=retryable,
             part=part,
             switched=switched,
+            kept=kept,
         )
         return await self._hand(event)
 

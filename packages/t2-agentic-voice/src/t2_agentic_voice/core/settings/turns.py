@@ -83,10 +83,11 @@ class TurnSettings(Group):
         default=False,
         description=(
             "Whether, in a call with a talker, a turn's speech so far goes to speech-to-text as "
-            "the speech detector hears it stop, Smart Turn's time before its verdict: kept only "
-            "when Smart Turn calls the turn finished, dropped when it calls the pause unfinished "
-            "or the caller speaks again, the next pause sending again. Needs complete_hold_ms "
-            "above 0. Off: the request goes at Smart Turn's verdict."
+            "the speech detector hears it stop, Smart Turn's time before its verdict: kept when "
+            "Smart Turn calls the turn finished, and through a pause it calls unfinished for the "
+            "turn's end by the silence when the caller says nothing more; dropped when the "
+            "caller speaks again, the next pause sending again. Needs complete_hold_ms above 0. "
+            "Off: the request goes at Smart Turn's verdict."
         ),
     )
     smart_turn_stop_ms: int = Field(

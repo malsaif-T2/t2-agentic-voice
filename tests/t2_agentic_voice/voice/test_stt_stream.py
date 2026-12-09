@@ -1,8 +1,9 @@
 """A call heard over its stream (`stt.streaming`; voice/stt_stream.py, stt_streamed.py; plan 010's
 5.1), on ElevenLabs' adapter and a fake Scribe v3 Live socket: a turn's held request is a commit
 and its answer the committed words, with no request; at the detector's stop the commit goes and
-its words wait for Smart Turn's verdict; a pause called unfinished leaves its commit's words to
-the next commit, never handed alone (D-120's drop), as speech resumed in the hold does; every
+its words wait for Smart Turn's verdict; a pause called unfinished, then speech, leaves its
+commit's words to the next commit, never handed alone (D-120), as speech resumed in the hold
+does, and a close by the silence after it takes that commit with nothing more (plan 018); every
 frame is fed, the commit after it, and what no turn holds as silence of its length; another
 language opens another stream; and with the setting off, or a switch rule, the call is heard by
 request as before."""
@@ -121,13 +122,14 @@ def test_speech_resumed_in_the_hold_joins_the_turns_next_commit() -> None:
     assert scribe.commits() == 2 and call.batch.requests == []
 
 
-def test_a_turns_close_with_no_speech_since_its_commit_commits_nothing_more() -> None:
-    """A pause called unfinished, then the fallback's end: the close's request joins the
-    turn's one commit."""
+def test_a_turns_close_after_an_unfinished_pause_takes_its_commit_with_nothing_more() -> None:
+    """A pause called unfinished, then the fallback's end: the close takes the request the
+    pause kept, its commit's words, with no commit or request more (plan 018's Fix 1)."""
     scribe = FakeScribe([FULL])
     steps: list[Step] = [*opened(), *stopped(), 0.1, TurnUnfinishedFrame(), *closed()]
     call = heard(scribe, steps, at_stop=True)
-    assert call.words("turn") == [FULL] and call.sent() == ["held", "turn"]
+    assert call.words("turn") == [FULL] and call.sent() == ["held"]
+    assert call.of("turn")[0].kept and call.of("held") == []
     assert scribe.commits() == 1 and call.batch.requests == []
 
 

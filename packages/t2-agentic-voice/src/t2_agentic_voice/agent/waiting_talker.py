@@ -158,7 +158,7 @@ def board_note(
     quoted = _quoted(request)
     if ready:
         return (
-            f'[The agent\'s answer to the caller\'s request "{quoted}" is ready and is said right '
+            f"[The agent's answer to the caller's request \"{quoted}\" is ready and is said right "
             "after your reply. You do not know what it says, not even whether it worked: do not "
             "give it or guess it.]"
         )

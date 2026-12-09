@@ -57,7 +57,7 @@ def test_their_answer_while_the_caller_speaks_waits_and_is_said_once_after_ours(
     asyncio.run(scene())
     assert brain.cancelled == [] and len(brain.turns) == 1
     (request,) = llm.requests
-    assert "has finished" in note_of(request)[1]
+    assert "is ready and is said right after your reply" in note_of(request)[1]
 
 
 def test_their_words_asked_of_the_voice_then_stopped_before_they_played_are_said_later() -> None:
@@ -77,7 +77,7 @@ def test_their_words_asked_of_the_voice_then_stopped_before_they_played_are_said
 
     asyncio.run(scene())
     assert brain.cancelled == [] and len(brain.turns) == 1
-    assert "has finished" in note_of(llm.requests[-1])[1]
+    assert "is ready and is said right after your reply" in note_of(llm.requests[-1])[1]
 
 
 def test_new_words_cutting_their_answer_while_it_works_hear_it_again_from_the_cut() -> None:

@@ -757,8 +757,9 @@ then ending a median of 0.94 s after the caller's own end on dev (D-067). With a
 costs less than it adds: the transcription and the talker's first request start as the hold
 begins, and only the reply waits for its end ([latency.md](latency.md), "The early start"); with
 `T2V_TURNS__EARLY_AT_STOP=true` the transcription starts at the speech detector's stop instead,
-kept only when Smart Turn calls the turn complete. An app that wants a turn to end at Smart
-Turn's verdict sets no hold:
+kept when Smart Turn calls the turn complete, and through a pause it calls unfinished for a turn
+the silence then ends with no more speech, whose words are then in hand at its end. An app that
+wants a turn to end at Smart Turn's verdict sets no hold:
 
 ```bash
 T2V_TURNS__COMPLETE_HOLD_MS=0
