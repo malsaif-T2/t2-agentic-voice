@@ -1,0 +1,95 @@
+"""The level gate (voice/noise_gate.py; plan 017): a sound passes when it is clearly louder than
+the room's own level and not far below the caller's own; the room's level follows steady noise;
+the caller's quieter tail is kept while the detector hears speech."""
+
+from __future__ import annotations
+
+import pytest
+from t2_agentic_voice.voice.noise_gate import FLOOR_DB, HYSTERESIS_DB, LevelGate, level_db
+
+from tests.t2_agentic_voice.voice.noise_support import FRAME, RATE, noise_at, silence, sine_at
+
+FRAME_S = FRAME / RATE
+
+
+def _gate() -> LevelGate:
+    """A gate with the settings' default numbers."""
+    return LevelGate(FRAME_S, above_room_db=5.0, below_caller_db=12.0)
+
+
+def _frames(pcm16: bytes) -> list[bytes]:
+    size = FRAME * 2
+    return [pcm16[i : i + size] for i in range(0, len(pcm16) - size + 1, size)]
+
+
+def _hear(gate: LevelGate, pcm16: bytes, *, speech: bool, speaking: bool = False) -> list[bool]:
+    return [gate.hear(f, speech=speech, speaking=speaking) for f in _frames(pcm16)]
+
+
+def test_a_frames_level_is_its_rms_in_dbfs() -> None:
+    assert level_db(silence(0.1)) == FLOOR_DB
+    assert level_db(b"") == FLOOR_DB
+    assert level_db(sine_at(-20.0, 0.1)) == pytest.approx(-20.0, abs=0.1)
+    assert level_db(noise_at(-35.0, 0.1)) == pytest.approx(-35.0, abs=0.1)
+
+
+def test_a_loud_near_sound_passes_in_a_quiet_room() -> None:
+    gate = _gate()
+    assert not any(_hear(gate, noise_at(-60.0, 2.0), speech=False))
+    assert all(_hear(gate, noise_at(-20.0, 0.5, seed=1), speech=True))
+    assert gate.caller_db == pytest.approx(-20.0, abs=1.0)
+
+
+def test_a_quiet_far_voice_is_refused_once_the_callers_level_is_known() -> None:
+    gate, unknown = _gate(), _gate()
+    for each in (gate, unknown):
+        _hear(each, noise_at(-60.0, 2.0), speech=False)
+    _hear(gate, noise_at(-20.0, 1.0, seed=1), speech=True, speaking=True)
+    _hear(gate, noise_at(-60.0, 0.5, seed=2), speech=False)
+    far = noise_at(-40.0, 1.0, seed=3)
+    assert not any(_hear(gate, far, speech=True))
+    assert gate.threshold_db(speaking=False) == pytest.approx(-32.0, abs=1.0)
+    assert all(_hear(unknown, far, speech=True))  # the room alone lets it pass
+
+
+def test_the_rooms_level_follows_steady_noise_up_and_down() -> None:
+    gate = _gate()
+    assert not any(_hear(gate, noise_at(-40.0, 5.0), speech=True))  # never louder than itself
+    assert gate.room_db == pytest.approx(-40.0, abs=1.0)
+    assert not any(_hear(gate, noise_at(-38.0, 0.2, seed=1), speech=True))
+    assert all(_hear(gate, noise_at(-30.0, 0.2, seed=2), speech=True)[3:])
+    _hear(gate, noise_at(-60.0, 5.0, seed=3), speech=False)
+    assert gate.room_db == pytest.approx(-60.0, abs=1.0)
+    assert gate.room_median_db() == pytest.approx(-40.0, abs=1.5)
+
+
+def test_the_callers_quieter_tail_is_kept_while_the_detector_hears_speech() -> None:
+    gate = _gate()
+    _hear(gate, noise_at(-60.0, 2.0), speech=False)
+    _hear(gate, noise_at(-20.0, 1.0, seed=1), speech=True, speaking=True)
+    tail = noise_at(-35.0, 0.5, seed=2)
+    assert all(_hear(gate, tail, speech=True, speaking=True))  # the hysteresis keeps it
+    assert gate.threshold_db(speaking=True) == gate.threshold_db(speaking=False) - HYSTERESIS_DB
+    assert not any(_hear(gate, tail, speech=True)[3:])  # a new start must be louder
+
+
+def test_the_callers_level_rises_fast_and_falls_slowly() -> None:
+    gate = _gate()
+    _hear(gate, noise_at(-30.0, 0.5), speech=True, speaking=True)
+    assert gate.caller_db == pytest.approx(-30.0, abs=1.0)
+    _hear(gate, noise_at(-20.0, 0.3, seed=1), speech=True, speaking=True)
+    assert gate.caller_db == pytest.approx(-20.0, abs=1.0)
+    _hear(gate, noise_at(-26.0, 2.0, seed=2), speech=True, speaking=True)
+    assert gate.caller_db == pytest.approx(-20.3, abs=0.5)  # 0.15 dB a second of it
+    _hear(gate, silence(10.0), speech=False)
+    assert gate.caller_db == pytest.approx(-20.3, abs=0.5)  # a silence keeps it
+
+
+def test_without_the_callers_part_only_the_room_decides() -> None:
+    gate = LevelGate(FRAME_S, above_room_db=5.0, below_caller_db=0.0)
+    _hear(gate, noise_at(-60.0, 2.0), speech=False)
+    _hear(gate, noise_at(-20.0, 1.0, seed=1), speech=True, speaking=True)
+    _hear(gate, noise_at(-60.0, 0.5, seed=2), speech=False)
+    assert all(_hear(gate, noise_at(-45.0, 0.5, seed=3), speech=True)[3:])
+    assert gate.room_median_db() is not None
+    assert LevelGate(FRAME_S, above_room_db=0.0, below_caller_db=0.0).room_median_db() is None
