@@ -7,7 +7,7 @@ every call of a server. Every default number here is PROPOSED by the agent (plan
 measured.
 
 - `gate`: the level gate on the speech detector (voice/noise.py): a sound starts or keeps speech
-  only when it is `gate_above_room` times louder than the room's own level and, once the caller's
+  only when it is `gate_above_room_db` louder than the room's own level and, once the caller's
   own speaking level is known, no more than `gate_below_caller_db` below it. Aimed at voices
   farther from the microphone than the caller (a TV, a phone, people nearby) and at clatter.
 - `cleaner`: a steady-noise cleaner (spectral, numpy): on the speech detector's audio alone
@@ -46,13 +46,13 @@ class NoiseSettings(Group):
             "caller's: louder than the room's own level and not far below the caller's own."
         ),
     )
-    gate_above_room: float = Field(
-        default=1.8,
-        ge=1,
-        le=10,
+    gate_above_room_db: float = Field(
+        default=5.0,
+        ge=0,
+        le=30,
         description=(
-            "How many times louder (in amplitude) than the room's own level a sound must be for "
-            "the gate to pass it."
+            "How many decibels louder than the room's own level a sound must be for the gate to "
+            "pass it (5 dB is about 1.8 times the room's amplitude)."
         ),
     )
     gate_below_caller_db: float = Field(

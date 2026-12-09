@@ -94,6 +94,10 @@ caller's own voice (an open speaker-embedding model) for voices the gate lets th
   its store (`api/dev_noise.py`), the choice applied in `chosen_calls`, the two hooks in
   `voice/noise.py` wired in the pipeline; `tests/t2_agentic_voice/api/test_dev_noise.py` passes
   (`pytest -n 0`: 7 passed); lint, types, arch and docs pass. Next: tracks G, R and B.
+- 2026-12-09: Block 0's full gate (`gate.py`, the test lock): 13498 passed, 2 failed: a
+  number setting without its unit (`gate_above_room`, now `gate_above_room_db`, 5 dB, with `_db`
+  allowed as a unit) and `NoiseSettings` not exported (now in the package root and the facades'
+  list). The failed files and the route's tests rerun: 409 passed (`pytest -n 0`).
 
 ## Decision log
 
