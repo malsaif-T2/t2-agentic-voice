@@ -11,7 +11,13 @@ clearly above the room's own and not far below the caller's own speaking level:
   levels, so it follows steady noise up and down;
 - the caller's level follows the frames that passed and that the detector called speech: it
   rises quickly to a louder one (`CALLER_ATTACK`) and falls by `CALLER_RELEASE_DB_PER_S` for
-  each second of them, so a long silence keeps it; unknown until the first such frame;
+  each second of them, so a long silence keeps it; unknown until the first such frame. While
+  the detector hears speech the gate refuses, or passes by less than `HYSTERESIS_DB`, it falls
+  back by `CALLER_FALLBACK_DB_PER_S` for each second of it, until the caller's part no longer
+  decides: a first voice louder than the
+  rest (a phone at the microphone) does not lock a quieter caller out for the call, and a device
+  handed to a quieter person hears them after a while (the owner's ruling of 2026-12-09: whoever
+  holds the device must be heard);
 - the threshold is `gate_above_room_db` above the room's level and, once the caller's level
   is known, no lower than `gate_below_caller_db` below it; while the detector hears speech it
   is `HYSTERESIS_DB` lower, so the caller's quieter tail is kept.
@@ -40,6 +46,9 @@ SMOOTH_S: Final = 0.1
 # many decibels it falls for each second of the frames it follows.
 CALLER_ATTACK: Final = 0.5
 CALLER_RELEASE_DB_PER_S: Final = 0.15
+# How many decibels the caller's level falls for each second of speech the gate refuses, so a
+# quieter voice at the device is heard after a while (6 dB in 12 s of its speech).
+CALLER_FALLBACK_DB_PER_S: Final = 0.5
 # How much lower the threshold is while the detector hears speech, in decibels.
 HYSTERESIS_DB: Final = 6.0
 
@@ -65,6 +74,7 @@ class LevelGate:
         self._levels: deque[float] = deque(maxlen=max(1, round(ROOM_SPAN_S / frame_s)))
         self._recent: deque[float] = deque(maxlen=max(1, round(SMOOTH_S / frame_s)))
         self._release_db = CALLER_RELEASE_DB_PER_S * frame_s
+        self._fallback_db = CALLER_FALLBACK_DB_PER_S * frame_s
         self.room_db = FLOOR_DB
         self.caller_db: float | None = None
         # How many frames saw each room level, by whole decibels below 0 dBFS.
@@ -90,6 +100,10 @@ class LevelGate:
         passed = smoothed >= self.threshold_db(speaking=speaking)
         if passed and speech:
             self._follow(smoothed)
+            if smoothed < self.threshold_db(speaking=False) + HYSTERESIS_DB:
+                self._fall_back()  # it only just passed: room for the voice at the device
+        elif speech:
+            self._fall_back()
         return passed
 
     def _follow(self, level: float) -> None:
@@ -99,6 +113,15 @@ class LevelGate:
         self.caller_db -= self._release_db
         if level > self.caller_db:
             self.caller_db += CALLER_ATTACK * (level - self.caller_db)
+
+    def _fall_back(self) -> None:
+        """The caller's level, a frame of refused speech later: lower by `_fallback_db`, never
+        below the level at which the room's part of the threshold decides alone."""
+        if self.caller_db is None or self.below_caller_db <= 0:
+            return
+        lowest = self.room_db + self.above_room_db + self.below_caller_db
+        if self.caller_db > lowest:
+            self.caller_db = max(lowest, self.caller_db - self._fallback_db)
 
     def room_median_db(self) -> float | None:
         """The median of the room levels of every frame heard, to a decibel; None before one."""

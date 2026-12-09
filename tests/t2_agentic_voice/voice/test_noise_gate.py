@@ -5,7 +5,13 @@ the caller's quieter tail is kept while the detector hears speech."""
 from __future__ import annotations
 
 import pytest
-from t2_agentic_voice.voice.noise_gate import FLOOR_DB, HYSTERESIS_DB, LevelGate, level_db
+from t2_agentic_voice.voice.noise_gate import (
+    CALLER_FALLBACK_DB_PER_S,
+    FLOOR_DB,
+    HYSTERESIS_DB,
+    LevelGate,
+    level_db,
+)
 
 from tests.t2_agentic_voice.voice.noise_support import FRAME, RATE, noise_at, silence, sine_at
 
@@ -93,3 +99,34 @@ def test_without_the_callers_part_only_the_room_decides() -> None:
     assert all(_hear(gate, noise_at(-45.0, 0.5, seed=3), speech=True)[3:])
     assert gate.room_median_db() is not None
     assert LevelGate(FRAME_S, above_room_db=0.0, below_caller_db=0.0).room_median_db() is None
+
+
+def test_a_quieter_voice_at_the_device_is_heard_after_a_loud_first_one() -> None:
+    """A loud first voice (a phone at the microphone) locks no quieter caller out: the caller's
+    level falls back over the speech the gate refuses, and the quieter voice passes in time (a
+    device handed over, the owner's ruling of 2026-12-09)."""
+    gate = _gate()
+    _hear(gate, noise_at(-60.0, 2.0), speech=False)
+    _hear(gate, noise_at(-15.0, 1.0, seed=1), speech=True, speaking=True)
+    _hear(gate, noise_at(-60.0, 0.5, seed=2), speech=False)
+
+    def said(seed: int) -> list[bool]:  # a second of the quieter voice: 0.6 s, then a pause
+        heard = _hear(gate, noise_at(-35.0, 0.6, seed=seed), speech=True)
+        _hear(gate, noise_at(-60.0, 0.4, seed=seed + 1000), speech=False)
+        return heard
+
+    assert not any(said(3))  # 20 dB under the first voice: refused at first
+    refused_s = (20.0 - 12.0) / CALLER_FALLBACK_DB_PER_S  # seconds of its speech refused
+    for seed in range(4, 4 + int(refused_s / 0.6) + 20):  # until its level settles
+        heard = said(seed)
+    assert all(heard[2:])
+    assert gate.caller_db == pytest.approx(-35.0 + 12.0 - HYSTERESIS_DB, abs=2.0)  # settled
+
+
+def test_refused_sound_the_detector_calls_no_speech_keeps_the_callers_level() -> None:
+    gate = _gate()
+    _hear(gate, noise_at(-60.0, 2.0), speech=False)
+    _hear(gate, noise_at(-15.0, 1.0, seed=1), speech=True, speaking=True)
+    kept = gate.caller_db
+    _hear(gate, noise_at(-35.0, 30.0, seed=2), speech=False)  # clatter, never speech
+    assert gate.caller_db == kept
