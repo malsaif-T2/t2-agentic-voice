@@ -258,6 +258,44 @@ cancels it, it runs out unhanded, `voice/stt_held.py`.)
     which then passed 5 of 5 runs alone.
   - Outside the look, as today: Smart Turn's own "complete" ended 10 of the 51 paused requests
     before their mark.
+- 2026-12-09: **The review's five points fixed** (Block 3: three reviews by agents that did not
+  write it found nothing call-breaking, and five minor points).
+  1. *A failed kept request became the turn's own* (Fix 1's regression): when the request sent
+     at the stop failed (a timeout, a 429) before the silence's close, the close reused it, so
+     the caller heard the error notice and the words were lost. `HeldRequests.kept`
+     (`voice/stt_held.py`) now takes it only while it is in flight or answered with no failure
+     (`_failed`); a failed one leaves the close to send the turn's own request, its language
+     decided as any close's, as before Fix 1. One still in flight at the close that fails later
+     stays the turn's, the hold's standard. The second look's words path was checked: a failed
+     request's answer reaches the session as `PauseWords` with no transcript, which it reads as
+     the `failed` way and keeps the wait, never as the caller's words; unchanged. Tests:
+     `test_stt_kept_at_stop.py`, a request failed before the close (a second request, its words
+     the turn's) and one in flight then failing (kept as it is); `_Watched` in
+     `test_stt_at_stop.py` takes a `ProviderError`.
+  2. *`ends=True` was logged and recorded before the Pipecat side decided.* The `second_look`
+     line (log and recording) now says `end_asked`; the outcome is the Pipecat side's
+     `second_look_end` log line, as before, and in the recording a `second_look_end` line with
+     `ended`, written by the session once it is known (`PauseAsks._came`; `closed` takes the
+     `TurnClosed`): true when the turn then closed at that pause (its close's speech end is the
+     look's stop, as the offline arm's `ended_ms` and `closed_ms` read it), false when it closed
+     at a later stop or paused again first. The offline arm reads `EndPause` and the close, not
+     the field, and the measurement above names no field: both unchanged. Test:
+     `test_pause_ask.py`, the recording's lines (closed at the pause, closed later, paused
+     again); the log tests read `end_asked`.
+  3. *A trailing "well" or "oh" read complete*: both are now in the English words that leave a
+     thought open (`_ENGLISH_ENDS`), so "Okay, well.", "Yes, well" and "No, oh" are open, while
+     "Well, yes" and "Oh, okay" stay complete (`test_pause_words.py`).
+  4. *Digits before a question mark read complete*: `pause_verdict` reads a last word of digits
+     (Latin or Arabic-Indic) as open before the question rule, so "My number is 055?", "0 5 5?",
+     "055 123?" and «رقمي ٠٥٥؟» are open; a real question ending in a number keeps today's wait
+     (`test_pause_words.py`; the no-item-in-source check passes).
+  5. *D-120's amended bullet contradicted itself*: its old "costs one more request (two under
+     `detected`)" now says the one more request comes when the caller goes on, and that a
+     failed request at the stop is not reused. D-159 updated for points 2-4, and latency.md's
+     early-start bullet names the failed request.
+
+  Gate, under the test lock: format, lint, types, arch and docs pass; 13,680 tests passed, 3
+  skipped, coverage 98.63%, with no re-run.
 
 ## Decision log
 
@@ -285,3 +323,11 @@ cancels it, it runs out unhanded, `voice/stt_held.py`.)
 - 2026-12-09 (the agent's, Block 1): **`Transcribed.kept` marks the turn.** The session sees no
   `Transcribing` of the turn's own and no held answer, so the report needs a flag to time it
   from the close rather than across the silence (or not at all), and to tell its failure once.
+- 2026-12-09 (the agent's, the review's point 1): **a request at the stop that failed is never
+  reused.** At the silence's close it is taken only in flight or answered with no failure; a
+  failed one leaves the close to send the turn's own request, as before Fix 1, which usually
+  succeeds, so the words are not lost to a passing error. One still in flight is taken as it
+  comes, its failure then the turn's: the close never waits to see, the hold's standard.
+- 2026-12-09 (the agent's, the review's point 2): **the recording's outcome of an end is the
+  turn's close at that pause**, the session's own reading (no new event): it is what the keep
+  rule counts and what the offline arm reads, and the Pipecat side's answer stays in the log.

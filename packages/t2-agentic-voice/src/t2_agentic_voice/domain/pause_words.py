@@ -4,13 +4,13 @@ open, or neither (`pause_verdict`). The lists are the fast path only, the owner'
 model's judgement" (D-069, D-082): what they leave, the call's chat model judges
 (domain/pause_check.py, voice/session/pause_ask.py).
 
-- **Complete**: the words end in a question mark ("?" or "؟"), or are, whole, a greeting,
-  thanks, a yes or a no, or a goodbye (`complete`), hesitations and "please" allowed among them
-  (`fillers`).
+- **Complete**: the words end in a question mark ("?" or "؟") after a word that is no number, or
+  are, whole, a greeting, thanks, a yes or a no, or a goodbye (`complete`), hesitations and
+  "please", "oh" and "well" allowed among them (`fillers`).
 - **Open**: the words trail off ("..."), end in a comma, a hyphen, a colon or a semicolon, or
   their last word is a hesitation, "and", "or", a preposition, an article, a word that leads a
-  clause (`ends`), digits (a number still being read), or a request to wait ("wait", "give me a
-  second", «لحظة»: `wait`).
+  clause ("well", "oh": `ends`), digits (a number still being read, a question mark after them
+  or not), or a request to wait ("wait", "give me a second", «لحظة»: `wait`).
 
 A pause the lists call complete ends the turn at the look; one they call open keeps waiting for
 the silence limit, as every unfinished pause did before, so an open list errs only toward
@@ -245,6 +245,7 @@ _ENGLISH_ENDS = (
     *("and", "or", "but", "because", "cause", "if", "than", "the", "a", "an", "to", "of", "in"),
     *("at", "for", "from", "with", "by", "about", "into", "like", "my", "your", "our", "their"),
     *("his", "her", "i", "i'm", "we", "it's", "you know", "i mean", "let me"),
+    *("well", "oh"),  # lead a thought ("Okay, well."), yet a complete text may open with them
 )
 _ENGLISH_HESITATIONS = ("um", "uh", "uhm", "umm", "erm", "er", "ah", "hmm", "mm")
 _ENGLISH_PLEASE = ("oh", "well", "please")
@@ -286,15 +287,17 @@ def pause_verdict(text: str) -> PauseVerdict | None:
     written = written.rstrip().rstrip(_CLOSERS).rstrip()
     if written.endswith(_TRAILING):
         return "open"
+    words = rule_form(written).split()
+    if words and words[-1].isdigit():  # a number still being read, a question mark or not
+        return "open"
     if written.rstrip("!").endswith(_QUESTION):
         return "complete"
     if written.endswith(_INSIDE):
         return "open"
-    words = rule_form(written).split()
     if not words:
         return None
     tokens = phrase_tokens(words, _PHRASES)
-    if tokens[-1] in _OPEN or tokens[-1].isdigit():
+    if tokens[-1] in _OPEN:
         return "open"
     placed = all(token in _COMPLETE or token in _FILLERS for token in tokens)
     return "complete" if placed and any(token in _COMPLETE for token in tokens) else None

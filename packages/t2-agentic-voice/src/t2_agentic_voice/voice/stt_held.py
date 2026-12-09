@@ -20,7 +20,9 @@ the turn then closes with no speech after that stop (its end by the silence: Sma
 fallback, the controller's stop timeout or a read-back's longer wait), its own `Transcribed` is
 that request's result, with no request (`kept`), marked `kept` so the call report times it from
 the close, and the language it named is decided again (`TurnLanguages.kept`; under a switch rule
-the reuse moves the call as a turn's own request would, stt_requests.py). Speech after the stop
+the reuse moves the call as a turn's own request would, stt_requests.py). One that failed by then
+is never reused: the close sends the turn's own request, its language decided as any close's (one
+still in flight is taken, its failure then the turn's, as a hold's is). Speech after the stop
 leaves it unused: the next stop drops it and sends again with all the turn's speech, and a close
 with no stop since sends the turn's own request. Speech resumed in the hold drops it, the `held`
 request that reuses it cancelled, as above. A turn marked an overlap sends none, and one marked
@@ -84,11 +86,13 @@ class HeldRequests:
 
     def kept(self, turn: HeldTurn) -> asyncio.Task[Transcribed] | None:
         """The turn closes and no hold took a request: the one sent at its last stop, kept
-        through a pause Smart Turn called unfinished, when no speech followed it, the language
-        it named decided again; None when the turn needs a request of its own (the module's)."""
+        through a pause Smart Turn called unfinished, when no speech followed it and it has not
+        failed (one still in flight is taken as it is), the language it named decided again;
+        None when the turn needs a request of its own (the module's)."""
         ahead = turn.kept()
-        if ahead is not None:
-            self._languages.kept(turn)
+        if ahead is None or _failed(ahead):
+            return None
+        self._languages.kept(turn)
         return ahead
 
     async def hold(self, turn: HeldTurn, now: float, *, began: bool) -> None:
@@ -127,3 +131,12 @@ class HeldRequests:
         """The request sent at the turn's stop dropped, if any: never cancelled, it runs out
         unhanded, its connection kept warm, and the call's end cancels it (the module's)."""
         turn.ahead = None
+
+
+def _failed(request: asyncio.Task[Transcribed]) -> bool:
+    """Whether `request` is done with no answer to reuse: failed, raised or cancelled."""
+    if not request.done():
+        return False
+    if request.cancelled() or request.exception() is not None:
+        return True
+    return request.result().failure is not None

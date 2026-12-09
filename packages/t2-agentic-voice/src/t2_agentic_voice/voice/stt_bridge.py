@@ -32,10 +32,10 @@ With `early` (a call with a talker: plan 006's early start), a turn that is no o
 its `held` request at its hold, which the turn's own `Transcribed` reuses when no speech followed
 it, or with `at_stop` (`turns.early_at_stop`) at the detector's stop, kept when Smart Turn then
 calls the turn complete, or through a pause it calls unfinished for a close with no speech since,
-which takes it as the turn's own (`kept`): stt_held.py's `HeldRequests`. With `look_s` too
-(`turns.second_look`), such a pause's kept words are handed to the session `look_s` after that
-stop, once they came (`PauseWords`), and the session may end the turn then (`paused` says whether
-it still may): stt_look.py's `PauseLooks`.
+which takes it as the turn's own (`kept`) unless it failed by then: stt_held.py's
+`HeldRequests`. With `look_s` too (`turns.second_look`), such a pause's kept words are handed to
+the session `look_s` after that stop, once they came (`PauseWords`), and the session may end the
+turn then (`paused` says whether it still may): stt_look.py's `PauseLooks`.
 
 Every request is stt_requests.py's: each names the language `languages` gives it, with its
 Whisper prompt (`call_prompts`), and under `detect` a turn's own, held and whole-overlap ones
@@ -297,7 +297,7 @@ class TurnSTTBridge(STTService):
         if turn.overlap is not None and turn.overlap.part is None:  # no stop came since marked
             self._send_overlap(turn, turn.overlap)
         reused = turn.reused()
-        kept = None if reused is not None else self._holds.kept(turn)  # its language again
+        kept = None if reused is not None else self._holds.kept(turn)  # never one that failed
         self._languages.closed(turn, self.sample_rate)
         if reused is not None:
             request = self._requests.reuse(reused, "turn")

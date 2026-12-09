@@ -25,11 +25,14 @@ D-119's (`excluded`, kept waiting).
 `EndPause` asks; the Pipecat side ends the turn only while it is still at that pause with no
 speech since (its own line, `second_look_end`), so new speech always wins. The turn's close
 cancels its request in flight (`closed`, logged `second_look_dropped`), and so does the call's end
-(`end`). Each line holds the call, the turn, the way, whether it asked to end the turn, and its
-times: `look_ms` from the detector's stop to the verdict, `words_late_ms` from the look's due
-time to the words in hand, `model_ms` the model's time; the words only at DEBUG under
-`logging.content`, which only `dev` allows (docs/SECURITY.md, invariant 8). The recording, when
-kept, has a line of each, with no words.
+(`end`). Each line holds the call, the turn, the way, whether it asked to end the turn
+(`end_asked`, never whether it ended), and its times: `look_ms` from the detector's stop to the
+verdict, `words_late_ms` from the look's due time to the words in hand, `model_ms` the model's
+time; the words only at DEBUG under `logging.content`, which only `dev` allows (docs/SECURITY.md,
+invariant 8). The recording, when kept, has a line of each, with no words, and, for a look that
+asked to end the turn, a `second_look_end` line once its outcome is known: `ended` when the turn
+then closed at that pause (its close's speech end is the look's stop, as the offline arm reads
+it), not when it closed elsewhere or paused again first, the caller having gone on.
 """
 
 from __future__ import annotations
@@ -51,7 +54,7 @@ from t2_agentic_voice.voice.session.io import CallSetup, Commands, Guarded
 from t2_agentic_voice.voice.session.model_word import NoWord, model_word
 from t2_agentic_voice.voice.session.read_back import Confirming
 from t2_agentic_voice.voice.session.scope import CancelScope
-from t2_agentic_voice.voice.session.session_events import PauseWords
+from t2_agentic_voice.voice.session.session_events import PauseWords, TurnClosed
 from t2_agentic_voice.voice.session.turn_book import TurnBook
 
 _log = get_logger(__name__)
@@ -98,6 +101,7 @@ class PauseAsks:
         self._captions = CAPTIONS if stt.caption_filter else ()
         self._content = setup.settings.logging.content
         self._asks: dict[TurnId, _Ask] = {}
+        self._ending: dict[TurnId, float] = {}  # an end asked for, by turn: its pause's stop
 
     def _open(self, turn_id: TurnId) -> bool:
         """Whether the turn may still end at its pause: the call goes on, the turn is open, no
@@ -108,6 +112,7 @@ class PauseAsks:
 
     async def look(self, event: PauseWords) -> None:
         """The words of the pause `event` tells of, read (the module's docstring)."""
+        self._came(event.turn_id, event.at, closed_at=None)  # paused again: an end asked missed
         if not self._open(event.turn_id):
             self._told(event, "kept", "", by="excluded")
             return
@@ -135,8 +140,11 @@ class PauseAsks:
         else:
             self._ask(event, text)
 
-    async def closed(self, turn_id: TurnId) -> None:
-        """The turn closed: its request in flight is cancelled, and decides nothing."""
+    async def closed(self, event: TurnClosed) -> None:
+        """The turn closed (`event`): whether at the pause a look asked to end it at, and its
+        request in flight cancelled, deciding nothing."""
+        turn_id = event.turn_id
+        self._came(turn_id, event.at, closed_at=event.speech_ended_at)
         ask = self._asks.pop(turn_id, None)
         if ask is not None:
             await ask.scope.cancel()
@@ -146,8 +154,18 @@ class PauseAsks:
         """The call ended: every request in flight cancelled."""
         asks = list(self._asks.values())
         self._asks.clear()
+        self._ending.clear()  # no close came: none ended
         for ask in asks:
             await ask.scope.cancel()
+
+    def _came(self, turn_id: TurnId, at: float, *, closed_at: float | None) -> None:
+        """Whether the end a look asked for the turn came, now that it is known: the turn
+        closed at that pause, its speech ending at the look's stop (`closed_at`); the
+        recording's `second_look_end` (the module's docstring)."""
+        stopped_at = self._ending.pop(turn_id, None)
+        if stopped_at is not None:
+            ended = closed_at == stopped_at
+            self._books.recorder.line(at, "second_look_end", turn_id=turn_id, ended=ended)
 
     def _ask(self, look: PauseWords, text: str) -> None:
         last = self._books.history.last_reply()
@@ -191,12 +209,14 @@ class PauseAsks:
             self._told(look, "kept", ask.words, by=by, model_ms=model_ms)
 
     async def _end(self, look: PauseWords, way: Way, text: str, **extra: str | int) -> None:
-        """Ask the Pipecat side to end the turn now, at its pause (`EndPause`)."""
-        self._told(look, way, text, ends=True, **extra)
+        """Ask the Pipecat side to end the turn now, at its pause (`EndPause`); whether it ended
+        is told once known (`_came`)."""
+        self._told(look, way, text, end_asked=True, **extra)
+        self._ending[look.turn_id] = look.stopped_at
         await self._commands.run(EndPause(turn_id=look.turn_id, stopped_at=look.stopped_at))
 
     def _told(
-        self, look: PauseWords, way: Way, text: str, *, ends: bool = False, **extra: str | int
+        self, look: PauseWords, way: Way, text: str, *, end_asked: bool = False, **extra: str | int
     ) -> None:
         """The look's line, its words at DEBUG only under `logging.content`, and the
         recording's line, with no words."""
@@ -207,11 +227,11 @@ class PauseAsks:
             call_id=call_id,
             turn_id=turn_id,
             way=way,
-            ends=ends,
+            end_asked=end_asked,
             look_ms=look_ms,
             words_late_ms=late_ms,
             **extra,
         )
         if self._content and text:
             _log.debug("second_look_words", call_id=call_id, turn_id=turn_id, words=text)
-        self._books.recorder.line(now, "second_look", turn_id=turn_id, way=way, ends=ends)
+        self._books.recorder.line(now, "second_look", turn_id=turn_id, way=way, end_asked=end_asked)

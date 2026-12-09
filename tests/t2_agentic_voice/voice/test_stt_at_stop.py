@@ -17,6 +17,7 @@ from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING
 
 import pytest
+from t2_agentic_voice.core.errors import ProviderError
 from t2_agentic_voice.core.settings.turns import TurnSettings
 from t2_agentic_voice.domain.ports.speech_to_text import AudioClip, Transcript
 from t2_agentic_voice.voice.pipecat_events import FailureReport
@@ -58,7 +59,7 @@ type Step = Frame | float | Callable[[TurnSTTBridge], None]
 class _Watched(FakeSpeechToText):
     """The fake, counting the requests that ran out (`finished`) and those cancelled."""
 
-    def __init__(self, script: Sequence[str], *, delay_s: float = 0.0) -> None:
+    def __init__(self, script: Sequence[str | ProviderError], *, delay_s: float = 0.0) -> None:
         super().__init__(script, delay_s=delay_s)
         self.finished = self.cancelled = 0
 

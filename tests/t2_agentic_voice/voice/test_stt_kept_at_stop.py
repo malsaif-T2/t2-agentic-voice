@@ -4,7 +4,8 @@ then closes with no speech since takes its answer as its own, marked `kept`, wit
 request, in flight or answered already, and the language that request named is decided again
 (under `classified` the stop's decision, never a new one; under `detected` its twin request's
 move); speech after the pause still sends again with all of it; a pause called complete is as it
-was; and with the setting off the close sends its own request, as before."""
+was; with the setting off the close sends its own request, as before; and one that failed before
+the close is never reused, the close sending its own (one in flight then is taken as it is)."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ import asyncio
 from typing import TYPE_CHECKING
 
 import pytest
+from t2_agentic_voice.core.errors import ProviderError
 from t2_agentic_voice.domain.language_switch import DetectRule
 from t2_agentic_voice.domain.turn_language import LanguageRule
 from t2_agentic_voice.voice.session.io import SYSTEM_CLOCK
@@ -89,6 +91,27 @@ def test_with_the_setting_off_the_close_sends_its_own_request() -> None:
     session = _bridge(port, [*_opened(), *_unfinished(), *_closed()], at_stop=False)
     (own,) = _own(session)
     assert _sent(session) == ["turn"] and len(port.calls) == 1 and not own.kept
+
+
+def test_a_request_that_failed_before_the_close_is_not_reused_the_close_sends_its_own() -> None:
+    """The stop's request failed (a timeout): the silence's close sends the turn's own request,
+    as before Fix 1, and its words are the turn's, never the failure."""
+    port = _Watched([ProviderError("timeout", True), FULL])
+    session = _bridge(port, [*_opened(), *_unfinished(), *_closed()])
+    (own,) = _own(session)
+    assert _sent(session) == ["held", "turn"] and len(port.calls) == 2
+    assert own.transcript is not None and own.transcript.text == FULL
+    assert own.failure is None and not own.kept
+
+
+def test_a_kept_request_still_in_flight_at_the_close_is_taken_as_it_is() -> None:
+    """In flight at the close, it is the turn's own, its failure then the turn's, as a hold's
+    request is: no second request."""
+    port = _Watched([ProviderError("timeout", True), FULL], delay_s=0.3)
+    session = _bridge(port, [*_opened(), *_unfinished(), *_closed()])
+    (own,) = _own(session)
+    assert _sent(session) == ["held"] and len(port.calls) == 1
+    assert own.kept and own.transcript is None and own.failure == "timeout"
 
 
 @pytest.mark.parametrize("gated", [True, False], ids=["verdict late", "verdict in hand"])

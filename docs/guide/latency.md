@@ -70,7 +70,8 @@ result, before step 5.
   230 ms at the median), so the transcript is in hand that much sooner on every turn. Its answer
   is kept when Smart Turn then calls the turn complete, and through a pause it calls unfinished:
   when the caller says nothing more and the silence ends the turn, the turn's words are that
-  request's, in hand at its end, with no second request (plan 018's Fix 1). When the caller
+  request's, in hand at its end, with no second request (plan 018's Fix 1), unless it failed
+  by then: the end sends the turn's own request, as before. When the caller
   speaks again its answer is never used, and the next pause sends again with the whole turn.
   The dropped request is left to run out, never cancelled, since a request cancelled in flight
   closes its connection and the next one would pay a new handshake. So each turn's words are

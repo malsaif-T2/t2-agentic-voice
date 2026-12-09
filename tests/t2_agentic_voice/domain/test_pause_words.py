@@ -1,9 +1,9 @@
 """The second look's word lists (domain/pause_words.py; plan 018's Fix 2, D-159), on words as
 Whisper writes them, many from the plan's study of the owner's recorded calls: a question, or a
 greeting, thanks, a yes or no or a goodbye said whole, is complete; words that trail off, or end
-in a comma, a hyphen, a hesitation, "and", a preposition, an article or digits, or ask to wait,
-are open; everything else is the model's (None). Saudi and Modern Standard Arabic both, and each
-list is in the rule's form."""
+in a comma, a hyphen, a hesitation, "and", "well", "oh", a preposition, an article or digits (a
+question mark after them or not), or ask to wait, are open; everything else is the model's
+(None). Saudi and Modern Standard Arabic both, and each list is in the rule's form."""
 
 from __future__ import annotations
 
@@ -27,6 +27,8 @@ from t2_agentic_voice.domain.words import rule_form
         "Can you book it for Friday?",
         "Um, thank you.",
         "Okay, okay, that's enough. Thank you.",
+        "Well, yes",  # "well" and "oh" lead a complete text too
+        "Oh, okay",
         "السلام عليكم.",
         "السلام عليكم. السلام عليكم.",
         "تمام، شكرًا.",
@@ -52,6 +54,12 @@ def test_plain_ends_are_complete(text: str) -> None:
         "I want to go...",
         "I want to go…",
         "My number is 0555 123",
+        "My number is 055?",  # digits being read, whatever mark Whisper ends them with
+        "0 5 5?",
+        "055 123?",
+        "Okay, well.",  # a thought "well" or "oh" leads, left there
+        "Yes, well",
+        "No, oh",
         "The flight from Riyadh,",
         "Thank you, um.",
         "Hmm.",
@@ -61,6 +69,7 @@ def test_plain_ends_are_complete(text: str) -> None:
         "نعم، لحظة",
         "عطني ثانية",
         "رقم الحجز ١٢٣",
+        "رقمي ٠٥٥؟",
     ],
 )
 def test_words_left_mid_thought_are_open(text: str) -> None:

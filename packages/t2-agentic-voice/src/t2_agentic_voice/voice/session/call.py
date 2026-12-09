@@ -190,7 +190,7 @@ class CallSession:
             case on.TurnClosed():
                 self._limits.heard(event.at)
                 self._turns.closed(event)
-                await self._pauses.closed(event.turn_id)
+                await self._pauses.closed(event)
                 if self._talking is not None:
                     await self._talking.release(self._turns.turn(event.turn_id), event.at)
             case on.Transcribing():

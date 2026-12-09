@@ -5,7 +5,8 @@ with no request; words the lists call open keep waiting, with none; words they l
 model, whose `complete` ends the turn and whose `open`, failure or timeout (1 s on the call's
 clock) keep waiting; a failed request keeps waiting; a pause of a turn that is an overlap, or
 said while a read-back awaits its answer, is never looked at; the turn's close cancels a request
-in flight; each look is logged once, its words only under `logging.content`."""
+in flight; each look is logged once, its words only under `logging.content`, saying whether it
+asked to end the turn, and the recording says whether that end came."""
 
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ import asyncio
 import logging
 
 import pytest
+from pydantic import JsonValue
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.conversation import TalkerTurn
 from t2_agentic_voice.core.errors import ProviderError, ProviderErrorKind
@@ -20,6 +22,7 @@ from t2_agentic_voice.core.settings.logs import LoggingSettings
 from t2_agentic_voice.domain.ports.speech_to_text import Transcript
 from t2_agentic_voice.testing.llm_fakes import Pause, ScriptedLLM, ScriptStep
 from t2_agentic_voice.voice.session.commands import EndPause
+from t2_agentic_voice.voice.session.recording import CallRecorder
 from t2_agentic_voice.voice.session.session_events import PauseWords, Transcribed
 
 from tests.t2_agentic_voice.session_fakes import FakeSessionIO
@@ -125,7 +128,7 @@ def test_words_heard_as_nothing_end_the_turn_with_no_request(
 ) -> None:
     io, llm, look = _look(settings, caplog, _words(0, text, no_speech=no_speech))
     assert io.commands.of(EndPause) == _ended(io)
-    assert (look["way"], look["ends"]) == ("empty", True) and not llm.requests
+    assert (look["way"], look["end_asked"]) == ("empty", True) and not llm.requests
 
 
 @pytest.mark.parametrize("text", ["Thank you.", "Hello?", "No.", "السلام عليكم.", "تمام، شكرًا."])
@@ -134,7 +137,7 @@ def test_words_the_lists_call_complete_end_the_turn_with_no_request(
 ) -> None:
     io, llm, look = _look(settings, caplog, _words(0, text))
     assert io.commands.of(EndPause) == _ended(io)
-    assert (look["way"], look["ends"], look["look_ms"]) == ("list", True, 1200)
+    assert (look["way"], look["end_asked"], look["look_ms"]) == ("list", True, 1200)
     assert look["words_late_ms"] == 0 and not llm.requests
 
 
@@ -144,7 +147,7 @@ def test_words_the_lists_call_open_keep_waiting_with_no_request(
 ) -> None:
     io, llm, look = _look(settings, caplog, _words(0, text))
     assert not io.commands.of(EndPause) and not llm.requests
-    assert (look["way"], look["ends"], look["by"]) == ("kept", False, "list")
+    assert (look["way"], look["end_asked"], look["by"]) == ("kept", False, "list")
 
 
 def test_the_models_complete_ends_the_turn_its_request_the_overlaps_path(
@@ -152,7 +155,7 @@ def test_the_models_complete_ends_the_turn_its_request_the_overlaps_path(
 ) -> None:
     io, llm, look = _look(settings, caplog, _words(0, UNPLACED), COMPLETE)
     assert io.commands.of(EndPause) == _ended(io)
-    assert (look["way"], look["ends"]) == ("model", True)
+    assert (look["way"], look["end_asked"]) == ("model", True)
     (request,) = llm.requests
     assert (request.model, request.reasoning_effort, request.max_output_tokens) == (
         MODEL,
@@ -182,7 +185,7 @@ def test_anything_but_the_models_complete_keeps_waiting(
 ) -> None:
     io, llm, look = _look(settings, caplog, _words(0, UNPLACED), entry, wait_s=2.0)
     assert not io.commands.of(EndPause) and len(llm.requests) == 1
-    assert (look["way"], look["ends"], look[extra[0]]) == (way, False, extra[1])
+    assert (look["way"], look["end_asked"], look[extra[0]]) == (way, False, extra[1])
     assert UNPLACED not in caplog.text  # never the words, outside dev's content logs
 
 
@@ -281,6 +284,45 @@ def test_a_pause_while_a_read_back_awaits_its_answer_is_never_looked_at(
     asyncio.run(drive())
     assert not io.commands.of(EndPause)
     assert [(look["way"], look["by"]) for look in _looks(caplog)] == [("kept", "excluded")]
+
+
+@pytest.mark.parametrize(
+    ("after", "ended"),
+    [("closed-at-the-pause", True), ("closed-later", False), ("paused-again", False)],
+)
+def test_the_recording_says_whether_an_end_asked_for_came(
+    settings: VoiceSettings, monkeypatch: pytest.MonkeyPatch, after: str, ended: bool
+) -> None:
+    """The look's line says only that it asked (`end_asked`); `second_look_end`, once known,
+    says whether the turn then closed at that pause, or not: the caller went on, the turn
+    closing at a later stop or pausing again first. Never with words."""
+    seen: list[dict[str, object]] = []
+    line = CallRecorder.line
+
+    def spied(self: CallRecorder, at: float, event: str, **fields: JsonValue) -> None:
+        if event.startswith("second_look"):
+            seen.append({"event": event, **fields})
+        line(self, at, event, **fields)
+
+    monkeypatch.setattr(CallRecorder, "line", spied)
+    io, _llm = _call(settings)
+
+    async def drive() -> None:
+        await _paused(io, _words(0, "Thank you."))
+        (look,) = [event for event in io.events if isinstance(event, PauseWords)]
+        await io.clock.advance(0.5)
+        if after == "paused-again":
+            await io.pause_words(0, _words(0, "I want to fly to"), stopped_at=io.clock.now())
+        stop = look.stopped_at if after == "closed-at-the-pause" else io.clock.now()
+        await io.turn_closed(0, speech_ended_at=stop)
+        await settle()
+        await io.ending()
+        await io.close()
+
+    asyncio.run(drive())
+    assert seen[0] == {"event": "second_look", "turn_id": 0, "way": "list", "end_asked": True}
+    ends = [each for each in seen if each["event"] == "second_look_end"]
+    assert ends == [{"event": "second_look_end", "turn_id": 0, "ended": ended}]
 
 
 def test_the_words_are_logged_only_under_content_logs(
