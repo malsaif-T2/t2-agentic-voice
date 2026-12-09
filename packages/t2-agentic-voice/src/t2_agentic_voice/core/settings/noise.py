@@ -17,7 +17,7 @@ measured.
   `STRICT_MIN_VOLUME`), for a loud room.
 - `room_rules`: the overlap judge (D-069) is told other voices may be audible, and an overlap the
   rule would stop on its words alone is the judge's to confirm first; a stop word said
-  near-alone still stops at once.
+  near-alone still stops at once. A call with no chat model to judge is unchanged.
 """
 
 from __future__ import annotations
@@ -82,7 +82,8 @@ class NoiseSettings(Group):
         default=False,
         description=(
             "Whether the overlap judge is told other voices may be audible near the caller, and "
-            "confirms an overlap the rule would stop on its words alone before the agent stops."
+            "confirms an overlap the rule would stop on its words alone before the agent stops. "
+            "With no chat model to judge (an agent without our talker), nothing changes."
         ),
     )
 

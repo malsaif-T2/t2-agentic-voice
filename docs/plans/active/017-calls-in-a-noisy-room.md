@@ -137,6 +137,17 @@ device must still be heard).
   the fake browser only; real Chrome is the owner's try. `POST dev/noise`'s row added to
   docs/SECURITY.md. Lesson: the track agents shared one scratchpad and one overwrote another's
   commit message file (amended before any push); a brief names unique file names there.
+- 2026-12-09: the browser part's review (three lenses: the microphone's path, the protocol, the
+  console; 34-53 checks each): no finding.
+- 2026-12-09: the room rules and the listening sounds merged (`9f0a3b54`, its gate: 13544
+  passed, 3 skipped, after one wall-clock flake, TD-182). Room rules (`ROOM_LINE`,
+  `is_unconfirmed_stop` with `NEAR_ALONE_WORDS` 3 and `NEAR_ALONE_FIRST` 2, PROPOSED) ask the
+  judge on a talker's call with an overlap model, whether or not `ask_on_uncertain_overlaps` is
+  on; the model's word overrides only the opposite action, and a go-on can be judged again when
+  the turn's own words stop later. With the switch off the instruction is byte for byte as
+  before (a test pins its hash). The listening sounds ("okay", "uh huh", «تمام») said while our
+  talker's reply is in progress and nothing of it played no longer cancel it (a running
+  search goes on); not a switch, as the plan's tool fix. Review running.
 
 ## Decision log
 
