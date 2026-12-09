@@ -5,8 +5,9 @@ dependency and no build step, speaking the protocol `t2v/1` ([serving.md](servin
 runtime serves it at `<prefix>/client/1/t2v-client.js`; a page on another origin may import it
 from there or keep a copy on its own site. This page covers the call, its events, Stop and Esc,
 the agent's voice lowered while the caller speaks over it, cut captions, the talker's cards and
-the `thinking` and `confirming` states, and push-to-talk; and, for engineers, the dev page and
-the test console.
+the `thinking` and `confirming` states, push-to-talk and the browser's own noise steps; and, for
+engineers, the dev page and the test console, with its speech-to-text pickers and its Noise
+panel.
 
 ## Starting a call
 
@@ -28,12 +29,13 @@ page play the agent's audio. It resolves with the call, or rejects with a `Voice
 | `audio` | Optional: an `<audio>` element to play the agent in; a new one otherwise |
 | `escape` | `false` leaves Esc unbound |
 | `pushToTalk` | `true` starts the call with push-to-talk on (below); off otherwise |
+| `microphone` | Optional: `{ echoCancellation, noiseSuppression, autoGainControl, voiceIsolation, highPassHz }`, each optional: the browser's echo cancellation, noise suppression and auto gain, each on unless `false`; its voice isolation, asked for only when `true`; and a high-pass filter at `highPassHz` hertz (at most 1000; none at 0 or left out). Left out, the microphone is opened as it always was ("Noise in the room", below) |
 | `choice` | Optional: `{ stt, model, voice, agent }`, the ids of your app's offers this call runs on and the name of an agent your app registered, each optional, sent before the offer; served only where the server turned `server.call_choices` on ("Letting the page choose a call's providers", below) |
 
 It opens the microphone first, with the browser's echo cancellation, noise suppression and gain
-control, and only then asks `getToken` for a token, so a missing, busy or refused microphone
-spends no token. Then it joins, sends its offer, and sends its ICE candidates once the offer is
-answered. The Ole5 widget starts its call so, in
+control (unless `microphone` turns one off), and only then asks `getToken` for a token, so a
+missing, busy or refused microphone spends no token. Then it joins, sends its offer, and sends
+its ICE candidates once the offer is answered. The Ole5 widget starts its call so, in
 [widget.js](../../apps/ole5-voice-agent/web/widget.js) (a JavaScript sample, which `poe docs`
 does not compare with its file):
 
@@ -249,10 +251,40 @@ consent its screen recorded, in
 ## What the client reports
 
 Once connected, the client sends `client_stats` (the selected candidate's type, the time to
-connect, whether echo cancellation applied) and again when the first audio plays, and a
+connect; whether echo cancellation, noise suppression, auto gain and voice isolation applied,
+as the microphone's track says, each null where the browser does not say; and the high-pass
+filter's frequency, null when none runs) and again when the first audio plays, and a
 `playback` report as each clause of the agent's reply starts and ends playing, read from the
 level of the agent's audio. The session keeps them in the call's report; the page does nothing
-for them.
+for them. A page that wants to show what the browser applied reads `call.microphone`: the same
+five, as `{ echoCancellation, noiseSuppression, autoGainControl, voiceIsolation, highPassHz }`.
+
+## Noise in the room
+
+A browser cleans the microphone before the call hears it: echo cancellation (the agent's own
+voice, back through the speakers, taken out), noise suppression (steady noise lowered) and auto
+gain (the level evened out), each on by default. The `microphone` option turns each off, asks
+for the browser's voice isolation where it has one, and puts a high-pass filter after them,
+which takes out hum and rumble below its frequency:
+
+```js
+const call = await VoiceClient.start({
+  base: "/voice",
+  getToken,
+  microphone: { noiseSuppression: true, voiceIsolation: true, highPassHz: 120 },
+});
+```
+
+A browser may ignore what it is asked: Chrome on Windows may not know voice isolation, and a
+device may keep its own noise suppression on. What it applied is in `call.microphone` and in
+the call's `client_stats`, so compare them with what you asked. Turning echo cancellation off
+lets the agent hear itself through a laptop's speakers. The filter runs on the page's own
+AudioContext (made in the click that starts the call): the call sends the filter's output, the
+microphone's own track still ends the call when it is unplugged, push-to-talk turns both off,
+and the call's end stops both. With no Web Audio, the call sends the microphone unfiltered and
+reports no filter. The server's own noise switches (`T2V_NOISE__GATE` and the others in
+[.env.example](../../.env.example)) work on what the call receives; the test console tries
+both kinds for one call ("Trying the noise switches in the dev console", below).
 
 ## Browsers
 
@@ -481,3 +513,35 @@ server's own (TD-159).
 A chosen call's audio goes to that provider; what each keeps is in
 [data-and-privacy.md](data-and-privacy.md). The measured comparison of the providers on the
 golden set, with the numbers to choose by, will be the speech-to-text bake-off's report.
+
+## Trying the noise switches in the dev console
+
+The test console's **Noise** panel, under its controls, sets the noise switches of each call
+you start from it (plan 017), so you can play noise from a phone while you talk to the laptop
+and compare the switches one by one and together, with no restart:
+
+- **Browser**: **Noise suppression**, **Auto gain** and **Echo cancellation** (each on; echo
+  cancellation off lets the agent hear itself through the speakers), **Voice isolation** (off;
+  asked for when on, and Chrome on Windows may ignore it) and a **High-pass filter** (off, 80,
+  120 or 150 Hz): the client's `microphone` option ("Noise in the room", above).
+- **Server**: the **Level gate** (off), with **Louder than the room, dB** (5) and **Below the
+  caller, dB** (12); the **Cleaner** (off, detector only, or all audio); the **Strict
+  detector** (off); and the **Room rules** (off): the `noise` settings
+  ([the settings reference](../generated/settings.md)). The client sends them as its
+  `noiseChoice`, `POST dev/noise` with the call's ID and offer secret, before the offer, as the
+  speech-to-text pickers' choice goes; the line under them names the server's own, which a
+  call from the console does not use.
+
+The panel is remembered in this browser; **Back to defaults** sets it back. Press **Start call**
+as before. Once the microphone is open, **Applied by the browser** lists each browser switch as
+asked and as the microphone's track applied it, for example "noise suppression: off (applied:
+true)", a line the browser did not follow marked; it stays after the call ends. Each call you
+start is labelled with what it turned on or off, for example "Noise: high-pass 120 Hz · gate
+(room +5 dB, caller −12 dB)", in the calls list and at the top of the call's summary, and the
+label is remembered in this browser for your newest 50 calls, so the tries can be compared
+afterwards.
+The summary's **Connection** shows, for every call, what its browser reported applying.
+
+Like the speech-to-text choice, the panel's choice is the console's alone: `POST dev/noise`
+answers only under `env` dev, to a browser on this machine, and applies to the one call it
+names, taken once by its offer.

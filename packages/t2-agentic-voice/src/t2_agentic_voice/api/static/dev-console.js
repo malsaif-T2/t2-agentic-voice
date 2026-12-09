@@ -5,10 +5,14 @@
 // the action's write, the models' usage and the connection. It also starts a call of its own
 // through the library's client, heard by the speech-to-text provider, model and language mode
 // its pickers name (GET dev/stt lists what this process can use; the call's choice goes as
-// POST dev/stt before its offer), remembered in this browser. Every text is set with
-// textContent, never as HTML: the events hold what callers said and what tools returned.
+// POST dev/stt before its offer), remembered in this browser, and with the switches of its
+// Noise panel (dev-console-noise.js, plan 017): the browser's steps on the microphone and the
+// server's noise switches (POST dev/noise before the offer), each call this page starts
+// labelled with them in the calls list and its summary. Every text is set with textContent,
+// never as HTML: the events hold what callers said and what tools returned.
 
 import { VoiceClient } from "../client/1/t2v-client.js";
+import { keepLabel, labelFor, setUpNoise, showApplied, showServerOwn } from "./console-noise.js";
 
 const $ = (id) => document.getElementById(id);
 const FEED_RETRY_MS = 2000;
@@ -272,12 +276,14 @@ function drawCalls() {
     const live = call.report === null;
     const turns = call.turns.size;
     const started = call.startedAt ? new Date(call.startedAt).toLocaleTimeString() : "–";
+    const label = labelFor(call.id);
     const button = el(
       "button",
       { type: "button", class: `call${call.id === view.chosen ? " chosen" : ""}`, "aria-current": call.id === view.chosen ? "true" : undefined },
       el("span", { class: "call-id", text: call.id.slice(0, 10) }),
       live ? badge("live", "live") : badge(call.report.ended_by),
       el("span", { class: "muted small", text: `${started} · ${turns} turn${turns === 1 ? "" : "s"}${view.own?.callId === call.id ? " · this page" : ""}` }),
+      label ? el("span", { class: "muted small noise-label", text: label }) : null,
     );
     button.addEventListener("click", () => {
       view.chosen = call.id;
@@ -507,6 +513,9 @@ function drawSummary(call, turns, ttfas) {
       metric("Duration", duration === null ? "–" : seconds(duration), report ? `ended: ${report.ended_by}` : "live"),
     ),
   ];
+  // The noise switches of a call this page started (dev-console-noise.js).
+  const label = labelFor(call.id);
+  if (label) sections.push(el("p", { class: "small noise-label", id: "call-noise", text: label }));
   sections.push(el("h3", { text: "Model usage" }, el("span", { class: "muted small", text: report ? " the call's total" : " so far" })));
   sections.push(usageTable(call.usage));
   sections.push(el("h3", { text: "Record of actions" }));
@@ -517,6 +526,8 @@ function drawSummary(call, turns, ttfas) {
   );
   if (report?.client) {
     const c = report.client;
+    // What the browser applied, as its microphone's track said (null from an older client).
+    const applied = (value) => (value === null || value === undefined ? "–" : String(value));
     sections.push(el("h3", { text: "Connection" }));
     sections.push(
       el("dl", { class: "pairs" }, [
@@ -524,7 +535,11 @@ function drawSummary(call, turns, ttfas) {
         ["relay", c.relay_protocol ? `${c.relay_protocol} :${c.turn_port}` : "–"],
         ["connect", ms(c.connect_ms)],
         ["first audio played", ms(c.first_audio_ms)],
-        ["echo cancellation", c.echo_cancellation === null ? "–" : String(c.echo_cancellation)],
+        ["echo cancellation", applied(c.echo_cancellation)],
+        ["noise suppression", applied(c.noise_suppression)],
+        ["auto gain", applied(c.auto_gain_control)],
+        ["voice isolation", applied(c.voice_isolation)],
+        ["high-pass filter", c.high_pass_hz ? `${c.high_pass_hz} Hz` : "–"],
       ].flatMap(([k, v]) => [el("dt", { text: k }), el("dd", { text: v })])),
     );
   }
@@ -774,6 +789,8 @@ $("stt-provider").addEventListener("change", () => {
 });
 for (const id of ["stt-model", "stt-language"]) $(id).addEventListener("change", () => remember(pickedChoice()));
 
+const noiseChoice = setUpNoise();
+
 async function start() {
   running(true);
   captions.clear();
@@ -781,6 +798,9 @@ async function start() {
   card(null);
   $("live").hidden = false;
   $("status").textContent = "Starting: allow the microphone.";
+  // The Noise panel's switches as Start found them: the call's, and its label's.
+  const noise = noiseChoice();
+  showApplied(noise.microphone, null);
   try {
     // As the widget does: the client asks for the token once the microphone is open, inside
     // the click's start, so a slow microphone prompt never outlives the token.
@@ -793,10 +813,13 @@ async function start() {
       },
       language: $("language").value || undefined,
       sttChoice: pickedChoice() ?? undefined,
+      microphone: noise.microphone,
+      noiseChoice: noise.noise,
       pushToTalk: $("push-to-talk").checked,
       on: {
         hello: (h) => {
           $("status").textContent = `Connected: call ${h.call_id}.`;
+          keepLabel(h.call_id, noise);
           view.chosen = h.call_id;
           drawCalls();
           drawChosen();
@@ -819,6 +842,10 @@ async function start() {
     });
     view.own.pushToTalk = $("push-to-talk").checked;
     running(true);
+    keepLabel(view.own.callId, noise);
+    showApplied(noise.microphone, view.own.microphone); // kept after the call ends
+    drawCalls();
+    drawChosen();
     $("status").textContent = `Joined call ${view.own.callId}.`;
   } catch (error) {
     $("status").textContent = `${error.code ?? "error"}: ${error.notice ?? error.message}`;
@@ -855,6 +882,9 @@ setInterval(() => {
   if (call && !call.report) drawSummary(call, [...call.turns.values()], [...call.turns.values()].map((t) => t.times?.ttfa_ms).filter((v) => typeof v === "number"));
 }, 1000);
 
-loadSetup().then(() => drawChosen());
+loadSetup().then(() => {
+  showServerOwn(view.setup?.settings?.noise);
+  drawChosen();
+});
 loadStt();
 poll();
