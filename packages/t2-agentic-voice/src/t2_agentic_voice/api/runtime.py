@@ -73,6 +73,7 @@ from t2_agentic_voice.api.call_agents import CallAgents
 from t2_agentic_voice.api.call_options import CallChoice, CallOptions
 from t2_agentic_voice.api.choice_calls import CallChoices, ChoiceBuilders, call_choices_of
 from t2_agentic_voice.api.dev_feed import DevFeed
+from t2_agentic_voice.api.dev_noise import CallNoises
 
 # The observers' queue and the start are apart, each module within the size a module may have
 # (ARCH-SIZE); each of their names is given here too, where it was.
@@ -148,6 +149,7 @@ class VoiceRuntime:
         self._actions: ActionRunner | None = None  # the agent's, set as the lifespan starts
         self._running: Running | None = None
         self._stts: CallStts | None = None  # the dev console's choices, made with its routes
+        self._noises: CallNoises | None = None  # its noise switches (plan 017)
         self._options, self._choice_builders = call_options, _choice_builders
         self._choices: CallChoices | None = None  # an app's page's, made with their routes
         self._call_agents = CallAgents(agent, settings)
@@ -209,6 +211,7 @@ class VoiceRuntime:
             identity = DevIdentity()
         dev_page = env == "dev" and (dev or self._settings.server.dev_page)
         self._stts = CallStts(self._settings) if dev_page else None
+        self._noises = CallNoises() if dev_page else None
         feed = DevFeed.of(self._settings, self._stts) if dev_page else None
         if feed is not None:
             self.on(Event)(feed.observe)
@@ -223,6 +226,7 @@ class VoiceRuntime:
             dev_page=dev_page,
             feed=feed,
             stt=self._stts,
+            noise=self._noises,
             choices=self._call_choices_of(),
         )
         return routing.build_router(served, lifespan=self.lifespan)

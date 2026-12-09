@@ -79,6 +79,7 @@ from t2_agentic_voice.core.settings.loading import (
 )
 from t2_agentic_voice.core.settings.logs import LoggingSettings
 from t2_agentic_voice.core.settings.names import Problem, gathered, leaf
+from t2_agentic_voice.core.settings.noise import NoiseSettings
 from t2_agentic_voice.core.settings.privacy import PrivacySettings
 from t2_agentic_voice.core.settings.server import ServerSettings
 from t2_agentic_voice.core.settings.session import SessionSettings
@@ -136,6 +137,7 @@ class VoiceSettings(ReadOnlyModel):
     llm: LlmSettings = Field(default_factory=LlmSettings)
     tts: TtsSettings = Field(default_factory=TtsSettings)
     turns: TurnSettings = Field(default_factory=TurnSettings)
+    noise: NoiseSettings = Field(default_factory=NoiseSettings)
     interruptions: InterruptionSettings = Field(default_factory=InterruptionSettings)
     words: WordSettings = Field(default_factory=WordSettings)
     guard: GuardSettings = Field(default_factory=GuardSettings)

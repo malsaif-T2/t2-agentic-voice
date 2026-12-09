@@ -12,7 +12,8 @@ action's write and its outcome, the models' usage). It is for engineers, never f
   when there are any, else once one comes or `WAIT_S` passes: long-polling) and
   `POST /dev/token`, the token the page's Start joins with when its field is left empty; and,
   given the runtime's `CallStts`, `GET` and `POST /dev/stt`, the choice of a call's
-  speech-to-text provider, model and language mode (api/dev_stt.py).
+  speech-to-text provider, model and language mode (api/dev_stt.py); and, given its
+  `CallNoises`, `POST /dev/noise`, a call's noise switches (api/dev_noise.py, plan 017).
 - **The token** (the owner, 2026-11-11): a signed join token, as the app's own token route
   mints, from `SignedJoinTokens.from_settings(settings.join)`, for the caller the app declares
   (`server.dev_caller`), never one a request names (invariant 3). Its body is the page's
@@ -42,6 +43,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, StrictBool, Valida
 from t2_agentic_voice.adapters.dev_identity import is_loopback
 from t2_agentic_voice.adapters.join_tokens import SignedJoinTokens
 from t2_agentic_voice.api.dev_feed import DevFeed
+from t2_agentic_voice.api.dev_noise import CallNoises, mount_noise
 from t2_agentic_voice.api.dev_stt import mount_stt
 from t2_agentic_voice.api.http_errors import Refusal, add_routes, read_body
 from t2_agentic_voice.api.offers import CallRecords
@@ -62,7 +64,7 @@ PAGE: Final = "dev-console.html"
 SCRIPT: Final = "dev-console.js"
 STYLE: Final = "dev-console.css"
 # The settings groups the setup shows: none holds a secret (a test).
-SETUP_GROUPS: Final = ("stt", "llm", "tts", "turns", "interruptions", "limits")
+SETUP_GROUPS: Final = ("stt", "llm", "tts", "turns", "noise", "interruptions", "limits")
 _POLICY: Final = (
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
     "img-src data:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; "
@@ -148,10 +150,12 @@ def mount_console(
     read: Read,
     records: CallRecords | None = None,
     stt: CallStts | None = None,
+    noise: CallNoises | None = None,
 ) -> None:
     """Add the console's routes to `router` (the module's docstring): its files read with
     `read`, its feed `feed`, each route 503 `not_started` while `running` gives None; the
-    choice of speech-to-text with `stt`, each call found in `records`."""
+    choice of speech-to-text with `stt` and of the noise switches with `noise`, each call found
+    in `records`."""
     setup = setup_of(agent, settings)
 
     def admitted(request: Request) -> None:
@@ -218,6 +222,8 @@ def mount_console(
     )
     if stt is not None and records is not None:
         mount_stt(router, choices=stt, records=records, admitted=admitted, json=_json)
+    if noise is not None and records is not None:
+        mount_noise(router, noises=noise, records=records, admitted=admitted)
 
 
 def _signer(settings: VoiceSettings) -> SignedJoinTokens | None:

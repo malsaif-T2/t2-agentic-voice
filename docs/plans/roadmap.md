@@ -23,7 +23,7 @@ decisions (`D-NNN`), which are permanent. Living docs cite only milestones in th
 | M5 | Tickets, ticket status, and handoff | done ([007](completed/007-tickets-status-handoff.md)); its background try moved to its Future improvements |
 | M6 | Reliability and operations | planned |
 | M7 | The rehearsal: the owner's script passes | planned |
-| M9 | The voice experience at the level of top-tier voice agents | in progress ([010](active/010-top-tier-voice-experience.md)) |
+| M9 | The voice experience at the level of top-tier voice agents | in progress ([010](active/010-top-tier-voice-experience.md), [017](active/017-calls-in-a-noisy-room.md)) |
 | M10 | Real flights of the Saudi airlines, and a link to book them | in progress ([011](active/011-real-flights.md)) |
 | M11 | Agent Lab: build and try any voice agent | done ([012](completed/012-agent-lab.md)); its call panel moved to its Future improvements, the hosting its own plan |
 | M12 | Agent Lab: knowledge bases from uploaded documents | done ([013](completed/013-agent-lab-knowledge.md)); its search turns' first audio past target, in its closing entry |

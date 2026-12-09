@@ -1,0 +1,91 @@
+"""The `noise` group: what a call does about a noisy room (plan 017).
+
+Each switch is off by default, so a call runs as it always has until the owner's tries keep one
+(the evaluation design's rule for a change to a measured outcome, GP-18). The dev console may
+turn them on for one call (`POST dev/noise`, api/dev_noise.py); `T2V_NOISE__*` turns them on for
+every call of a server. Every default number here is PROPOSED by the agent (plan 017), not
+measured.
+
+- `gate`: the level gate on the speech detector (voice/noise.py): a sound starts or keeps speech
+  only when it is `gate_above_room` times louder than the room's own level and, once the caller's
+  own speaking level is known, no more than `gate_below_caller_db` below it. Aimed at voices
+  farther from the microphone than the caller (a TV, a phone, people nearby) and at clatter.
+- `cleaner`: a steady-noise cleaner (spectral, numpy): on the speech detector's audio alone
+  (`detector`), or on all the audio the call hears after the caller's tap (`all`: speech-to-text
+  and Smart Turn too). Aimed at fans, hum and traffic.
+- `strict_detector`: the speech detector's confidence and floor raised (`STRICT_CONFIDENCE`,
+  `STRICT_MIN_VOLUME`), for a loud room.
+- `room_rules`: the overlap judge (D-069) is told other voices may be audible, and an overlap the
+  rule would stop on its words alone is the judge's to confirm first; a stop word said
+  near-alone still stops at once.
+"""
+
+from __future__ import annotations
+
+from typing import Final, Literal
+
+from pydantic import Field
+
+from t2_agentic_voice.core.settings.base import Group
+
+# The strict detector's values (PROPOSED, plan 017): the floor about 10 dB louder than the
+# default 0.6 (the study of 2026-12-08), and Silero's confidence raised from 0.7.
+STRICT_CONFIDENCE: Final = 0.8
+STRICT_MIN_VOLUME: Final = 0.7
+
+Cleaner = Literal["off", "detector", "all"]
+
+
+class NoiseSettings(Group):
+    """A noisy room: the gate, the cleaner, the strict detector and the room rules (plan 017)."""
+
+    gate: bool = Field(
+        default=False,
+        description=(
+            "Whether the level gate decides, before the speech detector, which sounds may be the "
+            "caller's: louder than the room's own level and not far below the caller's own."
+        ),
+    )
+    gate_above_room: float = Field(
+        default=1.8,
+        ge=1,
+        le=10,
+        description=(
+            "How many times louder (in amplitude) than the room's own level a sound must be for "
+            "the gate to pass it."
+        ),
+    )
+    gate_below_caller_db: float = Field(
+        default=12.0,
+        ge=0,
+        le=40,
+        description=(
+            "How many decibels below the caller's own speaking level a sound may be and still "
+            "pass the gate, once that level is known; 0 turns this part of the gate off."
+        ),
+    )
+    cleaner: Cleaner = Field(
+        default="off",
+        description=(
+            "Where the steady-noise cleaner runs: off; on the speech detector's audio alone "
+            "(detector); or on all the audio the call hears, speech-to-text included (all)."
+        ),
+    )
+    strict_detector: bool = Field(
+        default=False,
+        description=(
+            "Whether the speech detector asks more of a sound before it counts as speech: a "
+            "higher confidence and a louder floor."
+        ),
+    )
+    room_rules: bool = Field(
+        default=False,
+        description=(
+            "Whether the overlap judge is told other voices may be audible near the caller, and "
+            "confirms an overlap the rule would stop on its words alone before the agent stops."
+        ),
+    )
+
+    def any_on(self) -> bool:
+        """Whether any switch is on: with none, a call is as it always was."""
+        return self.gate or self.cleaner != "off" or self.strict_detector or self.room_rules

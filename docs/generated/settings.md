@@ -204,6 +204,19 @@ Turn-taking: the speech detector (Silero VAD) and the end-of-turn model (Smart T
 | `T2V_TURNS__MAX_SILENCE_MS` | integer | `3000` | milliseconds | The fallback end of a turn: a silence this long ends it, whatever decides. |
 | `T2V_TURNS__READ_BACK_SILENCE_MS` | integer, or unset | unset | milliseconds | The fallback end of a turn said while an action's read-back awaits its answer, in place of max_silence_ms, so a pause after a yes ("yes, but change ...") is not taken for its end; Smart Turn's own smart_turn_stop_ms still ends it, and it needs complete_hold_ms above 0. Unset: max_silence_ms for every turn. |
 
+## `noise`
+
+A noisy room: the gate, the cleaner, the strict detector and the room rules (plan 017).
+
+| Variable | Type | Default | Unit | Description |
+| --- | --- | --- | --- | --- |
+| `T2V_NOISE__GATE` | true or false | `false` | — | Whether the level gate decides, before the speech detector, which sounds may be the caller's: louder than the room's own level and not far below the caller's own. |
+| `T2V_NOISE__GATE_ABOVE_ROOM` | number | `1.8` | — | How many times louder (in amplitude) than the room's own level a sound must be for the gate to pass it. |
+| `T2V_NOISE__GATE_BELOW_CALLER_DB` | number | `12` | — | How many decibels below the caller's own speaking level a sound may be and still pass the gate, once that level is known; 0 turns this part of the gate off. |
+| `T2V_NOISE__CLEANER` | one of off, detector, all | `off` | — | Where the steady-noise cleaner runs: off; on the speech detector's audio alone (detector); or on all the audio the call hears, speech-to-text included (all). |
+| `T2V_NOISE__STRICT_DETECTOR` | true or false | `false` | — | Whether the speech detector asks more of a sound before it counts as speech: a higher confidence and a louder floor. |
+| `T2V_NOISE__ROOM_RULES` | true or false | `false` | — | Whether the overlap judge is told other voices may be audible near the caller, and confirms an overlap the rule would stop on its words alone before the agent stops. |
+
 ## `interruptions`
 
 Interruptions: how the caller's speech over the agent's reply is taken, and the bounds of the rule that decides whether it stops the agent.
