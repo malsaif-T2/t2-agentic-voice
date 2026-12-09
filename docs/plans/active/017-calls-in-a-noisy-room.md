@@ -70,7 +70,8 @@ Then three tracks, each in its own worktree, then the owner's tries:
 Later, each only with the owner's word on its download (WORKING-RULES, third-party code):
 a neural cleaner (GTCRN, MIT, an ONNX file run on the onnxruntime we have) on the server; an open
 browser denoiser package (RNNoise or GTCRN in a worklet, MIT) in the client; a check of the
-caller's own voice (an open speaker-embedding model) for voices the gate lets through.
+caller's own voice (an open speaker-embedding model), parked by the owner on 2026-12-09 (a handed-over
+device must still be heard).
 
 ## Tracks
 
@@ -86,6 +87,10 @@ caller's own voice (an open speaker-embedding model) for voices the gate lets th
   is not an option so we will have to look for alternatives. I can simulate noise by playing
   something on my phone and speaking to the laptop in order to test and verify the approaches. I
   can also test for each component or combination of them to qualify the best."
+- 2026-12-09: "Lets focus on canceling other voices other than callers"
+- 2026-12-09, on a check of the caller's own voice (a voiceprint learned from the first clear
+  sentence): "This is not a good option because it limits who can speak when the device is handed
+  over. Keep it as an option for later if we change our view."
 
 ## Progress log
 
@@ -98,6 +103,15 @@ caller's own voice (an open speaker-embedding model) for voices the gate lets th
   number setting without its unit (`gate_above_room`, now `gate_above_room_db`, 5 dB, with `_db`
   allowed as a unit) and `NoiseSettings` not exported (now in the package root and the facades'
   list). The failed files and the route's tests rerun: 409 passed (`pytest -n 0`).
+- 2026-12-09: the owner steered the plan to other voices, then parked a check of the caller's own
+  voice (The owner's decisions). A study of free, speaker-agnostic ways is running; its first pass
+  (every option that locks onto one voice: a voiceprint check, VoxLock, Alkove) is in the
+  side-session note `other-voices-2026-12-09/report-v1-parked.md`.
+- 2026-12-09: the level gate, the cleaner and the replay merged (`e9881f16`, its gate: 13539
+  passed, 3 skipped): `voice/noise.py`, `noise_gate.py`, `noise_clean.py`, `noise_vad.py`,
+  `noise_replay.py`, `scripts/noise_replay.py` (`poe noise-replay`), their tests; each constant
+  PROPOSED. The gate's caller level falls only over the speech it follows, so a quiet caller's
+  level is kept and a TV is not let in by their silence. The call's ID passed to the summary.
 
 ## Decision log
 

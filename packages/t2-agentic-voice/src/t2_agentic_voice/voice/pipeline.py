@@ -107,7 +107,7 @@ class CallPipeline:
         self.events = events = EventStream(setup.clock, record=record)
         turns, early = setup.settings.turns, setup.talker is not None  # the talker's (plan 006, Q2)
         noise = setup.settings.noise  # a noisy room's switches (plan 017)
-        detector = noise_detector(detector, noise, turns)
+        detector = noise_detector(detector, noise, turns, call_id=setup.call_id)
         at_stop = early and stops_early(turns, analyzer)  # its request at the stop (plan 010's 2.2)
         self.stt_bridge = TurnSTTBridge(
             stt=stt,
