@@ -19,6 +19,10 @@
         "turn_port": "integer | null (optional)",
         "connect_ms": "number | null (optional)",
         "echo_cancellation": "boolean | null (optional)",
+        "noise_suppression": "boolean | null (optional)",
+        "auto_gain_control": "boolean | null (optional)",
+        "voice_isolation": "boolean | null (optional)",
+        "high_pass_hz": "number | null (optional)",
         "first_audio_ms": "number | null (optional)"
       },
       "playback": {"reply_id": "integer", "clause": "integer", "event": "started | ended"}

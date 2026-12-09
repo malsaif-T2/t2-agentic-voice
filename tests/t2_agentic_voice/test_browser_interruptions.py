@@ -87,7 +87,10 @@ def test_push_to_talk_is_off_by_default_and_opens_the_track_only_while_held() ->
     assert "#pushToTalk = false;" in source and "#held = false;" in source
     assert "this.#pushToTalk = options.pushToTalk === true;" in source
     microphone = _between(source, "  #microphone() {", "\n  }\n")
-    assert "if (this.#track) this.#track.enabled = !this.#pushToTalk || this.#held;" in microphone
+    assert "const on = !this.#pushToTalk || this.#held;" in microphone
+    # The microphone's own track and, with a high-pass filter (plan 017), the one sent.
+    assert "if (this.#track) this.#track.enabled = on;" in microphone
+    assert "if (this.#highPass) this.#highPass.track.enabled = on;" in microphone
     talk = _between(source, "  talk(held) {", "\n  }\n")
     assert talk.index("this.#held = held === true;") < talk.index("this.#microphone();")
     switch = _between(source, "  set pushToTalk(on) {", "\n  }\n")

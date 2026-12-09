@@ -140,7 +140,7 @@ def test_the_client_sends_candidates_only_once_answered() -> None:
         "this.#answered = true;"
     )
     assert begin.index("addTransceiver") < begin.index("createDataChannel")  # audio is mid 0
-    assert begin.index("openMicrophone()") < begin.index("getToken()")  # no token spent first
+    assert begin.index("openMicrophone(") < begin.index("getToken()")  # no token spent first
     assert 'candidate: "", sdp_mid: this.#mid(), sdp_mline_index: 0' in source
 
 

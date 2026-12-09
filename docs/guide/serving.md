@@ -214,8 +214,9 @@ Under the prefix (`/voice` above), the runtime serves:
 | `GET /client/1/t2v-client.js` | The reference browser client ([browser-client.md](browser-client.md)). |
 | `GET /choices` · `POST /choices` | Only with `server.call_choices` on (off by default; not mounted otherwise): the menu of the app's call options (`VoiceRuntime(call_options=...)`) whose providers' keys this server holds, by id, with their providers and models and each group's default, never a key, a key's file or a voice's ID; then one joined call's `{"call_id", "offer_secret", "stt", "model", "voice", "agent"}` (each id optional; `agent` the name of an agent the app put, "One server, several agents" below) before its offer, 204, 400 for an id not on the menu, an agent not put, a voice that cannot be opened or an agent still getting ready on it past 30 s, 403 for a wrong secret, 409 after the offer. No dev page, `env` or loopback rule: the call's ID and offer secret prove it (D-140; [browser-client.md](browser-client.md), "Letting the page choose a call's providers"). |
 | `GET /dev` | The dev page, and its stylesheet at `GET /dev.css`: `env` dev, with the dev page on (`t2v dev`, or `server.dev_page`), to loopback clients only; any other client gets a plain 404. |
-| `GET /dev/console` | The test console, with `dev/feed`, `dev/setup` and its script and style: mounted with the dev page, answering only a loopback client that names a loopback host ([browser-client.md](browser-client.md), "The test console"). |
+| `GET /dev/console` | The test console, with `dev/feed`, `dev/setup` and its scripts (its Noise panel's module among them) and style: mounted with the dev page, answering only a loopback client that names a loopback host ([browser-client.md](browser-client.md), "The test console"). |
 | `GET /dev/stt` · `POST /dev/stt` | The test console's choice of a call's speech-to-text: the menu of the providers this server has a key for, with their models and the language modes, never a key; then one joined call's `{"call_id", "offer_secret", "provider", "model", "live_language"}` before its offer, 204, or 400 for a choice not on the menu. Under the console's guard alone ([browser-client.md](browser-client.md), "Trying speech-to-text providers in the dev console"). |
+| `POST /dev/noise` | The test console's noise switches for one joined call (plan 017): `{"call_id", "offer_secret"}` and the `noise` settings' fields (`gate`, `gate_above_room_db`, `gate_below_caller_db`, `cleaner`, `strict_detector`, `room_rules`), before its offer, 204; 400 for a body that is not those fields, 403 for a wrong secret, 409 after the offer. The call runs with them in place of the server's own. Under the console's guard alone ([browser-client.md](browser-client.md), "Trying the noise switches in the dev console"). |
 | `POST /dev/token` | The test console's join token: `{"record_audio": false}` in, `{"token": ...}` out, a signed token for the dev caller the app declares (`server.dev_caller`), never one the request names. Under the console's guard alone; a plain 404 when no dev caller is declared or no join key signs. |
 
 - Every body is JSON, sent as `application/json` (anything else gets 415), under a size cap
@@ -355,7 +356,8 @@ itself is HTTPS, or on localhost, for the browser to open a microphone.
 `t2v/1` is the set-up over HTTP above, then JSON messages on the call's WebRTC data channel,
 each with `"v": 1` and a `type` from a closed list. The client sends `hello`, `stop`, `hangup`,
 `client_stats` (its connection's view: the candidate type, the time to connect, whether echo
-cancellation applied, when the first audio played) and `playback` (when each clause of the
+cancellation, noise suppression, auto gain and voice isolation applied, the high-pass filter's
+frequency, when the first audio played) and `playback` (when each clause of the
 agent's reply started and ended playing); the session sends `hello` (the call's ID and
 languages), `state` (`thinking` while the talker or a tool works), `caption`, `card` (an extra
 a tool of your own returned, for a client with a screen), `duck` and `unduck` (the agent's

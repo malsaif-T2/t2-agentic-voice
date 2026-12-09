@@ -17,7 +17,8 @@
 //   };
 //
 // `start` runs inside the click that starts the call, so the page may play the agent's audio. It
-// opens the microphone first, with the browser's echo cancellation, and asks `getToken` for a
+// opens the microphone first, with the browser's echo cancellation, noise suppression and gain
+// control unless the `microphone` option turns one off (plan 017), and asks `getToken` for a
 // join token only once the microphone is open, so a missing, busy or refused microphone spends
 // no token. Then it joins (POST <base>/join), offers (POST <base>/offer) and sends its ICE
 // candidates (PATCH <base>/offer) only once the offer is answered, the last PATCH an empty
@@ -32,7 +33,9 @@
 // list; SmallWebRTC's own `signalling` messages are left alone, and no raw text starting with
 // "ping", its keep-alive, is ever sent. Once connected the client sends `client_stats` (the
 // selected candidate's type, and for a relay its protocol and the TURN server's port; the time
-// to connect; whether echo cancellation applied), again when the first audio plays, and a
+// to connect; whether echo cancellation, noise suppression, auto gain and voice isolation
+// applied, as the microphone's track says, and the high-pass filter's frequency when one runs),
+// again when the first audio plays, and a
 // `playback` report as each clause of the agent's reply starts and ends, read from the level of
 // the agent's audio. Text from the session is handed to the page as it came: a page shows it
 // with `textContent`, never as HTML.
@@ -57,6 +60,15 @@
 // the property during the call), sends the microphone's sound only while the page holds it,
 // from `talk(true)` to `talk(false)`: the fallback when the agent's voice comes back through a
 // laptop's speakers.
+//
+// The `microphone` option (plan 017) asks the browser for each of its own steps on the
+// microphone (echo cancellation, noise suppression and auto gain, on unless `false`; voice
+// isolation asked only when `true`) and may put a high-pass filter after them: with `highPassHz`
+// above 0 and Web Audio here, the microphone goes through a BiquadFilterNode (highpass, Q
+// HIGH_PASS_Q) into a MediaStreamAudioDestinationNode on the client's own AudioContext, and the
+// call sends that node's track. The microphone's own track still ends the call when it ends, its
+// settings are what `client_stats` and `call.microphone` report, push-to-talk turns the sent
+// track and the microphone's off alike, and the call's end stops both and closes the graph.
 //
 // The dev page (`<prefix>/dev`) loads this module alone and holds no script of its own, so any
 // Content-Security-Policy the router sends it keeps it working: the module builds that page when
@@ -86,6 +98,15 @@ const PLAYBACK_TICK_MS = 50;
 const PLAYBACK_LEVEL = 0.01;
 const PLAYBACK_QUIET_MS = 300;
 const MAX_PENDING = 64;
+// The high-pass filter's Q (Butterworth's, no peak at the cut) and the highest frequency it
+// takes, `client_stats`' bound for `high_pass_hz` (core/call_report.py); a higher one is lowered
+// to it.
+const HIGH_PASS_Q = Math.SQRT1_2;
+const MAX_HIGH_PASS_HZ = 1000;
+// How long a filter waits for the client's AudioContext to run, when it has not yet.
+const CONTEXT_WAIT_MS = 1000;
+// The dev console's noise switches a call may send (core/settings/noise.py's `NoiseSettings`).
+const NOISE_FIELDS = ["gate", "gate_above_room_db", "gate_below_caller_db", "cleaner", "strict_detector", "room_rules"];
 // getUserMedia's errors by name, as the client's codes.
 const MICROPHONE = {
   NotFoundError: "microphone_missing",
@@ -122,7 +143,8 @@ export class VoiceClient {
   #audio;
   #context = null;
   #stream = null;
-  #track = null;
+  #track = null; // the microphone's own
+  #highPass = null; // the high-pass filter's graph, when one runs
   #pc = null;
   #channel = null;
   #secret = null;
@@ -152,11 +174,17 @@ export class VoiceClient {
   // `token` or `getToken`, an async function giving one; `language`, the caller's pick (a t2v/1
   // tag); `on`, listeners by event name; `audio`, an audio element to play the agent in;
   // `escape: false` to leave Esc unbound; `pushToTalk: true` to start with push-to-talk on;
-  // `sttChoice`, the dev console's `{ provider, model, live_language }` for the call's
-  // speech-to-text, sent before the offer (refused unless the dev page serves it); `choice`, an
-  // app's `{ stt, model, voice, agent }` (its offers' ids and the name of an agent it registered,
-  // each optional) for the call, sent before the offer (refused unless the server turned
-  // server.call_choices on).
+  // `microphone`, `{ echoCancellation, noiseSuppression, autoGainControl, voiceIsolation,
+  // highPassHz }`, each optional: the first three asked of the browser unless `false`,
+  // voice isolation asked only when `true`, and a high-pass filter at `highPassHz` (none at 0 or
+  // left out; see the module's notes); `sttChoice`, the dev console's `{ provider, model,
+  // live_language }` for the call's speech-to-text, sent before the offer (refused unless the dev
+  // page serves it); `noiseChoice`, the dev console's noise switches for the call (NOISE_FIELDS,
+  // each optional: `{ gate, gate_above_room_db, gate_below_caller_db, cleaner, strict_detector,
+  // room_rules }`), sent before the offer as `sttChoice` is (refused unless the dev page serves
+  // it); `choice`, an app's `{ stt, model, voice, agent }` (its offers' ids and the name of an
+  // agent it registered, each optional) for the call, sent before the offer (refused unless the
+  // server turned server.call_choices on).
   static async start(options) {
     const call = new VoiceClient(options);
     try {
@@ -228,6 +256,24 @@ export class VoiceClient {
     this.#microphone();
   }
 
+  // What the browser applied to the microphone, read from its own track's settings:
+  // `{ echoCancellation, noiseSuppression, autoGainControl, voiceIsolation, highPassHz }`, each
+  // of the first four true or false, or null where the browser does not say (a browser that
+  // knows no voice isolation leaves it out), and the high-pass filter's frequency, or null when
+  // none runs. Null before the microphone opens.
+  get microphone() {
+    if (!this.#track) return null;
+    const settings = this.#track.getSettings?.() ?? {};
+    const flag = (value) => (typeof value === "boolean" ? value : null);
+    return {
+      echoCancellation: flag(settings.echoCancellation),
+      noiseSuppression: flag(settings.noiseSuppression),
+      autoGainControl: flag(settings.autoGainControl),
+      voiceIsolation: flag(settings.voiceIsolation),
+      highPassHz: this.#highPass?.hz ?? null,
+    };
+  }
+
   // End the call: the session says so (`ended`), or the call closes after a grace period.
   hangup() {
     if (this.#closed) return;
@@ -239,9 +285,11 @@ export class VoiceClient {
   }
 
   async #begin() {
-    this.#stream = await openMicrophone();
+    const microphone = this.#options.microphone ?? {};
+    this.#stream = await openMicrophone(audioConstraints(microphone));
     [this.#track] = this.#stream.getAudioTracks();
     this.#track?.addEventListener("ended", () => this.hangup());
+    this.#highPass = await highPassOf(this.#context, this.#stream, microphone.highPassHz);
     this.#microphone();
     const token =
       typeof this.#options.token === "string" ? this.#options.token : await this.#options.getToken();
@@ -260,6 +308,16 @@ export class VoiceClient {
       // env dev with the dev page alone, to this machine (api/dev_stt.py).
       const { provider, model, live_language } = this.#options.sttChoice;
       await this.#request("POST", "dev/stt", { call_id: this.callId, offer_secret: this.#secret, provider, model, live_language });
+      this.#alive();
+    }
+    if (this.#options.noiseChoice) {
+      // The dev console's noise switches for the call, before its offer: served under env dev
+      // with the dev page alone, to this machine (api/dev_noise.py, plan 017).
+      const body = { call_id: this.callId, offer_secret: this.#secret };
+      for (const key of NOISE_FIELDS) {
+        if (this.#options.noiseChoice[key] !== undefined) body[key] = this.#options.noiseChoice[key];
+      }
+      await this.#request("POST", "dev/noise", body);
       this.#alive();
     }
     if (this.#options.choice) {
@@ -282,10 +340,10 @@ export class VoiceClient {
     });
     this.#pc = pc;
     // The audio before the data channel, so the first bundled m-line, mid "0", is the audio's:
-    // the server takes candidates on that one alone.
-    const transceiver = pc.addTransceiver(this.#track, {
+    // the server takes candidates on that one alone. The high-pass filter's track when one runs.
+    const transceiver = pc.addTransceiver(this.#highPass?.track ?? this.#track, {
       direction: "sendrecv",
-      streams: [this.#stream],
+      streams: [this.#highPass?.stream ?? this.#stream],
     });
     this.#mid = () => transceiver.mid ?? "0";
     this.#channel = pc.createDataChannel("t2v", { ordered: true });
@@ -424,11 +482,15 @@ export class VoiceClient {
     if (this.#statsRound >= round || this.#connectedAt === null) return;
     if (this.#channel?.readyState !== "open") return;
     this.#statsRound = round;
-    const echo = this.#track?.getSettings?.().echoCancellation;
+    const applied = this.microphone ?? {};
     this.#send("client_stats", {
       ...(await selectedCandidate(this.#pc)),
       connect_ms: milliseconds(this.#connectedAt - this.#startedAt),
-      echo_cancellation: typeof echo === "boolean" ? echo : null,
+      echo_cancellation: applied.echoCancellation ?? null,
+      noise_suppression: applied.noiseSuppression ?? null,
+      auto_gain_control: applied.autoGainControl ?? null,
+      voice_isolation: applied.voiceIsolation ?? null,
+      high_pass_hz: applied.highPassHz ?? null,
       first_audio_ms: this.#firstAudioMs,
     });
   }
@@ -491,9 +553,12 @@ export class VoiceClient {
   }
 
   // The microphone's track sends sound unless push-to-talk is on and the page does not hold it;
-  // a track turned off sends silence, and the call goes on.
+  // a track turned off sends silence, and the call goes on. With a high-pass filter, the track
+  // sent (the filter's) and the microphone's own, which feeds it, are turned on and off alike.
   #microphone() {
-    if (this.#track) this.#track.enabled = !this.#pushToTalk || this.#held;
+    const on = !this.#pushToTalk || this.#held;
+    if (this.#track) this.#track.enabled = on;
+    if (this.#highPass) this.#highPass.track.enabled = on;
   }
 
   #send(type, fields = {}) {
@@ -519,6 +584,7 @@ export class VoiceClient {
     this.#playback?.close();
     if (this.#onKey) globalThis.removeEventListener("keydown", this.#onKey);
     for (const track of this.#stream?.getTracks() ?? []) track.stop();
+    this.#highPass?.close();
     for (const closing of [this.#channel, this.#pc]) {
       try {
         closing?.close();
@@ -533,7 +599,7 @@ export class VoiceClient {
   }
 }
 
-async function openMicrophone() {
+async function openMicrophone(audio) {
   if (typeof globalThis.navigator?.mediaDevices?.getUserMedia !== "function") {
     throw new VoiceClientError(
       "microphone_failed",
@@ -541,12 +607,73 @@ async function openMicrophone() {
     );
   }
   try {
-    return await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-    });
+    return await navigator.mediaDevices.getUserMedia({ audio });
   } catch (error) {
     const code = MICROPHONE[error?.name] ?? "microphone_failed";
     throw new VoiceClientError(code, MICROPHONE_MESSAGES[code], { cause: error });
+  }
+}
+
+// What the microphone is asked for, from the `microphone` option: echo cancellation, noise
+// suppression and auto gain each on unless `false`, one channel, and voice isolation only when
+// `true` (none asked otherwise, as before plan 017).
+function audioConstraints(microphone) {
+  const audio = {
+    echoCancellation: microphone.echoCancellation !== false,
+    noiseSuppression: microphone.noiseSuppression !== false,
+    autoGainControl: microphone.autoGainControl !== false,
+    channelCount: 1,
+  };
+  if (microphone.voiceIsolation === true) audio.voiceIsolation = true;
+  return audio;
+}
+
+// The microphone through a high-pass filter at `hz` (at most MAX_HIGH_PASS_HZ) on `context`, or
+// null: with no frequency above 0, no AudioContext, one still not running after
+// CONTEXT_WAIT_MS (made outside a click, it would send silence), or a browser whose Web Audio
+// cannot build the graph, the call sends the microphone's own track.
+async function highPassOf(context, stream, hz) {
+  if (!context || typeof hz !== "number" || !Number.isFinite(hz) || hz <= 0) return null;
+  if (context.state === "suspended") {
+    const waited = new Promise((done) => setTimeout(done, CONTEXT_WAIT_MS));
+    await Promise.race([context.resume().catch(() => {}), waited]);
+  }
+  if (context.state !== "running") return null;
+  try {
+    return new HighPass(context, stream, Math.min(hz, MAX_HIGH_PASS_HZ));
+  } catch {
+    return null;
+  }
+}
+
+// The microphone's stream into a BiquadFilterNode (highpass at `hz`, Q HIGH_PASS_Q) into a
+// MediaStreamAudioDestinationNode, whose `track` (in its `stream`) the call sends. Nothing of it
+// plays: the graph reaches no speaker.
+class HighPass {
+  #source;
+  #filter;
+
+  constructor(context, stream, hz) {
+    this.#source = context.createMediaStreamSource(stream);
+    this.#filter = context.createBiquadFilter();
+    this.#filter.type = "highpass";
+    this.#filter.frequency.value = hz;
+    this.#filter.Q.value = HIGH_PASS_Q;
+    const destination = context.createMediaStreamDestination();
+    this.#source.connect(this.#filter);
+    this.#filter.connect(destination);
+    this.stream = destination.stream;
+    [this.track] = destination.stream.getAudioTracks();
+    if (!this.track) throw new Error("the filter's node gave no track");
+    this.hz = hz;
+  }
+
+  // The call's end: the sent track stopped and the graph taken apart (the context's close ends
+  // the rest).
+  close() {
+    this.track.stop();
+    this.#source.disconnect();
+    this.#filter.disconnect();
   }
 }
 

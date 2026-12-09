@@ -10,20 +10,30 @@
 //             `event` (dragenter, dragover, dragleave or drop) on an element, carrying `files`
 //             (each {name, size}) or, with none, text, "wait" `ms`
 //             milliseconds of real time (a page's own timer, as a poll's), "microphone" (each
-//             microphone track's enabled, oldest first), "start" a
+//             microphone track's enabled, oldest first), "tracks" (every audio track handed
+//             out, the microphone's and a filter's, each its label, enabled and stopped),
+//             "unplug" the newest microphone (its track's `ended`), "start" a
 //             VoiceClient with listeners on every event (its `options` spread into the
 //             client's, when given; a refused start is kept as `failed`), "open" the newest
-//             data channel, "receive" text on it, "snapshot" an element; an element is named
+//             data channel, "connect" the newest peer (its connection `connected`), "receive"
+//             text on it, "snapshot" an element; an element is named
 //             by its `id`, or by `query`, [selector, n], the nth the selector finds;
 //   answers   optional: more routes' answers, by "METHOD last-segment", as ANSWERS holds them,
 //             or {"sequence": [answer, ...]}: each request the next, the last kept;
 //   storage   optional: the page's localStorage, as text by key (none given: no localStorage,
-//             as a browser that blocks it).
-// It writes one JSON object on stdout: each snapshot (a select's with its `value`), the events the started client gave, the
+//             as a browser that blocks it);
+//   applied   optional: what a microphone track's settings say in place of what was asked (a
+//             browser that ignores a request), by constraint; null removes one;
+//   webAudio  optional: true gives the page an AudioContext (none otherwise), whose nodes and
+//             state are written back as `audio`.
+// It writes one JSON object on stdout: each snapshot (a select's with its `value`, an input's with its
+// `value` and `checked`), the events the started client gave, the
 // messages the client sent, the requests it made (each its method, path, content type and JSON
 // body, a file sent as the body as {file, size}, and an upload's X-Document-Name header as its
 // `name`, when it has one), the microphone steps' track states, every console.error, and the localStorage left,
-// then exits, whatever timers the page left running.
+// the microphone's constraints asked (`constraints`), each transceiver's track (`transceivers`),
+// the "tracks" steps' (`tracks`) and the AudioContexts' (`audio`), then exits, whatever timers
+// the page left running.
 // An element made in a namespace (an icon's svg) is one as any other.
 // Writing markup (innerHTML, outerHTML, insertAdjacentHTML, document.write) throws, so a page
 // that tried would fail its test.
@@ -33,7 +43,8 @@ const NO_MARKUP = () => {
 };
 const EVENTS = ["hello", "state", "caption", "card", "duck", "unduck", "volume", "notice",
   "ended", "connection", "error"];
-const out = { snapshots: [], events: [], sent: [], requests: [], errors: [], microphone: [] };
+const out = { snapshots: [], events: [], sent: [], requests: [], errors: [], microphone: [],
+  constraints: [], transceivers: [], tracks: [] };
 
 class FakeNode extends EventTarget {
   parentNode = null;
@@ -220,11 +231,21 @@ class FakeChannel extends EventTarget {
 }
 
 const channels = [];
+const peers = [];
 const tracks = []; // every microphone track handed out, oldest first
+const audioTracks = []; // every track handed out, a filter's too, oldest first
+const contexts = [];
 
 class FakePeer extends EventTarget {
   connectionState = "new";
-  addTransceiver() { return { mid: "0" }; }
+  constructor() {
+    super();
+    peers.push(this);
+  }
+  addTransceiver(track, init = {}) {
+    out.transceivers.push({ track: track.label, stream: init.streams?.[0]?.id ?? null });
+    return { mid: "0" };
+  }
   createDataChannel() {
     const channel = new FakeChannel();
     channels.push(channel);
@@ -240,8 +261,69 @@ class FakePeer extends EventTarget {
 class FakeTrack extends EventTarget {
   kind = "audio";
   enabled = true;
-  stop() {}
-  getSettings() { return { echoCancellation: true }; }
+  stopped = false;
+  constructor(label, settings = {}) {
+    super();
+    this.label = label;
+    this.settings = settings;
+    audioTracks.push(this);
+  }
+  stop() { this.stopped = true; }
+  getSettings() { return { ...this.settings }; }
+}
+
+// A stream of one track, named so a transceiver's stream can be told apart.
+function fakeStream(track, id) {
+  return { id, getAudioTracks: () => [track], getTracks: () => [track] };
+}
+
+// What a microphone's track says it applied: what was asked, unless the test's `applied` says
+// otherwise (null: the browser leaves the setting out).
+function appliedSettings(asked) {
+  const settings = { channelCount: 1 };
+  for (const name of ["echoCancellation", "noiseSuppression", "autoGainControl", "voiceIsolation"]) {
+    if (typeof asked?.[name] === "boolean") settings[name] = asked[name];
+  }
+  for (const [name, value] of Object.entries(input.applied ?? {})) {
+    if (value === null) delete settings[name];
+    else settings[name] = value;
+  }
+  return settings;
+}
+
+// Web Audio's nodes as the client builds a filter with them: each written back by its kind,
+// what it connects to and whether it was disconnected.
+class FakeAudioContext {
+  state = "running";
+  nodes = [];
+  constructor() { contexts.push(this); }
+  resume() { return Promise.resolve(); }
+  close() { this.state = "closed"; return Promise.resolve(); }
+  node(kind, extra) {
+    const node = { kind, connected: [], disconnected: false, ...extra };
+    node.connect = (to) => (node.connected.push(to.kind), to);
+    node.disconnect = () => { node.disconnected = true; };
+    this.nodes.push(node);
+    return node;
+  }
+  createMediaStreamSource(stream) { return this.node("source", { from: stream.id }); }
+  createBiquadFilter() { return this.node("biquad", { type: "lowpass", frequency: { value: 350 }, Q: { value: 1 } }); }
+  createMediaStreamDestination() {
+    return this.node("destination", { stream: fakeStream(new FakeTrack("high-pass"), "high-pass") });
+  }
+}
+
+function audioOf(context) {
+  return {
+    state: context.state,
+    nodes: context.nodes.map((node) => ({
+      kind: node.kind,
+      connected: node.connected,
+      disconnected: node.disconnected,
+      ...(node.kind === "biquad" ? { type: node.type, frequency: node.frequency.value, q: node.Q.value } : {}),
+      ...(node.kind === "source" ? { from: node.from } : {}),
+    })),
+  };
 }
 
 // The routes a call's start reaches: the app's token route, then the router's join and offer.
@@ -279,6 +361,7 @@ function snapshot(node) {
     attrs: Object.fromEntries(node.attrs),
     children: node.childNodes.map(snapshot),
     ...(node.localName === "select" ? { value: node.value } : {}),
+    ...(node.localName === "input" ? { value: node.value, checked: node.checked } : {}),
   };
 }
 
@@ -294,12 +377,14 @@ if (input.storage) {
 }
 define("location", { href: input.location });
 define("navigator", {
-  mediaDevices: { getUserMedia: async () => {
-    const track = new FakeTrack();
+  mediaDevices: { getUserMedia: async (constraints) => {
+    out.constraints.push(constraints);
+    const track = new FakeTrack("microphone", appliedSettings(constraints?.audio));
     tracks.push(track);
-    return { getAudioTracks: () => [track], getTracks: () => [track] };
+    return fakeStream(track, "microphone");
   } },
 });
+if (input.webAudio) define("AudioContext", FakeAudioContext);
 define("fetch", fetch);
 define("Node", FakeNode);
 define("RTCPeerConnection", FakePeer);
@@ -330,6 +415,9 @@ for (const step of input.steps) {
     element.dispatchEvent(event);
   } else if (step.do === "wait") await new Promise((done) => setTimeout(done, step.ms));
   else if (step.do === "microphone") out.microphone.push(tracks.map((track) => track.enabled));
+  else if (step.do === "tracks") {
+    out.tracks.push(audioTracks.map(({ label, enabled, stopped }) => ({ label, enabled, stopped })));
+  } else if (step.do === "unplug") tracks.at(-1).dispatchEvent(new Event("ended"));
   else if (step.do === "start") {
     const on = Object.fromEntries(EVENTS.map((name) => [name, (value) => out.events.push([name, value])]));
     try {
@@ -342,6 +430,10 @@ for (const step of input.steps) {
     const channel = channels.at(-1);
     channel.readyState = "open";
     channel.dispatchEvent(new Event("open"));
+  } else if (step.do === "connect") {
+    const peer = peers.at(-1);
+    peer.connectionState = "connected";
+    peer.dispatchEvent(new Event("connectionstatechange"));
   } else if (step.do === "receive") {
     channels.at(-1).dispatchEvent(new MessageEvent("message", { data: step.data }));
   } else if (step.do === "snapshot") out.snapshots.push(snapshot(element));
@@ -349,4 +441,5 @@ for (const step of input.steps) {
   await settle();
 }
 if (out.storage) out.storage = Object.fromEntries(out.storage);
+out.audio = contexts.map(audioOf);
 process.stdout.write(JSON.stringify(out), () => process.exit(0));
