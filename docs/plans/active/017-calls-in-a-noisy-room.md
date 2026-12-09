@@ -129,6 +129,14 @@ device must still be heard).
   replay with Silero the caller's next sentence is heard as with the gate off (21.84 s, was
   37.16 s). A TV 18 dB under the caller is still mostly refused after the caller has spoken; a
   holder 16 dB quieter than the first voice is heard after about 15 s.
+- 2026-12-09: the browser's switches and the console's Noise panel merged (`f2aea808`, its gate:
+  13528 passed, 3 skipped): `t2v-client.js`'s `microphone` option (the browser's own noise
+  suppression, auto gain, echo cancellation, voice isolation, and a high-pass filter on the
+  client's own audio context, sent unfiltered when it cannot run), `client_stats`' four optional
+  fields, `dev-console-noise.js` and the panel, each call labelled with its switches. Verified in
+  the fake browser only; real Chrome is the owner's try. `POST dev/noise`'s row added to
+  docs/SECURITY.md. Lesson: the track agents shared one scratchpad and one overwrote another's
+  commit message file (amended before any push); a brief names unique file names there.
 
 ## Decision log
 
