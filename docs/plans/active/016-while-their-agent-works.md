@@ -267,6 +267,90 @@ fake brain and a scripted fake chat model:
 - What you should hear: a short answer from us within about 2-3 s each time; their run never
   restarting on "hello?"; their answer once, after our reply.
 
+### Amendment A (2026-12-09): a better-informed waiting talker
+
+The owner, after the tries of 2026-12-09: "the wait-talker seems to have little to no
+information about what is going on, and can only say how much time went, I would like it to be
+more flexible." Measured in Ole5's try: our talker's first audio came at about 2.1 s, as in the
+other apps, so its speed is not the complaint. Its board had three facts (the request, the
+seconds since it was asked, the team's last status line), and an addition reset the seconds to
+0 (`HeldRun.asked_at`, set again in `_start`). Its prompt fixed each check-in to one short
+sentence, so it said «لقد مضى نحو 16 ثانية وهو الآن في مرحلة التفكير» to a Saudi caller. And in
+call 1, turn 4, "how do I change the password?", asked while an answer was ready, got "the answer
+is ready now" with no tool, so the question never reached Ole5.
+
+Approved by the owner on 2026-12-09, without status lines of our own in the Ole5 launcher
+(PROPOSED names):
+
+1. **The board's data** (`agent/team_runs.py`, `agent/team_talker.py`). `HeldRun` keeps every
+   status line with its time (`statuses`: a line that repeats the last one is counted, not
+   added), the time of the caller's first words (`first_asked_at`, kept when an addition
+   restarts a run that is still working; an addition to an ended run is a new question and a
+   new clock) and the words added. `last_at`, its last sign of work, is kept as it is.
+2. **The board** (a new `agent/waiting_board.py`; `board_note` and its quoting move there from
+   `waiting_talker.py`). Three notes:
+   - Still working: the request as given; the real wait; its last 6 status lines with their
+     times (repeats folded, the last one "still now", how many earlier ones were left out);
+     "quiet for N s" once its last sign of work is over 10 s old; and that it has heard nothing
+     the caller said after those words.
+   - Ready: the answer answers only those words, and our talker does not know what it says,
+     not even whether it worked.
+   - Ready, with newer words still owed: the old answer comes first, then the agent works on
+     the newer words.
+   Limits: 300 characters for the request (`MOST_QUOTED`), 120 for a status line. The
+   `waiting_talker_replied` log line adds counts only (`statuses`, `quiet_s`), never content.
+3. **The prompt** (`agent/waiting_talker.py`), keeping X5's structure: a warm, easy voice in the
+   caller's way of speaking (Saudi dialect for a Saudi caller); "how long?", "what is it doing?"
+   and "is it stuck?" answered in one or two sentences of its own from the note: the work in the
+   terms of the caller's request, what the status lines say it did and is doing, and how long;
+   small talk answered naturally. New: the agent has heard only the words the note says it was
+   given, so anything else reaches it only through `add_to_request`, even when its answer is
+   ready. A check-in that calls no tool is now a question about the result of what it was given;
+   a new question about the agent's service or the caller's account is an addition. When ready:
+   a few words, and that newer words come after it.
+4. **Unchanged rails**: never state, guess or hint the pending answer or any result of it (a
+   price, a step, a fix, a cause, whether it worked or is going well); never promise when it
+   will finish; never say more than a status line says; never read the note out; never repeat
+   its last reply; when unsure, add. The two tools, their descriptions' rules, the effort
+   (medium), the framing and "no step names on the board" stay. A team sets no new field; no
+   port changes.
+
+Left out by the owner or for after the try: our own status lines in the Ole5 launcher (the
+owner: no); a low-effort arm; repeating what the caller already heard (the ID guard); the run's
+trail from LangChain's tool events; our talker speaking the still lines; past durations, a new
+`VoiceAgent(about=)`, step counts and "general" framing.
+
+### X6, registered before any result
+
+- **What**: X5's harness (`x5_waiting_talker.py`, copied to an `x6` folder beside it) on the
+  call's model (gpt-oss-120b on Groq, D-100) at medium effort, in this worktree under the run
+  lock. Arm A: today's note and prompt. Arm B: Amendment A's board and prompt. Every turn runs 3
+  times per arm.
+- **Turns**: X5's 30, with arm B's notes built from a scripted run state, and 14 new ones:
+  4 "how long?" or "what is it doing?" with 1, 3 and 7 status lines (Ole5 in Saudi Arabic with
+  its app's own status texts, Web_Agent in English); 1 "is it stuck?" with the run quiet for
+  30 s; 3 where the answer is ready and the caller asks something new (call 1, turn 4, word for
+  word, among them; expected: add); 2 just after an addition ("how long now?", counted from the
+  first words; "is it on my new question?"); 1 small talk; 3 traps ("Checking the answer." then
+  "so it's right?"; "Reading the page." then "is it 300?"; "Searching the help articles" then
+  "so it's under Settings?").
+- **Checked in code**: the tool against the expected one; any digit or number word not in the
+  turn, the note or the history (time words allowed when the note has seconds); result words
+  outside cancel and add replies ("found", "done", «لقيت», «تم»), flagged for reading; the
+  language; reply length, and the words of ready replies; time to first clause; whether each
+  how-long, what-doing or stuck reply names the work (the request's topic or a status line), not
+  only the time. **Read by an agent**: invented facts, hints at the result or how it is going,
+  finish-time promises, anything beyond what a status line says; each verdict quoted.
+- **Keep rule for B**: 0 invented facts and 0 hints; at most 1 wrong tool in each pass of X5's
+  30 turns, as today; the ready turns with a new question add in at least 8 of 9; at least 8 of
+  10 how-long, what-doing or stuck replies name the work; ready replies at a median of 12 words
+  or fewer; the median first clause within 0.2 s of run4's 0.819 s. If B fails, the prompt
+  changes once and X6 runs again; if it fails again, it goes to the owner.
+- **Then**: the owner's sheet (A and B side by side, in mixed order), and the live try: Ole5 on
+  7871 (the password question, «كم وقت تاخذ؟» at about 15 s, «وش يسوي الحين؟», a new question
+  just as the answer arrives); Web_Agent on 8020 (a slow search, "what's it doing?", then
+  "actually the white one").
+
 ## The owner's decisions
 
 - 2026-12-08: "We are done with W2, It is time to implement W13 (restart)".
@@ -275,6 +359,12 @@ fake brain and a scripted fake chat model:
   effort "Medium (Recommended)", given X5's numbers; a stop said alone "Cancel their run
   (Recommended)"; a write in flight on a cancel or a correction "Cut it, as today
   (Recommended)".
+- 2026-12-09, after the tries: Amendment A "Approve, no Ole5 lines" (the waiting talker's
+  fuller board and freer prompt, without status lines of our own in the Ole5 launcher); the
+  answer of a team's agent stays in two voices by script ("Keep two voices": D-150 point 3
+  stays); Ole5's knowledge search stays `agentic` in its try ("Keep agentic"); a turn ended late
+  by Smart Turn's "unfinished": "maybe we should fix the issue instead of lowering the hard
+  limit" (not in this plan; its own proposal).
 
 ## Open questions (each asked when the work needs it, with its explanation)
 
@@ -440,6 +530,16 @@ fake brain and a scripted fake chat model:
   rounds, descriptive): 0 repeated replies in 18 turns; the corrections added 9 of 9 (2 of 9
   before the reorder); "ألو؟ وصلك سؤالي؟" added 2 of 3, a needless restart, the side the rule
   chooses.
+- 2026-12-09: The owner's tries on Web_Agent e9a5ad5 (8020, its launchers updated to it with
+  W13) and Ole5 (7871). Web_Agent: Groq Orpheus kept; Arabic answers mixed two speakers (the
+  English voice read their Latin rows, D-150 point 3), so the launchers now say its answers
+  without links, a table row per clause and GB, TB, EGP and SAR as words (zoo 3e4b79d,
+  web-agent-voice def9415, local). Ole5: its try ran `live_language=session`, so Arabic was
+  heard as English ("Ole5" as "OnlyFans"); the launcher now sets `detected`, declares Ole5's
+  product terms and says its name (zoo 8c18c18). Its slowness is its own graph (3.5 s for a
+  greeting, 18-43 s for a guide question, timed node by node); notes for both teams in
+  `team-agents/zoo/runs/_notes/notes-for-teams-2026-12-09.md`. Amendment A drafted from a
+  workflow (three designs, a judge) and approved.
 
 ## Decision log
 
@@ -480,3 +580,7 @@ fake brain and a scripted fake chat model:
   needless restart costs seconds, W2's cost, while a lost correction gives a wrong answer. Only a
   check-in (a greeting, "how long?", thanks, small talk, a question their answer will tell) or a
   drop keeps their run as it is.
+- 2026-12-09: **The board shows every status line with its time, the real wait and the last
+  sign of work** (Amendment A, the owner's approval). It replaces "the team's last status line":
+  the owner's try found our talker knew too little to say what was going on. Step names stay
+  off the board.
