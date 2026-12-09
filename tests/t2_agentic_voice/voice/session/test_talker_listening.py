@@ -14,8 +14,9 @@ import asyncio
 
 import pytest
 from t2_agentic_voice.actions.tools import tool
-from t2_agentic_voice.agent.talker import ProgressDue, TalkerTurn, ToolBegan
+from t2_agentic_voice.agent.talker import ProgressDue, ToolBegan
 from t2_agentic_voice.core.config import VoiceSettings
+from t2_agentic_voice.core.conversation import TalkerTurn
 from t2_agentic_voice.core.events import Interrupted, ToolFinished
 from t2_agentic_voice.core.settings.session import SessionSettings
 from t2_agentic_voice.domain.declaration import VoiceAgent

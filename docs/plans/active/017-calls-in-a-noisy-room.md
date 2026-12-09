@@ -156,6 +156,11 @@ device must still be heard).
   until a slow search's answer). Not fixed: on a brain's call the model's go_on cannot tell
   background from agreement (TD-183, the owner's call). Off by default, the switch-off paths
   matched today's in the review.
+- 2026-12-09: the full gate on the integration branch (`gate.py`): 13615 passed, 3 skipped,
+  coverage 98.63%, lint, arch and docs passed; types failed on one test import (`TalkerTurn`
+  from `agent.talker`, not exported there). Fixed; `poe types` then passed over 1647 files and
+  the file's tests passed. Lesson: a per-file mypy run missed the project's re-export rule; run
+  `poe types` before a gate.
 
 ## Decision log
 
