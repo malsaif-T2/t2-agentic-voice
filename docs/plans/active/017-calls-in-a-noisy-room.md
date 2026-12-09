@@ -112,6 +112,15 @@ device must still be heard).
   `noise_replay.py`, `scripts/noise_replay.py` (`poe noise-replay`), their tests; each constant
   PROPOSED. The gate's caller level falls only over the speech it follows, so a quiet caller's
   level is kept and a TV is not let in by their silence. The call's ID passed to the summary.
+- 2026-12-09: the speaker-agnostic study done (side-session note
+  `other-voices-2026-12-09/report.md`). No free tool removes a voice as loud and near as the
+  caller's (the owner's phone at the laptop): expect partial results there. It found the gate
+  as merged broke the owner's ruling: a loud first voice set the caller's level, and a quieter
+  holder was refused for the rest of the call. Fixed (`f2f94899`): the level falls back by
+  `CALLER_FALLBACK_DB_PER_S` (0.5, PROPOSED) for each second of speech the gate refuses or only
+  just passes, never below where the room alone decides. Its next options wait for the owner:
+  Scribe's diarization (a turn's other voice dropped), Nearfield (a 2.5 MB download, offline
+  first), Scribe's live background filter (needs `stt.streaming`).
 
 ## Decision log
 
@@ -126,3 +135,7 @@ device must still be heard).
   agent's choice.
 - 2026-12-09: no download in Block 0 or the tracks: numpy and onnxruntime are installed; GTCRN,
   a browser denoiser package and a speaker model each wait for the owner's word.
+- 2026-12-09: the gate's fallback is fast (6 dB in 12 s of refused speech) over the study's 60 s
+  (LiveKit's), because the owner's ruling puts a handed-over device first: a TV talking on
+  while the caller is silent may get in after about 16 s of its speech, and the caller's next
+  words raise the level again. The owner's tries judge it. The agent's choice.
