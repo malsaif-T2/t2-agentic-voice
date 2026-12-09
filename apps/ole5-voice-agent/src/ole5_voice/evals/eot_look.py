@@ -183,8 +183,6 @@ def run(args: argparse.Namespace, parts: Parts, looks: Looks, built: Built) -> i
         asyncio.run(_fed(clips, looks, settings, stt, chat, out, judged, fed, spent))
     except KeyboardInterrupt:
         log.warning("run_interrupted", done=len(fed), of=len(clips))
-    finally:
-        asyncio.run(_closed(stt, chat))
     numbers = summary(
         judged,
         clips=_count(clips[: len(fed)]),
@@ -227,7 +225,8 @@ async def _fed(
     fed: list[LookedClip],
     spent: LookCalls,
 ) -> None:
-    """Each clip's call, its looks judged and written as it comes."""
+    """Each clip's call, its looks judged and written as it comes; then the providers closed,
+    however it ends."""
     pairs = [(clip.audio, clip.tag) for clip in clips]
     found = looks(
         pairs, settings=settings, stt=stt, chat=chat, lead_s=LEAD_S, tail_s=TAIL_S, spent=spent
@@ -261,8 +260,5 @@ async def _fed(
         close = getattr(found, "aclose", None)
         if close is not None:
             await close()
-
-
-async def _closed(stt: SpeechToText, chat: ChatModel) -> None:
-    await stt.aclose()
-    await chat.aclose()
+        await stt.aclose()  # in the loop that used them: their clients are bound to it
+        await chat.aclose()

@@ -41,7 +41,7 @@ pause that reads its words (Fix 2).
 - [ ] **The zoo launcher** turns both on, and records the owner's own tries
   (`privacy.record_audio`), with each second look logged (by list, model or empty; its words in
   dev only).
-- [ ] **Measured before the owner's try** (the registered measurement below).
+- [x] **Measured before the owner's try** (the registered measurement below).
 - [ ] **The owner's try** on the zoo, judged by the keep rule below.
 - [ ] D-120 amended, a decision for the second look, the guide's turn-taking page and
   `docs/generated/settings.md` updated; `uv run poe check` passes.
@@ -225,6 +225,39 @@ cancels it, it runs out unhanded, `voice/stt_held.py`.)
   counter the calls fill). Gate, under the test lock: format, lint, types, arch and docs pass;
   13,665 tests passed, 3 skipped, coverage 98.63%. A run needs a clean tree, so the arm is
   committed before its numbers.
+- 2026-12-09: **The offline second look's first numbers** (run `l1-dev` at 58b9092c, its folder
+  outside the repo; the settings' providers, the look at 1200 ms). 276 golden dev clips (51
+  paused requests, 225 secondary) and 7 of the 8 recorded calls (one refused by the alignment
+  check, its caller's track 0.11 s past the call; fed apart by a scratch script: one unfinished
+  pause, resumed before the look). 328 turns, 44 pauses called unfinished: 21 resumed before
+  1.2 s, 23 got a look.
+  - **Finished pauses ended early**: 16 (1 paused request at its mark, 13 secondary, 2 in
+    calls), closed a median 1415 ms after the stop (p90 1522) against 3008 ms for the looks left
+    waiting: a median 1593 ms sooner (p90 1811, range 1364-1817).
+  - **Cuts**: none on the golden set; the registered expectation held (the paused requests' 8
+    unfinished pauses: 7 resumed before the look, the 8th at its mark). One in a recorded call
+    (`c7eS2Sdh`, an M2 echo call): "Yeah. What, what, what did you hear?", ended by the lists (a
+    full question) 1205 ms after the stop; the caller spoke again ("However-", 0.4 s) 1495 ms
+    after the stop, 290 ms after the close. Live, the same speech was one turn.
+  - **Kept waiting**: 6, closed by the silence limit: 5 by the lists' wait words ("اممم" four
+    times, "hold on"), 1 by the model ("Please.").
+  - **The lists against the model**: the lists decided 11 of the 23 looks (6 ends, 5 waits), the
+    model 12 (11 ends, 1 wait); of the 17 ends, the lists 6, the model 11.
+  - **The model's time**: 12 requests, median 235 ms, p90 431 ms, range 164-451 ms; 11
+    complete, 1 open; no failure, no timeout.
+  - **Words**: every look had its words when due (1188-1221 ms after the stop): the request at
+    the stop came back within 1.2 s each time.
+  - **Failures**: none in the looks (no empty way, no failed one). The run itself raised after
+    its last clip: it closed the providers in a second event loop, httpx's client raised "Event
+    loop is closed", and `summary.json` was not written. The numbers above are `looks.jsonl`
+    scored again with the arm's own `summary`; the speech-to-text's request count and billed
+    seconds were lost. Fixed: the providers close in the loop that used them (`eot_look._fed`),
+    with a test that fails on the old code. Gate, under the test lock: format, lint, types,
+    arch and docs pass; 13,665 tests passed, 3 skipped, 1 failed: `test_calls.py`'s loop-stall
+    timing (0.19 s against 0.1 s under the full run's load, a file this change does not touch),
+    which then passed 5 of 5 runs alone.
+  - Outside the look, as today: Smart Turn's own "complete" ended 10 of the 51 paused requests
+    before their mark.
 
 ## Decision log
 

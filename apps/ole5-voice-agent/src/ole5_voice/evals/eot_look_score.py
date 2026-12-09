@@ -80,7 +80,7 @@ def judge_clip(
         went_on = turn is not None and turn.stop_ms > look.stop_ms  # speech after it, same turn
         ended = look.ended_ms is not None and look.closed_ms is not None
         next_ms, next_words = _next(clip, look)
-        close = None if look.closed_ms is None else look.closed_ms - look.stop_ms
+        close = None if look.closed_ms is None else round(look.closed_ms - look.stop_ms, 1)
         if source == "paused" and true_end_ms is not None:
             mid = look.stop_ms < true_end_ms - TOLERANCE_MS
         elif source == "secondary":

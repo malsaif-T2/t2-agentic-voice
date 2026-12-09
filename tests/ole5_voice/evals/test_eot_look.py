@@ -8,6 +8,7 @@ refusals."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import AsyncIterator, Iterable
 from pathlib import Path
@@ -177,6 +178,7 @@ class FakeLooks:
         self, clips: Iterable[tuple[AudioClip, str]], **asked: Any
     ) -> AsyncIterator[LookedClip]:
         self.clips, self.asked = list(clips), asked
+        self.loop = asyncio.get_running_loop()
         spent = asked["spent"]
         spent.requests, spent.billed_s = 3, 4.5
         spent.asks.append(ModelAsk(words="made-up", outcome="open", ms=250.0))
@@ -195,6 +197,18 @@ class Built:
 
     def __call__(self, settings: object) -> tuple[FakeSpeechToText, FunctionLLM]:
         return self.stt, self.chat
+
+
+class LoopBound(FakeSpeechToText):
+    """A speech-to-text whose client, as httpx's, closes only in the loop it was used in."""
+
+    def __init__(self, looks: FakeLooks) -> None:
+        super().__init__()
+        self.looks = looks
+
+    async def aclose(self) -> None:
+        assert asyncio.get_running_loop() is self.looks.loop, "closed in another loop"
+        await super().aclose()
 
 
 def _recorded(root: Path) -> Path:
@@ -268,6 +282,20 @@ def test_a_run_feeds_each_clip_and_writes_its_looks_and_numbers(tmp_path: Path) 
     assert (fake.asked["lead_s"], fake.asked["tail_s"]) == (1.0, 4.5) and fake.closed
     assert (card.summary.stt_requests, card.summary.model.median_ms) == (3, 250.0)
     assert built.stt.closed
+
+
+def test_the_providers_close_in_the_loop_that_used_them_and_the_numbers_are_written(
+    tmp_path: Path,
+) -> None:
+    """The first real run closed its providers in a second event loop, which raised after the
+    last clip and lost its summary."""
+    world, parts = _world(tmp_path)
+    fake, built = FakeLooks([]), Built()
+    built.stt = LoopBound(fake)
+    assert eot.main(_argv(world), parts=parts, looks=fake, built=built) == 1
+    out = world.main / "var" / "runs" / "l1"
+    card = LookCard.model_validate_json((out / SUMMARY_FILE).read_bytes())
+    assert not card.run.complete and built.stt.closed
 
 
 def test_the_second_look_is_its_own_arm(tmp_path: Path) -> None:
