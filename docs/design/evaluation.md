@@ -273,7 +273,12 @@ given after the task's name:
 - `uv run poe eval-history` (`history.py`) renders `evals/history.jsonl` into the generated
   [eval-history.md](../generated/eval-history.md);
 - `uv run poe eot` (`eot.py`) measures end of turn on the paused requests with the reference
-  answerer or the file-fed pipeline, appending an end-of-turn line for a pipeline run;
+  answerer or the file-fed pipeline, appending an end-of-turn line for a pipeline run; with
+  `--second-look` (`eot_look.py`, plan 018's registered measurement), the dev split's paused
+  requests (and `--secondary`'s others) and the recorded calls `--calls` names, each a talker
+  call with the request at the stop and the second look on, the settings' speech-to-text and
+  chat model, which spends: each look's way, its end and where its pause lay (a cut, an early
+  end, kept), written in `looks.jsonl` and `summary.json`, appending no line;
 - `uv run poe eval-timing` (`timing.py`) times each step of an echo call and appends a timing
   line; it refuses any `stt.live_language` but `session`, as a run of `poe overlap` does;
 - `uv run poe eval-languages` (`languages_run.py`) is plan 007's run H's H1: every checked

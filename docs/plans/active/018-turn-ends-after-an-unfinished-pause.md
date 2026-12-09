@@ -200,6 +200,31 @@ cancels it, it runs out unhanded, `voice/stt_held.py`.)
   (`test_stt_look.py`, `test_turn_hold_look.py`, `test_pipeline_look.py`) passed 5 of 5 runs.
   Gate, under the test lock: format, lint, types, arch and docs pass; 13,639 tests passed, 3
   skipped, coverage 98.63%. Next: Block 3, the review by agents that did not write it.
+- 2026-12-09: **The offline second look's arm built** (Block 4's measurement), as `poe eot
+  --second-look` (`eot_look.py`, its scorer `eot_look_score.py`) on the library's new
+  `pause_looks` (`testing/pause_looks.py`, its event reading `testing/pause_reads.py`,
+  re-exported by `evals`). It runs the real mechanism, not a copy: each clip a file-fed talker
+  call with `early_at_stop` and `second_look` on whatever the settings say, the settings'
+  speech-to-text (each stop's request spends) and the look's requests on the settings' chat
+  model; the talker answers every turn with one fixed line, sending nothing. Read from each
+  call's events and commands: its turns, each pause Smart Turn called unfinished (a stop's
+  request with no `TurnHeld` after it), and each look, its way read again with the session's
+  rules (empty, list, model, or kept by list, model, failure), the session's `EndPause` and the
+  turn's close. Each look judged by where its pause lay: a paused request's mark (300 ms
+  tolerance), any later speech in another golden clip, or, in a recorded call (`--calls`, each
+  caller's track whole after call_timeline.py's alignment check, held in the language most of
+  its heard words are written in), its turn going on or the next turn within 2 s of the look's
+  close (the live keep rule's cut). "How much sooner" is against the silence limit's close as
+  the run measures it on the finished pauses a look left waiting. It appends no history line.
+  Tests: `tests/t2_agentic_voice/testing/test_pause_looks.py` (the calls built, a call's events
+  read, each way, the chat model's routing, a cancelled request) and
+  `tests/ole5_voice/evals/test_eot_look.py` (each judgement, the summary, a run with a recorded
+  call, the refusals). A smoke run on three dev clips with the configured providers worked end
+  to end (a list, a model and a kept look). The first gate caught the facade's list
+  (`facade_names.py`) and a public signature naming private classes (`LookCalls`, now a plain
+  counter the calls fill). Gate, under the test lock: format, lint, types, arch and docs pass;
+  13,665 tests passed, 3 skipped, coverage 98.63%. A run needs a clean tree, so the arm is
+  committed before its numbers.
 
 ## Decision log
 
