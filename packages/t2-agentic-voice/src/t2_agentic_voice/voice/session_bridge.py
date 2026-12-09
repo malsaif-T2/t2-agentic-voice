@@ -42,6 +42,7 @@ from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.voice.protocol import parse_client_message, wire
 from t2_agentic_voice.voice.session.commands import (
     Command,
+    EndPause,
     HangUp,
     HearOverlap,
     ListenIn,
@@ -228,7 +229,8 @@ class SessionCommands:
     before it, never raising, and none waiting on what it brings about. `listen` names the
     speech-to-text bridge's language, `hear` marks one of its turns an overlap (its turn and
     window), `send` hands a message to the output transport, `wait` turns a read-back's longer
-    wait on or off (nothing by default), and `hang_up` ends the call. With
+    wait on or off (nothing by default), `end_pause` ends a turn at the pause the second look
+    judged (nothing by default), and `hang_up` ends the call. With
     `record`, `given` keeps every command with when it came, on the call's clock (the file-fed
     transport's `FedCall`)."""
 
@@ -242,6 +244,7 @@ class SessionCommands:
         send: Callable[[object], Awaitable[None]],
         hang_up: Callable[[EndReason], None],
         wait: Callable[[bool], None] = lambda waiting: None,
+        end_pause: Callable[[int, float], None] = lambda turn_id, stopped_at: None,
         record: bool = False,
     ) -> None:
         self._bridge = bridge
@@ -251,6 +254,7 @@ class SessionCommands:
         self._send = send
         self._hang_up = hang_up
         self._wait = wait
+        self._end_pause = end_pause
         self._lock = asyncio.Lock()
         self.given: list[tuple[float, Command]] | None = [] if record else None
 
@@ -286,5 +290,7 @@ class SessionCommands:
                 self._hang_up(reason)
             case ReadBackWait(waiting=waiting):
                 self._wait(waiting)
+            case EndPause(turn_id=turn_id, stopped_at=stopped_at) if not events.ended:
+                self._end_pause(turn_id, stopped_at)
             case _:  # a command after the call's end: io.py says none comes
                 log.debug("command_after_end", command=type(command).__name__)

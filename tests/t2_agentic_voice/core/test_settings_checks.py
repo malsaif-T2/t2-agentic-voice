@@ -298,7 +298,7 @@ def test_the_turn_tts_and_limit_defaults_are_the_plans() -> None:
     """The decision log's starting values (plan 003), with plan 005's hold after Smart Turn's
     "complete" (E's arm Ec, 600 ms), Q4's limits and Q5's voices."""
     settings = VoiceSettings(env="test")
-    turns = settings.turns.model_dump()
+    turns = settings.turns.model_dump(exclude={"second_look", "second_look_ms"})  # D-159's own
     assert turns == {
         "vad_confidence": 0.7,
         "vad_start_ms": 200,

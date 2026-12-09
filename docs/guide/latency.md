@@ -164,6 +164,13 @@ result, before step 5.
   turn said while an action's read-back awaits its answer waits that long instead, so a
   shorter fallback for every other turn does not cut "yes, [pause] but change ..." after the
   yes; it needs the hold after "complete" above 0.
+- **The second look at an unfinished pause** (`T2V_TURNS__SECOND_LOOK=true`, off by default;
+  it needs the early start from the detector's stop). At `turns.second_look_ms` (1.2 s) of
+  silence, the words that request heard are read: heard as nothing, or plainly complete by the
+  word lists or the call's chat model (within 1 s), they end the turn then instead of at the
+  silence limit: a finished "Thank you." Smart Turn called unfinished ends about 1.8 s sooner
+  under the default 3 s limit when the lists decide, less the model's time when it does
+  ([concepts.md](concepts.md), "The end of a turn"; D-159).
 - **Smart Turn's own time.** Each judgement is logged as `smart_turn_judged`: the verdict, the
   model's own time (`model_ms`, Pipecat's measure) and where the rest went (the wait for the
   model's thread, the audio joined in it, the event loop taking the verdict back). On an idle

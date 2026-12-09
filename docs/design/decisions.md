@@ -5844,3 +5844,61 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   before the model; our talker answering from the call's history; LangGraph's step names on the
   board; the muted run, unless open question 3 says otherwise.
 - **Evidence:** plan 016; the study of 2026-11-30 ("W13"); plan 014's and plan 015's W13 notes.
+
+## D-159 · A second look at a pause Smart Turn called unfinished, by its words: the lists, then the call's chat model within 1 s, at 1.2 s of silence (`turns.second_look`, off by default) · 2026-12-09 · Accepted (the owner's "Yes at 1.2 s", 2026-12-09, approving plan 018's Fix 2; a library setting, off by default until the plan's keep rule, GP-18)
+
+- **Context:** Smart Turn judges each pause once, from the sound alone. When it calls a pause
+  unfinished, the turn ends only at the silence limit, 2.2 to 3.2 s after the caller stopped
+  against about 0.95 s for other turns. The study of 2026-12-09 (630 live turns of every app
+  from 2026-11-18 to 2026-12-09) found 52 (8.3%) ended so, mostly short set phrases (yes or no
+  30%, thanks 25%, greetings 18%), and in all 52 the caller said nothing more. Lowering the
+  threshold or the limit was turned down ("fix the issue instead of lowering the hard limit",
+  2026-12-09): those verdicts are mostly confident (median p 0.13), and a lower limit cuts real
+  mid-sentence pauses. Plan 018's Fix 1 (D-120's amendment) keeps the request sent at the
+  detector's stop, so the pause's words are in hand.
+- **Decision** (plan 018's Fix 2):
+  - Two settings, `turns.second_look` (false) and `turns.second_look_ms` (1200, above 0). On,
+    it needs `turns.early_at_stop`, whose request's words it reads: a load refuses it otherwise
+    (one `ConfigurationError` naming `T2V_TURNS__SECOND_LOOK`). Like the early start, it acts
+    only in a call with a talker, Smart Turn and a hold.
+  - The look's time: 1.2 s after the speech detector's stop, the owner's choice, past every
+    mid-sentence pause of the golden set (all resumed within 0.82 s). Its words are the kept
+    request's answer, waited for when it is late (voice/stt_look.py, handed as the new
+    `PauseWords` event, never as a `Transcribed`). Speech that starts again drops the look, and
+    so do the turn's close and the call's end.
+  - The verdict (voice/session/pause_ask.py): words that are text from silence (D-063's
+    `from_silence`, with the call's filter settings; words with no letter always) end the turn,
+    heard as nothing; then domain/pause_words.py's lists, English and Arabic, Saudi forms among
+    them: complete (a question mark, or a greeting, thanks, a yes or no or a goodbye said
+    whole, hesitations and "please" allowed among them) ends the turn; open (trailing off, a
+    comma, a hyphen, a hesitation, "and", a preposition, an article, digits being read, or a
+    request to wait) keeps waiting. The lists are the fast path only (D-069, D-082: lists plus
+    a model's judgement): what they leave goes to the call's chat model on the overlap's path
+    (domain/pause_check.py: gpt-oss-120b at low effort, the end of the agent's last line and
+    the caller's words as data, within 1 s on the call's clock), and only its `complete` ends
+    the turn. Its `open`, a failure, a timeout, a failed request, no chat model: the silence
+    limit stays the last resort, as before.
+  - Never while a read-back awaits its answer (D-119's longer wait is the rule then), never for
+    an overlap, never for a turn dropped or closed. The session asks with the new `EndPause`
+    command, naming the pause by its stop's time; the Pipecat side ends the turn at once only
+    while it is still at that pause with no speech since (`TurnSTTBridge.paused`, then
+    turn_hold.py's `PauseEnd`, which ends it as the longer wait does), so new speech always
+    wins. The turn's own transcript is then the kept request's, as after any silence close
+    (Fix 1).
+  - Each look is logged once (`second_look`: its way, `list`, `model`, `empty`, `kept` or
+    `failed`, whether it asked to end the turn, `look_ms`, `words_late_ms`, `model_ms`), the
+    Pipecat side's answer as `second_look_end`, the words only at DEBUG under `logging.content`
+    (dev only; docs/SECURITY.md, invariant 8), and a line in the recording when it is kept.
+- **Consequences:** nothing changes with the setting off. On, a finished turn Smart Turn called
+  unfinished ends at 1.2 s of silence instead of the limit (about 1.8 s sooner under the 3 s
+  default when the lists decide), at the cost of a model request for words the lists leave. A
+  mid-sentence pause longer than 1.2 s whose words read complete is cut: the plan's keep rule
+  (at most 1 cut in about 20 second-look closes on the owner's recorded tries) decides before
+  it is proposed for flight, Agent Lab or Web_Agent. Not built: Smart Turn judging the pause
+  again from the sound alone (the study's third fix).
+- **Evidence:** plan 018 (the study of late turn ends, its measurement registered before any
+  result); the owner's words of 2026-12-09 quoted above and in the plan; the tests
+  `tests/t2_agentic_voice/domain/test_pause_words.py`, `test_pause_check.py`,
+  `tests/t2_agentic_voice/voice/session/test_pause_ask.py`, `tests/t2_agentic_voice/voice/
+  test_stt_look.py`, `test_turn_hold_look.py`, `test_pipeline_look.py` and
+  `tests/t2_agentic_voice/core/test_settings_second_look.py`.

@@ -116,7 +116,11 @@ items cited are plan 003's appendix, "Changes to the plan's interfaces".
   `Transcribed` still comes only after `TurnHeld`. When Smart Turn called the pause unfinished
   the bridge keeps it unhanded: speech after the pause leaves it unused, the next pause sending
   again, and a turn the silence closes with no speech since takes it as its own `Transcribed`
-  (`kept`), with no `Transcribing` of its own (voice/stt_held.py).
+  (`kept`), with no `Transcribing` of its own (voice/stt_held.py). Under `turns.second_look`
+  too, such a pause's kept answer is handed `second_look_ms` after the stop, once it came, as
+  `PauseWords` (never as a `Transcribed`, which the close still hands), only while the turn is
+  open with no speech since; the session may answer `EndPause`, which ends the turn at once
+  only while it is still at that pause (voice/stt_look.py, voice/session/pause_ask.py).
 
 What else a session needs (the agent and the call's language, the settings, the phrase cache,
 tracing, where its public events go, the call's talker) comes in its `CallSetup`, from voice's

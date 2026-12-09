@@ -46,7 +46,7 @@ from pipecat.turns.user_turn_processor import UserTurnProcessor
 from pipecat.turns.user_turn_strategies import UserTurnStrategies, UserTurnStrategiesParams
 
 from t2_agentic_voice.core.settings.turns import TurnSettings
-from t2_agentic_voice.voice.turn_hold import HeldTurnStop, LongerWait
+from t2_agentic_voice.voice.turn_hold import HeldTurnStop, LongerWait, PauseEnd
 
 if TYPE_CHECKING:  # their modules import onnxruntime: imported when a model is built
     from pipecat.audio.turn.base_turn_analyzer import BaseTurnAnalyzer
@@ -118,11 +118,13 @@ def turn_processors(
     longer: LongerWait | None = None,
     *,
     unfinished: bool = False,
+    look: PauseEnd | None = None,
 ) -> tuple[FrameProcessor, FrameProcessor]:
     """A call's speech detection and turn decision, in pipeline order: `detector` in a
     `VADProcessor`, then a `UserTurnProcessor` whose turns `analyzer` ends (every pause, with
     none), after the `complete_hold_ms` hold, and while `longer` is on, at its seconds; with
-    `unfinished`, each pause the hold's strategy judges unfinished signalled."""
+    `unfinished`, each pause the hold's strategy judges unfinished signalled, and with `look`,
+    open to the second look's end (turn_hold.py)."""
     stop: BaseUserTurnStopStrategy
     if analyzer is None:
         stop = SpeechTimeoutUserTurnStopStrategy(user_speech_timeout=0.0, wait_for_transcript=False)
@@ -131,6 +133,7 @@ def turn_processors(
             hold_s=turns.complete_hold_ms / 1000,
             longer=longer,
             tell_unfinished=unfinished,
+            look=look,
             turn_analyzer=analyzer,
             wait_for_transcript=False,
         )

@@ -27,6 +27,7 @@ from t2_agentic_voice.voice.protocol import State, parse_client_message
 from t2_agentic_voice.voice.session.commands import (
     COMMANDS,
     Command,
+    EndPause,
     HangUp,
     HearOverlap,
     ListenIn,
@@ -47,6 +48,7 @@ from t2_agentic_voice.voice.session.session_events import (
     Ending,
     FromClient,
     HoldResumed,
+    PauseWords,
     SessionEvent,
     Synthesizing,
     Transcribed,
@@ -73,6 +75,13 @@ EVENTS: list[SessionEvent] = [
         sent_at=2.61,
         transcript=Transcript(text="made-up words", language="en"),
     ),
+    PauseWords(  # the second look's words (plan 018's Fix 2)
+        turn_id=0,
+        at=2.9,
+        stopped_at=1.5,
+        due_at=2.7,
+        words=Transcribed(turn_id=0, at=2.9, audio_s=0.5, sent_at=1.5, transcript=None),
+    ),
     Synthesizing(reply_id=1, clause=1, at=2.91),
     ClauseQueued(reply_id=1, clause=0, at=2.95, requested_at=None),
     ClausePlayed(reply_id=1, clause=0, at=3.05, audio_s=0.1, chunks=1),
@@ -91,8 +100,9 @@ COMMAND_EXAMPLES: list[Command] = [
     Send(message=State(state="listening")),
     HangUp(reason="hangup"),
     ReadBackWait(waiting=True),
+    EndPause(turn_id=0, stopped_at=1.5),
 ]
-TURNS = {TurnOpened, TurnHeld, HoldResumed, TurnClosed, Transcribing, Transcribed}
+TURNS = {TurnOpened, TurnHeld, HoldResumed, TurnClosed, Transcribing, Transcribed, PauseWords}
 CLAUSES = {Synthesizing, ClauseQueued, ClausePlayed, ClauseFailed}
 
 

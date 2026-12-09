@@ -14,7 +14,9 @@ What it does, and where each part is:
   path).
 - **The turns** are turn_book.py's; a turn whose speech began over a reply is not answered under
   `interruptions.mode = "drop"` (io.py's drop rule) and is an overlap under `two_step`, which
-  interrupter.py takes, as it takes a command said whole while the agent is silent.
+  interrupter.py takes, as it takes a command said whole while the agent is silent. Under
+  `turns.second_look`, a pause Smart Turn called unfinished is looked at again by its words
+  (`PauseWords`), and may end its turn then (pause_ask.py).
 - **The answer.** In echo mode (`session.mode`) each turn is said back in the call's language,
   the cached frame first, then the heard words, clause by clause (echo.py; nothing for a turn
   heard as nothing); with a talker (`setup.talker`) the talker answers (talking.py), its early
@@ -53,6 +55,7 @@ from t2_agentic_voice.voice.session.echo import echo
 from t2_agentic_voice.voice.session.interrupter import Interrupter
 from t2_agentic_voice.voice.session.io import CallSetup, Commands
 from t2_agentic_voice.voice.session.language_moves import follow
+from t2_agentic_voice.voice.session.pause_ask import PauseAsks
 from t2_agentic_voice.voice.session.playback import Playback, Reply
 from t2_agentic_voice.voice.session.read_back import Confirming
 from t2_agentic_voice.voice.session.report import TurnLog, merged
@@ -109,6 +112,15 @@ class CallSession:
                 confirming=self._confirming,
                 receipt=self._interrupter.receipt,
             )
+        self._pauses = PauseAsks(  # the second look (turns.second_look)
+            setup,
+            books,
+            commands,
+            turns=self._turns,
+            confirming=self._confirming,
+            over=self._over,
+            guarded=self._guarded,
+        )
         self._close = CallLife(
             setup,
             commands,
@@ -120,6 +132,7 @@ class CallSession:
             talking=self._talking,
             guarded=self._guarded,
             sync=self._sync_state,
+            pauses=self._pauses,
         )
         self._limits = self._close.limits
 
@@ -172,9 +185,12 @@ class CallSession:
                 self._recorder.line(event.at, line, turn_id=event.turn_id)
                 if self._talking is not None:
                     await self._talking.hold(event.turn_id, held=held)
+            case on.PauseWords():
+                await self._pauses.look(event)
             case on.TurnClosed():
                 self._limits.heard(event.at)
                 self._turns.closed(event)
+                await self._pauses.closed(event.turn_id)
                 if self._talking is not None:
                     await self._talking.release(self._turns.turn(event.turn_id), event.at)
             case on.Transcribing():

@@ -137,6 +137,23 @@ class Transcribed:
 
 
 @dataclass(frozen=True, kw_only=True)
+class PauseWords:
+    """The second look at a pause of the open turn `turn_id` that Smart Turn called unfinished
+    (`turns.second_look`, plan 018's Fix 2; voice/stt_look.py): `words`, the answer of the
+    request sent at the detector's stop at `stopped_at` and kept for the turn's close, never
+    handed as a `Transcribed` here (its close hands it, as its own); `due_at`, when the look came
+    due, `turns.second_look_ms` after that stop; `at`, when the words were in hand, at once or
+    once they came. Handed only while the turn is open with no speech since that pause; the
+    session may answer it with `EndPause`."""
+
+    turn_id: TurnId
+    at: float
+    stopped_at: float
+    due_at: float
+    words: Transcribed
+
+
+@dataclass(frozen=True, kw_only=True)
 class Synthesizing:
     """The text-to-speech bridge sent a clause's request, at `at`, its text the `Speak`'s:
     handed as the request goes, before the clause's other events, and whatever comes of it, so
@@ -253,6 +270,7 @@ SessionEvent = (
     | TurnClosed
     | Transcribing
     | Transcribed
+    | PauseWords
     | Synthesizing
     | ClauseQueued
     | ClausePlayed
@@ -271,6 +289,7 @@ SESSION_EVENTS: tuple[type[SessionEvent], ...] = (
     TurnClosed,
     Transcribing,
     Transcribed,
+    PauseWords,
     Synthesizing,
     ClauseQueued,
     ClausePlayed,
