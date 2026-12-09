@@ -22,7 +22,12 @@ after the turn closed: the whole overlap then reuses the turn's result, and chan
 judged again after a verdict to go on when speech followed it (`followed`, `judge_after`), at no
 request. When the rule lets the transcript that decides go on for want of words, on two or more, and
 the call's agent asks for it (domain/uncertain_overlaps.py, D-069), the overlap stays undecided
-(`asking`) until a chat model's word (overlap_ask.py), so its `unduck` waits too.
+(`asking`) until a chat model's word (overlap_ask.py), so its `unduck` waits too. Under room rules
+(`noise.room_rules`, plan 017), whether or not the agent asks, a stop the rule gives on words alone
+(`is_unconfirmed_stop`) waits for the model's word the same way: a window's leaves the overlap
+open for its whole overlap's, and one the turn's own transcript gives after a verdict to go on
+(`judge_after`) makes the overlap undecided again. A call with no talker or no chat model for the
+session's own requests (`CallSetup.overlap_model`) asks nothing: room rules change nothing there.
 
 The rule reads each transcript's speech time (`Overlap.speech_s`) from the turn's `speech_at`: a
 window's to its request, the speech still going on; the whole overlap's to its request less the
@@ -48,7 +53,7 @@ from t2_agentic_voice.core.events import TurnId
 from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.domain.interruptions import Overlap, Verdict, goes_on, judge
 from t2_agentic_voice.domain.silence import CAPTIONS
-from t2_agentic_voice.domain.uncertain_overlaps import is_uncertain
+from t2_agentic_voice.domain.uncertain_overlaps import is_uncertain, is_unconfirmed_stop
 from t2_agentic_voice.domain.words import BRAIN_WAIT, WORD_KINDS, Words
 from t2_agentic_voice.voice.protocol import Duck, ReplyId
 from t2_agentic_voice.voice.session.commands import Command, HearOverlap, Send
@@ -184,11 +189,9 @@ class Overlaps:
         self._stop_s = settings.turns.vad_stop_ms / 1000
         self._no_speech_max = settings.stt.no_speech_max
         self._captions = CAPTIONS if settings.stt.caption_filter else ()
-        self._asks_model = (
-            setup.agent.ask_on_uncertain_overlaps
-            and setup.talker is not None
-            and setup.overlap_model is not None
-        )
+        model = setup.talker is not None and setup.overlap_model is not None
+        self._asks_model = setup.agent.ask_on_uncertain_overlaps and model
+        self._room = settings.noise.room_rules and model  # plan 017
         self._overlaps: dict[TurnId, OverlapState] = {}
 
     def open(self, turn_id: TurnId, *, reply_id: ReplyId, speech_at: float) -> list[Command]:
@@ -220,7 +223,8 @@ class Overlaps:
         and decides nothing), or a chat model is being asked about it, or the transcript is not
         an overlap's. A window's verdict to go on leaves the overlap open, unless the rule failed
         on it; any other verdict decides it, but a verdict to go on for want of words on two or
-        more words, when the agent asks for it, leaves it undecided for the model's word."""
+        more words, when the agent asks for it, or under room rules a stop on words alone (a
+        window's then leaves it open), leaves it undecided for the model's word (`_asks`)."""
         state = self._overlaps.get(event.turn_id)
         if state is None:
             return None
@@ -234,9 +238,10 @@ class Overlaps:
             state.window = verdict
         else:
             state.overlap = verdict
-        opens = event.part == "window" and verdict.action == "go_on" and not failed
+        asks = self._asks(verdict, event)
+        opens = event.part == "window" and (verdict.action == "go_on" or asks) and not failed
         if state.decided is None and not opens:
-            if self._uncertain(verdict, event):
+            if asks:
                 state.asking = Asking(verdict=verdict, event=event)
             else:
                 state.decided, state.decided_by = verdict, event.part
@@ -248,11 +253,16 @@ class Overlaps:
         """The rule's verdict on the turn's own transcript of an overlap the rule let go on,
         when speech followed the transcript that decided it (the turn's own request went, and
         the transcript that decided was not the same result reused): a word asking the agent to
-        stop after a listening sound, in one turn, still stops it. None for any other turn."""
+        stop after a listening sound, in one turn, still stops it. None for any other turn.
+        Under room rules a stop on words alone makes the overlap undecided again, for the
+        model's word (`_asks`)."""
         state = self._overlaps.get(event.turn_id)
         if state is None or state.decided is None or state.decided.action != "go_on":
             return None
-        return self._verdict(state, event, played, ended_at)[0] if state.followed else None
+        verdict = self._verdict(state, event, played, ended_at)[0] if state.followed else None
+        if verdict is not None and verdict.action != "go_on" and self._asks(verdict, event):
+            state.decided, state.asking = None, Asking(verdict=verdict, event=event)
+        return verdict
 
     def settle(self) -> int:
         """How many `unduck`s go now: one for each overlap decided whose `unduck` has not
@@ -287,11 +297,14 @@ class Overlaps:
             for state in self._overlaps.values()
         )
 
-    def _uncertain(self, verdict: Verdict, event: Transcribed) -> bool:
-        """Whether a chat model decides the transcript the rule let go on for want of words
-        (domain/uncertain_overlaps.py)."""
+    def _asks(self, verdict: Verdict, event: Transcribed) -> bool:
+        """Whether a chat model decides the transcript first (domain/uncertain_overlaps.py):
+        one the rule let go on for want of words, when the agent asks; or under room rules, a
+        stop on words alone, which the model confirms."""
         text = "" if event.transcript is None else event.transcript.text
-        return self._asks_model and is_uncertain(verdict, text, words=self.words)
+        if self._asks_model and is_uncertain(verdict, text, words=self.words):
+            return True
+        return self._room and is_unconfirmed_stop(verdict, text, words=self.words)
 
     def _verdict(
         self,

@@ -70,7 +70,9 @@ same for a replay's calls, which run on the system clock.
   `ask_on_uncertain_overlaps` or `ask_on_unlisted_answers` (both off by default) has the session
   ask a chat model about an uncertain overlap, or about an answer to a read-back that the yes
   rule's lists cannot place ("The fake model and the yes rule's check", below). An agent that sets
-  neither sends no such request, and a script needs no entry for one.
+  neither sends no such request, and a script needs no entry for one, unless the call's settings
+  turn `noise.room_rules` on: then a stop on words alone over a reply asks too
+  ([concepts.md](concepts.md), "In a noisy room").
 - **A failure of the session's own request never fails the test.** When the fake raises for one,
   a `ProviderError` step or a script that ran out, the session reads it as no word, as it reads a
   provider's failure, and the call goes on: an uncertain overlap keeps the rule's verdict, so the
@@ -78,7 +80,7 @@ same for a replay's calls, which run on the system clock.
   no word ([safety.md](safety.md), the model check's rails). A test that counts on the model's
   word counts these requests in `requests`: `is_consent_check(request)` is true for the yes
   rule's check, and an overlap's request has the same first message, its instruction, as one
-  that `uncertain_overlap_request(reply, words)` builds.
+  that `uncertain_overlap_request(reply, words)` builds (`room=True` under room rules).
 - A real model, through its port and with `clock="system"`, makes the same call a measurement:
   every request is then paid for ("Live scenarios on a real model", below).
 

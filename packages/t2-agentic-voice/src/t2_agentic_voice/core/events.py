@@ -48,7 +48,8 @@ from t2_agentic_voice.core.yes_inputs import ActionName
 InterruptionKind = Literal["stop", "correction", "new_words", "false"]
 # Which step of the interruption rule decided (domain/interruptions.py's `VerdictReason` is this
 # list), in the rule's order, or `model`, the chat model's stop on an overlap the rule left
-# uncertain (D-069): for the trace and the scorecards, never the words themselves.
+# uncertain (D-069), or its go_on on a stop it confirmed under room rules (plan 017): for the
+# trace and the scorecards, never the words themselves.
 InterruptionReason = Literal[
     "no_words",
     "stop_word",

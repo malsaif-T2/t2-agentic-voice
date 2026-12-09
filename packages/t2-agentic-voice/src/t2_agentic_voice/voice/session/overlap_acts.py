@@ -13,7 +13,9 @@ may have (ARCH-SIZE).
   starts while the caller still speaks; new words (or a correction) in it are answered instead.
 - **go_on:** `unduck`, the turn not answered (it `went_on`), and an `Interrupted` of kind
   `false`. When speech followed in the same turn, its own transcript is judged again once it
-  comes (no request: `_judged_again`), and may still stop the agent.
+  comes (no request: `_judged_again`), and may still stop the agent; under room rules (plan 017)
+  a stop on words alone there waits for a chat model's word first, the agent's voice lowered
+  again, the turn held (`_rejudged`; the request started by `_ask`, overlap_ask.py's).
 - **A whole command** said as a reply began stops the replies in progress to earlier turns first
   (`_stop_earlier`), with one `Interrupted` as an overlap's stop or repeat would give.
 - **A read-back said again** (`_read_again`) is read_back_moved.py's `read_again`.
@@ -23,10 +25,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 
+from t2_agentic_voice.core.events import TurnId
+from t2_agentic_voice.core.yes_inputs import HeardWords
 from t2_agentic_voice.domain.action_lines import ReadBackPlan
 from t2_agentic_voice.domain.interruptions import REPEAT_WORD, STOP_WORD, Verdict, WholeCommand
-from t2_agentic_voice.voice.protocol import Unduck
+from t2_agentic_voice.voice.protocol import Duck, Unduck
 from t2_agentic_voice.voice.session.overlap import Overlaps, OverlapState, answers
+from t2_agentic_voice.voice.session.overlap_ask import OverlapAsks
 from t2_agentic_voice.voice.session.overlap_follow import Follows
 from t2_agentic_voice.voice.session.read_back import Confirming
 from t2_agentic_voice.voice.session.read_back_moved import read_again
@@ -54,6 +59,9 @@ class OverlapActs:
     _over: Callable[[], bool]
     _talker: bool
     _own_s: float
+    asks: OverlapAsks
+    _held: dict[TurnId, tuple[TurnLog, HeardWords | None, Transcribed]]
+    _duck: Duck
 
     async def _judged_again(
         self, state: OverlapState | None, turn: TurnLog, event: Transcribed
@@ -61,7 +69,8 @@ class OverlapActs:
         """The verdict that decided the overlap `state` (None for no overlap, or one undecided):
         after a verdict to go on, the turn's own transcript `event` judged again when speech
         followed it (`Overlaps.judge_after`), and a verdict that stops the agent carried out
-        then, deciding it in the go-on's place."""
+        then, deciding it in the go-on's place; None, the overlap undecided again, when a chat
+        model confirms that stop first (room rules: `state.asking`, the caller's to wait on)."""
         decided = None if state is None else state.decided
         if state is None or decided is None or decided.action != "go_on":
             return decided
@@ -70,8 +79,36 @@ class OverlapActs:
         if again is None or again.action == "go_on":
             return decided
         self._judged(event, again)
+        if state.asking is not None:
+            return None
         await self._act(state, again, event.at)
         return again
+
+    async def _rejudged(
+        self,
+        state: OverlapState | None,
+        turn: TurnLog,
+        heard: HeardWords | None,
+        event: Transcribed,
+    ) -> bool:
+        """Whether a chat model confirms first the stop the turn's own transcript gave after its
+        overlap went on (room rules: `_judged_again`): then the agent's voice is lowered again
+        if its `unduck` went, and the turn held for the model's word (interrupter.py's)."""
+        if state is None or state.asking is None:
+            return False
+        if state.unducked:  # one more `duck`, and its `unduck` once the model has decided
+            state.unducked = False
+            await self._speaker.send(self._duck)
+        self._held[turn.turn_id] = (turn, heard, event)
+        self._ask(state)
+        return True
+
+    def _ask(self, state: OverlapState) -> None:
+        """The overlap's transcript waits for a chat model's word: its request starts, off the
+        session's lock (overlap_ask.py), the reply playing on ducked."""
+        if state.asking is not None:
+            spoken = self._speaker.playback.reply(state.reply_id)
+            self.asks.start(state, "" if spoken is None else spoken.text)
 
     async def _stop_earlier(self, turn: TurnLog, command: WholeCommand, at: float) -> None:
         """Before `turn`'s whole `command`: the replies in progress to earlier turns stopped,
