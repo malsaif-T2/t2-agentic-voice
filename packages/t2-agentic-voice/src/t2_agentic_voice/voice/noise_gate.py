@@ -10,8 +10,9 @@ clearly above the room's own and not far below the caller's own speaking level:
 - the room's level is the `ROOM_PERCENTILE`th percentile of the last `ROOM_SPAN_S` of frame
   levels, so it follows steady noise up and down;
 - the caller's level follows the frames that passed and that the detector called speech: it
-  rises quickly to a louder one (`CALLER_ATTACK`) and falls by `CALLER_RELEASE_DB_PER_S` for
-  each second of them, so a long silence keeps it; unknown until the first such frame. While
+  starts at the first such frame, rises toward a louder one by at most `CALLER_RISE_DB_PER_S`
+  and falls by `CALLER_RELEASE_DB_PER_S` for each second of them, so one raised phrase (a shout
+  over the room) barely moves it and a long silence keeps it. While
   the detector hears speech the gate refuses, or passes by less than `HYSTERESIS_DB`, it falls
   back by `CALLER_FALLBACK_DB_PER_S` for each second of it, until the caller's part no longer
   decides: a first voice louder than the
@@ -42,9 +43,10 @@ ROOM_SPAN_S: Final = 4.0
 # A frame's level is the loudest of the last this many seconds of frames (about three frames
 # of Silero's 32 ms), so a dip inside a syllable does not flip the gate.
 SMOOTH_S: Final = 0.1
-# The caller's level: the share of the way it rises to a louder frame at each frame, and how
-# many decibels it falls for each second of the frames it follows.
-CALLER_ATTACK: Final = 0.5
+# The caller's level: how many decibels it rises toward a louder frame, and falls, for each
+# second of the frames it follows. The rise is slow so one raised phrase does not set it: a
+# caller's normal voice after a shout 12 dB louder must still pass.
+CALLER_RISE_DB_PER_S: Final = 2.0
 CALLER_RELEASE_DB_PER_S: Final = 0.15
 # How many decibels the caller's level falls for each second of speech the gate refuses, so a
 # quieter voice at the device is heard after a while (6 dB in 12 s of its speech).
@@ -73,6 +75,7 @@ class LevelGate:
         self.below_caller_db = below_caller_db
         self._levels: deque[float] = deque(maxlen=max(1, round(ROOM_SPAN_S / frame_s)))
         self._recent: deque[float] = deque(maxlen=max(1, round(SMOOTH_S / frame_s)))
+        self._rise_db = CALLER_RISE_DB_PER_S * frame_s
         self._release_db = CALLER_RELEASE_DB_PER_S * frame_s
         self._fallback_db = CALLER_FALLBACK_DB_PER_S * frame_s
         self.room_db = FLOOR_DB
@@ -110,9 +113,10 @@ class LevelGate:
         if self.caller_db is None:
             self.caller_db = level
             return
-        self.caller_db -= self._release_db
         if level > self.caller_db:
-            self.caller_db += CALLER_ATTACK * (level - self.caller_db)
+            self.caller_db = min(level, self.caller_db + self._rise_db)
+        else:
+            self.caller_db -= self._release_db
 
     def _fall_back(self) -> None:
         """The caller's level, a frame of refused speech later: lower by `_fallback_db`, never

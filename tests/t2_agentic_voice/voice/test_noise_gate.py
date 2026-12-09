@@ -7,6 +7,8 @@ from __future__ import annotations
 import pytest
 from t2_agentic_voice.voice.noise_gate import (
     CALLER_FALLBACK_DB_PER_S,
+    CALLER_RELEASE_DB_PER_S,
+    CALLER_RISE_DB_PER_S,
     FLOOR_DB,
     HYSTERESIS_DB,
     LevelGate,
@@ -79,16 +81,22 @@ def test_the_callers_quieter_tail_is_kept_while_the_detector_hears_speech() -> N
     assert not any(_hear(gate, tail, speech=True)[3:])  # a new start must be louder
 
 
-def test_the_callers_level_rises_fast_and_falls_slowly() -> None:
+def test_the_callers_level_rises_and_falls_slowly() -> None:
     gate = _gate()
     _hear(gate, noise_at(-30.0, 0.5), speech=True, speaking=True)
     assert gate.caller_db == pytest.approx(-30.0, abs=1.0)
-    _hear(gate, noise_at(-20.0, 0.3, seed=1), speech=True, speaking=True)
-    assert gate.caller_db == pytest.approx(-20.0, abs=1.0)
-    _hear(gate, noise_at(-26.0, 2.0, seed=2), speech=True, speaking=True)
-    assert gate.caller_db == pytest.approx(-20.3, abs=0.5)  # 0.15 dB a second of it
+    _hear(gate, noise_at(-20.0, 2.0, seed=1), speech=True, speaking=True)
+    assert gate.caller_db == pytest.approx(-30.0 + 2 * CALLER_RISE_DB_PER_S, abs=0.5)
+    _hear(gate, noise_at(-20.0, 5.0, seed=3), speech=True, speaking=True)
+    assert gate.caller_db == pytest.approx(-20.0, abs=0.5)  # a lasting louder voice sets it
+    kept = gate.caller_db
+    assert kept is not None
+    _hear(gate, noise_at(-23.0, 2.0, seed=2), speech=True, speaking=True)
+    # 0.15 dB a second of it, less the first frames' smoothing over the louder ones
+    assert gate.caller_db == pytest.approx(kept - 2 * CALLER_RELEASE_DB_PER_S, abs=0.15)
+    kept = gate.caller_db
     _hear(gate, silence(10.0), speech=False)
-    assert gate.caller_db == pytest.approx(-20.3, abs=0.5)  # a silence keeps it
+    assert gate.caller_db == kept  # a silence keeps it
 
 
 def test_without_the_callers_part_only_the_room_decides() -> None:
@@ -130,3 +138,16 @@ def test_refused_sound_the_detector_calls_no_speech_keeps_the_callers_level() ->
     kept = gate.caller_db
     _hear(gate, noise_at(-35.0, 30.0, seed=2), speech=False)  # clatter, never speech
     assert gate.caller_db == kept
+
+
+def test_the_callers_normal_voice_passes_after_one_raised_phrase() -> None:
+    """A shout over the room (1.5 s, 14 dB louder) does not set the caller's level: their
+    normal voice right after it still passes (the review of 2026-12-09)."""
+    gate = _gate()
+    _hear(gate, noise_at(-60.0, 2.0), speech=False)
+    for seed in range(1, 4):  # the caller's normal voice, with pauses
+        _hear(gate, noise_at(-28.0, 0.8, seed=seed), speech=True, speaking=True)
+        _hear(gate, noise_at(-60.0, 0.4, seed=seed + 100), speech=False)
+    _hear(gate, noise_at(-14.0, 1.5, seed=9), speech=True, speaking=True)
+    _hear(gate, noise_at(-60.0, 0.4, seed=10), speech=False)
+    assert all(_hear(gate, noise_at(-28.0, 0.8, seed=11), speech=True)[3:])

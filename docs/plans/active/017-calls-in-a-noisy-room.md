@@ -121,6 +121,14 @@ device must still be heard).
   just passes, never below where the room alone decides. Its next options wait for the owner:
   Scribe's diarization (a turn's other voice dropped), Nearfield (a 2.5 MB download, offline
   first), Scribe's live background filter (needs `stt.streaming`).
+- 2026-12-09: review of the merged gate, cleaner and replay (three lenses, each finding checked
+  by an agent asked to refute it): the wrapper with every switch off matched Silero alone frame
+  for frame; the cleaner had no finding. One confirmed: a raised phrase (a shout 12-16 dB over
+  the caller's voice) set the caller's level, and their normal voice was refused for 6-15 s.
+  Fixed: the level rises by at most `CALLER_RISE_DB_PER_S` (2.0, PROPOSED); on the reviewer's
+  replay with Silero the caller's next sentence is heard as with the gate off (21.84 s, was
+  37.16 s). A TV 18 dB under the caller is still mostly refused after the caller has spoken; a
+  holder 16 dB quieter than the first voice is heard after about 15 s.
 
 ## Decision log
 
