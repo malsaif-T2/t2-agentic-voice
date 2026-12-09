@@ -212,6 +212,44 @@ def test_a_windows_stop_on_enough_words_waits_for_the_whole_overlap(
 
 
 @pytest.mark.parametrize("word", ["go_on", "stop"])
+def test_a_windows_stop_left_open_is_confirmed_when_the_whole_overlaps_transcript_fails(
+    settings: VoiceSettings, word: str
+) -> None:
+    """The whole overlap's request fails after the window's stop was left open (the review of
+    2026-12-09): the model confirms the window's words, so the stop is not lost to a failure."""
+    io, _session, talker, llm = room_call(settings, GO_ON if word == "go_on" else STOP)
+
+    async def drive() -> None:
+        await greeted(io)
+        await talked(io, 0, "How do I reset my password?")
+        await io.synthesizing(1, 0)
+        await io.clause_queued(1, 0)
+        await io.clock.advance(0.2)
+        await io.turn_opened(1)
+        await overlap_part(io, 1, AMONG, part="window", audio_s=0.75)
+        await settle()
+        assert not io.commands.of(StopSpeaking) and llm.requests == []  # left open
+        await io.transcribing(1, audio_s=1.6, part="overlap")
+        await io.clock.advance(0.2)
+        await io.transcribed(1, None, failure="server_error", part="overlap")
+        await settle()
+        assert len(llm.requests) == 1
+        await io.turn_closed(1)
+        await io.transcribed(1, None, failure="server_error")
+        await settle()
+        await io.ending()
+        await io.close()
+
+    asyncio.run(drive())
+    stopped = io.commands.of(StopSpeaking)
+    assert bool(stopped) is (word == "stop")
+    kinds = [(e.turn_id, e.kind) for e in emitted(io, Interrupted)]
+    assert kinds == [(0, "stop" if word == "stop" else "false")]  # the reply's turn
+    assert (len(sent(io, Duck)), len(sent(io, Unduck))) == (1, 1)
+    assert [t.turn_id for t in talker.turns][:1] == [0]
+
+
+@pytest.mark.parametrize("word", ["go_on", "stop"])
 def test_a_stop_said_after_a_go_on_in_the_same_turn_waits_for_the_model_ducked_again(
     settings: VoiceSettings, word: str
 ) -> None:

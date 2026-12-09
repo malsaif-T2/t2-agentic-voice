@@ -111,8 +111,9 @@ class OverlapState:
     verdict on its window's transcript and on its whole
     overlap's, each None until it came; the one that `decided` it and which transcript that
     was (`decided_by`), None while it is open; the transcript a chat model is being asked about
-    (`asking`), the overlap undecided until it answers; the transcripts asked for and come so
-    far; and whether its `unduck` went."""
+    (`asking`), the overlap undecided until it answers; under room rules, its window's stop left
+    for the whole overlap's (`deferred`), the model's to confirm when that one has no words; the
+    transcripts asked for and come so far; and whether its `unduck` went."""
 
     turn_id: TurnId
     reply_id: ReplyId
@@ -122,6 +123,7 @@ class OverlapState:
     decided: Verdict | None = None
     decided_by: TranscriptPart | None = None
     asking: Asking | None = None
+    deferred: Asking | None = None
     asked: set[TranscriptPart] = field(default_factory=set)
     heard: set[TranscriptPart] = field(default_factory=set)
     unducked: bool = False
@@ -224,7 +226,8 @@ class Overlaps:
         an overlap's. A window's verdict to go on leaves the overlap open, unless the rule failed
         on it; any other verdict decides it, but a verdict to go on for want of words on two or
         more words, when the agent asks for it, or under room rules a stop on words alone (a
-        window's then leaves it open), leaves it undecided for the model's word (`_asks`)."""
+        window's then leaves it open, and the model confirms it when the whole overlap's
+        transcript failed or has no words), leaves it undecided for the model's word (`_asks`)."""
         state = self._overlaps.get(event.turn_id)
         if state is None:
             return None
@@ -240,9 +243,13 @@ class Overlaps:
             state.overlap = verdict
         asks = self._asks(verdict, event)
         opens = event.part == "window" and (verdict.action == "go_on" or asks) and not failed
+        if opens and asks:
+            state.deferred = Asking(verdict=verdict, event=event)
         if state.decided is None and not opens:
             if asks:
                 state.asking = Asking(verdict=verdict, event=event)
+            elif state.deferred is not None and verdict.reason == "no_words":
+                state.asking = state.deferred  # the window's stop is not lost to a failure
             else:
                 state.decided, state.decided_by = verdict, event.part
         return verdict

@@ -1,7 +1,9 @@
 """A tool's progress line with a time set (talking.py's **the progress line**; plan 006, Q27), for
 voice/session/talking.py: a `ProgressDue` with an `after_s` waits, in the reply's scope, until
 that long after the caller stopped speaking, and is said then only if no clause has been asked of
-the voice by then, the reply is not kept and no notice took its place; past that time it is said
+the voice by then and no notice took its place; a line due while the reply is kept (a listening
+sound's turn behind it, plan 017) waits in it and is said as it is let out, still only if no
+answer is given behind it, and goes with it when the reply is cancelled; past that time it is said
 at once, and once a clause was asked for never, nor when its answer is already given behind it
 (a clause or a read-back the early start's hold or a kept reply kept after it, now let out:
 the answer then plays at once, not behind the line). Apart from talking.py so each stays within
@@ -93,12 +95,16 @@ class ProgressLines:
     async def _said_late(
         self, talk: Talk, event: ProgressDue, made: MadeLine | None = None
     ) -> None:
-        if not (talk.said or talk.told or talk.held):
-            if made is None:
-                await self._player.play(talk, event, self._clock.now())
-            else:
-                await self._player.own(talk, made, event.language, self._clock.now())
-            await self._sync()
+        if talk.said or talk.told:
+            return
+        if talk.held:  # kept behind a newer turn: said as the reply is let out, if still due
+            talk.pending.append((event, self._clock.now()))
+            return
+        if made is None:
+            await self._player.play(talk, event, self._clock.now())
+        else:
+            await self._player.own(talk, made, event.language, self._clock.now())
+        await self._sync()
 
     def _own(self, talk: Talk, event: ProgressDue, speech: LineSpeech) -> None:
         """The model's own line of `event`: its take asked for now, the line waiting for its

@@ -147,7 +147,15 @@ device must still be heard).
   the turn's own words stop later. With the switch off the instruction is byte for byte as
   before (a test pins its hash). The listening sounds ("okay", "uh huh", «تمام») said while our
   talker's reply is in progress and nothing of it played no longer cancel it (a running
-  search goes on); not a switch, as the plan's tool fix. Review running.
+  search goes on); not a switch, as the plan's tool fix.
+- 2026-12-09: its review (three lenses; each finding checked by an agent asked to refute it):
+  three confirmed, all minor. Fixed: under room rules a window's stop left open for the whole
+  overlap's is no longer lost when that transcript fails or has no words, the model confirms the
+  window's words (`OverlapState.deferred`); a progress line due while a listening sound keeps the
+  reply behind its turn is said as the reply is let out, not lost (`talker_progress.py`: dead air
+  until a slow search's answer). Not fixed: on a brain's call the model's go_on cannot tell
+  background from agreement (TD-183, the owner's call). Off by default, the switch-off paths
+  matched today's in the review.
 
 ## Decision log
 

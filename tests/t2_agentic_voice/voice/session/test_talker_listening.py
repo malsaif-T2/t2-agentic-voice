@@ -14,6 +14,7 @@ import asyncio
 
 import pytest
 from t2_agentic_voice.actions.tools import tool
+from t2_agentic_voice.agent.talker import ProgressDue, TalkerTurn, ToolBegan
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.events import Interrupted, ToolFinished
 from t2_agentic_voice.core.settings.session import SessionSettings
@@ -27,7 +28,14 @@ from tests.t2_agentic_voice.session_fakes import FakeSessionIO
 from tests.t2_agentic_voice.testing.text_call_support import AGENT as TEXT_AGENT
 from tests.t2_agentic_voice.voice.session.overlap_support import two_step
 from tests.t2_agentic_voice.voice.session.session_support import emitted, greeted, speaks
-from tests.t2_agentic_voice.voice.session.talker_support import settle, talked, talker_call
+from tests.t2_agentic_voice.voice.session.talker_support import (
+    Step,
+    Work,
+    answer,
+    settle,
+    talked,
+    talker_call,
+)
 from tests.t2_agentic_voice.voice.session.test_talker_kept_steps import SEARCHED, _search
 
 TAMAAM = "تمام"  # tamaam, all right: teh, meem, alef, meem
@@ -205,3 +213,42 @@ def test_on_the_librarys_talker_a_listening_sound_never_cancels_a_running_search
         first.expect.cancelled("search_flights")
         second.expect.said(contains="Jeddah")
         assert ended == []
+
+
+LOOKING = ProgressDue(tool="search_help", key="looking", language="en", after_s=1.5)
+
+
+def _slow_search(turn: TalkerTurn) -> list[Step]:
+    """A search whose progress line is due 1.5 s after the caller stopped, its answer later."""
+    return [ToolBegan(call_id="t-1", tool="search_help"), LOOKING, Work(5.0), *answer("Found it.")]
+
+
+def test_a_progress_line_due_while_a_listening_sound_holds_the_reply_is_said_after_it(
+    settings: VoiceSettings,
+) -> None:
+    """ "okay" said over the line's due time keeps the reply behind its turn; once it goes on,
+    the line is said, not lost to the hold (the review of 2026-12-09): no dead air until the
+    search's answer."""
+    io, session, talker = talker_call(two_step(settings), _slow_search)
+
+    async def drive() -> None:
+        await greeted(io)
+        await talked(io, 0, SEARCHED)
+        await io.clock.advance(0.5)
+        await settle()
+        await io.turn_opened(1)
+        await io.clock.advance(1.0)  # over the line's due time
+        await settle()
+        await io.turn_closed(1)
+        await io.transcribing(1)
+        await io.transcribed(1, "okay", language="en")
+        await settle()
+        for _ in range(60):
+            await io.clock.advance(0.1)
+            await settle()
+
+    asyncio.run(drive())
+    assert [t.turn_id for t in talker.turns] == [0] and talker.cancelled == []
+    assert session._turns.turn(1).fate == "went_on"
+    said = [s.text for s in speaks(io, 1)]
+    assert len(said) == 2 and said[-1] == "Found it."  # the line, then the answer
