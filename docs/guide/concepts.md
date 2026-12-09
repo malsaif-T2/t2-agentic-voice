@@ -567,6 +567,20 @@ request; `go_on`, anything else, a failure or the timeout leave the rule's verdi
 kind, and the overlap ends with its one `unduck` either way. A stop, or the call's end, while it
 waits cancels the request, and nothing more happens.
 
+**In a noisy room.** A TV, a phone or people nearby can say enough words over a reply to stop it.
+With `noise.room_rules` on (`T2V_NOISE__ROOM_RULES`, off by default; plan 017), the same model is
+told that other voices may be audible near the caller and that words which do not fit the
+conversation are background, and a stop the rule gives on words alone (step 7, or a stop or wait
+word among other words) waits for its word first, whether or not the agent declares
+`ask_on_uncertain_overlaps`: the reply plays on, ducked, for at most the same second; `go_on`
+lets it go on (`Interrupted` of kind `false`, reason `model`); `stop`, anything else, a failure
+or the timeout keep the rule's stop. A window's such stop waits for the whole overlap's
+transcript, and one the turn's own transcript gives after a verdict to go on ducks the reply
+again while the model decides. A stop or wait word said near-alone (at most three words, one of
+the first two: "stop", "please stop", «قف») still stops at once, with no model asked. A call
+with no chat model for the session's own requests (the echo) asks nothing, so room rules change
+nothing there.
+
 **What follows a stop, with a talker.** The stop goes out before any model request, so the
 talker adds nothing to the time a stop takes. Then the turn's own words, whole, reach the talker
 beside the reply they cut, the stop word included, and the talker reads what they mean from the
@@ -609,6 +623,10 @@ audio yet. Once the turn is heard:
   failed, and the `error` notice is said first), what was kept plays, in order, and the rest as
   it comes: the reply has waited for the turn's end, its hold included
   ([latency.md](latency.md)), and its first kept clause then waits for its voice;
+- **as listening sounds only** ("mm-hmm", "okay", «تمام»: the call's `backchannel` words), the
+  same: the turn is not answered, the reply and its tools go on, and what was kept plays, so a
+  slow search is never restarted by one (plan 017). While a read-back is confirming, such a turn
+  is answered as before;
 - **as a stop or pause request said whole**, the reply is stopped and nothing kept plays.
 
 A reply that began playing before the caller began speaking is an overlap of the turn, under the
