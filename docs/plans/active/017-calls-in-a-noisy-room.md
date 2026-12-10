@@ -185,6 +185,18 @@ device must still be heard).
   true for every app's calls, the dev console's panel starts with it on, and a call's label there
   names only what differs from the defaults ("gate off", or the gate's own numbers). The browser's
   noise suppression was already on by default in the client; the owner's tries ran with it off.
+- 2026-12-10: pushed to `origin/main` (`93a010d9`, the owner's ask). NeoVAD studied (four readers,
+  three skeptics, nothing downloaded): not tried. It picks the louder, steadier voice, never
+  trained with one as loud as the caller, needs torch and a pickle, and its call-long memory may
+  be the voice-locking the owner parked. Nearfield v2.3.1 (the owner's OK; Apache-2.0, 2.5 MB
+  ONNX, tag `6cf7da4`) replayed offline over the four tries' caller tracks, from a scratch clone,
+  nothing installed: the owner's colleague sat 1-2 m away and spoke loudly. On the detector's audio,
+  its fast model with no post-processing kept all 23 of the owner's labelled phrases and cut the
+  colleague's from 11 to 6 (5 at a stricter count); the level gate alone kept all 11. The
+  caller's detected speech fell from 79% to 54% of the phrases' time (edges trimmed). With the
+  gate after it, 2 of the owner's phrases were lost. About a quarter of one core per call on
+  this laptop. Phrases labelled by three independent agents (24 caller, 11 colleague, 12
+  unclear, 1 mixed); the numbers are in the session's notes (`nearfield-replay-2026-12-10.md`).
 
 ## Decision log
 
