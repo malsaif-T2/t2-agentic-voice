@@ -161,6 +161,22 @@ device must still be heard).
   from `agent.talker`, not exported there). Fixed; `poe types` then passed over 1647 files and
   the file's tests passed. Lesson: a per-file mypy run missed the project's re-export rule; run
   `poe types` before a gate.
+- 2026-12-10: the owner's tries, in Firefox with the browser's processing off, beside a colleague
+  on a support call (the phone's sound was "mostly ignored", so the owner changed the test). All
+  off (`1yFIYBunzV`): about five of the colleague's phrases answered. Gate (`F8VR2wvR2-`): the
+  owner's best, "handling the noise while also staying responsive". Gate and room rules
+  (`AN0qbl9vvb`): "sluggish with no real improvement". With the cleaner as detector
+  (`j5wgDyXTUC`): "not much different". Measured: the colleague's phrases reached the microphone
+  as loud as the owner's (90th percentile -27 to -31 dB against -26 to -33 dB), and replaying the
+  all-off call through the gate (`poe noise-replay`) let every one of them through (14 speech
+  starts, as with all off). The gate call had fewer of the colleague's words by timing, not by
+  the gate; the gate cost nothing measurable (2.1 s of speech refused in 102 s). Room rules'
+  sluggishness is their model's go_on: the owner's greeting over ours and their "تمام، شكرًا"
+  were judged not theirs and left unanswered (7 s of silence after the greeting). Room rules act
+  only over our speech, so the colleague's words in a silence still got answers. The strict
+  detector, replayed, drops about three of the colleague's phrases and one of the owner's.
+  Lesson: a second voice as near as the caller's cannot be told apart by level, nearness or a
+  cleaner; only its words or its identity can tell it apart.
 
 ## Decision log
 
