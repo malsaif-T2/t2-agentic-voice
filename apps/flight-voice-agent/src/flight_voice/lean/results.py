@@ -11,7 +11,9 @@ A leg's flights (`LegList`) hold their day with its weekday in the reply's langu
 they are, the first and last departure times, the cheapest that seats everyone (`cheapest_id`,
 the first listed of two as cheap), each airline's count and cheapest when several fly the day,
 and how many more were not listed. The route, the trip's kind and the prices' basis
-(`fares_are`) are said in the reply's register, each with its MSA form beside a Saudi reply's.
+(`fares_are`) are said in the reply's register (`worded`): in the register the call is held in
+alone, when it is held (the real network's calls are), else each with its MSA form beside a
+Saudi reply's (the mock's, as run F reads them).
 A result may carry one short `note` only where the data alone would mislead: a full flight, a
 route not served, a date outside the window.
 
@@ -35,6 +37,9 @@ from flight_voice.said.words import PartOfDay
 from flight_voice.tools.results import Duration, said
 
 Network = Literal["mock", "real"]
+# The register an Arabic call is held in from its start to its end (the app's
+# `words.fixed_register`, caller_register.py), Saudi or MSA.
+HeldRegister = Literal["saudi", "msa"]
 # The prices' basis in English (`fares_are`), with no digit word: a price said right before
 # "one" ("910, one way") reads as one number to the output guard's ID rule, which blocks it.
 EACH_WAY: Final = "per person, each way"
@@ -58,13 +63,30 @@ SEARCH_DOWN: Final = (
 )
 
 
-def fares_are(
-    tag: Tag, *, round_trip: bool, travelers: int = 1, network: Network = "mock"
+def worded(
+    form: Callable[[Register], str], tag: Tag, held: HeldRegister | None
 ) -> tuple[str, str | None]:
-    """The prices' basis, said once a call, in the reply's register, and in MSA beside a Saudi
-    reply's: per person for one traveler, for all of them for more (a price is the party's, never
-    divided here), each way on a round trip, and on the real network as of now. «للشخص» never
-    stands beside a party's price."""
+    """`form` in the reply's register, and the MSA form beside it, if any (`said`). A call held
+    in one register gets its form alone, with no MSA form beside it for a Saudi reply to say:
+    the owner's live call of 2026-12-10 read a key aloud («والـ fares_are_msa تقول …»). English
+    stays English."""
+    if held is None or tag == "en":
+        return said(form, tag)
+    return form(held), None
+
+
+def fares_are(
+    tag: Tag,
+    *,
+    round_trip: bool,
+    travelers: int = 1,
+    network: Network = "mock",
+    held: HeldRegister | None = None,
+) -> tuple[str, str | None]:
+    """The prices' basis, said once a call, in the reply's register (`worded`): per person for
+    one traveler, for all of them for more (a price is the party's, never divided here), each way
+    on a round trip, and on the real network as of now. «للشخص» never stands beside a party's
+    price."""
 
     def basis(r: Register) -> str:
         if r == "en":
@@ -79,7 +101,7 @@ def fares_are(
             arabic = (_ALL_REAL if network == "real" else _ALL)[r]
         return arabic + (_NOW[r] if network == "real" else "")
 
-    return said(basis, tag)
+    return worded(basis, tag, held)
 
 
 class _Data(BaseModel):
@@ -249,14 +271,16 @@ def place_route(start: Place, end: Place, r: Register) -> str:
     return f"{start.from_city(r)} {end.to_city(r)}"
 
 
-def route_said(route: tuple[Place, Place], tag: Tag) -> tuple[str, str | None]:
-    """The route in the reply's register, and its MSA form beside a Saudi reply's."""
-    return said(lambda r: place_route(*route, r), tag)
+def route_said(
+    route: tuple[Place, Place], tag: Tag, held: HeldRegister | None = None
+) -> tuple[str, str | None]:
+    """The route in the reply's register (`worded`)."""
+    return worded(lambda r: place_route(*route, r), tag, held)
 
 
-def trip_said(one_way: bool, tag: Tag) -> tuple[str, str | None]:
-    """The trip's kind in the reply's register, and its MSA form beside a Saudi reply's."""
-    return said(lambda r: words.trip_kind(one_way, r), tag)
+def trip_said(one_way: bool, tag: Tag, held: HeldRegister | None = None) -> tuple[str, str | None]:
+    """The trip's kind in the reply's register (`worded`)."""
+    return worded(lambda r: words.trip_kind(one_way, r), tag, held)
 
 
 def full_note(listed: Iterable[LegList], travelers: int, cabin: str) -> str | None:

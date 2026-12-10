@@ -50,6 +50,7 @@ from flight_voice.flight_data.queries import SpanQuery
 from flight_voice.lean.offer_cards import leg_title
 from flight_voice.lean.results import (
     Day,
+    HeldRegister,
     Network,
     _Data,
     day_of,
@@ -130,7 +131,8 @@ class Spanned(_Data):
 @dataclass(frozen=True)
 class SpanAsked:
     """A span search as asked: the source, the route, the cabin and travelers, the day it is,
-    the network, the reply's tag, and whether each day's flights are asked (`each_day`)."""
+    the network, the reply's tag, whether each day's flights are asked (`each_day`), and the
+    register the call is held in, when it is (`held`, results.py's `worded`)."""
 
     data: FlightData
     route: tuple[Place, Place]
@@ -140,6 +142,7 @@ class SpanAsked:
     network: Network
     tag: Tag
     each_day: bool = False
+    held: HeldRegister | None = None
 
 
 async def span_search(asked: SpanAsked, span: DaySpan) -> ToolResult | dict[str, JsonValue]:
@@ -174,10 +177,10 @@ async def span_search(asked: SpanAsked, span: DaySpan) -> ToolResult | dict[str,
         near: list[JsonValue] = [day_of(n, tag).model_dump() for n in nearest]
         return lean_result({"status": "no_flights", "day": first.isoformat(), "nearest": near})
     cheapest = sorted(days, key=lambda d: (d.lowest_price, d.date))[:CHEAPEST]
-    said, msa = route_said((start, end), tag)
+    said, msa = route_said((start, end), tag, asked.held)
     daily = (last - first).days < DAILY_DAYS
     basis, basis_msa = fares_are(
-        tag, round_trip=False, travelers=asked.travelers, network=asked.network
+        tag, round_trip=False, travelers=asked.travelers, network=asked.network, held=asked.held
     )
     note = TO_PICK if asked.each_day else (TO_BOOK if asked.network == "mock" else TO_HEAR)
     checked_last = found.checked_last or cut_at

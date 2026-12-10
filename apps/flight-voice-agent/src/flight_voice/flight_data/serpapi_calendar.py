@@ -19,7 +19,6 @@ with a whole-number price is dropped (logged, by reason alone).
 from __future__ import annotations
 
 from datetime import date
-from typing import Final
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, ValidationError
 from t2_agentic_voice import get_logger
@@ -27,12 +26,11 @@ from t2_agentic_voice import get_logger
 from flight_voice.flight_data.model import Money
 from flight_voice.flight_data.port import FlightDataUnavailableError
 from flight_voice.flight_data.queries import DayFare, DayFares, SpanQuery
+from flight_voice.flight_data.serpapi_parse import NO_RESULTS
 
 __all__ = ["CalendarRead", "read_calendar"]
 
 log = get_logger(__name__)
-
-_NO_RESULTS: Final = "hasn't returned any results"
 
 
 class _Raw(BaseModel):
@@ -80,7 +78,7 @@ def read_calendar(content: bytes, q: SpanQuery) -> CalendarRead:
     if body is None:  # raised here, outside the handler: no chain to the body
         raise FlightDataUnavailableError("days", "bad_answer")
     took = body.search_metadata.total_time_taken
-    nothing = _NO_RESULTS in (body.error or "")
+    nothing = NO_RESULTS in (body.error or "")
     if body.search_metadata.status == "Error" and not nothing:
         raise FlightDataUnavailableError("days", "http_error")
     if not body.prices:

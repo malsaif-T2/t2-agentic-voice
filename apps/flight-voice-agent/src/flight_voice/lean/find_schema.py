@@ -1,7 +1,8 @@
 """What `find_flights`' parameters tell the model (find.py), and the mock's schema as run F
 reads it (`as_run_f`): before plan 011's round 2, with none of the real network's own
-parameters (`REAL_ONLY`: `flights_per_day`, a span's flights day by day, and `one_way`, the
-trip made one way while a round trip's way back otherwise follows its way out). The function's
+parameters (`REAL_ONLY`: `flights_per_day`, a span's flights day by day, `one_way`, the trip
+made one way while a round trip's way back otherwise follows its way out, and `connecting`, a
+day's connecting flights alone). The function's
 defaults, false, hold there, so the mock's search is as it was.
 """
 
@@ -20,6 +21,7 @@ __all__ = [
     "AIRLINE",
     "CABIN",
     "CITY",
+    "CONNECTING",
     "DEPART",
     "ONE_WAY",
     "ORIGIN",
@@ -58,8 +60,13 @@ ONE_WAY: Final = (
     "True only when the caller wants no way back at all, the whole trip one way; a search for "
     "the way back itself is never one way."
 )
+CONNECTING: Final = (
+    "For a day only: true when the caller asks for connecting (indirect) flights, with a stop on "
+    "the way; only those are then listed. Otherwise a day with nonstop flights lists a "
+    "connection only when it is much cheaper."
+)
 # The real network's parameters, left out of the mock's schema (run F reads it as before).
-REAL_ONLY: Final = ("flights_per_day", "one_way")
+REAL_ONLY: Final = ("flights_per_day", "one_way", "connecting")
 
 
 def as_run_f(made: Tool) -> Tool:

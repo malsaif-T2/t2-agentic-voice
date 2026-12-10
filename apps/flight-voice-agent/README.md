@@ -66,7 +66,9 @@ FLIGHT_VOICE_AGENT=lean uv run --offline python -m flight_voice.server --env-fil
 `FLIGHT_VOICE_FLIGHT_DATA` chooses where the lean agent's flights come from (plan 011): `mock` (the
 default, the mock airline), `serpapi` (real flights of every airline, from SerpApi's Google
 Flights; needs `FLIGHT_VOICE_SERPAPI_KEY` in `.env`, and spends a search a day searched, a span
-one) or `recorded` (the answers recorded in `evals/flight_data/`, offline; pin
+one; a day searched alone that the quick search finds empty is searched once more with SerpApi's
+deep search, which found 8 flights Riyadh to Dubai on 15 December where the quick one found none)
+or `recorded` (the answers recorded in `evals/flight_data/`, offline; pin
 `FLIGHT_VOICE_TODAY=2026-11-18`). On `serpapi` and `recorded` Saad is T2's flight assistant, books
 nothing, and gives a link to book each leg on the trip card:
 

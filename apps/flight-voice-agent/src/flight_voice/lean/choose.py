@@ -14,7 +14,8 @@ network a way out chosen in the same call as a refused way back is kept (so a wa
 alone next is taken, not met with `outbound_first`).
 
 It returns the trip so far (`TripSoFar`): the route and the trip's kind, each with its MSA form
-beside a Saudi reply's, each chosen leg as it was listed with its day, the travelers, the cabin,
+beside a Saudi reply's on the mock, in the register the call is held in alone on the real network
+(results.py's `worded`), each chosen leg as it was listed with its day, the travelers, the cabin,
 `missing` (the legs still to choose, the first of them listed again in `listed`, one leg at a
 time; `list_leg`'s leg in its place when given), a `note` when a leg listed has a full flight or
 the way back could not be checked, and, when complete, `total` (the chosen offers' prices), the
@@ -61,6 +62,7 @@ from flight_voice.lean.find_return import RETURN_UNKNOWN
 from flight_voice.lean.offer_cards import options_card, row_links, trip_card, trip_links
 from flight_voice.lean.picking import Chosen, Lost, Picking
 from flight_voice.lean.results import (
+    HeldRegister,
     LegList,
     Network,
     _Data,
@@ -175,7 +177,7 @@ def choose_flights(deps: LeanDeps) -> Tool:
         deps.check.mark(ctx.call_id, made)
         lost = () if dropped is None or made.chosen_return else (lost_return(dropped),)
         picking = Picking(made, deps.places, tag, turnaround=real)
-        return _so_far(picking, list_leg, to, deps.network, lost)
+        return _so_far(picking, list_leg, to, deps.network, lost, held_in=deps.register)
 
     return choose
 
@@ -186,9 +188,12 @@ def _so_far(
     to: Place,
     network: Network,
     lost: tuple[Lost, ...] = (),
+    *,
+    held_in: HeldRegister | None = None,
 ) -> ToolResult:
     """The trip so far to `to`, the leg `asked` about listed, the return pick another outbound
-    dropped (`lost`), and its card (the module's docstring)."""
+    dropped (`lost`), and its card (the module's docstring); its words in the register the call
+    is `held_in`, when it is held."""
     draft, tag = picking.draft, picking.tag
     route = (draft.origin, to)
     missing = tuple(leg for leg in LEGS if leg in draft.missing())
@@ -203,8 +208,8 @@ def _so_far(
         RETURN_UNKNOWN if unknown and (asked == "return" or missing[:1] == ("return",)) else None,
         *(ends(draft, missing, listed, lost) if network == "real" else ()),
     )
-    said, msa = route_said(route, tag)
-    kind, kind_msa = trip_said(draft.one_way, tag)
+    said, msa = route_said(route, tag, held_in)
+    kind, kind_msa = trip_said(draft.one_way, tag, held_in)
     answer = TripSoFar(
         route=said,
         route_msa=msa,

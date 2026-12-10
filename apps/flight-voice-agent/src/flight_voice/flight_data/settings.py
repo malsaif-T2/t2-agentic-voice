@@ -41,7 +41,11 @@ class FlightDataFields(BaseSettings):
     )
     serpapi_deep_search: bool = Field(
         default=False,
-        description="Whether SerpApi searches as Google Flights' page does (deep_search), slower.",
+        description=(
+            "Whether every SerpApi search is deep (deep_search, as Google Flights' page searches), "
+            "slower; off, a day searched alone that the quick search finds empty is searched "
+            "again deep."
+        ),
     )
     flight_data_deadline_s: float = Field(
         default=12.0,

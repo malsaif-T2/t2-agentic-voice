@@ -2,7 +2,10 @@
 httpx client, as Ole5's knowledge base is: a transport a test injects, closed by the app's
 lifespan (`aclose`).
 
-**One day** is one `GET /search` with a day's params (serpapi_params.py's `search_params`).
+**One day** is one `GET /search` with a day's params (serpapi_params.py's `search_params`),
+with `deep_search` (Google Flights' own page's search, slower) for a `deep` query or when the
+setting asks every search deep; the answer's query then says it was deep, so port.py's
+`trip_days` does not ask the day again.
 **A span** is first one fare-calendar search (`calendar`: `calendar_params`, read by
 serpapi_calendar.py), a price a day for the whole span with no flight count; when the calendar
 prices no day (SerpApi's "hasn't returned any results") or holds no recorded answer, or the span
@@ -196,12 +199,16 @@ class SerpApiFlightData:
     async def day(self, q: OfferQuery) -> DayOffers:
         """One leg on one day (the module's docstring)."""
         wall = time.perf_counter()
-        params = search_params(q, deep_search=self._deep)
-        read = await self._search("day", params, q.key(), lambda c: read_day(c, q, self._now()))
+        searched = q.model_copy(update={"deep": True}) if self._deep else q
+        params = search_params(q, deep_search=searched.deep)
+        read = await self._search(
+            "day", params, q.key(), lambda c: read_day(c, searched, self._now())
+        )
         log.info(
             "flight_data_day",
             source=self._name,
             query=q.key(),
+            deep=searched.deep,
             status=read.answer.status,
             offers=len(read.answer.offers),
             wall_s=round(time.perf_counter() - wall, 3),

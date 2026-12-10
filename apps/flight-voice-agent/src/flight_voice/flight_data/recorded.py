@@ -54,13 +54,16 @@ def _params(request: httpx.Request) -> dict[str, str]:
 
 
 def fixture_name(params: dict[str, str]) -> str:
-    """The fixture's file name for these params; a fare calendar's names its range."""
+    """The fixture's file name for these params; a fare calendar's names its range, and a deep
+    search's ends `_deep` (port.py's `trip_days` asks one after a quick search found no flight,
+    so the two answers of one day are two files)."""
     route = "_".join(params.get(k, "").replace(",", "+") for k in ("departure_id", "arrival_id"))
     day = params.get("outbound_date", "")
     if params.get("engine") == CALENDAR_ENGINE:
         first, last = params.get("date_range_start", ""), params.get("date_range_end", "")
         day = f"calendar_{first}_{last}"
-    return f"{route}_{day}_c{params.get('travel_class', '')}_a{params.get('adults', '')}.json"
+    deep = "_deep" if params.get("deep_search") == "true" else ""
+    return f"{route}_{day}_c{params.get('travel_class', '')}_a{params.get('adults', '')}{deep}.json"
 
 
 def envelope(params: dict[str, str], status: int, body: object) -> dict[str, Any]:

@@ -2,7 +2,8 @@
 
 The answer is read leniently (fields it does not need are ignored). A body that is not JSON or
 not the answer's shape, or whose currency is not SAR, is `bad_answer`; `search_metadata.status`
-"Error" is `http_error`. The itineraries are `best_flights` then `other_flights`; each becomes an
+"Error" is `http_error`, unless its `error` says no results (`NO_RESULTS`), as the calendar
+reads it. The itineraries are `best_flights` then `other_flights`; each becomes an
 `Offer`, or is dropped (and logged, by reason alone) when a flight number is not a carrier code
 and a number, a time or an airport cannot be read, it has no whole-number price, or it has more
 than three flights. Offers sharing an id keep the cheaper; they come in departure order. No
@@ -28,7 +29,7 @@ from flight_voice.flight_data.model import Layover, Money, Offer, Segment, offer
 from flight_voice.flight_data.port import FlightDataUnavailableError
 from flight_voice.flight_data.queries import DayOffers, OfferQuery
 
-__all__ = ["Read", "read_day"]
+__all__ = ["NO_RESULTS", "Read", "read_day"]
 
 log = get_logger(__name__)
 
@@ -36,6 +37,8 @@ _NUMBER: Final = re.compile(r"^([A-Z0-9]{2})\s*(\d{1,4}[A-Z]?)$")
 _IATA: Final = re.compile(r"^[A-Z]{3}$")
 _TIME: Final = "%Y-%m-%d %H:%M"
 _MOST_SEGMENTS: Final = 3
+# SerpApi's "Google Flights hasn't returned any results for this query.", under any status.
+NO_RESULTS: Final = "hasn't returned any results"
 
 
 class _Raw(BaseModel):
@@ -57,6 +60,7 @@ class _Body(_Raw):
     best_flights: list[JsonValue] = []
     other_flights: list[JsonValue] = []
     airports: list[JsonValue] = []
+    error: str | None = None
 
 
 class _Stop(_Raw):
@@ -121,7 +125,8 @@ def read_day(content: bytes, q: OfferQuery, fetched_at: datetime) -> Read:
         body = None
     if body is None:  # raised here, outside the handler: no chain to the body
         raise FlightDataUnavailableError("day", "bad_answer")
-    if body.search_metadata.status == "Error":
+    nothing = NO_RESULTS in (body.error or "")
+    if body.search_metadata.status == "Error" and not nothing:
         raise FlightDataUnavailableError("day", "http_error")
     if body.search_parameters.currency != "SAR":
         raise FlightDataUnavailableError("day", "bad_answer")

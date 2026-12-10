@@ -3,7 +3,8 @@ server.py's `make_app`): the scripted agent by default, the lean one (D-113) whe
 the lean agent's settings path (the guard's rules and four requests a turn on, no yes held over
 a read-back it has none of, a bare yes over its closing question answered once the reply ends:
 D-116, unless the environment sets it), and its booking check observing each call's events
-beside the trip book's end of call, its flight source closed as the app ends, the recorded
+beside the trip book's end of call, its tools' results worded in the register the app holds its
+calls in (Saudi unless set), its flight source closed as the app ends, the recorded
 source served offline with no `book_trip` when `FLIGHT_VOICE_FLIGHT_DATA` says so; its airline
 and its calendar following Riyadh's day on a server left running past midnight (D-135), and a
 call on a calendar pinned to another day logged. The runtime is a fake that keeps what it was
@@ -22,6 +23,7 @@ from flight_voice import server, settings
 from flight_voice.agent import NAME
 from flight_voice.airline.system import Airline
 from flight_voice.booking.lines import SEND_WORDS
+from flight_voice.flight_data.compose import lean_deps
 from flight_voice.flight_data.mock import MockFlightData
 from flight_voice.flight_data.serpapi import SerpApiFlightData
 from flight_voice.lean.agent import NAME as LEAN
@@ -180,6 +182,24 @@ def test_the_lean_agents_model_requests_are_the_librarys_but_four_sent_again_and
     changed = {"max_requests_per_turn": 4, "retry_rejected": True}  # D-132
     assert app.llm.model_dump() == library | changed | {"reply_line_always": True}
     assert app.words.fixed_register == "saudi"
+
+
+@pytest.mark.parametrize(("set_to", "held"), [(None, "saudi"), ("msa", "msa")])
+def test_the_lean_tools_word_their_results_in_the_register_the_call_is_held_in(
+    environment: pytest.MonkeyPatch, set_to: str | None, held: str
+) -> None:
+    environment.setenv("FLIGHT_VOICE_AGENT", "lean")
+    if set_to is not None:
+        environment.setenv("T2V_WORDS__FIXED_REGISTER", set_to)
+    seen: list[object] = []
+
+    def spied(*args: Any, **kwargs: Any) -> Any:
+        seen.append(kwargs.get("register"))
+        return lean_deps(*args, **kwargs)
+
+    environment.setattr("flight_voice.server.lean_deps", spied)
+    _served(environment)
+    assert seen == [held]
 
 
 def test_another_agent_is_refused_naming_its_setting(environment: pytest.MonkeyPatch) -> None:

@@ -4,8 +4,9 @@ with the outbound's arrival and the return's flights that leave late enough), a 
 another outbound dropped (`lost_return`), and the notes beside the trip so far (`ends`): that
 pick dropped, no flight back leaving late enough, a round trip whose way back has no day yet,
 and the trip's end once nothing is missing, one way so far (`ONE_WAY_SO_FAR`: ask whether they
-come back, or sum it up) or both ways chosen (`BOTH_CHOSEN`: sum it up once). The mock says
-none of it (run F reads it as before plan 011's round 2).
+come back, or sum it up) or both ways chosen (`BOTH_CHOSEN`: sum it up once), each saying the
+trip is chosen, not booked (the owner's live call of 2026-12-10 heard «حجزت لك» on a line that
+books nothing). The mock says none of it (run F reads it as before plan 011's round 2).
 """
 
 from __future__ import annotations
@@ -25,12 +26,13 @@ from flight_voice.lean.turnaround import NONE_LATE_ENOUGH, RETURN_DROPPED, TOO_E
 __all__ = ["BOTH_CHOSEN", "ONE_WAY_SO_FAR", "ends", "lost_return", "too_early"]
 
 ONE_WAY_SO_FAR: Final = (
-    "One way so far. If the caller has not said whether they come back, ask whether they want "
-    "a flight back; if they said one way, sum the trip up once, briefly, with the total."
+    "One way so far, chosen, not booked: the caller books it from its link. If the caller has "
+    "not said whether they come back, ask whether they want a flight back; if they said one "
+    "way, sum the trip up once, briefly, with the total."
 )
 BOTH_CHOSEN: Final = (
-    "Both ways are chosen: sum the trip up once, briefly: each way's airline, day and time, "
-    "and the total."
+    "Both ways are chosen, not booked: the caller books each from its link. Sum the trip up "
+    "once, briefly: each way's airline, day and time, and the total."
 )
 
 

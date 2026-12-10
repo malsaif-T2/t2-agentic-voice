@@ -6,8 +6,9 @@ speech-to-text terms (`REAL_TERMS`) and how the Saudi carriers' codes are said
 `lean_deps` gives the mock airline's own deps for `mock` (lean/deps.py's `mock_deps`), and for
 `recorded` or `serpapi` the real network's: its source, its places, a trip book from Riyadh, a
 booking check, `bookable` false (no `book_trip`; the cards carry the links to book on the
-airline's site), its terms and its codes said. The mock airline
-is kept on both, for the traveler's profile.
+airline's site), its terms and its codes said, and the register its Arabic calls are held in
+(`register`, the app's `words.fixed_register`), so its results give that register's words
+alone. The mock airline is kept on both, for the traveler's profile.
 
 - `recorded`: the SerpApi adapter over a replay of `flight_data_fixtures` (the app's own
   folder, recorded.py's `APP_FIXTURES`, when unset), with no cache: a replay is instant.
@@ -39,6 +40,7 @@ from flight_voice.flight_data.settings import FlightDataFields
 from flight_voice.lean.booking_check import BookingCheck
 from flight_voice.lean.deps import LeanDeps, mock_deps
 from flight_voice.lean.draft import LeanBook
+from flight_voice.lean.results import HeldRegister
 from flight_voice.persona import Names
 
 __all__ = ["REAL_TERMS", "lean_deps", "real_data", "real_places", "real_pronounce"]
@@ -92,10 +94,16 @@ def real_data(app: FlightDataFields) -> FlightData:
 
 
 def lean_deps(
-    app: FlightDataFields, airline: Airline, names: Names, *, today: Callable[[], date]
+    app: FlightDataFields,
+    airline: Airline,
+    names: Names,
+    *,
+    today: Callable[[], date],
+    register: HeldRegister | None = None,
 ) -> LeanDeps:
     """The lean tools' deps for `app`'s `flight_data`, as the module's docstring says, `today`
-    their day."""
+    their day and `register` the one the real network's Arabic calls are held in (None when a
+    call's is read from the caller's words)."""
     if app.flight_data == "mock":
         return mock_deps(airline, names, today=today)
     places = real_places()
@@ -110,6 +118,7 @@ def lean_deps(
         network="real",
         pronounce=real_pronounce(),
         terms=REAL_TERMS,
+        register=register,
     )
 
 

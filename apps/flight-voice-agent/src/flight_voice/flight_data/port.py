@@ -129,25 +129,39 @@ class Places(Protocol):
 
 
 async def trip_days(
-    data: FlightData, out: OfferQuery, back: OfferQuery | None
+    data: FlightData, out: OfferQuery, back: OfferQuery | None, *, deeper: bool = False
 ) -> tuple[DayOffers, DayOffers | FlightDataUnavailableError | None]:
     """The outbound's answer and the return's, both searched at once under one task group.
 
     Each leg hands back its `FlightDataUnavailableError` as a value, so one leg's failure never
     cancels the other: a failed return comes back as the error beside the outbound, and a failed
     outbound is raised (`from None`, with no exception group around it). The return is None
-    when there is none. A cancellation (the caller barging in) propagates."""
+    when there is none. A cancellation (the caller barging in) propagates.
+
+    With `deeper` (the real network's), a leg found empty by a quick search is searched once
+    more deep (`OfferQuery.deep`), whose answer stands unless it fails, the quick one's then: on
+    2026-12-10 SerpApi's quick search found no economy flight Riyadh to Dubai on 15 December,
+    its deep one 8. Only a day searched alone: a span's days keep their one quick search each,
+    all under the span's deadline (fanout.py)."""
     async with asyncio.TaskGroup() as group:
-        outbound = group.create_task(_answer(data, out))
-        inbound = group.create_task(_answer(data, back)) if back is not None else None
+        outbound = group.create_task(_answer(data, out, deeper))
+        inbound = group.create_task(_answer(data, back, deeper)) if back is not None else None
     went = outbound.result()
     if isinstance(went, FlightDataUnavailableError):
         raise went from None
     return went, inbound.result() if inbound is not None else None
 
 
-async def _answer(data: FlightData, q: OfferQuery) -> DayOffers | FlightDataUnavailableError:
+async def _answer(
+    data: FlightData, q: OfferQuery, deeper: bool
+) -> DayOffers | FlightDataUnavailableError:
     try:
-        return await data.day(q)
+        answer = await data.day(q)
     except FlightDataUnavailableError as error:
         return error
+    if not deeper or answer.status != "no_flights" or answer.query.deep:
+        return answer
+    try:
+        return await data.day(q.model_copy(update={"deep": True}))
+    except FlightDataUnavailableError:  # logged by the source; the quick answer stands
+        return answer

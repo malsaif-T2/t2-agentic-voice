@@ -111,8 +111,9 @@ class ReturnDay(_Data):
 class Planned:
     """The search a call makes on the real network (`planned`): its route and days; `turned`
     when it is the trip's way back read as its return, the outbound's listing narrowed to
-    `airline`; `round_trip` when the trip stays round with no return day; and `kept`, the
-    trip's return day kept or set aside, for its note."""
+    `airline` and to its connecting flights when `connecting`; `round_trip` when the trip stays
+    round with no return day; and `kept`, the trip's return day kept or set aside, for its
+    note."""
 
     start: Place
     end: Place
@@ -120,6 +121,7 @@ class Planned:
     back: date | None
     turned: bool = False
     airline: str | None = None
+    connecting: bool = False
     round_trip: bool = False
     kept: date | None = None
 
@@ -134,7 +136,15 @@ def as_return(
         return None
     if (start.code, end.code) != (to.code, draft.origin.code) or depart < day:
         return None
-    return Planned(draft.origin, to, day, depart, turned=True, airline=out.airline)
+    return Planned(
+        draft.origin,
+        to,
+        day,
+        depart,
+        turned=True,
+        airline=out.airline,
+        connecting=out.connecting,
+    )
 
 
 def planned(

@@ -188,7 +188,8 @@ def make_app(settings: Settings) -> FastAPI:
     closing: list[Closable] = []
     if settings.app.agent == "lean":
         airline = airline_of(settings.app)  # Riyadh's today at each read, or the day pinned
-        deps = lean_deps(settings.app, airline, names, today=airline.today)
+        held = voice.words.fixed_register  # caller_register.py: Saudi unless set
+        deps = lean_deps(settings.app, airline, names, today=airline.today, register=held)
         agent = declare_lean(deps, names)
         ended: Callable[[CallEnded], Awaitable[None]] = deps.trips.call_ended
         observers += [(kind, deps.check.observed) for kind in OBSERVED]

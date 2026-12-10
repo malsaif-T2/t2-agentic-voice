@@ -56,12 +56,14 @@ class _Frozen(BaseModel):
 
 class Listed(_Frozen):
     """A leg's flights as last listed: its day, the offers said (in that order), the pool they
-    were listed from (for the counts said with them), and the airline it was narrowed to."""
+    were listed from (for the counts said with them), the airline it was narrowed to, and
+    whether to its connecting flights."""
 
     day: date
     offers: tuple[Offer, ...]
     pool: tuple[Offer, ...] = ()
     airline: str | None = None
+    connecting: bool = False
 
 
 class LeanDraft(_Frozen):

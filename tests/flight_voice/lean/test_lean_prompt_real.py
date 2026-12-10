@@ -3,10 +3,13 @@ owner: "The agent feels too structured and following a script ... it should be m
 files of their own, well under round 1's render, guidance on manner and goals with no reply
 template and no list of particular words; the tools' facts held (the calendar and its weekday
 arguments, one way and round trip, a way back added to a chosen one-way trip, a span's cheapest
-and flights_per_day, the airline filter, picks from the options, the link ready by itself once a
-flight is chosen, failures never no flights, never a fact no tool gave); the Saudi file's Najdi
-held for the call with the tools' spelling of names; no demo string; the declared agent's prompt
-from them; and the mock's render unchanged byte for byte, so run F reads what it always read."""
+and flights_per_day, the airline filter, connecting flights, picks from the options, the link
+ready by itself once a flight is chosen and the pick never said as booked, failures never no
+flights, never a fact no tool gave); no result's key named, nothing said in brackets (the owner's
+live call of 2026-12-10 heard «والـ fares_are_msa تقول …» and «(يوم أو تاريخ)»); the Saudi
+file's Najdi held for the call with the tools' spelling of names; no demo string; the declared
+agent's prompt from them; and the mock's render unchanged byte for byte, so run F reads what it
+always read."""
 
 from __future__ import annotations
 
@@ -31,8 +34,10 @@ FAR = TODAY.replace(year=TODAY.year + 1)
 LEAN_DIR = files("flight_voice") / "lean" / "instructions"
 # Round 1's real render, the calendar left out, was 5370 characters in English and 6871 in the
 # Saudi file: round 2's stayed under 70% of that; the trip's flow from start to end (the
-# owner, 2026-11-22; D-137) takes them to about 74% and 71%.
-LONGEST: dict[Tag, int] = {"en": 4000, "ar-SA": 4900}
+# owner, 2026-11-22; D-137) takes them to about 74% and 71%, and the live call's fixes of
+# 2026-12-10 (one question at the end, no brackets, a pick never said as booked, connecting
+# flights; the Saudi file's MSA keys gone) to about 76% and 71%.
+LONGEST: dict[Tag, int] = {"en": 4150, "ar-SA": 4950}
 # The tools' facts the model needs, each by a phrase both files hold.
 FACTS = (
     "pass the weekday (depart_weekday, return_weekday): the tool works its date out.",
@@ -44,6 +49,7 @@ FACTS = (
     "For the priciest, a time of day, an airline or nonstop flights over those days, search the "
     "span with flights_per_day.",
     "call find_flights again with airline, never answer from the options",
+    "For connecting flights, call it with connecting.",
     "Work the caller's pick out yourself from the options (the priciest, the earliest, an "
     "airline's, a time)",
     "choose_flights then lists the way back, only flights leaving after the way out lands",
@@ -55,6 +61,7 @@ FACTS = (
     "the way back follows it",
     "the link to book it is ready for the caller by itself",
     "say the link to book it is ready",
+    "say briefly in your own words what they chose, never as booked",
     "Once the trip is complete, sum it up once, briefly: each way's airline, day and time, "
     "and the total.",
     "Say a connection briefly: where, how long the wait, and overnight or partly by bus",
@@ -71,8 +78,9 @@ FACTS = (
 MANNER = (
     "Vary your wording; do not open every reply the same way or end each with the same question.",
     "Answer what the caller asked with what matters for it, not the trip's every detail.",
-    "at most one question",
-    "Say what `fares_are` says once, when prices first come up, not with every price.",
+    "at most one question, at the end, and nothing in brackets.",
+    "Say once, when prices first come up, what a price covers, in the results' words; not with "
+    "every price.",
 )
 # Round 1's templates and word lists, which the owner heard as a script: none is left.
 TEMPLATES = (
@@ -80,6 +88,7 @@ TEMPLATES = (
     "say it in one sentence: the route",
     "Want the link to book it?",
     "booking_link",
+    "confirm it briefly",
     "For example:",
     "«تبي رابط الحجز؟»",
     "«أبشر»",
@@ -110,6 +119,15 @@ def test_the_real_instructions_hold_the_tools_facts_and_the_manner(tag: Tag) -> 
 
 
 @pytest.mark.parametrize("tag", TAGS)
+def test_the_real_instructions_name_no_results_key(tag: Tag) -> None:
+    # A key named in the instructions was read aloud in the owner's live call of 2026-12-10
+    # («والـ fares_are_msa تقول …»): the results' words are said, never their keys.
+    text = _real(tag)
+    assert "`" not in text
+    assert [key for key in ("fares_are", "route_msa", "trip_msa", "_msa") if key in text] == []
+
+
+@pytest.mark.parametrize("tag", TAGS)
 def test_the_real_instructions_hold_no_template_and_no_word_list(tag: Tag) -> None:
     text = _real(tag)
     assert [phrase for phrase in TEMPLATES if phrase in text] == []
@@ -128,7 +146,7 @@ def test_the_saudi_file_holds_najdi_for_the_call_and_the_tools_spelling() -> Non
         "never English carried word for word into Arabic or spelled in Arabic letters",
         "Write every city, airline and place name exactly as the tool results write it, letter "
         "for letter",
-        "say a result's `route_msa`, `trip_msa` and `fares_are_msa` in place of the field",
+        "In Modern Standard Arabic, keep every reply in plain MSA, a short one too.",
         "In Arabic, name yourself سعد and the company تي تو.",
     ):
         assert line in text, line

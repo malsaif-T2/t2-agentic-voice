@@ -85,7 +85,7 @@ def flight_agent(settings: Settings) -> BuiltIn | None:
     today: Callable[[], date] = live_today if fields.flight_data == "serpapi" else _recorded_day
     names = Names()
     try:  # a pydantic ValidationError is a ValueError
-        deps = lean_deps(fields, Airline(today=today), names, today=today)
+        deps = lean_deps(fields, Airline(today=today), names, today=today, register=REGISTER)
     except (ConfigurationError, ValueError, OSError) as error:
         return _not_built(f"its flights could not be read ({type(error).__name__})")
     try:

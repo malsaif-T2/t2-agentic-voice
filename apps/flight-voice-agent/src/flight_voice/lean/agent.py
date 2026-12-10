@@ -7,7 +7,7 @@ is the real network's, Saad as T2's flight assistant), in Riyadh's time zone, wi
 own short instructions and calendar (prompt.py) and its tools over its sources (deps.py):
 `find_flights`, `choose_flights`, `book_trip` (only where the line books: the mock; on the real
 network the links to book on the airline's site are on the cards the moment a flight is chosen,
-D-126, D-130, with no tool, and `choose_flights` declares the booking's claims), and today's
+D-126, D-130, with no tool, and no tool declares a booking's claims there, D-136), and today's
 `traveler_profile` (the mock's alone). On the real network the vocabulary's terms are the
 network's own (they replace persona.py's, so the speech-to-text prompt keeps its stop words)
 and its pronunciations are added to the airline code's. It declares no action, so the
