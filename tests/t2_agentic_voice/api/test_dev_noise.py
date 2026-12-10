@@ -67,15 +67,16 @@ async def _noise(
     return await post(http, "/dev/noise", {"call_id": call_id, "offer_secret": secret, **switches})
 
 
-def test_every_switch_is_off_by_default() -> None:
+def test_the_gate_is_on_by_default_and_every_other_switch_off() -> None:
     noise = NoiseSettings()
-    assert not noise.any_on()
+    assert noise.any_on()
     assert (noise.gate, noise.cleaner, noise.strict_detector, noise.room_rules) == (
-        False,
+        True,
         "off",
         False,
         False,
     )
+    assert not NoiseSettings(gate=False).any_on()
 
 
 def test_a_calls_switches_are_taken_once_on_the_runtimes_own_speech_to_text(
@@ -96,7 +97,7 @@ def test_a_calls_switches_are_taken_once_on_the_runtimes_own_speech_to_text(
             assert taken.settings.noise == NoiseSettings.model_validate(GATED)
             assert taken.stt is harness.stt and taken.stt_model is None
             assert taken.settings.stt == harness.runtime._settings.stt
-            assert not harness.runtime._settings.noise.any_on()
+            assert harness.runtime._settings.noise == NoiseSettings()  # the server's own kept
             assert (await offered(http, one, secret)).status_code == 200
             late = await _noise(http, one, secret, GATED)
             assert (late.status_code, late.json()["code"]) == (409, "already_offered")
@@ -127,7 +128,7 @@ def test_all_off_is_kept_so_the_console_can_undo_the_servers_own(tmp_path: Path)
     async def scene() -> None:
         async with _serving(harness.app()) as http:
             call_id, secret = await _joined(http)
-            assert (await _noise(http, call_id, secret, {})).status_code == 204
+            assert (await _noise(http, call_id, secret, {"gate": False})).status_code == 204
             taken = harness.built[-1]["chosen"](call_id)
             assert taken is not None and not taken.settings.noise.any_on()
 

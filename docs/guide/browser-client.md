@@ -282,8 +282,8 @@ lets the agent hear itself through a laptop's speakers. The filter runs on the p
 AudioContext (made in the click that starts the call): the call sends the filter's output, the
 microphone's own track still ends the call when it is unplugged, push-to-talk turns both off,
 and the call's end stops both. With no Web Audio, the call sends the microphone unfiltered and
-reports no filter. The server's own noise switches (`T2V_NOISE__GATE` and the others in
-[.env.example](../../.env.example)) work on what the call receives; the test console tries
+reports no filter. The server's own noise switches (`T2V_NOISE__GATE`, on by default, and the
+others in [.env.example](../../.env.example)) work on what the call receives; the test console tries
 both kinds for one call ("Trying the noise switches in the dev console", below).
 
 ## Browsers
@@ -524,8 +524,8 @@ and compare the switches one by one and together, with no restart:
   cancellation off lets the agent hear itself through the speakers), **Voice isolation** (off;
   asked for when on, and Chrome on Windows may ignore it) and a **High-pass filter** (off, 80,
   120 or 150 Hz): the client's `microphone` option ("Noise in the room", above).
-- **Server**: the **Level gate** (off), with **Louder than the room, dB** (5) and **Below the
-  caller, dB** (12); the **Cleaner** (off, detector only, or all audio); the **Strict
+- **Server**: the **Level gate** (on, the library's default), with **Louder than the room, dB**
+  (5) and **Below the caller, dB** (12); the **Cleaner** (off, detector only, or all audio); the **Strict
   detector** (off); and the **Room rules** (off): the `noise` settings
   ([the settings reference](../generated/settings.md)). The client sends them as its
   `noiseChoice`, `POST dev/noise` with the call's ID and offer secret, before the offer, as the
@@ -536,8 +536,8 @@ The panel is remembered in this browser; **Back to defaults** sets it back. Pres
 as before. Once the microphone is open, **Applied by the browser** lists each browser switch as
 asked and as the microphone's track applied it, for example "noise suppression: off (applied:
 true)", a line the browser did not follow marked; it stays after the call ends. Each call you
-start is labelled with what it turned on or off, for example "Noise: high-pass 120 Hz · gate
-(room +5 dB, caller −12 dB)", in the calls list and at the top of the call's summary, and the
+start is labelled with what it changed from the defaults, for example "Noise: high-pass 120 Hz ·
+gate off" or "Noise: gate (room +5 dB, caller −8 dB)", in the calls list and at the top of the call's summary, and the
 label is remembered in this browser for your newest 50 calls, so the tries can be compared
 afterwards.
 The summary's **Connection** shows, for every call, what its browser reported applying.

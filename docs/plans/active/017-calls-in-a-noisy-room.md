@@ -91,6 +91,10 @@ device must still be heard).
 - 2026-12-09, on a check of the caller's own voice (a voiceprint learned from the first clear
   sentence): "This is not a good option because it limits who can speak when the device is handed
   over. Keep it as an option for later if we change our view."
+- 2026-12-10, after the tries: "Do not do the side-talk, I don't see it as practical enough, our
+  next move should be considering talker targeting." "Make the level-gate as a default. We
+  haven't tested "Noise suppression" and whether it should be a default." "Before talker
+  targeting, look into "NeoVAD" and if it will help us."
 
 ## Progress log
 
@@ -177,6 +181,10 @@ device must still be heard).
   detector, replayed, drops about three of the colleague's phrases and one of the owner's.
   Lesson: a second voice as near as the caller's cannot be told apart by level, nearness or a
   cleaner; only its words or its identity can tell it apart.
+- 2026-12-10: the level gate on by default (the owner's ruling): `NoiseSettings.gate` defaults to
+  true for every app's calls, the dev console's panel starts with it on, and a call's label there
+  names only what differs from the defaults ("gate off", or the gate's own numbers). The browser's
+  noise suppression was already on by default in the client; the owner's tries ran with it off.
 
 ## Decision log
 

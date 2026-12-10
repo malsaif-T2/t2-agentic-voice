@@ -60,12 +60,21 @@ def _starts(states: list[VADState]) -> int:
 
 @pytest.mark.parametrize(
     "noise",
-    [NoiseSettings(), NoiseSettings(cleaner="all"), NoiseSettings(room_rules=True)],
+    [
+        NoiseSettings(gate=False),
+        NoiseSettings(gate=False, cleaner="all"),
+        NoiseSettings(gate=False, room_rules=True),
+    ],
     ids=["all off", "cleaner on all", "room rules"],
 )
 def test_with_the_detectors_switches_off_the_detector_is_itself(noise: NoiseSettings) -> None:
     inner = LoudVAD(vad_params(TURNS))
     assert noise_detector(inner, noise, TURNS) is inner
+
+
+def test_by_default_the_gate_wraps_the_detector() -> None:
+    inner = LoudVAD(vad_params(TURNS))
+    assert isinstance(noise_detector(inner, NoiseSettings(), TURNS), RoomDetector)
 
 
 def test_the_wrapper_takes_the_turns_parameters_and_the_strict_values_raise_them() -> None:

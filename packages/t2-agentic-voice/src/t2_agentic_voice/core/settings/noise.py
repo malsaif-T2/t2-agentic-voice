@@ -1,10 +1,11 @@
 """The `noise` group: what a call does about a noisy room (plan 017).
 
-Each switch is off by default, so a call runs as it always has until the owner's tries keep one
-(the evaluation design's rule for a change to a measured outcome, GP-18). The dev console may
-turn them on for one call (`POST dev/noise`, api/dev_noise.py); `T2V_NOISE__*` turns them on for
-every call of a server. Every default number here is PROPOSED by the agent (plan 017), not
-measured.
+The gate is on by default, the owner's ruling of 2026-12-10 after their tries in a noisy office
+(plan 017's progress log): it cost no measured responsiveness. Every other switch is off by
+default, so it changes nothing until the owner's tries keep it (the evaluation design's rule for
+a change to a measured outcome, GP-18). The dev console may set them for one call (`POST
+dev/noise`, api/dev_noise.py); `T2V_NOISE__*` sets them for every call of a server. Every default
+number here is PROPOSED by the agent (plan 017), not measured.
 
 - `gate`: the level gate on the speech detector (voice/noise.py): a sound starts or keeps speech
   only when it is `gate_above_room_db` louder than the room's own level and, once the caller's
@@ -40,10 +41,11 @@ class NoiseSettings(Group):
     """A noisy room: the gate, the cleaner, the strict detector and the room rules (plan 017)."""
 
     gate: bool = Field(
-        default=False,
+        default=True,
         description=(
             "Whether the level gate decides, before the speech detector, which sounds may be the "
-            "caller's: louder than the room's own level and not far below the caller's own."
+            "caller's: louder than the room's own level and not far below the caller's own. On "
+            "by default."
         ),
     )
     gate_above_room_db: float = Field(
@@ -88,5 +90,5 @@ class NoiseSettings(Group):
     )
 
     def any_on(self) -> bool:
-        """Whether any switch is on: with none, a call is as it always was."""
+        """Whether any switch is on: with none, a call is as it was before plan 017."""
         return self.gate or self.cleaner != "off" or self.strict_detector or self.room_rules

@@ -17,10 +17,10 @@ const NOISE_KEY = "t2v.dev-console.noise";
 const LABELS_KEY = "t2v.dev-console.noise-calls";
 const MOST_LABELS = 50;
 // The panel's defaults: the browser's steps as the client asks them by default, and the
-// server's switches off, its numbers NoiseSettings' defaults.
+// server's switches as NoiseSettings' defaults: the level gate on, the others off.
 const DEFAULTS = {
   microphone: { noiseSuppression: true, autoGainControl: true, echoCancellation: true, voiceIsolation: false, highPassHz: 0 },
-  noise: { gate: false, gate_above_room_db: 5, gate_below_caller_db: 12, cleaner: "off", strict_detector: false, room_rules: false },
+  noise: { gate: true, gate_above_room_db: 5, gate_below_caller_db: 12, cleaner: "off", strict_detector: false, room_rules: false },
 };
 const HIGH_PASS = [0, 80, 120, 150];
 const CLEANERS = ["off", "detector", "all"];
@@ -105,14 +105,31 @@ function show(choice) {
   for (const [id, field] of NUMBERS) $(id).value = String(choice.noise[field]);
 }
 
-// The server's switches that are on, as words.
-function serverParts(noise) {
+// The gate and its numbers, as words.
+function gateWords(noise) {
+  return `gate (room +${noise.gate_above_room_db} dB, caller −${noise.gate_below_caller_db} dB)`;
+}
+
+// The server's switches other than the gate that are on, as words.
+function otherParts(noise) {
   const parts = [];
-  if (noise.gate) parts.push(`gate (room +${noise.gate_above_room_db} dB, caller −${noise.gate_below_caller_db} dB)`);
   if (noise.cleaner !== "off") parts.push(`cleaner: ${noise.cleaner === "all" ? "all audio" : "detector only"}`);
   if (noise.strict_detector) parts.push("strict detector");
   if (noise.room_rules) parts.push("room rules");
   return parts;
+}
+
+// The server's switches that are on, as words.
+function serverParts(noise) {
+  return [...(noise.gate ? [gateWords(noise)] : []), ...otherParts(noise)];
+}
+
+// The server's switches that differ from the defaults, as words: the gate off, or on with
+// numbers of its own; any other switch on.
+function changedParts(noise) {
+  const own = ["gate_above_room_db", "gate_below_caller_db"].some((f) => noise[f] !== DEFAULTS.noise[f]);
+  const gate = !noise.gate ? ["gate off"] : own ? [gateWords(noise)] : [];
+  return [...gate, ...otherParts(noise)];
 }
 
 // One line naming what a call's choice turned on or off, against the defaults.
@@ -124,7 +141,7 @@ function labelOf(choice) {
     m.echoCancellation ? null : "echo cancellation off",
     m.voiceIsolation ? "voice isolation" : null,
     m.highPassHz ? `high-pass ${m.highPassHz} Hz` : null,
-    ...serverParts(choice.noise),
+    ...changedParts(choice.noise),
   ].filter(Boolean);
   return `Noise: ${parts.length ? parts.join(" · ") : "defaults"}`;
 }

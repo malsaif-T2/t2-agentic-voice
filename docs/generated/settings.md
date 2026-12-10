@@ -210,7 +210,7 @@ A noisy room: the gate, the cleaner, the strict detector and the room rules (pla
 
 | Variable | Type | Default | Unit | Description |
 | --- | --- | --- | --- | --- |
-| `T2V_NOISE__GATE` | true or false | `false` | — | Whether the level gate decides, before the speech detector, which sounds may be the caller's: louder than the room's own level and not far below the caller's own. |
+| `T2V_NOISE__GATE` | true or false | `true` | — | Whether the level gate decides, before the speech detector, which sounds may be the caller's: louder than the room's own level and not far below the caller's own. On by default. |
 | `T2V_NOISE__GATE_ABOVE_ROOM_DB` | number | `5` | — | How many decibels louder than the room's own level a sound must be for the gate to pass it (5 dB is about 1.8 times the room's amplitude). |
 | `T2V_NOISE__GATE_BELOW_CALLER_DB` | number | `12` | — | How many decibels below the caller's own speaking level a sound may be and still pass the gate, once that level is known; 0 turns this part of the gate off. |
 | `T2V_NOISE__CLEANER` | one of off, detector, all | `off` | — | Where the steady-noise cleaner runs: off; on the speech detector's audio alone (detector); or on all the audio the call hears, speech-to-text included (all). |
