@@ -2278,6 +2278,16 @@ wheels = [
 ]
 
 [[package]]
+name = "nearfield"
+version = "2.3.1"
+source = { git = "https://github.com/ground-state-foundry/nearfield?tag=v2.3.1#6cf7da486b225a6e926b58b08c4f2ee837f39d50" }
+dependencies = [
+    { name = "numpy" },
+    { name = "onnxruntime" },
+    { name = "soxr" },
+]
+
+[[package]]
 name = "networkx"
 version = "3.7"
 source = { registry = "https://pypi.org/simple" }
@@ -3982,6 +3992,9 @@ ecapa = [
     { name = "torchaudio", version = "2.11.1", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
     { name = "torchaudio", version = "2.11.1+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux'" },
 ]
+nearfield = [
+    { name = "nearfield" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -3990,6 +4003,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.1,<1" },
     { name = "jiwer", specifier = ">=4.0.0" },
     { name = "loguru", specifier = ">=0.7.3" },
+    { name = "nearfield", marker = "extra == 'nearfield'", git = "https://github.com/ground-state-foundry/nearfield?tag=v2.3.1" },
     { name = "num2words", specifier = ">=0.5.14" },
     { name = "numpy", specifier = ">=2.5.4" },
     { name = "onnxruntime", specifier = ">=1.31.1" },
@@ -4011,7 +4025,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.54.0" },
     { name = "websockets", specifier = ">=17.4" },
 ]
-provides-extras = ["ecapa"]
+provides-extras = ["ecapa", "nearfield"]
 
 [[package]]
 name = "t2-agentic-voice-minimal-example"
@@ -4073,6 +4087,7 @@ dev = [
     { name = "pytest-cov" },
     { name = "pytest-xdist" },
     { name = "ruff" },
+    { name = "t2-agentic-voice", extra = ["nearfield"] },
 ]
 language-id = [
     { name = "t2-agentic-voice", extra = ["ecapa"] },
@@ -4101,6 +4116,7 @@ dev = [
     { name = "pytest-cov", specifier = ">=7.1.0" },
     { name = "pytest-xdist", specifier = "==3.8.0" },
     { name = "ruff", specifier = ">=0.16.9" },
+    { name = "t2-agentic-voice", extras = ["nearfield"], editable = "packages/t2-agentic-voice" },
 ]
 language-id = [{ name = "t2-agentic-voice", extras = ["ecapa"], editable = "packages/t2-agentic-voice" }]
 

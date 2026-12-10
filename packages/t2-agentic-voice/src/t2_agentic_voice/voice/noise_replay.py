@@ -9,7 +9,9 @@ Silero on the CPU, no model provider and nothing written.
   for the others the detector as a call builds it (voice/noise.py's `noise_detector`) with the
   arm's switches on. Each stretch of speech runs from the detector's start to its stop, as the
   call's `VADProcessor` announces them (so a start is `start_secs` after the speech began);
-  one still open at the track's end stops there.
+  one still open at the track's end stops there. An arm with Nearfield needs the library's
+  `nearfield` extra (InvalidRequestError without it); its stretches are 48 ms late, as a call's
+  are.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ from t2_agentic_voice.core.errors import InvalidRequestError
 from t2_agentic_voice.core.settings.noise import NoiseSettings
 from t2_agentic_voice.core.settings.turns import TurnSettings
 from t2_agentic_voice.voice.noise import noise_detector
+from t2_agentic_voice.voice.noise_near import nearfield_installed
 from t2_agentic_voice.voice.session.recording import CALLER_TRACK
 from t2_agentic_voice.voice.turns import speech_detector
 
@@ -33,7 +36,7 @@ if TYPE_CHECKING:
     from pipecat.audio.vad.vad_analyzer import VADAnalyzer
 
 # The server-side arms, each its switches joined by "+": the gate, the cleaner on the detector's
-# audio alone, and the strict detector.
+# audio alone, the strict detector and Nearfield.
 ARMS: Final = (
     "off",
     "gate",
@@ -42,6 +45,8 @@ ARMS: Final = (
     "gate+cleaner",
     "gate+strict",
     "gate+cleaner+strict",
+    "nearfield",
+    "gate+nearfield",
 )
 # The track's rate, and the piece the transport hands the pipeline, in seconds.
 RATE: Final = 16_000
@@ -83,6 +88,7 @@ def arm_switches(arm: str, noise: NoiseSettings) -> NoiseSettings:
             "gate": "gate" in parts,
             "cleaner": "detector" if "cleaner" in parts else "off",
             "strict_detector": "strict" in parts,
+            "nearfield": "nearfield" in parts,
         }
     )
 
@@ -111,7 +117,11 @@ async def replay(
 ) -> list[ArmReplay]:
     """Each of `arms` over the track `pcm16`, with the `turns` settings and `noise`'s gate
     numbers, each on a fresh detector from `detector` (Silero with the `turns` settings unless
-    given)."""
+    given); InvalidRequestError when an arm needs Nearfield and the extra is not installed."""
+    if any("nearfield" in arm.split("+") for arm in arms) and not nearfield_installed():
+        raise InvalidRequestError(
+            "Nearfield is not installed: install the library's nearfield extra."
+        )
     found = []
     for arm in arms:
         inner = (detector or (lambda: speech_detector(turns)))()

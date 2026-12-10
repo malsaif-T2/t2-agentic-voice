@@ -2,8 +2,8 @@
 // the browser's own steps on the microphone (noise suppression, auto gain and echo
 // cancellation, each on unless turned off; voice isolation asked for; a high-pass filter) and
 // the server's noise switches (core/settings/noise.py: the level gate and its two numbers, the
-// cleaner, the strict detector, the room rules), remembered in this browser. The console's
-// Start hands them to the client as `microphone` and `noiseChoice`, which goes as POST
+// cleaner, the strict detector, Nearfield, the room rules), remembered in this browser. The
+// console's Start hands them to the client as `microphone` and `noiseChoice`, which goes as POST
 // dev/noise before the offer, so a call runs with exactly the panel's switches, in place of
 // the server's own. Once the microphone is open the panel shows what the browser applied beside
 // what was asked (a browser may ignore a request), and each call this page starts keeps a
@@ -20,7 +20,7 @@ const MOST_LABELS = 50;
 // server's switches as NoiseSettings' defaults: the level gate on, the others off.
 const DEFAULTS = {
   microphone: { noiseSuppression: true, autoGainControl: true, echoCancellation: true, voiceIsolation: false, highPassHz: 0 },
-  noise: { gate: true, gate_above_room_db: 5, gate_below_caller_db: 12, cleaner: "off", strict_detector: false, room_rules: false },
+  noise: { gate: true, gate_above_room_db: 5, gate_below_caller_db: 12, cleaner: "off", strict_detector: false, nearfield: false, room_rules: false },
 };
 const HIGH_PASS = [0, 80, 120, 150];
 const CLEANERS = ["off", "detector", "all"];
@@ -37,6 +37,7 @@ const SWITCHES = [
   ["noise-isolation", "microphone", "voiceIsolation"],
   ["noise-gate", "noise", "gate"],
   ["noise-strict", "noise", "strict_detector"],
+  ["noise-nearfield", "noise", "nearfield"],
   ["noise-room-rules", "noise", "room_rules"],
 ];
 // The browser's steps as the applied list names them.
@@ -115,6 +116,7 @@ function otherParts(noise) {
   const parts = [];
   if (noise.cleaner !== "off") parts.push(`cleaner: ${noise.cleaner === "all" ? "all audio" : "detector only"}`);
   if (noise.strict_detector) parts.push("strict detector");
+  if (noise.nearfield) parts.push("Nearfield");
   if (noise.room_rules) parts.push("room rules");
   return parts;
 }

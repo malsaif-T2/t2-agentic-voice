@@ -190,5 +190,7 @@ def test_the_summary_is_logged_once_when_the_pipeline_ends(
         "gate",
         "cleaner",
         "strict_detector",
+        "nearfield",
     }
+    assert fields["nearfield"] is False
     assert inner.cleaned_up

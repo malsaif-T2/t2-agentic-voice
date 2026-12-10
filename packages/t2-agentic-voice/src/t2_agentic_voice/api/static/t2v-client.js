@@ -106,7 +106,7 @@ const MAX_HIGH_PASS_HZ = 1000;
 // How long a filter waits for the client's AudioContext to run, when it has not yet.
 const CONTEXT_WAIT_MS = 1000;
 // The dev console's noise switches a call may send (core/settings/noise.py's `NoiseSettings`).
-const NOISE_FIELDS = ["gate", "gate_above_room_db", "gate_below_caller_db", "cleaner", "strict_detector", "room_rules"];
+const NOISE_FIELDS = ["gate", "gate_above_room_db", "gate_below_caller_db", "cleaner", "strict_detector", "nearfield", "room_rules"];
 // getUserMedia's errors by name, as the client's codes.
 const MICROPHONE = {
   NotFoundError: "microphone_missing",
@@ -181,7 +181,7 @@ export class VoiceClient {
   // live_language }` for the call's speech-to-text, sent before the offer (refused unless the dev
   // page serves it); `noiseChoice`, the dev console's noise switches for the call (NOISE_FIELDS,
   // each optional: `{ gate, gate_above_room_db, gate_below_caller_db, cleaner, strict_detector,
-  // room_rules }`), sent before the offer as `sttChoice` is (refused unless the dev page serves
+  // nearfield, room_rules }`), sent before the offer as `sttChoice` is (refused unless the dev page serves
   // it); `choice`, an app's `{ stt, model, voice, agent }` (its offers' ids and the name of an
   // agent it registered, each optional) for the call, sent before the offer (refused unless the
   // server turned server.call_choices on).

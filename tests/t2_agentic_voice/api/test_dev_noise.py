@@ -70,13 +70,10 @@ async def _noise(
 def test_the_gate_is_on_by_default_and_every_other_switch_off() -> None:
     noise = NoiseSettings()
     assert noise.any_on()
-    assert (noise.gate, noise.cleaner, noise.strict_detector, noise.room_rules) == (
-        True,
-        "off",
-        False,
-        False,
-    )
+    switches = (noise.gate, noise.cleaner, noise.strict_detector, noise.nearfield, noise.room_rules)
+    assert switches == (True, "off", False, False, False)
     assert not NoiseSettings(gate=False).any_on()
+    assert NoiseSettings(gate=False, nearfield=True).any_on()
 
 
 def test_a_calls_switches_are_taken_once_on_the_runtimes_own_speech_to_text(

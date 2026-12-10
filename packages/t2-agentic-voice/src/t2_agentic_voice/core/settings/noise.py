@@ -16,6 +16,10 @@ number here is PROPOSED by the agent (plan 017), not measured.
   and Smart Turn too). Aimed at fans, hum and traffic.
 - `strict_detector`: the speech detector's confidence and floor raised (`STRICT_CONFIDENCE`,
   `STRICT_MIN_VOLUME`), for a loud room.
+- `nearfield`: Nearfield, a small model (the library's `nearfield` extra, D-160), on the speech
+  detector's audio alone: it keeps the voice nearest the microphone and turns down noise and
+  voices farther away (voice/noise_near.py). Aimed at a colleague's voice as loud as the
+  caller's, which the gate lets through.
 - `room_rules`: the overlap judge (D-069) is told other voices may be audible, and an overlap the
   rule would stop on its words alone is the judge's to confirm first; a stop word said
   near-alone still stops at once. A call with no chat model to judge is unchanged.
@@ -38,7 +42,8 @@ Cleaner = Literal["off", "detector", "all"]
 
 
 class NoiseSettings(Group):
-    """A noisy room: the gate, the cleaner, the strict detector and the room rules (plan 017)."""
+    """A noisy room: the gate, the cleaner, the strict detector, Nearfield and the room rules
+    (plan 017)."""
 
     gate: bool = Field(
         default=True,
@@ -80,6 +85,15 @@ class NoiseSettings(Group):
             "higher confidence and a louder floor."
         ),
     )
+    nearfield: bool = Field(
+        default=False,
+        description=(
+            "Whether Nearfield, a small model, keeps the voice nearest the microphone in the "
+            "speech detector's audio and turns down noise and voices farther away; the detector "
+            "hears 48 ms later, and speech-to-text hears the audio as it came. Needs the "
+            "library's `nearfield` extra: without it a call logs that and runs without."
+        ),
+    )
     room_rules: bool = Field(
         default=False,
         description=(
@@ -91,4 +105,10 @@ class NoiseSettings(Group):
 
     def any_on(self) -> bool:
         """Whether any switch is on: with none, a call is as it was before plan 017."""
-        return self.gate or self.cleaner != "off" or self.strict_detector or self.room_rules
+        return (
+            self.gate
+            or self.cleaner != "off"
+            or self.strict_detector
+            or self.nearfield
+            or self.room_rules
+        )

@@ -5839,3 +5839,41 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   before the model; our talker answering from the call's history; LangGraph's step names on the
   board; the muted run, unless open question 3 says otherwise.
 - **Evidence:** plan 016; the study of 2026-11-30 ("W13"); plan 014's and plan 015's W13 notes.
+
+## D-160 · Nearfield, a small near-voice model, as a noise switch on the speech detector's audio alone: the library's `nearfield` extra (v2.3.1 from its git tag), owned by `voice`, off by default; the level gate hears the audio before it · 2026-12-10 · Accepted (the owner's "Build the switch", 2026-12-10, on the agent's proposal)
+
+- **Context:** in the owner's tries of 2026-12-10, a colleague 1 to 2 m away reached the
+  microphone as loud as the owner, so the level gate let every phrase of theirs through.
+  Replayed offline over those calls, Nearfield v2.3.1 (Ground State Foundry, Apache-2.0), a
+  small recurrent network that keeps the voice nearest the microphone, took the colleague's
+  phrases that reached the detector from 11 to 6 and kept all 23 of the owner's (plan 017's
+  progress log). The owner: "Lets try the Nearfield first and if you can test it on our already
+  recorded calls"; on the agent's proposal of a switch to try live: "Build the switch".
+- **Decision:**
+  1. `NoiseSettings.nearfield`, off by default, set for one call from the dev console's Noise
+     panel or for every call of a server by `T2V_NOISE__NEARFIELD`. Under it,
+     `voice/noise_near.py` runs Nearfield's `fast` model, with none of its own post-processing,
+     on the speech detector's audio alone: the detector and its volume floor hear it filtered,
+     48 ms late; speech-to-text, Smart Turn and the call's recording hear the audio as it came.
+  2. The level gate hears each frame as it was before Nearfield, delayed alike: on the filtered
+     audio it lost two of the caller's phrases in the replay.
+  3. Nearfield comes only with the library's `nearfield` extra, pinned to v2.3.1's tag (commit
+     `6cf7da4`; not on PyPI, so a team that adds the extra adds the same source line). `voice`
+     owns it (`harness.toml`) and only `voice/noise_near.py` loads it, by its literal name. The
+     workspace's `dev` group installs the extra, so the tests and the dev console have it. At a
+     rate other than 16 kHz, or on a server without the extra, a call logs
+     `noise_nearfield_skipped` and runs without it; its `noise_summary` says whether it ran.
+  4. `poe noise-replay` gains the arms `nearfield` and `gate+nearfield`.
+- **Consequences:** a call with the switch on spends about a fifth of a core more, makes the
+  model at its first audio (about 50 ms, on the detector's own thread), and hears speech start
+  and stop 48 ms later. The extra adds one package of about 5 MB and no other dependency.
+  Nearfield keeps the nearest voice, so a device handed to someone farther from the microphone
+  may be turned down: the owner's tries judge it (their ruling on a handed-over device, plan
+  017's owner's decisions). With the gate on too, the gate's caller part refused one quiet
+  phrase of the caller's in the replay that Nearfield alone kept, and took no more of the
+  colleague's: Nearfield is tried with the gate off first.
+- **Set aside:** Nearfield's `best` model (80 ms; one more of the colleague's phrases got
+  through in the replay); its own post-processing (its levelling raised what was left of the
+  colleague's voice); Nearfield on what speech-to-text hears; a copy of its runtime in the
+  library.
+- **Evidence:** plan 017's progress log (2026-12-10).

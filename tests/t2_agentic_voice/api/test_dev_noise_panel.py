@@ -41,6 +41,7 @@ SERVER_DEFAULTS = {
     "gate_below_caller_db": 12,
     "cleaner": "off",
     "strict_detector": False,
+    "nearfield": False,
     "room_rules": False,
 }
 CHOSEN = {"call_id": "c-1", "offer_secret": "made-up-secret"}
@@ -84,11 +85,11 @@ def _lines(node: Shown) -> list[str]:
 
 def test_the_panel_starts_on_its_defaults_and_a_start_sends_them(tmp_path: Path) -> None:
     names = ["noise-suppression", "noise-auto-gain", "noise-echo", "noise-isolation"]
-    names += ["noise-gate", "noise-strict", "noise-room-rules"]
+    names += ["noise-gate", "noise-strict", "noise-nearfield", "noise-room-rules"]
     values = ["noise-high-pass", "noise-gate-room", "noise-gate-caller", "noise-cleaner"]
     shown = _console(tmp_path, [*map(_snap, names + values), START])
     switches, fields = shown["snapshots"][: len(names)], shown["snapshots"][len(names) :]
-    assert [s["checked"] for s in switches] == [True, True, True, False, True, False, False]
+    assert [s["checked"] for s in switches] == [True, True, True, False, True, False, False, False]
     assert [f["value"] for f in fields] == ["0", "5", "12", "off"]
     assert shown["constraints"] == [{"audio": ASKED_BEFORE}]
     assert shown["transceivers"] == [{"track": "microphone", "stream": "microphone"}]
@@ -107,6 +108,7 @@ def test_a_change_is_remembered_and_sent_with_the_next_call(tmp_path: Path) -> N
         *_tick("noise-gate", False),
         *_set("noise-gate-room", "45"),
         *_set("noise-cleaner", "detector"),
+        *_tick("noise-nearfield", True),
     ]
     steps += [_snap("noise-gate-room"), START, _snap("noise-applied")]
     shown = _console(tmp_path, steps, storage={}, web_audio=True)
@@ -115,6 +117,7 @@ def test_a_change_is_remembered_and_sent_with_the_next_call(tmp_path: Path) -> N
     assert shown["transceivers"] == [{"track": "high-pass", "stream": "high-pass"}]
     (sent,) = requests_to(shown, "POST", "/voice/dev/noise")
     chosen = {**SERVER_DEFAULTS, "gate": False, "gate_above_room_db": 30, "cleaner": "detector"}
+    chosen["nearfield"] = True
     assert sent == {**CHOSEN, **chosen}
     kept = json.loads(shown["storage"][KEY])
     assert kept["noise"] == chosen
@@ -186,13 +189,13 @@ def test_each_call_this_page_starts_is_labelled_after_a_reload_too(tmp_path: Pat
     assert label in [text(node) for node in descendants(reloaded["snapshots"][0])]
     plain = _console(tmp_path / "plain", [START, _snap("call-noise")], feed=True)
     assert text(plain["snapshots"][0]) == "Noise: defaults"
-    own = [*_set("noise-gate-caller", "8"), START, _snap("call-noise")]
-    numbered = _console(tmp_path / "numbered", own, storage={}, feed=True)
-    assert text(numbered["snapshots"][0]) == "Noise: gate (room +5 dB, caller −8 dB)"
+    own = [*_set("noise-gate-caller", "8"), *_tick("noise-nearfield", True), START]
+    numbered = _console(tmp_path / "numbered", [*own, _snap("call-noise")], storage={}, feed=True)
+    assert text(numbered["snapshots"][0]) == "Noise: gate (room +5 dB, caller −8 dB) · Nearfield"
 
 
 def test_the_panel_names_the_servers_own_switches(tmp_path: Path) -> None:
-    noise = {**SERVER_DEFAULTS, "cleaner": "all", "room_rules": True}
+    noise = {**SERVER_DEFAULTS, "cleaner": "all", "nearfield": True, "room_rules": True}
     setup = {
         "agent": "a",
         "version": None,
@@ -208,7 +211,8 @@ def test_the_panel_names_the_servers_own_switches(tmp_path: Path) -> None:
     }
     shown = _console(tmp_path, [_snap("noise-server-own")], answers={"GET setup": [200, setup]})
     assert text(shown["snapshots"][0]) == (
-        "The server's own: gate (room +5 dB, caller −12 dB) · cleaner: all audio · room rules. "
+        "The server's own: gate (room +5 dB, caller −12 dB) · cleaner: all audio · Nearfield · "
+        "room rules. "
         "A call from this page runs with the panel's instead."
     )
     unknown = _console(tmp_path / "unknown", [_snap("noise-server-own")])

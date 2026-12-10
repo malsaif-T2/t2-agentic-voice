@@ -1,7 +1,7 @@
 """The call's speech detector in a noisy room (plan 017; voice/noise.py's `noise_detector` builds
 it): Silero, or a test's analyzer, wrapped by the level gate (voice/noise_gate.py), the
-steady-noise cleaner on the detector's audio alone (voice/noise_clean.py) and the strict
-detector's values, as the call's `noise` switches say.
+steady-noise cleaner on the detector's audio alone (voice/noise_clean.py), Nearfield on it
+(voice/noise_near.py) and the strict detector's values, as the call's `noise` switches say.
 
 `RoomDetector` is a Pipecat `VADAnalyzer` of its own, with the `turns` settings' parameters
 (under `strict_detector`, the confidence and the floor raised to `STRICT_CONFIDENCE` and
@@ -9,6 +9,12 @@ detector's values, as the call's `noise` switches say.
 
 - under `cleaner = "detector"` the audio is cleaned before anything else hears it, the volume
   floor included; under `all` the step after the caller's tap has cleaned it already;
+- under `nearfield`, Nearfield filters that audio next, and the inner analyzer and the volume
+  floor hear it filtered, 48 ms late; the gate hears each frame as it was before Nearfield,
+  delayed alike, since the filter lowers the caller's own level too (over the owner's tries,
+  the gate on the filtered audio lost two of the caller's phrases). Nearfield is made at the
+  call's first audio, on the analyzer's own thread; a call at another rate than 16 kHz, or on a
+  server without the `nearfield` extra, logs `noise_nearfield_skipped` and runs without it;
 - each frame goes to the inner analyzer, always, so its model's state follows the audio without
   a gap. Pipecat 1.15.0's Silero resets its model only while its own state is quiet, read from
   its `_vad_state`, so the wrapper gives it its own state first and it resets as it would alone;
@@ -24,6 +30,8 @@ no audio and no words).
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 from pipecat.audio.vad.vad_analyzer import VADAnalyzer, VADState
 from pydantic import BaseModel, ConfigDict
@@ -38,6 +46,13 @@ from t2_agentic_voice.core.settings.noise import (
 from t2_agentic_voice.core.settings.turns import TurnSettings
 from t2_agentic_voice.voice.noise_clean import SteadyNoiseCleaner
 from t2_agentic_voice.voice.noise_gate import LevelGate
+from t2_agentic_voice.voice.noise_near import (
+    NEARFIELD_RATE,
+    NearModel,
+    NearVoice,
+    load_model,
+    nearfield_installed,
+)
 from t2_agentic_voice.voice.turns import vad_params
 
 log = get_logger(__name__)
@@ -48,7 +63,8 @@ _HEARING = (VADState.SPEAKING, VADState.STOPPING)
 class NoiseSummary(BaseModel):
     """One call's detector at its end: the seconds of audio it heard, the starts of speech it
     announced, the seconds the gate refused that the inner analyzer called speech, the room's
-    median level and the caller's last level (dBFS, None when not known), and the switches."""
+    median level and the caller's last level (dBFS, None when not known), and the switches
+    (`nearfield` true when Nearfield filtered the detector's audio)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -61,11 +77,12 @@ class NoiseSummary(BaseModel):
     gate: bool
     cleaner: Cleaner
     strict_detector: bool
+    nearfield: bool
 
 
 class RoomDetector(VADAnalyzer):
     """`inner` under the call's `noise` switches, with the `turns` settings' parameters; its
-    summary names `call_id` when given."""
+    summary names `call_id` when given; Nearfield's model comes from `near_model`."""
 
     def __init__(
         self,
@@ -74,6 +91,7 @@ class RoomDetector(VADAnalyzer):
         turns: TurnSettings,
         *,
         call_id: str | None = None,
+        near_model: Callable[[], NearModel] = load_model,
     ) -> None:
         params = vad_params(turns)
         if noise.strict_detector:
@@ -88,6 +106,11 @@ class RoomDetector(VADAnalyzer):
         self.gate: LevelGate | None = None
         self._call_id = call_id
         self._cleaner: SteadyNoiseCleaner | None = None
+        self._near_model = near_model
+        self._near_wanted = False
+        self._near: NearVoice | None = None
+        # What the gate hears, frame by frame, while Nearfield filters the detector's audio.
+        self._gate_audio = bytearray()
         self._frames = self._refused = self._starts = 0
         self._settled = VADState.QUIET
         self._summarized = False
@@ -98,7 +121,7 @@ class RoomDetector(VADAnalyzer):
 
     def set_sample_rate(self, sample_rate: int) -> None:
         """The inner analyzer's rate first (Silero sets its model up there), then this one's;
-        the gate and the cleaner are built for it."""
+        the gate and the cleaner are built for it, and whether Nearfield can run decided."""
         self.inner.set_sample_rate(sample_rate)
         rate = self.inner.sample_rate
         super().set_sample_rate(rate)
@@ -108,12 +131,30 @@ class RoomDetector(VADAnalyzer):
             below_caller_db=self.noise.gate_below_caller_db,
         )
         self._cleaner = SteadyNoiseCleaner(rate) if self.noise.cleaner == "detector" else None
+        self._near_wanted = self.noise.nearfield and self._near_can_run(rate)
+
+    def _near_can_run(self, rate: int) -> bool:
+        """Whether Nearfield can run at `rate` here; when not, logged with the reason."""
+        reason = None
+        if rate != NEARFIELD_RATE:
+            reason = "rate"
+        elif not nearfield_installed():
+            reason = "not_installed"
+        if reason is not None:
+            log.warning("noise_nearfield_skipped", call_id=self._call_id, reason=reason, rate=rate)
+        return reason is None
 
     def _run_analyzer(self, buffer: bytes) -> VADState:
-        """Pipecat's state machine over `buffer`, cleaned first under `cleaner = "detector"`;
-        each start of speech counted as the `VADController` announces it."""
+        """Pipecat's state machine over `buffer`, cleaned first under `cleaner = "detector"`,
+        then filtered by Nearfield under `nearfield` (what the gate hears kept aside); each start
+        of speech counted as the `VADController` announces it."""
         if self._cleaner is not None:
             buffer = self._cleaner.clean(buffer)
+        if self._near_wanted:
+            if self._near is None:
+                self._near = NearVoice(self._near_model())
+            buffer, heard = self._near.filter(buffer)
+            self._gate_audio += heard
         state = super()._run_analyzer(buffer)
         if state in (VADState.QUIET, VADState.SPEAKING):
             self._starts += state == VADState.SPEAKING and self._settled == VADState.QUIET
@@ -121,7 +162,12 @@ class RoomDetector(VADAnalyzer):
         return state
 
     def voice_confidence(self, buffer: bytes) -> float:
-        """The inner analyzer's confidence in one frame, 0 when the gate is on and refuses it."""
+        """The inner analyzer's confidence in one frame, 0 when the gate is on and refuses it;
+        under Nearfield the gate hears the same frame as it was before the filter."""
+        heard = buffer
+        if self._near is not None:  # Pipecat takes frames of one size, in order, as given
+            heard = bytes(self._gate_audio[: len(buffer)])
+            del self._gate_audio[: len(buffer)]
         self.inner._vad_state = self._vad_state  # Silero's reset waits for its own quiet
         # Silero gives a one-element array: its item is the confidence
         confidence = float(np.asarray(self.inner.voice_confidence(buffer)).item())
@@ -129,7 +175,7 @@ class RoomDetector(VADAnalyzer):
         if self.gate is None:
             return confidence
         speech = confidence >= self.params.confidence
-        passed = self.gate.hear(buffer, speech=speech, speaking=self._vad_state in _HEARING)
+        passed = self.gate.hear(heard, speech=speech, speaking=self._vad_state in _HEARING)
         if passed or not self.noise.gate:
             return confidence
         self._refused += speech
@@ -149,6 +195,7 @@ class RoomDetector(VADAnalyzer):
             gate=self.noise.gate,
             cleaner=self.noise.cleaner,
             strict_detector=self.noise.strict_detector,
+            nearfield=self._near is not None,
         )
 
     async def cleanup(self) -> None:

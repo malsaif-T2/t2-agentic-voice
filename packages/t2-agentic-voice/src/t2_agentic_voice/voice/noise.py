@@ -2,8 +2,8 @@
 from the call's `noise` group:
 
 - `noise_detector`: the call's speech detector wrapped (voice/noise_vad.py's `RoomDetector`) by
-  the level gate, the cleaner on its audio alone and the strict detector's values, as the
-  switches say; the detector itself, the same object, with all three off.
+  the level gate, the cleaner on its audio alone, Nearfield and the strict detector's values, as
+  the switches say; the detector itself, the same object, with all four off.
 - `noise_cleaner`: under `cleaner = "all"`, `CleanerStep`, the step after the caller's tap that
   cleans all the audio the call hears (the detector, Smart Turn and speech-to-text); none
   otherwise. The tap stays before it, so a recorded call keeps the browser's audio and can be
@@ -34,7 +34,8 @@ def noise_detector(
 ) -> VADAnalyzer:
     """The call's speech detector for its `noise` switches and `turns` settings; its summary at
     the call's end names `call_id` when given."""
-    if not noise.gate and noise.cleaner != "detector" and not noise.strict_detector:
+    wrapped = noise.gate or noise.cleaner == "detector" or noise.nearfield or noise.strict_detector
+    if not wrapped:
         return detector
     return RoomDetector(detector, noise, turns, call_id=call_id)
 

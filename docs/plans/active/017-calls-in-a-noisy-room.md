@@ -95,6 +95,10 @@ device must still be heard).
   next move should be considering talker targeting." "Make the level-gate as a default. We
   haven't tested "Noise suppression" and whether it should be a default." "Before talker
   targeting, look into "NeoVAD" and if it will help us."
+- 2026-12-10, on Nearfield: "Lets try the Nearfield first and if you can test it on our already
+  recorded calls, my college sat about 1-2 meters away but he was loud. So the Nearfield might
+  be helpful. Also push our current version". On the replay's results and the proposal of a
+  switch to try live: "Build the switch" (D-160).
 
 ## Progress log
 
@@ -197,8 +201,26 @@ device must still be heard).
   gate after it, 2 of the owner's phrases were lost. About a quarter of one core per call on
   this laptop. Phrases labelled by three independent agents (24 caller, 11 colleague, 12
   unclear, 1 mixed); the numbers are in the session's notes (`nearfield-replay-2026-12-10.md`).
+- 2026-12-10: the Nearfield switch (D-160): `NoiseSettings.nearfield`, off, in the dev console's
+  Noise panel and `T2V_NOISE__NEARFIELD`; voice/noise_near.py runs the model on the detector's
+  audio alone, the gate hearing the audio before it; the library's `nearfield` extra, pinned to
+  v2.3.1's tag (both models' SHA-256 checked after the install), installed by the `dev` group;
+  `poe noise-replay` arms `nearfield` and `gate+nearfield`. The four tries replayed through the
+  built switch, scored against the labelled phrases: `nearfield` kept all 23 of the owner's and
+  let 6 of the colleague's 11 through, as the offline filter did; `gate+nearfield` kept 22 and
+  let 5 through. The one it lost, «12 ديسمبر» (0.6 s, quiet), is refused by the gate's caller
+  part: with `--gate-below-caller-db 0` it comes back, and the colleague's phrases stay as with
+  Nearfield alone. The gate alone already halved it (0.3 s heard of 0.6). So the live try to
+  make first is Nearfield with the gate off.
 
 ## Decision log
+
+- 2026-12-10: Nearfield's `fast` model with none of its own post-processing, from the replay
+  (the fewest of the colleague's phrases with every one of the caller's kept); the gate hears
+  the audio before Nearfield, delayed alike, since on the filtered audio it lost two of the
+  caller's phrases; the model is made at the call's first audio on the detector's own thread,
+  not at its rate, which Pipecat sets on the event loop; a server without the extra skips it
+  with a log line rather than failing the call. The agent's choices (D-160).
 
 - 2026-12-09: every fix is a switch, off by default, settable per call from the dev console, so
   the owner's tries compare them without a restart (the owner's "test for each component or

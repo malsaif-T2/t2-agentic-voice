@@ -286,6 +286,22 @@ reports no filter. The server's own noise switches (`T2V_NOISE__GATE`, on by def
 others in [.env.example](../../.env.example)) work on what the call receives; the test console tries
 both kinds for one call ("Trying the noise switches in the dev console", below).
 
+One of them, `T2V_NOISE__NEARFIELD` (off by default, D-160), runs Nearfield, a small model that
+keeps the voice nearest the microphone and turns down noise and voices farther away, on the
+speech detector's audio alone: speech-to-text still hears the audio as it came, and the
+detector hears 48 ms later. It comes with the library's `nearfield` extra, which is not on
+PyPI, so a team adds the extra and its source:
+
+```toml
+[project]
+dependencies = ["t2-agentic-voice[nearfield]"]
+
+[tool.uv.sources]
+nearfield = { git = "https://github.com/ground-state-foundry/nearfield", tag = "v2.3.1" }
+```
+
+Without the extra a call logs `noise_nearfield_skipped` and runs without it.
+
 ## Browsers
 
 Chrome and Edge are the supported browsers (D-018). A page needs a secure context to open a
@@ -526,7 +542,8 @@ and compare the switches one by one and together, with no restart:
   120 or 150 Hz): the client's `microphone` option ("Noise in the room", above).
 - **Server**: the **Level gate** (on, the library's default), with **Louder than the room, dB**
   (5) and **Below the caller, dB** (12); the **Cleaner** (off, detector only, or all audio); the **Strict
-  detector** (off); and the **Room rules** (off): the `noise` settings
+  detector** (off); **Nearfield (the nearest voice)** (off); and the **Room rules** (off): the
+  `noise` settings
   ([the settings reference](../generated/settings.md)). The client sends them as its
   `noiseChoice`, `POST dev/noise` with the call's ID and offer secret, before the offer, as the
   speech-to-text pickers' choice goes; the line under them names the server's own, which a

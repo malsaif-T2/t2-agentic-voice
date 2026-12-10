@@ -44,14 +44,19 @@ def _wav(path: Path, pcm16: bytes, *, rate: int = 16_000, channels: int = 1) -> 
 def test_each_arm_turns_its_switches_on_and_the_others_off() -> None:
     base = NoiseSettings(gate=True, cleaner="all", strict_detector=True, gate_above_room_db=8.0)
     switches = {arm: arm_switches(arm, base) for arm in ARMS}
-    assert {arm: (s.gate, s.cleaner, s.strict_detector) for arm, s in switches.items()} == {
-        "off": (False, "off", False),
-        "gate": (True, "off", False),
-        "cleaner": (False, "detector", False),
-        "strict": (False, "off", True),
-        "gate+cleaner": (True, "detector", False),
-        "gate+strict": (True, "off", True),
-        "gate+cleaner+strict": (True, "detector", True),
+    shown = {
+        arm: (s.gate, s.cleaner, s.strict_detector, s.nearfield) for arm, s in switches.items()
+    }
+    assert shown == {
+        "off": (False, "off", False, False),
+        "gate": (True, "off", False, False),
+        "cleaner": (False, "detector", False, False),
+        "strict": (False, "off", True, False),
+        "gate+cleaner": (True, "detector", False, False),
+        "gate+strict": (True, "off", True, False),
+        "gate+cleaner+strict": (True, "detector", True, False),
+        "nearfield": (False, "off", False, True),
+        "gate+nearfield": (True, "off", False, True),
     }
     assert {s.gate_above_room_db for s in switches.values()} == {8.0}
 
