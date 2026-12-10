@@ -40,7 +40,8 @@ since Whisper may spell the one heard back otherwise.
 or pause request, or a repeat request, said whole, with only polite words and listening sounds
 beside it; a sentence that holds such a word asks nothing. `after_command` gives what a turn
 says after the stop or repeat request it opens with (plan 005's whole-plan review). `holds_stop`
-says whether a transcript holds a stop or wait word, read as step 2 reads it.
+says whether a transcript holds a stop or wait word, read as step 2 reads it, and `stops_at`
+where.
 """
 
 from __future__ import annotations
@@ -175,10 +176,17 @@ def holds_stop(text: str, *, words: Words) -> bool:
     reads an overlap's (step 2's words, each listed phrase one word, the longest first), with
     the call language's `words`: speech over an action's read-back that holds one is never
     ignored, so the rule judges it (voice/session/overlap.py)."""
+    return bool(stops_at(text, words=words))
+
+
+def stops_at(text: str, *, words: Words) -> tuple[int, ...]:
+    """Where `text` holds a stop word or a word asking the agent to pause, read as `holds_stop`
+    reads it: the place of each among its words as the rule splits them (`word_count`), from
+    0; the room rules' test of a stop said near-alone (domain/uncertain_overlaps.py)."""
     lists = _lists(words)
     tokens = phrase_tokens(rule_form(text).split(), lists)
-    kinds = [lists.get(token, frozenset()) for token in tokens]
-    return bool(_of_kinds(tokens, kinds, "stop", "wait"))
+    wanted = {"stop", "wait"}
+    return tuple(at for at, token in enumerate(tokens) if lists.get(token, frozenset()) & wanted)
 
 
 def whole_command(text: str, *, words: Words) -> WholeCommand | None:

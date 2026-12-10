@@ -12,11 +12,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from tests.browser import Shown, browse, descendants, text
+from tests.browser import Shown, descendants, text
+from tests.t2_agentic_voice.console_support import browse_console
 
-ROOT = Path(__file__).resolve().parents[2]
-STATIC = ROOT / "packages" / "t2-agentic-voice" / "src" / "t2_agentic_voice" / "api" / "static"
-LOCATION = "http://127.0.0.1:7860/voice/dev/console"
 KEY = "t2v.dev-console.stt"
 MENU = {
     "providers": [
@@ -44,19 +42,7 @@ def _console(
     if feed is not None:  # one answer, then none: the console waits before it asks again
         first = {"feed": "f-1", "last": len(feed), "records": feed}
         answers["GET feed"] = {"sequence": [[200, first], [404, {}]]}
-    return browse(
-        folder,
-        {
-            "voice/dev/console.js": STATIC / "dev-console.js",
-            "voice/client/1/t2v-client.js": STATIC / "t2v-client.js",
-        },
-        entry="voice/dev/console.js",
-        location=LOCATION,
-        page=STATIC / "dev-console.html",
-        steps=steps,
-        answers=answers,
-        storage=storage,
-    )
+    return browse_console(folder, steps, answers=answers, storage=storage)
 
 
 def _calls(shown: Shown) -> list[tuple[str, str]]:

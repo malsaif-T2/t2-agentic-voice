@@ -4,9 +4,11 @@
      runtime's events (GET dev/feed), and a call of its own through t2v-client.js, with the
      token typed, or, the field left empty, one the console makes for the app's dev caller
      (POST dev/token), else `dev`, heard by the speech-to-text its pickers name (GET and POST
-     dev/stt). For the engineers who test an agent, never for callers. No
-     inline script or style: its script is dev-console.js, its style dev-console.css, and every
-     text is set with textContent. -->
+     dev/stt), with the browser's steps on the microphone and the server's noise switches its
+     Noise panel names (POST dev/noise, plan 017). For the engineers who test an agent, never
+     for callers. No inline script or style: its script is dev-console.js (with its panel's,
+     dev-console-noise.js), its style dev-console.css, and every text is set with
+     textContent. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -82,6 +84,65 @@
   </div>
   <p class="status small" id="status" role="status">Start a call here, or watch one started
     from another page on this runtime.</p>
+</section>
+
+<section class="noise panel" aria-label="Noise switches">
+  <div class="panel-head">
+    <h2>Noise <span class="muted small">for the calls this page starts; remembered in this
+      browser</span></h2>
+    <button type="button" id="noise-defaults">Back to defaults</button>
+  </div>
+  <div class="noise-groups">
+    <fieldset class="noise-group">
+      <legend>Browser</legend>
+      <label class="switch"><input type="checkbox" id="noise-suppression" checked> Noise
+        suppression</label>
+      <label class="switch"><input type="checkbox" id="noise-auto-gain" checked> Auto gain</label>
+      <label class="switch"><input type="checkbox" id="noise-echo" checked> Echo
+        cancellation</label>
+      <p class="muted small hint">Off lets the agent hear itself through the speakers.</p>
+      <label class="switch"><input type="checkbox" id="noise-isolation"> Voice isolation</label>
+      <p class="muted small hint">Asked for; Chrome on Windows may ignore it.</p>
+      <div class="field">
+        <label for="noise-high-pass">High-pass filter</label>
+        <select id="noise-high-pass">
+          <option value="0" selected>off</option>
+          <option value="80">80 Hz</option>
+          <option value="120">120 Hz</option>
+          <option value="150">150 Hz</option>
+        </select>
+      </div>
+    </fieldset>
+    <fieldset class="noise-group">
+      <legend>Server</legend>
+      <label class="switch"><input type="checkbox" id="noise-gate"> Level gate</label>
+      <div class="field">
+        <label for="noise-gate-room">Louder than the room, dB</label>
+        <input id="noise-gate-room" type="number" min="0" max="30" step="0.5" value="5">
+      </div>
+      <div class="field">
+        <label for="noise-gate-caller">Below the caller, dB</label>
+        <input id="noise-gate-caller" type="number" min="0" max="40" step="1" value="12">
+      </div>
+      <div class="field">
+        <label for="noise-cleaner">Cleaner</label>
+        <select id="noise-cleaner">
+          <option value="off" selected>off</option>
+          <option value="detector">detector only</option>
+          <option value="all">all audio</option>
+        </select>
+      </div>
+      <label class="switch"><input type="checkbox" id="noise-strict"> Strict detector</label>
+      <label class="switch"><input type="checkbox" id="noise-room-rules"> Room rules</label>
+      <p class="muted small" id="noise-server-own">The server's own switches: loading.</p>
+    </fieldset>
+    <div class="noise-group">
+      <h3>Applied by the browser</h3>
+      <ul class="noise-applied small" id="noise-applied">
+        <li class="muted">Shown once a call from this page opens the microphone.</li>
+      </ul>
+    </div>
+  </div>
 </section>
 
 <section class="captions panel" id="live" aria-label="This page's call, live" hidden>

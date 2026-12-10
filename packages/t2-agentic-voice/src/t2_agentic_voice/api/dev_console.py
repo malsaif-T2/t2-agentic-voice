@@ -5,14 +5,16 @@ action's write and its outcome, the models' usage). It is for engineers, never f
 
 - **The feed** (api/dev_feed.py's `DevFeed`) is one observer of every event the runtime emits,
   kept in memory and on disk, and read back at a start.
-- **The routes**, after the router's prefix: `GET /dev/console` (the page), `/dev/console.js`
-  and `/dev/console.css` (its script and style, from the static folder), `GET /dev/setup`
+- **The routes**, after the router's prefix: `GET /dev/console` (the page), `/dev/console.js`,
+  `/dev/console-noise.js` (its Noise panel's module, plan 017) and `/dev/console.css` (its
+  scripts and style, from the static folder), `GET /dev/setup`
   (what the agent runs with: its tools, actions, languages, models and the settings that shape
   a turn's timing, never a secret), `GET /dev/feed?after=N` (the records after `N`, at once
   when there are any, else once one comes or `WAIT_S` passes: long-polling) and
   `POST /dev/token`, the token the page's Start joins with when its field is left empty; and,
   given the runtime's `CallStts`, `GET` and `POST /dev/stt`, the choice of a call's
-  speech-to-text provider, model and language mode (api/dev_stt.py).
+  speech-to-text provider, model and language mode (api/dev_stt.py); and, given its
+  `CallNoises`, `POST /dev/noise`, a call's noise switches (api/dev_noise.py, plan 017).
 - **The token** (the owner, 2026-11-11): a signed join token, as the app's own token route
   mints, from `SignedJoinTokens.from_settings(settings.join)`, for the caller the app declares
   (`server.dev_caller`), never one a request names (invariant 3). Its body is the page's
@@ -42,6 +44,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, StrictBool, Valida
 from t2_agentic_voice.adapters.dev_identity import is_loopback
 from t2_agentic_voice.adapters.join_tokens import SignedJoinTokens
 from t2_agentic_voice.api.dev_feed import DevFeed
+from t2_agentic_voice.api.dev_noise import CallNoises, mount_noise
 from t2_agentic_voice.api.dev_stt import mount_stt
 from t2_agentic_voice.api.http_errors import Refusal, add_routes, read_body
 from t2_agentic_voice.api.offers import CallRecords
@@ -60,9 +63,10 @@ WAIT_S: Final = 10.0
 MAX_TOKEN_BYTES: Final = 256
 PAGE: Final = "dev-console.html"
 SCRIPT: Final = "dev-console.js"
+NOISE_SCRIPT: Final = "dev-console-noise.js"  # the Noise panel's, which SCRIPT imports
 STYLE: Final = "dev-console.css"
 # The settings groups the setup shows: none holds a secret (a test).
-SETUP_GROUPS: Final = ("stt", "llm", "tts", "turns", "interruptions", "limits")
+SETUP_GROUPS: Final = ("stt", "llm", "tts", "turns", "noise", "interruptions", "limits")
 _POLICY: Final = (
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
     "img-src data:; media-src 'self' blob:; base-uri 'none'; form-action 'none'; "
@@ -76,6 +80,7 @@ PAGE_HEADERS: Final = {
     "Cache-Control": "no-store",
 }
 _FILE_HEADERS: Final = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
+_SCRIPT_TYPE: Final = "text/javascript; charset=utf-8"
 _LOOPBACK_NAMES: Final = frozenset({"localhost"})
 
 Read = Callable[[str], Awaitable[bytes]]
@@ -148,10 +153,12 @@ def mount_console(
     read: Read,
     records: CallRecords | None = None,
     stt: CallStts | None = None,
+    noise: CallNoises | None = None,
 ) -> None:
     """Add the console's routes to `router` (the module's docstring): its files read with
     `read`, its feed `feed`, each route 503 `not_started` while `running` gives None; the
-    choice of speech-to-text with `stt`, each call found in `records`."""
+    choice of speech-to-text with `stt` and of the noise switches with `noise`, each call found
+    in `records`."""
     setup = setup_of(agent, settings)
 
     def admitted(request: Request) -> None:
@@ -206,11 +213,12 @@ def mount_console(
         _log.info("dev_token_minted", record_audio=asked.record_audio)
         return _json({"token": token})
 
-    script = serving(SCRIPT, "text/javascript; charset=utf-8", _FILE_HEADERS)
+    script = serving(SCRIPT, _SCRIPT_TYPE, _FILE_HEADERS)
     add_routes(
         router,
         ("GET", "/dev/console", serving(PAGE, "text/html; charset=utf-8", PAGE_HEADERS)),
         ("GET", "/dev/console.js", script),
+        ("GET", "/dev/console-noise.js", serving(NOISE_SCRIPT, _SCRIPT_TYPE, _FILE_HEADERS)),
         ("GET", "/dev/console.css", serving(STYLE, "text/css; charset=utf-8", _FILE_HEADERS)),
         ("GET", "/dev/feed", feed_route),
         ("GET", "/dev/setup", setup_route),
@@ -218,6 +226,8 @@ def mount_console(
     )
     if stt is not None and records is not None:
         mount_stt(router, choices=stt, records=records, admitted=admitted, json=_json)
+    if noise is not None and records is not None:
+        mount_noise(router, noises=noise, records=records, admitted=admitted)
 
 
 def _signer(settings: VoiceSettings) -> SignedJoinTokens | None:

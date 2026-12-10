@@ -70,12 +70,16 @@ def browse(
     page: Path | None = None,
     answers: Mapping[str, Any] | None = None,
     storage: Mapping[str, str] | None = None,
+    applied: Mapping[str, object] | None = None,
+    web_audio: bool = False,
 ) -> Shown:
     """Copy `files` (each a path under `folder`, from its source) into `folder` as ES modules,
     open `page` (none: an empty one) at `location` with `entry` imported, and take `steps`,
     the routes answering `answers` too, and the page given `storage` as its localStorage (none:
-    no localStorage). What browser.mjs wrote: its snapshots, the started client's events, the
-    messages sent, the requests made, the storage left; no listener of the page failed."""
+    no localStorage), its microphone's settings `applied` in place of what was asked, and an
+    AudioContext with `web_audio`. What browser.mjs wrote: its snapshots, the started client's
+    events, the messages sent, the requests made, the storage left, the microphone's
+    constraints, tracks and audio graph; no listener of the page failed."""
     node = shutil.which("node")
     if node is None:
         pytest.skip("Node is not on this machine: the fake browser runs under it")
@@ -90,6 +94,8 @@ def browse(
         "steps": steps,
         "answers": dict(answers or {}),
         "storage": None if storage is None else dict(storage),
+        "applied": dict(applied or {}),
+        "webAudio": web_audio,
     }
     done = subprocess.run(
         [node, str(HARNESS)],

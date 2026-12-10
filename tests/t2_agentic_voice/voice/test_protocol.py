@@ -13,6 +13,7 @@ from typing import Any, get_args
 
 import pytest
 from pydantic import ValidationError
+from t2_agentic_voice.core.call_report import MAX_HIGH_PASS_HZ
 from t2_agentic_voice.core.errors import InvalidRequestError
 from t2_agentic_voice.core.events import MAX_INDEX, MAX_MS
 from t2_agentic_voice.domain.cards import Card, CardRow
@@ -268,6 +269,10 @@ def test_the_longest_valid_client_message_fits_the_bound_several_times_over() ->
         "turn_port": 65535,
         "connect_ms": MAX_MS - 1e-8,
         "echo_cancellation": False,
+        "noise_suppression": False,
+        "auto_gain_control": False,
+        "voice_isolation": False,
+        "high_pass_hz": MAX_HIGH_PASS_HZ - 1e-8,
         "first_audio_ms": MAX_MS - 1e-8,
     }
     text = json.dumps(longest, separators=(", ", ": "))

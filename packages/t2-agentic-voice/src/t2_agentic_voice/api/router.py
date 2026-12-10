@@ -52,6 +52,7 @@ from t2_agentic_voice.api.choice_calls import CallChoices
 from t2_agentic_voice.api.choices_route import mount_choices
 from t2_agentic_voice.api.dev_console import mount_console
 from t2_agentic_voice.api.dev_feed import DevFeed
+from t2_agentic_voice.api.dev_noise import CallNoises
 from t2_agentic_voice.api.http_errors import Refusal, add_routes, read_body
 from t2_agentic_voice.api.offers import CallRecord, CallRecords
 from t2_agentic_voice.api.protocol import (
@@ -128,6 +129,7 @@ class Served:
     dev_page: bool = False
     feed: DevFeed | None = None
     stt: CallStts | None = None
+    noise: CallNoises | None = None
     choices: CallChoices | None = None
     _files: dict[str, bytes] = field(default_factory=dict)
 
@@ -177,6 +179,7 @@ def build_router(
                 read=routes._file,
                 records=served.records,
                 stt=served.stt,
+                noise=served.noise,
             )
     if served.choices is not None:
         mount_choices(

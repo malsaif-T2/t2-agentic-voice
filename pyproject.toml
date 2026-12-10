@@ -239,6 +239,12 @@ cmd = "python -m ole5_voice.evals.first_audio"
 help = "Write ten of run T1's reply openings and a sheet for the owner's listen, or read the marked sheet back"
 cmd = "python -m ole5_voice.evals.first_audio_listen"
 
+# A noisy room's replay (plan 017): offline, Silero on the CPU, no spend, writing nothing.
+
+[tool.poe.tasks.noise-replay]
+help = "Replay a recorded call's caller track (its folder, or a 16 kHz mono 16-bit WAV) through the speech detector under each server-side noise arm: each arm's speech starts and seconds (`--arms` to pick, `--noise-until S` those before S, `--segments` each stretch; offline, no spend, writes nothing)"
+cmd = "python -m scripts.noise_replay"
+
 # --------------------------------------------------------------------------- ruff
 
 [tool.ruff]

@@ -10,8 +10,10 @@ it reads each other turn, said while the agent was silent, for a command said wh
   transcript and carried out by overlap_follow.py's `Follows`, with the repeat.
 
 A verdict to go on for want of words, in a call whose agent asks, waits for a chat model's word
-(overlap_ask.py, D-069), carried out as a step of the session's (`model_said`). The turn's own
-transcript that comes while its overlap is undecided, or its window's repeat request is to be
+(overlap_ask.py, D-069), carried out as a step of the session's (`model_said`), and so does a stop
+on words alone under room rules (plan 017); one the turn's own transcript gives after a verdict to
+go on lowers the agent's voice again while it waits (overlap_acts.py's `_rejudged`). The turn's
+own transcript that comes while its overlap is undecided, or its window's repeat request is to be
 followed, is held and taken once it is (`_take`). Every verdict judged is a line of the call's
 timeline, when it is recorded.
 
@@ -22,7 +24,11 @@ earlier turns are stopped (playback.py's `Playback.earlier`), with one `Interrup
 is answered. Under `drop` every such turn is answered. For an agent with a brain (D-150), a turn
 of listening sounds only (the rule's `backchannel` words of the call), said while a reply is in
 progress and none of it played (kept behind the turn: kept_reply.py), is not answered, and the
-reply goes on, its brain's run with it, as over a reply that plays (`went_on`).
+reply goes on, its brain's run with it, as over a reply that plays (`went_on`). Our own talker
+does the same (plan 017) for a reply in progress to an earlier turn, the one answering would stop
+(playback.py's `Playback.earlier`), so a listening sound never cancels its running tool; but not
+while a read-back is confirming, when the turn is answered as before. Its held transcript starts
+no early answer either (`starts`), which would stop that reply in the hold.
 
 **With a talker** the talker reads what the caller meant, so the rule keeps only what cannot wait
 for a model: the agent's voice lowered at once, a stop at once (`StopSpeaking` before any model
@@ -57,6 +63,7 @@ from t2_agentic_voice.core.events import TurnId
 from t2_agentic_voice.core.yes_inputs import HeardWords, ReadBackReceipt
 from t2_agentic_voice.domain.interruptions import Verdict, WholeCommand, whole_command
 from t2_agentic_voice.domain.yes_words import covered
+from t2_agentic_voice.voice.protocol import Duck
 from t2_agentic_voice.voice.session.books import CallBooks
 from t2_agentic_voice.voice.session.io import CallSetup, Commands, Guarded
 from t2_agentic_voice.voice.session.overlap import Overlaps, OverlapState, answers
@@ -98,6 +105,7 @@ class Interrupter(OverlapActs):
         self._over, self._answer = over, answer
         self._two_step = setup.settings.interruptions.mode == "two_step"
         self._own_s = setup.settings.interruptions.own_words_s
+        self._duck = Duck(level=setup.settings.interruptions.duck_level)
         self._overlaps = Overlaps(setup, confirming=confirming)
         min_words, words = setup.settings.interruptions.min_words, self._overlaps.words
         self._follows = Follows(
@@ -185,8 +193,8 @@ class Interrupter(OverlapActs):
         """A turn's own transcript that is no overlap's: under `two_step`, a whole repeat
         request says the last reply again, and a whole stop or pause request is not said back,
         each a command, the replies answering earlier turns stopped first (`_stop_earlier`);
-        any other is answered, as under `drop`, but a brain's listening sounds while a reply is
-        in progress, which go on (`_listening`). While confirming, a whole stop or pause request
+        any other is answered, as under `drop`, but listening sounds while a reply is in
+        progress, which go on (`_listening`). While confirming, a whole stop or pause request
         declines the read-back, the talker asking what to change (the owner's stop ruling)."""
         self.yes_over.heard(turn, heard, event, answered=True)
         command = None if self._over() else self.command(heard)
@@ -195,7 +203,7 @@ class Interrupter(OverlapActs):
             command = None
         read_back = self._confirming.read_back if command == "repeat" else None
         replay = self._brain and not self._speaker.playback.in_progress()  # the session's (D-150)
-        if command is None and self._listening(heard):
+        if command is None and self._listening(turn.turn_id, heard):
             self._recorder.line(event.at, "listening", turn_id=turn.turn_id)
             self._turns.ended(turn, "went_on")
             self._turns.settle(turn)
@@ -214,21 +222,25 @@ class Interrupter(OverlapActs):
         self._turns.ended(turn, "command")
         self._turns.settle(turn)
 
-    def _listening(self, heard: HeardWords | None) -> bool:
-        """Whether `heard`, a turn said while the agent was silent, is a brain's listening sounds
-        under `two_step`, said while a reply is in progress: it goes on, the turn not answered
-        (the module's docstring, D-150)."""
-        if not (self._brain and self._two_step) or heard is None:
-            return False
-        listening = self._overlaps.words.backchannel
-        return bool(self._speaker.playback.in_progress()) and covered(heard.text, listening)
+    def starts(self, turn_id: TurnId, heard: HeardWords | None) -> bool:
+        """Whether the turn `turn_id`'s held transcript `heard` may start the talker early
+        (talking.py's early start): not a stop or pause request said whole, nor listening
+        sounds a reply in progress goes on over (`_listening`), which it would stop."""
+        return self.command(heard) != "stop" and not self._listening(turn_id, heard)
 
-    def _ask(self, state: OverlapState) -> None:
-        """The overlap's transcript waits for a chat model's word: its request starts, off the
-        session's lock (overlap_ask.py), the reply playing on ducked."""
-        if state.asking is not None:
-            spoken = self._speaker.playback.reply(state.reply_id)
-            self.asks.start(state, "" if spoken is None else spoken.text)
+    def _listening(self, turn_id: TurnId, heard: HeardWords | None) -> bool:
+        """Whether `heard`, the turn `turn_id` said while the agent was silent, is listening
+        sounds only under `two_step`, said while a reply is in progress, none of it played: it
+        goes on, the turn not answered (the module's docstring; D-150, plan 017). For a brain,
+        any reply in progress; for our talker, one to an earlier turn, while not confirming."""
+        if not ((self._talker or self._brain) and self._two_step) or heard is None:
+            return False
+        playback = self._speaker.playback
+        if self._brain:
+            going = bool(playback.in_progress())
+        else:
+            going = bool(playback.earlier(turn_id)) and not self._confirming.active
+        return going and covered(heard.text, self._overlaps.words.backchannel)
 
     async def model_said(
         self, state: OverlapState, verdict: Verdict, event: Transcribed, at: float
@@ -289,6 +301,8 @@ class Interrupter(OverlapActs):
         over a reply's closing question may be held until the reply ends (D-116, `flush`), and
         every other turn's words are told to it, which may let one go."""
         decided = await self._judged_again(state, turn, event)
+        if await self._rejudged(state, turn, heard, event):
+            return
         if decided is not None and decided.action == "go_on":
             if heard is not None and takes(self._confirming, heard.speech_at, over=turn.over_reply):
                 self.yes_over.heard(turn, heard, event, answered=True)

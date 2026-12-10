@@ -12,8 +12,12 @@ rule's verdict, the outcome logged by its kind alone, never the words.
 
 **The verdict.** `stop` is `MODEL_STOP`, new words, as the rule's step 7 gives, and the turn's
 own transcript goes to the talker as for any new request (interrupter.py's `model_said`, once the
-call has not ended and is not ending); else the rule's go-on. The overlap ends with exactly one
-`unduck`, whatever decides it.
+call has not ended and is not ending); else the rule's go-on. Under room rules (plan 017) the
+model is also asked to confirm a stop the rule gave on words alone, its instruction told that
+other voices may be audible (domain/uncertain_overlaps.py's `ROOM_LINE`): its `go_on` is
+`MODEL_GO_ON`, the reply going on and the turn not answered; its `stop`, any other answer, a
+failure or a timeout keep the rule's stop. The overlap ends with exactly one `unduck`, whatever
+decides it.
 
 **A stop or the call's end during the wait.** A stop that drops the replies (`stopped`: the
 speaker's word, whoever asked) cancels the request and the rule's verdict stands, its one `unduck`
@@ -32,6 +36,7 @@ from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.domain.interruptions import Verdict
 from t2_agentic_voice.domain.ports.chat_model import ChatRequest
 from t2_agentic_voice.domain.uncertain_overlaps import (
+    MODEL_GO_ON,
     MODEL_STOP,
     TIMEOUT_S,
     UncertainAnswer,
@@ -80,7 +85,7 @@ class OverlapAsks:
     ) -> None:
         self._setup, self._usage = setup, books.usage
         self._guarded, self._over, self._decide = guarded, over, decide
-        self._clock = setup.clock
+        self._clock, self._room = setup.clock, setup.settings.noise.room_rules
         self._asks: dict[TurnId, _Ask] = {}
 
     def start(self, state: OverlapState, reply: str) -> None:
@@ -90,7 +95,7 @@ class OverlapAsks:
             return
         transcript = asking.event.transcript
         words = "" if transcript is None else transcript.text
-        request = uncertain_overlap_request(reply, words)
+        request = uncertain_overlap_request(reply, words, room=self._room)
         scope = CancelScope(name=f"overlap-{state.turn_id}", clock=self._clock)
         ask = _Ask(state=state, verdict=asking.verdict, event=asking.event, scope=scope)
         self._asks[state.turn_id] = ask
@@ -135,10 +140,14 @@ class OverlapAsks:
             await self._decided(ask, outcome, self._clock.now())
 
     async def _decided(self, ask: _Ask, outcome: Outcome, at: float) -> None:
-        """The overlap decided: the model's stop as new words, unless the call has ended or is
-        ending; any other outcome the rule's verdict, logged by its kind alone."""
-        stops = outcome == "stop" and not self._over()
-        verdict = MODEL_STOP if stops else ask.verdict
+        """The overlap decided: over the rule's go-on, the model's stop as new words, unless the
+        call has ended or is ending; over its stop (room rules), the model's go_on; any other
+        outcome the rule's verdict, logged by its kind alone."""
+        verdict = ask.verdict
+        if verdict.action == "go_on" and outcome == "stop" and not self._over():
+            verdict = MODEL_STOP
+        elif verdict.action != "go_on" and outcome == "go_on":
+            verdict = MODEL_GO_ON
         _log.info(
             "overlap_model_answered",
             call_id=self._setup.call_id,

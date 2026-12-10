@@ -57,7 +57,7 @@ code, .mono, pre { font-family: ui-monospace, "Cascadia Mono", Consolas, monospa
 .small { font-size: 12px; }
 [hidden] { display: none !important; }
 
-button, select, input[type="text"] {
+button, select, input[type="text"], input[type="number"] {
   font: inherit;
   color: var(--text);
   background: var(--panel);
@@ -72,6 +72,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.danger:not(:disabled) { color: var(--bad); }
 button[aria-pressed="true"] { background: var(--accent); color: #fff; }
 input[type="text"] { width: 120px; }
+input[type="number"] { width: 90px; }
 
 .panel {
   background: var(--panel);
@@ -126,6 +127,17 @@ input[type="text"] { width: 120px; }
 .card .rows { list-style: none; margin: 4px 0; padding: 0; }
 .card .rows li[data-mark="best"], .card .rows li[data-mark="chosen"] { font-weight: 600; }
 .card .rows li[data-mark="unavailable"] { text-decoration: line-through; }
+
+/* The Noise panel: the browser's steps, the server's switches and what the browser applied. */
+.noise { margin-bottom: 12px; }
+.noise-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; align-items: start; }
+.noise-group { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 8px 12px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.noise-group legend { font-size: 12px; font-weight: 650; padding: 0 4px; }
+.noise-group h3 { margin: 0; }
+.noise-group .hint { margin: -4px 0 0 24px; }
+.noise-applied { margin: 0; padding-inline-start: 18px; }
+.noise-applied li.differs { color: var(--warn); font-weight: 600; }
+.noise-label { color: var(--info); }
 
 /* The three columns. */
 .layout { display: grid; grid-template-columns: 230px minmax(0, 1fr) 330px; gap: 12px; align-items: start; }

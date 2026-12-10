@@ -9,7 +9,7 @@ level, docs/SECURITY.md, invariant 8); its numbers are written apart, with no te
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
@@ -34,6 +34,9 @@ LanguageBy = Literal[
 # reflexive, relayed), and how a relayed one reaches its TURN server.
 CandidateType = Literal["host", "srflx", "prflx", "relay"]
 RelayProtocol = Literal["udp", "tcp", "tls"]
+# The highest frequency of the browser's high-pass filter, in hertz (t2v-client.js's
+# `MAX_HIGH_PASS_HZ`, which lowers a higher one to it).
+MAX_HIGH_PASS_HZ: Final = 1000
 
 
 class _Frozen(BaseModel):
@@ -43,14 +46,20 @@ class _Frozen(BaseModel):
 class ClientConnection(_Frozen):
     """The browser's view of its connection, from its `client_stats` message: the selected
     candidate's type and, for a relay, how it reaches the TURN server and on which port; how
-    long it took to connect; whether the microphone's echo cancellation applied; and how long
-    after connecting the first audio played. A value the browser did not report is None."""
+    long it took to connect; whether the microphone's echo cancellation, noise suppression, auto
+    gain and voice isolation applied, as its track's settings say, and the frequency of the
+    high-pass filter the client put after it (plan 017); and how long after connecting the
+    first audio played. A value the browser did not report is None."""
 
     candidate_type: CandidateType | None = None
     relay_protocol: RelayProtocol | None = None
     turn_port: int | None = Field(default=None, ge=1, le=65535)
     connect_ms: _Ms | None = None
     echo_cancellation: bool | None = None
+    noise_suppression: bool | None = None
+    auto_gain_control: bool | None = None
+    voice_isolation: bool | None = None
+    high_pass_hz: float | None = Field(default=None, gt=0, le=MAX_HIGH_PASS_HZ, allow_inf_nan=False)
     first_audio_ms: _Ms | None = None
 
     @model_validator(mode="after")

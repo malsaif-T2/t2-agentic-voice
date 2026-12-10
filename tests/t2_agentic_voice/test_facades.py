@@ -67,6 +67,7 @@ ROOT_NAMES = {
     "LimitSettings",
     "LlmSettings",
     "LoggingSettings",
+    "NoiseSettings",
     "NotFoundError",
     "OpenAISettings",
     "Phrases",

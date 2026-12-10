@@ -54,6 +54,7 @@ from t2_agentic_voice.core.settings.join import JoinSettings
 from t2_agentic_voice.core.settings.limits import LimitSettings
 from t2_agentic_voice.core.settings.llm import LlmSettings
 from t2_agentic_voice.core.settings.logs import LoggingSettings
+from t2_agentic_voice.core.settings.noise import NoiseSettings
 from t2_agentic_voice.core.settings.privacy import PrivacySettings
 from t2_agentic_voice.core.settings.provider_keys import (
     CohereSettings,
@@ -124,6 +125,7 @@ __all__ = [
     "LlmSettings",
     "LoggingSettings",
     "NabrahSettings",
+    "NoiseSettings",
     "NotFoundError",
     "OpenAISettings",
     "PauseContext",

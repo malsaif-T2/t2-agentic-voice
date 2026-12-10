@@ -9,10 +9,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from contextlib import AsyncExitStack
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 from t2_agentic_voice.actions.action_runner import ActionRunner
+from t2_agentic_voice.api.dev_noise import CallNoises
 from t2_agentic_voice.api.providers import Providers
 from t2_agentic_voice.api.stt_calls import CallStts
 from t2_agentic_voice.core.config import VoiceSettings
@@ -56,12 +57,17 @@ async def chosen_calls(
     *,
     classifier: bool,
     stack: AsyncExitStack,
+    noises: CallNoises | None = None,
+    settings: VoiceSettings | None = None,
 ) -> dict[str, Any]:
     """What voice's calls are given for the choices: `chosen`, the lookup of each call's
     `ChosenCall`, the dev console's (`stts`, with its menu built: `classifier`, whether the
     runtime loaded one) and an app's page's (`choices`), each opened and its close pushed on
     `stack`; nothing when neither is made (today's calls, as before: GP-18). A call both chose
-    for runs on the app's choice, both taken, so none is left over."""
+    for runs on the app's choice, both taken, so none is left over. The dev console's noise
+    switches (`noises`, plan 017), when a call has them, replace the `noise` group of whichever
+    settings it runs on: its choice's, else the runtime's (`settings`), heard by the runtime's
+    own speech-to-text."""
     if stts is None and choices is None:
         return {}
     if stts is not None:
@@ -74,6 +80,14 @@ async def chosen_calls(
     def chosen(call_id: CallId) -> ChosenCall | None:
         dev = stts.take(call_id) if stts is not None else None
         app = choices.take(call_id) if choices is not None else None
-        return app or dev
+        found = app or dev
+        noise = noises.take(call_id) if noises is not None else None
+        if noise is None:
+            return found
+        if found is None:
+            if settings is None:
+                return None
+            found = ChosenCall(settings=settings, stt=parts.providers.stt)
+        return replace(found, settings=found.settings.model_copy(update={"noise": noise}))
 
     return {"chosen": chosen}

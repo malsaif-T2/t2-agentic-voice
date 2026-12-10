@@ -182,8 +182,8 @@ class CallSession:
                 self._interrupter.requested(event)
             case on.Transcribed() if event.part == "held":
                 heard = self._turns.held(event)
-                # a stop or pause request said whole starts nothing (io.py's early start)
-                if self._talking is not None and self._interrupter.command(heard) != "stop":
+                # a whole stop or pause request, or listening sounds over a reply, start nothing
+                if self._talking is not None and self._interrupter.starts(event.turn_id, heard):
                     await self._talking.held(self._turns.turn(event.turn_id), heard)
             case on.Transcribed() if event.part != "turn":
                 await self._interrupter.heard(event)

@@ -60,7 +60,13 @@ async def start(runtime: VoiceRuntime, stack: AsyncExitStack) -> None:
     parts = ChoiceParts(agent=agent, providers=providers, talker=talker, actions=actions)
     found = classifier is not None
     talking |= await chosen_calls(
-        runtime._stts, runtime._choices, parts, classifier=found, stack=stack
+        runtime._stts,
+        runtime._choices,
+        parts,
+        classifier=found,
+        stack=stack,
+        noises=runtime._noises,
+        settings=settings,
     )
     if runtime._providers is None:  # the settings' own: its model named in the usage (D-140)
         talking["stt_model"] = stt_model_of(settings)
