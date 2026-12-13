@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pytest
 from t2_agentic_voice.core.settings.noise import NoiseSettings
-from t2_agentic_voice.voice.noise import CleanerStep, noise_cleaner
+from t2_agentic_voice.voice.noise import CleanerStep, noise_steps
 from t2_agentic_voice.voice.noise_clean import SteadyNoiseCleaner, window_size
 
 from tests.t2_agentic_voice.voice.kit import Tail, run_pipeline, until
@@ -79,9 +79,9 @@ def test_digital_silence_stays_silent() -> None:
 
 
 def test_the_step_is_there_only_when_the_cleaner_cleans_all_the_audio() -> None:
-    assert noise_cleaner(NoiseSettings()) == []
-    assert noise_cleaner(NoiseSettings(cleaner="detector")) == []
-    steps = noise_cleaner(NoiseSettings(cleaner="all"))
+    assert noise_steps(NoiseSettings()) == []
+    assert noise_steps(NoiseSettings(cleaner="detector")) == []
+    steps = noise_steps(NoiseSettings(cleaner="all"))
     assert len(steps) == 1 and isinstance(steps[0], CleanerStep)
 
 

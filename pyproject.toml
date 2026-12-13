@@ -63,7 +63,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "pytest-xdist==3.8.0",
     "ruff>=0.16.9",
-    # Nearfield, the speech detector's near-voice filter (the library's `nearfield` extra, D-160):
+    # Nearfield, the caller's near-voice filter (the library's `nearfield` extra, D-160, D-161):
     # small (one 2.5 MB model, no new dependency of its own), so the tests and the dev console
     # have it.
     "t2-agentic-voice[nearfield]",

@@ -9,9 +9,10 @@ Silero on the CPU, no model provider and nothing written.
   for the others the detector as a call builds it (voice/noise.py's `noise_detector`) with the
   arm's switches on. Each stretch of speech runs from the detector's start to its stop, as the
   call's `VADProcessor` announces them (so a start is `start_secs` after the speech began);
-  one still open at the track's end stops there. An arm with Nearfield needs the library's
-  `nearfield` extra (InvalidRequestError without it); its stretches are 48 ms late, as a call's
-  are.
+  one still open at the track's end stops there. An arm with Nearfield feeds each piece to a
+  fresh `NearTap` first, as a call's step does, and gives the detector what the call would
+  (D-161); it needs the library's `nearfield` extra (InvalidRequestError without it), and its
+  stretches are 48 ms late, as a call's are.
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from t2_agentic_voice.core.errors import InvalidRequestError
 from t2_agentic_voice.core.settings.noise import NoiseSettings
 from t2_agentic_voice.core.settings.turns import TurnSettings
 from t2_agentic_voice.voice.noise import noise_detector
-from t2_agentic_voice.voice.noise_near import nearfield_installed
+from t2_agentic_voice.voice.noise_near import NearModel, NearTap, load_model, nearfield_installed
 from t2_agentic_voice.voice.session.recording import CALLER_TRACK
 from t2_agentic_voice.voice.turns import speech_detector
 
@@ -114,10 +115,12 @@ async def replay(
     turns: TurnSettings,
     noise: NoiseSettings,
     detector: Callable[[], VADAnalyzer] | None = None,
+    near_model: Callable[[], NearModel] = load_model,
 ) -> list[ArmReplay]:
     """Each of `arms` over the track `pcm16`, with the `turns` settings and `noise`'s gate
     numbers, each on a fresh detector from `detector` (Silero with the `turns` settings unless
-    given); InvalidRequestError when an arm needs Nearfield and the extra is not installed."""
+    given) and, for an arm with Nearfield, a fresh Nearfield with its model from `near_model`;
+    InvalidRequestError when an arm needs Nearfield and the extra is not installed."""
     if any("nearfield" in arm.split("+") for arm in arms) and not nearfield_installed():
         raise InvalidRequestError(
             "Nearfield is not installed: install the library's nearfield extra."
@@ -125,20 +128,29 @@ async def replay(
     found = []
     for arm in arms:
         inner = (detector or (lambda: speech_detector(turns)))()
-        hearing = inner if arm == "off" else noise_detector(inner, arm_switches(arm, noise), turns)
-        found.append(ArmReplay(arm=arm, speech=await _speech(hearing, pcm16)))
+        switches = arm_switches(arm, noise)
+        near = NearTap(near_model) if arm != "off" and switches.nearfield else None
+        hearing = inner if arm == "off" else noise_detector(inner, switches, turns, near=near)
+        found.append(ArmReplay(arm=arm, speech=await _speech(hearing, pcm16, near)))
     return found
 
 
-async def _speech(detector: VADAnalyzer, pcm16: bytes) -> tuple[Speech, ...]:
-    """The stretches of speech `detector` announces over `pcm16`, fed in pieces in order."""
+async def _speech(
+    detector: VADAnalyzer, pcm16: bytes, near: NearTap | None = None
+) -> tuple[Speech, ...]:
+    """The stretches of speech `detector` announces over `pcm16`, fed in pieces in order, each
+    through `near` first when given."""
     detector.set_sample_rate(RATE)
+    feeding = near if near is not None and near.start(RATE) else None
     piece = round(PIECE_S * RATE) * 2
     found: list[Speech] = []
     started: float | None = None
     try:
         for at in range(0, len(pcm16), piece):
-            state = await detector.analyze_audio(pcm16[at : at + piece])
+            heard = pcm16[at : at + piece]
+            if feeding is not None:
+                heard = feeding.feed(heard)
+            state = await detector.analyze_audio(heard)
             now = min(at + piece, len(pcm16)) / 2 / RATE
             if state == VADState.SPEAKING and started is None:
                 started = now

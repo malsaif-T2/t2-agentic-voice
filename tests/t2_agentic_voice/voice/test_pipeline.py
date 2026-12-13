@@ -101,3 +101,44 @@ def test_a_runner_that_hangs_or_fails_at_the_end_is_given_up(
     lines = [r.getMessage() for r in caplog.records]
     assert "pipeline_cancel_timeout" in lines and "pipeline_failed" in lines
     assert "own text" not in caplog.text
+
+
+def _flat(processors: list[Any]) -> list[Any]:
+    """A pipeline's processors, nested pipelines opened in place."""
+    from pipecat.pipeline.pipeline import Pipeline
+
+    found: list[Any] = []
+    for processor in processors:
+        found += _flat(processor.processors) if isinstance(processor, Pipeline) else [processor]
+    return found
+
+
+def test_under_nearfield_one_nearfield_is_heard_after_the_tap_by_the_detector_and_the_rest(
+    settings: VoiceSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-161: the Nearfield step comes after the caller's tap (the recording keeps the audio as
+    it came) and before the speech detector, speech-to-text and Smart Turn, and the detector
+    takes from the step's own Nearfield."""
+    from pipecat.processors.audio.vad_processor import VADProcessor
+    from t2_agentic_voice.core.settings.noise import NoiseSettings
+    from t2_agentic_voice.voice.noise import NearfieldStep
+    from t2_agentic_voice.voice.noise_vad import RoomDetector
+    from t2_agentic_voice.voice.stt_bridge import TurnSTTBridge
+    from t2_agentic_voice.voice.transport import CallerTap
+
+    monkeypatch.setattr(pipeline_module, "HANGUP_WAIT_S", 0.0)
+    near = settings.model_copy(update={"noise": NoiseSettings(nearfield=True)})
+    seen: list[list[Any]] = []
+
+    async def look(pipeline: CallPipeline, session: Recorder) -> None:
+        seen.append(_flat(pipeline.worker.pipeline.processors))
+
+    _end(near, look)
+    (processors,) = seen
+    kinds = [CallerTap, NearfieldStep, VADProcessor, TurnSTTBridge]
+    at = [next(i for i, p in enumerate(processors) if isinstance(p, kind)) for kind in kinds]
+    assert at == sorted(at) and at[1] == at[0] + 1 and at[2] == at[1] + 1
+    step, vad = processors[at[1]], processors[at[2]]
+    detector = vad._vad_controller._vad_analyzer
+    assert isinstance(detector, RoomDetector) and detector._near is step.tap
+    assert [p for p in processors if isinstance(p, NearfieldStep)] == [step]  # one a call

@@ -136,7 +136,7 @@ modules = ["loguru"]
 layers = ["voice"]
 fix = "Only voice/ touches loguru, Pipecat's logger: it switches Pipecat's namespace off before it first imports Pipecat (invariant 8). Log through `core.logging.get_logger`: `log = get_logger(__name__)`; `log.info('event_name', key=value)`."
 
-# Nearfield, the speech detector's near-voice filter (D-160), comes only with the library's
+# Nearfield, the caller's near-voice filter (D-160, D-161), comes only with the library's
 # `nearfield` extra: only voice/noise_near.py loads it, by its literal name, so the base install
 # and every other layer stay free of it.
 [[owners]]

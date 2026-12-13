@@ -286,11 +286,13 @@ reports no filter. The server's own noise switches (`T2V_NOISE__GATE`, on by def
 others in [.env.example](../../.env.example)) work on what the call receives; the test console tries
 both kinds for one call ("Trying the noise switches in the dev console", below).
 
-One of them, `T2V_NOISE__NEARFIELD` (off by default, D-160), runs Nearfield, a small model that
-keeps the voice nearest the microphone and turns down noise and voices farther away, on the
-speech detector's audio alone: speech-to-text still hears the audio as it came, and the
-detector hears 48 ms later. It comes with the library's `nearfield` extra, which is not on
-PyPI, so a team adds the extra and its source:
+One of them, `T2V_NOISE__NEARFIELD` (off by default, D-160, D-161), runs Nearfield, a small
+model that keeps the voice nearest the microphone and turns down noise and voices farther away,
+on all the audio the call hears: the speech detector, speech-to-text and Smart Turn hear its
+output, 48 ms later, so a colleague talking behind the caller is turned down for the
+turn-taking and the words alike; the call's recording keeps the audio as it came, and the level gate stands aside
+while Nearfield runs. It comes with the library's `nearfield` extra, which is not on PyPI, so a
+team adds the extra and its source:
 
 ```toml
 [project]

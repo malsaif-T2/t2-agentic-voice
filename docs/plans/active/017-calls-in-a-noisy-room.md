@@ -213,7 +213,7 @@ device must still be heard).
   Nearfield alone. The gate alone already halved it (0.3 s heard of 0.6). So the live try to
   make first is Nearfield with the gate off.
 - 2026-12-13: the owner's live Nearfield call (`-zmhoQ0hGQE`, 2026-12-10, with the gate, the
-  detector cleaner and room rules on, the browser's processing on): "great at isolating other
+  detector cleaner and room rules on; the browser's processing off, as the call's report shows): "great at isolating other
   voices, but the interruption seems not to work". The detector heard every barge-in (10 speech
   starts for 10 turns) and speech-to-text heard each one right; the misses were decided after
   the words. Two («لا، لا، خلاص، أعطني الثانية», «في أرخص؟») were stops by the rule that room
@@ -276,6 +276,23 @@ device must still be heard).
   removed the colleague's words and kept the owner's every time (j5wg t1, AN0q t11, AN0q t3,
   AN0q t4); the raw kept the colleague's, Nearfield's output alone garbled some of the owner's.
   Four quiet unlabelled phrases that Nearfield ignores went to the owner's ear too.
+- 2026-12-13: D-161 built, on the owner's "Yes, build it": under the Nearfield switch one
+  Nearfield a call runs in a step after the caller's tap (voice/noise.py's `NearfieldStep`,
+  voice/noise_near.py's `NearTap`), and the speech detector, speech-to-text and Smart Turn all
+  hear its output; the detector's volume floor and the gate hear the audio as it came; the gate
+  does not decide while Nearfield runs; no hold. The owner then listened to Nearfield's output
+  alone against it with the audio as it came mixed back at -20 dB, with Scribe's transcripts of
+  each: "Filtered only seems better after my inspection", so nothing is mixed back. Over the four
+  tries, `replay` through the built switch gives the scratch replay's stretches to the
+  millisecond, with and without the gate (`nearfield` and `gate+nearfield` alike). Lesson: on
+  Windows, Python's `Path.write_text` writes CRLF; the formatter caught it before a commit.
+- 2026-12-13: correction: the live Nearfield call (`-zmhoQ0hGQE`) ran with the browser's echo
+  cancellation, noise suppression and auto gain off, as every one of the owner's calls of
+  2026-12-10 but two short ones did (the call reports' `client` fields, what the browser
+  applied), so the entry of that call saying "the browser's processing on" was wrong (fixed
+  there). Every measurement of this plan is on audio with the browser's processing off. Lesson:
+  read what the browser applied from the call's report, not from the console's call label, which
+  names only what differs from the defaults.
 
 ## Decision log
 

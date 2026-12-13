@@ -1,7 +1,7 @@
 """One call's Pipecat pipeline, from its start to its end (the design's 13; plan 003's appendix,
 "Changes to the plan's interfaces", items 1 to 3 and 7):
 
-    input -> CallerTap [-> the noise cleaner] -> VADProcessor -> UserTurnProcessor
+    input -> CallerTap [-> the noise steps] -> VADProcessor -> UserTurnProcessor
           -> TurnSTTBridge -> SessionBridge
           -> ClauseTTSBridge -> ClauseGate -> output -> OutputTap
 
@@ -43,7 +43,7 @@ from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.domain.ports.language_classifier import LanguageClassifier
 from t2_agentic_voice.domain.ports.speech_to_text import SpeechToText
 from t2_agentic_voice.domain.ports.text_to_speech import TextToSpeech
-from t2_agentic_voice.voice.noise import noise_cleaner, noise_detector
+from t2_agentic_voice.voice.noise import near_tap, noise_detector, noise_steps
 from t2_agentic_voice.voice.pipecat_events import FailureReport
 from t2_agentic_voice.voice.session.io import CallSetup, Session
 from t2_agentic_voice.voice.session.session_events import Connected, Ending, TransportFailure
@@ -107,7 +107,8 @@ class CallPipeline:
         self.events = events = EventStream(setup.clock, record=record)
         turns, early = setup.settings.turns, setup.talker is not None  # the talker's (plan 006, Q2)
         noise = setup.settings.noise  # a noisy room's switches (plan 017)
-        detector = noise_detector(detector, noise, turns, call_id=setup.call_id)
+        near = near_tap(noise, call_id=setup.call_id)  # its Nearfield, when on (D-161)
+        detector = noise_detector(detector, noise, turns, call_id=setup.call_id, near=near)
         at_stop = early and stops_early(turns, analyzer)  # its request at the stop (plan 010's 2.2)
         self.stt_bridge = TurnSTTBridge(
             stt=stt,
@@ -142,7 +143,7 @@ class CallPipeline:
         longer, unfinished = self.longer, at_stop  # each unfinished pause told to the bridge
         vad, user_turns = turn_processors(detector, analyzer, turns, longer, unfinished=unfinished)
         processors: list[FrameProcessor] = [] if input is None else [input]
-        processors += [CallerTap(events), *noise_cleaner(noise), vad, user_turns]
+        processors += [CallerTap(events), *noise_steps(noise, near), vad, user_turns]
         processors += [self.stt_bridge, bridge]
         processors += [self.tts_bridge, ClauseGate(events), output]
         processors += [OutputTap(events, self.tts_bridge.played)]

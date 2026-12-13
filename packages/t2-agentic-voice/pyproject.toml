@@ -38,7 +38,7 @@ ecapa = [
     "torch>=2.11",
     "torchaudio>=2.11",
 ]
-# Nearfield (D-160): the speech detector's near-voice filter, the `nearfield` noise switch. Not on
+# Nearfield (D-160, D-161): the caller's near-voice filter, the `nearfield` noise switch. Not on
 # PyPI: its source below, pinned to the v2.3.1 tag (Apache-2.0); a team that adds the extra puts
 # the same line in its own pyproject.toml (the guide's browser-client page).
 nearfield = [

@@ -5840,7 +5840,7 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   board; the muted run, unless open question 3 says otherwise.
 - **Evidence:** plan 016; the study of 2026-11-30 ("W13"); plan 014's and plan 015's W13 notes.
 
-## D-160 · Nearfield, a small near-voice model, as a noise switch on the speech detector's audio alone: the library's `nearfield` extra (v2.3.1 from its git tag), owned by `voice`, off by default; the level gate hears the audio before it · 2026-12-10 · Accepted (the owner's "Build the switch", 2026-12-10, on the agent's proposal)
+## D-160 · Nearfield, a small near-voice model, as a noise switch on the speech detector's audio alone: the library's `nearfield` extra (v2.3.1 from its git tag), owned by `voice`, off by default; the level gate hears the audio before it · 2026-12-10 · Accepted (the owner's "Build the switch", 2026-12-10, on the agent's proposal); amended by D-161 (the whole call hears Nearfield's output, 2026-12-13)
 
 - **Context:** in the owner's tries of 2026-12-10, a colleague 1 to 2 m away reached the
   microphone as loud as the owner, so the level gate let every phrase of theirs through.
@@ -5877,3 +5877,47 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   colleague's voice); Nearfield on what speech-to-text hears; a copy of its runtime in the
   library.
 - **Evidence:** plan 017's progress log (2026-12-10).
+
+## D-161 · Under the Nearfield switch, the whole call hears Nearfield's output: one Nearfield a call, in a step after the caller's tap, for the speech detector, speech-to-text and Smart Turn; the detector's volume floor and the gate hear the audio as it came; the gate does not decide while Nearfield runs; nothing holds a turn on the audio as it came · 2026-12-13 · Accepted (the owner's "Yes, build it", 2026-12-13, on the agent's proposal; their "Filtered only seems better" settled the mix)
+
+- **Context:** in the owner's live Nearfield call and four tries replayed (plan 017's progress
+  log, 2026-12-13), Nearfield on the detector's audio alone kept every phrase of the owner's and
+  started no turn on the colleague's alone, but the colleague's words in the background of the
+  owner's own turns still reached the agent through speech-to-text, which heard the audio as it
+  came, and it answered them («عدم فتح التطبيق» → «ما أقدر أساعدك بفتح التطبيق»). The owner:
+  "why not send the filtered sound to the STT model and not the raw one?". Two fixes had been
+  tried as scratch patches: Pipecat's volume floor read before the filter (a start about 0.14 s
+  sooner) and a second Silero on the audio as it came holding an open turn. The owner on the
+  hold: "it risk turns never ending in noisy environments"; replayed, it held a turn 1 s or more
+  on other talk under the owner in 9 of 23 clips (2 without it), and the owner's ear showed the
+  turn endings it won back were the colleague's voice. Nearfield's output alone and with the
+  audio as it came mixed back at -20 dB were played to the owner with their transcripts:
+  "Filtered only seems better after my inspection."
+- **Decision:**
+  1. `voice/noise_near.py`'s `NearTap` is the call's one Nearfield. `voice/noise.py`'s
+     `NearfieldStep`, after the caller's tap (and after the cleaner's step under `cleaner =
+     "all"`), feeds it each mono 16 kHz piece on a thread of its own and puts its output in the
+     piece's place, 48 ms late: the speech detector, speech-to-text and Smart Turn all hear it.
+     The call's recording keeps the audio as it came (the tap is before).
+  2. The detector (`RoomDetector`) takes the audio as it came, as late, from the tap: Pipecat's
+     volume floor and the gate hear it, since the filter lowers the caller's own level too.
+  3. While Nearfield runs the gate does not decide (over the tries it refused quiet phrases of
+     the owner's that Nearfield kept, and took none of the colleague's that Nearfield let by); it
+     still hears every frame for the call's `noise_summary`.
+  4. Nothing holds a turn open on the audio as it came, and nothing of it is mixed back into
+     what the call hears.
+  5. `poe noise-replay` feeds each Nearfield arm's pieces through a fresh tap first, as a call
+     does; over the four tries its stretches equal the scratch replay's to the millisecond.
+- **Consequences:** a call under the switch still runs one model (about a fifth of a core);
+  speech-to-text and Smart Turn now hear 48 ms later too, as the detector does. Words of the
+  caller's that the filter turns into others go to the model as heard (in the tries, about as
+  many of the owner's phrases came out better as worse; the owner judged by ear). A quieter
+  voice at the device is turned down for speech-to-text as well as the detector (the owner's
+  ruling on a handed-over device stands to be judged in their tries).
+- **Set aside:** the hold on the audio as it came, bounded or not, and hysteresis on Nearfield's
+  confidence (neither won back a turn ending that was the owner's); the audio as it came mixed
+  back at -20 dB (the owner preferred the output alone) or -12 dB (it let the colleague back);
+  Nearfield's `best` model again (no ending won back, one more colleague phrase through); a
+  second model for speech-to-text.
+- **Evidence:** plan 017's progress log (2026-12-13); the session's notes
+  (`stt-and-turn-ends-2026-12-13.md`).
