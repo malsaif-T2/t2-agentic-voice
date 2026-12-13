@@ -293,6 +293,18 @@ device must still be heard).
   there). Every measurement of this plan is on audio with the browser's processing off. Lesson:
   read what the browser applied from the call's report, not from the console's call label, which
   names only what differs from the defaults.
+- 2026-12-13: the best settings for a call, the server's switches replayed through the built
+  switch over the four tries and scored against the owner's labels by ear (their own voice with
+  the colleague behind counted as theirs): Nearfield alone caught all 14 of the owner's
+  interruptions, 60 ms later than no filter (median), started a turn on all 36 of the owner's
+  phrases and on none of the 5 that are the colleague alone, and split 2 phrases (6 with no
+  filter). With the cleaner on the detector: the same, 70-80 ms later. With the strict detector:
+  one interruption missed, 200 ms later. The gate alone took all 5 of the colleague's. Room rules
+  stay off (two of the owner's stops waited on the model in the live call). The browser's
+  processing: every measurement was with it off; Nearfield's notes say it was trained on audio
+  that phones and headsets had processed too. So the final call: Nearfield on (the server's
+  `T2V_NOISE__NEARFIELD=true` for it), the gate at its default (it stands aside), cleaner,
+  strict detector and room rules off, the browser as in the owner's tries.
 
 ## Decision log
 
