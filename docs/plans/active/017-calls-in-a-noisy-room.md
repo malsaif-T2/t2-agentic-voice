@@ -261,6 +261,21 @@ device must still be heard).
   talker; NeoVAD not now. Lessons: the labelled spans are the live turns', so an ending "cut"
   against them is not a lost word; three "colleague" labels read like the owner's flight talk,
   so labels from transcripts need the owner's ear before they score a filter.
+- 2026-12-13: the owner labelled 18 clips by ear. Every stretch Nearfield silenced at a "cut
+  ending" is the colleague, every stretch it kept the owner: Nearfield ended those turns at the
+  right moment, and the hold was holding them on the colleague. The six "colleague" phrases
+  Nearfield let through are all the owner (five with the colleague in the background; the
+  model labellers had read live transcripts that held the colleague's words). Re-scored,
+  Nearfield started a turn on all 36 of the owner's phrases and on none of the 5 that are the
+  colleague alone (the plain detector and the gate: 5 of 5). The live calls show the remaining
+  path: in at least five of the owner's own turns the colleague's background words reached the
+  agent, which answered them («عدم فتح التطبيق» -> «ما أقدر أساعدك بفتح التطبيق», «الجهاز اللي
+  بتتعامل بيه» -> «ما أقدر أتكلم عن الجهاز»; «شكرًا، شكرًا، سؤال جيد» heard where the owner said
+  «شوف لي الأسبوع الجاي»). The detector cannot stop that, as the owner rightly opens the turn.
+  On those nine turns, three asks each, Nearfield's output with the raw mixed back at -20 dB
+  removed the colleague's words and kept the owner's every time (j5wg t1, AN0q t11, AN0q t3,
+  AN0q t4); the raw kept the colleague's, Nearfield's output alone garbled some of the owner's.
+  Four quiet unlabelled phrases that Nearfield ignores went to the owner's ear too.
 
 ## Decision log
 
