@@ -5908,8 +5908,8 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
      what the call hears.
   5. `poe noise-replay` feeds each Nearfield arm's pieces through a fresh tap first, as a call
      does; over the four tries its stretches equal the scratch replay's to the millisecond.
-- **Consequences:** a call under the switch still runs one model (about a fifth of a core);
-  speech-to-text and Smart Turn now hear 48 ms later too, as the detector does. Words of the
+- **Consequences:** a call under the switch still runs one model (a fifth to half of a core on
+  the owner's laptop, as busy as it is); speech-to-text and Smart Turn now hear 48 ms later too, as the detector does. Words of the
   caller's that the filter turns into others go to the model as heard (in the tries, about as
   many of the owner's phrases came out better as worse; the owner judged by ear). A quieter
   voice at the device is turned down for speech-to-text as well as the detector (the owner's
@@ -5921,3 +5921,17 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   second model for speech-to-text.
 - **Evidence:** plan 017's progress log (2026-12-13); the session's notes
   (`stt-and-turn-ends-2026-12-13.md`).
+- **Amended (2026-12-13, after the owner's final calls):** in every call of the owner's under the
+  switch the replies came later and later ("a huge delay ... unbearable"): heard 3 s after the
+  owner stopped at the first turn, 20 s by the fifth, and their audio reached the detector 1.7 s
+  late, then 17.5 s. The step waited on its thread for every 20 ms piece, and on the call's busy
+  loop each such round trip took longer than 20 ms, so the audio queued before it and the wait
+  only grew; the replay feeds the model directly and never showed it. Now the step hands each
+  piece to its thread without waiting and lets the frames go in their order from one sender;
+  the pieces that come while the model is being made go on as they came; a piece that waits on
+  Nearfield more than 0.3 s (`NEARFIELD_LATE_S`) stops it for the rest of the call
+  (`noise_nearfield_stopped`), the call going on as it would without; and the step logs, at the
+  call's end, the longest any piece waited (`noise_nearfield_waited`). The tap keeps, for each
+  piece let go, filtered or not, the audio the detector pairs with it. The owner's call replayed
+  through the server so: the longest wait 141 ms, the detector 0.2 to 0.35 s behind the audio as
+  without Nearfield, the replies heard 1.5 to 2.8 s after the speech ended.

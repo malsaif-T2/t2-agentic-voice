@@ -8,20 +8,22 @@ comes with the library's `nearfield` extra; only this module loads it, by its li
 - `NearVoice.filter` takes PCM16 at `NEARFIELD_RATE` in pieces of any size and gives back as
   many samples as it is given, `delay` samples late (the model's own delay, 48 ms for its
   `MODEL`: it starts with that many zeros), together with the audio as it came delayed alike.
-- `NearTap` is one call's Nearfield, shared (D-161): voice/noise.py's `NearfieldStep` feeds it
-  each piece of the caller's audio after the call's tap and gives the call its output in place
-  of the piece, so the speech detector, speech-to-text and Smart Turn all hear the caller with
-  the voices farther away turned down; the detector (voice/noise_vad.py's `RoomDetector`) takes
-  from it, for each piece it is given, the audio as it came, as late, for its volume floor and
-  the gate. The call's recording keeps the audio as it came (the tap is before). Nothing of the
+- `NearTap` is one call's Nearfield, shared (D-161): voice/noise.py's `NearfieldStep` has it
+  filter each piece of the caller's audio after the call's tap and gives the call its output in
+  place of the piece, so the speech detector, speech-to-text and Smart Turn all hear the caller
+  with the voices farther away turned down; for each piece the step lets go, filtered or not, it
+  keeps the audio the detector is to pair with it (the audio as it came, as late as the piece),
+  and the detector (voice/noise_vad.py's `RoomDetector`) takes that for its volume floor and the
+  gate. The call's recording keeps the audio as it came (the tap is before). Nothing of the
   audio as it came is mixed back: the owner listened to the four tries' turns both ways
   (2026-12-13) and found Nearfield's output alone better than with it mixed back at -20 dB.
 
 The model runs with no post-processing of its own (`POST`): over the owner's tries of
 2026-12-10, replayed, that kept every phrase of the caller's and the fewest of the colleague's
 (plan 017's progress log); its levelling would raise what is left of a farther voice. One model
-per call, about a fifth of a core on the owner's laptop, made at the call's first audio (about
-50 ms) on the step's own thread.
+per call, made at the call's first audio (about 75 ms) on the step's own thread; it takes from a
+fifth to half of a core on the owner's laptop, as busy as the laptop is, nearly all of it in the
+model's own run (2026-12-13).
 """
 
 from __future__ import annotations
@@ -92,16 +94,17 @@ class NearVoice:
 
 
 class NearTap:
-    """One call's Nearfield, shared by the step that feeds it and the speech detector that takes
-    from it (the module's docstring); its log names `call_id`, its model comes from `model`. The
-    step feeds it on a thread of its own and the detector takes on the analyzer's, so what it
-    keeps is behind a lock."""
+    """One call's Nearfield, shared by the step that has it filter and the speech detector that
+    takes from it (the module's docstring); its log names `call_id`, its model comes from
+    `model`. The model is made and run on the step's thread, what the detector is to pair with
+    each piece is kept on the call's loop and taken on the analyzer's thread, so that is behind
+    a lock."""
 
     def __init__(
         self, model: Callable[[], NearModel] = load_model, *, call_id: str | None = None
     ) -> None:
         self._model = model
-        self._call_id = call_id
+        self.call_id = call_id
         self._voice: NearVoice | None = None
         # Whether Nearfield runs for the call: None until its first audio decides.
         self.running: bool | None = None
@@ -122,25 +125,41 @@ class NearTap:
                 reason = "not_installed"
             if reason is not None:
                 log.warning(
-                    "noise_nearfield_skipped", call_id=self._call_id, reason=reason, rate=rate
+                    "noise_nearfield_skipped", call_id=self.call_id, reason=reason, rate=rate
                 )
             self.running = reason is None
         return self.running
 
-    def feed(self, pcm16: bytes) -> bytes:
-        """`pcm16` through Nearfield (the model made at the first piece): what the call hears,
-        as long as `pcm16` and the model's delay late; the audio as it came, as late, is kept
-        for the detector."""
+    @property
+    def made(self) -> bool:
+        """Whether the call's model is made."""
+        return self._voice is not None
+
+    def make(self) -> NearVoice:
+        """The call's stream through its model, the model made the first time."""
         if self._voice is None:
             self._voice = NearVoice(self._model())
-        filtered, original = self._voice.filter(pcm16)
+        return self._voice
+
+    def filter(self, pcm16: bytes) -> tuple[bytes, bytes]:
+        """`pcm16` through Nearfield (`NearVoice.filter`): what the call hears, and the audio as
+        it came, each as long as `pcm16` and the model's delay late."""
+        return self.make().filter(pcm16)
+
+    def keep(self, original: bytes) -> None:
+        """What the detector is to pair with the next piece let go, after those before it."""
         with self._lock:
             self._original += original
+
+    def feed(self, pcm16: bytes) -> bytes:
+        """`pcm16` filtered, its audio as it came kept for the detector, in one go (a replay)."""
+        filtered, original = self.filter(pcm16)
+        self.keep(original)
         return filtered
 
     def take(self, size: int) -> bytes:
-        """The next `size` bytes of the audio as it came. In a call the step feeds each piece
-        before the detector is given it, so nothing is ever missing; were it to be, the missing
+        """The next `size` bytes kept for the detector. In a call the step keeps a piece's before
+        the detector is given the piece, so nothing is ever missing; were it to be, the missing
         end is silence, so the length still holds."""
         with self._lock:
             original = bytes(self._original[:size])

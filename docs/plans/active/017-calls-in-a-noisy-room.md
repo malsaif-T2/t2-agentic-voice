@@ -305,6 +305,28 @@ device must still be heard).
   that phones and headsets had processed too. So the final call: Nearfield on (the server's
   `T2V_NOISE__NEARFIELD=true` for it), the gate at its default (it stands aside), cleaner,
   strict detector and room rules off, the browser as in the owner's tries.
+- 2026-12-13: the owner's final calls under Nearfield: "There is a huge delay in the call when
+  Nearfield is on. It is unbearable." Every one of the five Nearfield calls of the afternoon had
+  replies heard later and later (the longest call: 2.6 s, then 8.8, 11.8, 16.4, 23.5 s), and both
+  calls without it stayed at 2 to 4 s; the server's own times (TTFA) looked normal. The
+  recordings showed why: the owner's audio reached the speech detector 1.7 s after they spoke at
+  the first turn, 17.5 s by the fifth (without Nearfield, 0.25 s throughout), and the agent
+  answered on time after audio that late. The step awaited its thread for every 20 ms piece: the
+  model itself took 7 to 10 ms a piece (a fifth to half of a core, as busy as the laptop was,
+  94% in the model's own run), and on the call's busy loop each round trip took longer than the
+  20 ms it had, so the audio queued before the step and the wait only grew. A simulation of a
+  busy loop gave that design waits of 0.4 and 1.5 s where a thread handed pieces without waiting
+  stayed near 60 ms. Fixed so (D-161, amended): the step hands each piece over without waiting
+  and lets the frames go in their order; the pieces while the model is made go on as they came;
+  a piece waiting more than 0.3 s stops Nearfield for the rest of the call, logged; each call
+  logs its longest wait (`noise_nearfield_waited`). The owner's call `JY8O2fxyUfLT3Hum` played
+  as the microphone of a call through the server (the dev console, a fake microphone, its own
+  storage folder): 5,791 pieces, the longest wait 141 ms, never stopped; the detector 0.2 to
+  0.35 s behind the audio; the replies heard 1.5 to 2.8 s after the speech ended (one 4.8 s,
+  Smart Turn's wait on an unfinished turn). Lesson: a step on the call's real-time path never
+  awaits a thread for each frame, and a timing check of the path is a live call measured against
+  its recording (the call's own times start after the detector, so they cannot see audio waiting
+  before it); the replay of a recording feeds the model directly and showed nothing.
 
 ## Decision log
 

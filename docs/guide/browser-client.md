@@ -291,7 +291,9 @@ model that keeps the voice nearest the microphone and turns down noise and voice
 on all the audio the call hears: the speech detector, speech-to-text and Smart Turn hear its
 output, 48 ms later, so a colleague talking behind the caller is turned down for the
 turn-taking and the words alike; the call's recording keeps the audio as it came, and the level gate stands aside
-while Nearfield runs. It comes with the library's `nearfield` extra, which is not on PyPI, so a
+while Nearfield runs. The call never waits on the model: should the server fall behind (a piece
+waiting more than 0.3 s), the call goes on without Nearfield and logs `noise_nearfield_stopped`;
+at each call's end `noise_nearfield_waited` gives the longest wait. It comes with the library's `nearfield` extra, which is not on PyPI, so a
 team adds the extra and its source:
 
 ```toml
