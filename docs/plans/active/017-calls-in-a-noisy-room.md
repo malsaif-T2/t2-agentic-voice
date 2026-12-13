@@ -212,6 +212,32 @@ device must still be heard).
   part: with `--gate-below-caller-db 0` it comes back, and the colleague's phrases stay as with
   Nearfield alone. The gate alone already halved it (0.3 s heard of 0.6). So the live try to
   make first is Nearfield with the gate off.
+- 2026-12-13: the owner's live Nearfield call (`-zmhoQ0hGQE`, 2026-12-10, with the gate, the
+  detector cleaner and room rules on, the browser's processing on): "great at isolating other
+  voices, but the interruption seems not to work". The detector heard every barge-in (10 speech
+  starts for 10 turns) and speech-to-text heard each one right; the misses were decided after
+  the words. Two («لا، لا، خلاص، أعطني الثانية», «في أرخص؟») were stops by the rule that room
+  rules sent to the model to confirm (`is_unconfirmed_stop`), which said go_on; with room rules
+  off they stop at once. «أعطني الثانية» alone is short, and the uncertain-overlap model says
+  go_on to it with or without room rules (asked again 10 times with the whole reply: 10/10);
+  «تسمعني؟» is one word, which the rule lets go (run U's ruling). Room rules were on from the
+  owner's own browser; the server's default is off.
+- 2026-12-13: each setting replayed on the same audio (the four tries; agent speech from
+  agent.wav; each labelled phrase cut as `stt_bridge.py` would and transcribed by Scribe v3). As
+  built, Nearfield caught all 9 of the owner's barge-ins but about 0.2 s later than off (+60 to
+  +360 ms), and missed the end of 4 of the owner's 23 phrases (0.9-2.4 s), so speech-to-text lost
+  words there («إن شاء الله», «فيصل»); with the gate too, one quiet phrase was lost whole. In
+  exchange, no colleague phrase or echo started over the agent's speech (8 with off, 5 with the
+  gate), and 6 of the colleague's 11 phrases were taken (11 with off or the gate). Two causes,
+  each tried as a scratch patch: the detector's loudness floor (`vad_min_volume`) read
+  Nearfield's quieter output, so a start came late (read before the filter: +60 ms, -40 to
+  +220); and Nearfield also decided a turn's end (a second Silero on the audio before the filter
+  holding a started turn: the endings came back and no meaningful word was lost, Scribe's own
+  variation aside, the colleague's phrases unchanged). The gate's caller part still loses the
+  quiet phrase. Same-audio samples for the owner (three stretches, seven clips each) and the
+  numbers are in the session's notes (`interruptions-2026-12-13.md`). Lesson: a filter on the
+  detector's audio changes what Pipecat's loudness floor and its stop read, not only its
+  confidence; replay the speech-to-text cut, not only the speech starts.
 
 ## Decision log
 
