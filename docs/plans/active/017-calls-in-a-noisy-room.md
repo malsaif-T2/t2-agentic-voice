@@ -238,6 +238,29 @@ device must still be heard).
   numbers are in the session's notes (`interruptions-2026-12-13.md`). Lesson: a filter on the
   detector's audio changes what Pipecat's loudness floor and its stop read, not only its
   confidence; replay the speech-to-text cut, not only the speech starts.
+- 2026-12-13: the owner's two remarks on the samples: why speech-to-text does not hear the
+  filtered audio, and that the turn-end hold risks "turns never ending in noisy environments".
+  Offline on the four tries, five skeptic agents checking the findings against the result files.
+  Clips with a colleague phrase over, right after, or under (continuous talk) each of the 23
+  phrases: under, the turn was held 1 s or more past the owner's phrase in 14 of 23 with no
+  filter, 2 with Nearfield, 9 with Nearfield and the hold (4 for 2 s or more), 9 with the hold
+  limited to 0.8 s after Nearfield last heard speech (which never ran more than 0.84 s past
+  Nearfield's own end, and won back one ending of four). Hysteresis on Nearfield's own
+  confidence and its `best` model won back none: its confidence there is 0.01. The four "cut
+  endings" were measured against the live raw detector's turn end: Nearfield's output is silent
+  there, yet Scribe on it gives the owner's whole sentence, so no word of theirs is shown lost;
+  the previous entry's "speech-to-text lost words" and "no meaningful word was lost" both took
+  the raw transcripts as truth, and are withdrawn. What those stretches hold goes to the owner's
+  ear (a listening sheet). Speech-to-text on Nearfield's output: the owner's phrases alone come
+  out about even (within Scribe's own variation, some the same way wrong each time); with a
+  colleague phrase over or right after theirs (16 clips), the colleague's words fall from 7-11 to
+  0-5, the owner's words found stay level over and fall from 82 to 69 of 98 after; the raw mixed
+  back at -20 dB keeps the fall (2, 5) and finds 75; at -12 dB the colleague is back. Continuous
+  talk under the owner garbles both. A research workflow (web only): isolation before
+  speech-to-text is the common design; no option has evidence for an equally loud second
+  talker; NeoVAD not now. Lessons: the labelled spans are the live turns', so an ending "cut"
+  against them is not a lost word; three "colleague" labels read like the owner's flight talk,
+  so labels from transcripts need the owner's ear before they score a filter.
 
 ## Decision log
 
