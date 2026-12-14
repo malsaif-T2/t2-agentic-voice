@@ -351,6 +351,14 @@ device must still be heard).
   passed 0.12 s of audio once and ran on to the end. Lesson: a guard on a real-time step judges
   the step's own backlog, measured where the step works, and recovers; a one-way stop on one
   late piece turns any pause of the server into the rest of the call without the feature.
+- 2026-12-14: the owner: "I want the noise_nearfield_stopped indication to appear on agent lab
+  too". Agent Lab's watch (the per-call feed of tool lines to the page that claimed the call)
+  now carries `NearfieldStopped` as a `nearfield_stopped` line, and the lab page shows it as a
+  red line above the call's state, kept until the next call starts. A lab server takes the
+  switch from its environment (`T2V_NOISE__NEARFIELD=true`), as the flight server does.
+- 2026-12-14: the owner: "level gate shouldn't be a default anymore". `NoiseSettings.gate` now
+  defaults to off (the dev console's panel starts with it off too), so every noise switch is off
+  by default; `T2V_NOISE__GATE=true` or the console's panel turns it on.
 
 ## Decision log
 

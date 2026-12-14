@@ -1,11 +1,11 @@
 """The `noise` group: what a call does about a noisy room (plan 017).
 
-The gate is on by default, the owner's ruling of 2026-12-10 after their tries in a noisy office
-(plan 017's progress log): it cost no measured responsiveness. Every other switch is off by
-default, so it changes nothing until the owner's tries keep it (the evaluation design's rule for
-a change to a measured outcome, GP-18). The dev console may set them for one call (`POST
-dev/noise`, api/dev_noise.py); `T2V_NOISE__*` sets them for every call of a server. Every default
-number here is PROPOSED by the agent (plan 017), not measured.
+Every switch is off by default, the gate too since the owner's ruling of 2026-12-14 ("level gate
+shouldn't be a default anymore"; on by default from their ruling of 2026-12-10, plan 017's progress
+log), so none changes a call until the owner's tries keep it (the evaluation design's rule for a
+change to a measured outcome, GP-18). The dev console may set them for one call (`POST dev/noise`,
+api/dev_noise.py); `T2V_NOISE__*` sets them for every call of a server. Every default number here
+is PROPOSED by the agent (plan 017), not measured.
 
 - `gate`: the level gate on the speech detector (voice/noise.py): a sound starts or keeps speech
   only when it is `gate_above_room_db` louder than the room's own level and, once the caller's
@@ -49,10 +49,10 @@ class NoiseSettings(Group):
     (plan 017)."""
 
     gate: bool = Field(
-        default=True,
+        default=False,
         description=(
             "Whether the level gate decides, before the speech detector, which sounds may be the "
-            "caller's: louder than the room's own level and not far below the caller's own. On "
+            "caller's: louder than the room's own level and not far below the caller's own. Off "
             "by default."
         ),
     )

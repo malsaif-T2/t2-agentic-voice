@@ -67,13 +67,13 @@ async def _noise(
     return await post(http, "/dev/noise", {"call_id": call_id, "offer_secret": secret, **switches})
 
 
-def test_the_gate_is_on_by_default_and_every_other_switch_off() -> None:
-    noise = NoiseSettings()
-    assert noise.any_on()
+def test_every_switch_is_off_by_default_the_gate_too() -> None:
+    noise = NoiseSettings()  # the gate off since the owner's ruling of 2026-12-14
+    assert not noise.any_on()
     switches = (noise.gate, noise.cleaner, noise.strict_detector, noise.nearfield, noise.room_rules)
-    assert switches == (True, "off", False, False, False)
-    assert not NoiseSettings(gate=False).any_on()
-    assert NoiseSettings(gate=False, nearfield=True).any_on()
+    assert switches == (False, "off", False, False, False)
+    assert NoiseSettings(gate=True).any_on()
+    assert NoiseSettings(nearfield=True).any_on()
 
 
 def test_a_calls_switches_are_taken_once_on_the_runtimes_own_speech_to_text(

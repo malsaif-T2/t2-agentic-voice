@@ -72,9 +72,10 @@ def test_with_the_detectors_switches_off_the_detector_is_itself(noise: NoiseSett
     assert noise_detector(inner, noise, TURNS) is inner
 
 
-def test_by_default_the_gate_wraps_the_detector() -> None:
+def test_by_default_the_detector_is_itself_and_the_gate_on_wraps_it() -> None:
     inner = LoudVAD(vad_params(TURNS))
-    assert isinstance(noise_detector(inner, NoiseSettings(), TURNS), RoomDetector)
+    assert noise_detector(inner, NoiseSettings(), TURNS) is inner
+    assert isinstance(noise_detector(inner, NoiseSettings(gate=True), TURNS), RoomDetector)
 
 
 def test_the_wrapper_takes_the_turns_parameters_and_the_strict_values_raise_them() -> None:

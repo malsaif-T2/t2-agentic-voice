@@ -282,7 +282,7 @@ lets the agent hear itself through a laptop's speakers. The filter runs on the p
 AudioContext (made in the click that starts the call): the call sends the filter's output, the
 microphone's own track still ends the call when it is unplugged, push-to-talk turns both off,
 and the call's end stops both. With no Web Audio, the call sends the microphone unfiltered and
-reports no filter. The server's own noise switches (`T2V_NOISE__GATE`, on by default, and the
+reports no filter. The server's own noise switches (`T2V_NOISE__GATE`, off by default like the
 others in [.env.example](../../.env.example)) work on what the call receives; the test console tries
 both kinds for one call ("Trying the noise switches in the dev console", below).
 
@@ -547,7 +547,7 @@ and compare the switches one by one and together, with no restart:
   cancellation off lets the agent hear itself through the speakers), **Voice isolation** (off;
   asked for when on, and Chrome on Windows may ignore it) and a **High-pass filter** (off, 80,
   120 or 150 Hz): the client's `microphone` option ("Noise in the room", above).
-- **Server**: the **Level gate** (on, the library's default), with **Louder than the room, dB**
+- **Server**: the **Level gate** (off, the library's default), with **Louder than the room, dB**
   (5) and **Below the caller, dB** (12); the **Cleaner** (off, detector only, or all audio); the **Strict
   detector** (off); **Nearfield (the nearest voice)** (off); and the **Room rules** (off): the
   `noise` settings

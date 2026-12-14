@@ -1,6 +1,6 @@
 """The test console's Noise panel (plan 017; api/static/dev-console-noise.js, dev-console.html,
-dev-console.js; api/dev_console.py): it starts on its defaults, the browser's steps and the
-level gate on and the server's other switches off, and a Start then asks the microphone as
+dev-console.js; api/dev_console.py): it starts on its defaults, the browser's steps on and
+the server's switches off, the level gate too, and a Start then asks the microphone as
 before and sends those switches to `POST dev/noise` before the offer, in the shape the route
 takes; a change is remembered in this browser and sent with the next call, a remembered value
 that no longer fits falls back; once the microphone is open it shows what the browser applied
@@ -38,7 +38,7 @@ ASKED_BEFORE = {
     "channelCount": 1,
 }
 SERVER_DEFAULTS = {
-    "gate": True,
+    "gate": False,
     "gate_above_room_db": 5,
     "gate_below_caller_db": 12,
     "cleaner": "off",
@@ -91,7 +91,7 @@ def test_the_panel_starts_on_its_defaults_and_a_start_sends_them(tmp_path: Path)
     values = ["noise-high-pass", "noise-gate-room", "noise-gate-caller", "noise-cleaner"]
     shown = _console(tmp_path, [*map(_snap, names + values), START])
     switches, fields = shown["snapshots"][: len(names)], shown["snapshots"][len(names) :]
-    assert [s["checked"] for s in switches] == [True, True, True, False, True, False, False, False]
+    assert [s["checked"] for s in switches] == [True, True, True, False, False, False, False, False]
     assert [f["value"] for f in fields] == ["0", "5", "12", "off"]
     assert shown["constraints"] == [{"audio": ASKED_BEFORE}]
     assert shown["transceivers"] == [{"track": "microphone", "stream": "microphone"}]
@@ -107,7 +107,7 @@ def test_the_panel_starts_on_its_defaults_and_a_start_sends_them(tmp_path: Path)
 def test_a_change_is_remembered_and_sent_with_the_next_call(tmp_path: Path) -> None:
     steps = [*_tick("noise-suppression", False), *_set("noise-high-pass", "120")]
     steps += [
-        *_tick("noise-gate", False),
+        *_tick("noise-gate", True),
         *_set("noise-gate-room", "45"),
         *_set("noise-cleaner", "detector"),
         *_tick("noise-nearfield", True),
@@ -118,7 +118,7 @@ def test_a_change_is_remembered_and_sent_with_the_next_call(tmp_path: Path) -> N
     assert shown["constraints"] == [{"audio": {**ASKED_BEFORE, "noiseSuppression": False}}]
     assert shown["transceivers"] == [{"track": "high-pass", "stream": "high-pass"}]
     (sent,) = requests_to(shown, "POST", "/voice/dev/noise")
-    chosen = {**SERVER_DEFAULTS, "gate": False, "gate_above_room_db": 30, "cleaner": "detector"}
+    chosen = {**SERVER_DEFAULTS, "gate": True, "gate_above_room_db": 30, "cleaner": "detector"}
     chosen["nearfield"] = True
     assert sent == {**CHOSEN, **chosen}
     kept = json.loads(shown["storage"][KEY])
@@ -150,7 +150,7 @@ def test_a_remembered_value_that_no_longer_fits_falls_back_to_the_default(tmp_pa
     names += ["noise-gate", "noise-gate-caller"]
     shown = _console(tmp_path, [_snap(n) for n in names], storage={KEY: json.dumps(stale)})
     suppression, echo, high_pass, cleaner, gate, caller = shown["snapshots"]
-    assert (suppression["checked"], echo["checked"], gate["checked"]) == (False, True, True)
+    assert (suppression["checked"], echo["checked"], gate["checked"]) == (False, True, False)
     assert (high_pass["value"], cleaner["value"], caller["value"]) == ("0", "off", "6")
     broken = _console(tmp_path / "broken", [_snap("noise-suppression")], storage={KEY: "{"})
     assert broken["snapshots"][0]["checked"] is True
@@ -175,12 +175,13 @@ def test_what_the_browser_ignored_is_marked(tmp_path: Path) -> None:
 def test_each_call_this_page_starts_is_labelled_after_a_reload_too(tmp_path: Path) -> None:
     steps = [
         *_set("noise-high-pass", "150"),
-        *_tick("noise-gate", False),
+        *_tick("noise-gate", True),
         *_tick("noise-echo", False),
     ]
     steps += [START, _snap("calls"), _snap("call-noise")]
     shown = _console(tmp_path, steps, storage={}, feed=True, web_audio=True)
-    label = "Noise: echo cancellation off · high-pass 150 Hz · gate off"
+    gate = "gate (room +5 dB, caller −12 dB)"
+    label = f"Noise: echo cancellation off · high-pass 150 Hz · {gate}"
     calls, summary = shown["snapshots"]
     assert label in [text(node) for node in descendants(calls)]
     assert text(summary) == label
@@ -193,7 +194,10 @@ def test_each_call_this_page_starts_is_labelled_after_a_reload_too(tmp_path: Pat
     assert text(plain["snapshots"][0]) == "Noise: defaults"
     own = [*_set("noise-gate-caller", "8"), *_tick("noise-nearfield", True), START]
     numbered = _console(tmp_path / "numbered", [*own, _snap("call-noise")], storage={}, feed=True)
-    assert text(numbered["snapshots"][0]) == "Noise: gate (room +5 dB, caller −8 dB) · Nearfield"
+    assert text(numbered["snapshots"][0]) == "Noise: Nearfield"  # the gate's numbers: it is off
+    gated = [*_tick("noise-gate", True), *own]
+    shown = _console(tmp_path / "gated", [*gated, _snap("call-noise")], storage={}, feed=True)
+    assert text(shown["snapshots"][0]) == "Noise: gate (room +5 dB, caller −8 dB) · Nearfield"
 
 
 def test_a_call_whose_nearfield_stopped_is_flagged_in_red(tmp_path: Path) -> None:
@@ -219,7 +223,8 @@ def test_a_call_whose_nearfield_stopped_is_flagged_in_red(tmp_path: Path) -> Non
 
 
 def test_the_panel_names_the_servers_own_switches(tmp_path: Path) -> None:
-    noise = {**SERVER_DEFAULTS, "cleaner": "all", "nearfield": True, "room_rules": True}
+    noise = {**SERVER_DEFAULTS, "gate": True, "cleaner": "all"}
+    noise |= {"nearfield": True, "room_rules": True}
     setup = {
         "agent": "a",
         "version": None,
