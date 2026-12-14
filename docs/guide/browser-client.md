@@ -293,10 +293,13 @@ output, 48 ms later, so a colleague talking behind the caller is turned down for
 turn-taking and the words alike; the call's recording keeps the audio as it came, and the level gate stands aside
 while Nearfield runs. The call never waits on the model: should the server fall behind (a piece
 waiting more than 0.2 s), the audio waiting passes as it came and Nearfield starts again at
-once, logged as `noise_nearfield_caught_up`; should it fall behind three times within a minute,
-the call goes on without Nearfield, logs `noise_nearfield_stopped` and emits the event
-`NearfieldStopped`, which the test console flags in red; at each call's end
-`noise_nearfield_waited` gives the longest waits and the catch-ups. It comes with the library's `nearfield` extra, which is not on PyPI, so a
+once, logged as `noise_nearfield_caught_up`; should more than 2 s of the last 10 s of the
+caller's audio have passed so, Nearfield pauses for 10 s of the caller's audio (each later pause
+in the call twice as long), the audio passing as it came, then starts again: it logs
+`noise_nearfield_stopped` and emits the event `NearfieldStopped` with `back_in_s`, then
+`noise_nearfield_resumed` and `NearfieldResumed`; the test console and Agent Lab show the pause
+in red and Nearfield back in amber. At each call's end `noise_nearfield_waited` gives the longest
+waits, the catch-ups and the pauses. It comes with the library's `nearfield` extra, which is not on PyPI, so a
 team adds the extra and its source:
 
 ```toml

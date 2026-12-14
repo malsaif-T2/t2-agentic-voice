@@ -40,6 +40,7 @@ from pipecat.workers.runner import WorkerRunner
 from t2_agentic_voice.core.errors import T2VoiceError
 from t2_agentic_voice.core.events import (
     EndReason,
+    NearfieldResumed,
     NearfieldStopped,
     NearfieldStopReason,
     TransportStage,
@@ -148,7 +149,8 @@ class CallPipeline:
         longer, unfinished = self.longer, at_stop  # each unfinished pause told to the bridge
         vad, user_turns = turn_processors(detector, analyzer, turns, longer, unfinished=unfinished)
         processors: list[FrameProcessor] = [] if input is None else [input]
-        steps = noise_steps(noise, near, stopped=self._nearfield_stopped)
+        stopped, resumed = self._nearfield_stopped, self._nearfield_resumed
+        steps = noise_steps(noise, near, stopped=stopped, resumed=resumed)
         processors += [CallerTap(events), *steps, vad, user_turns]
         processors += [self.stt_bridge, bridge]
         processors += [self.tts_bridge, ClauseGate(events), output]
@@ -213,13 +215,21 @@ class CallPipeline:
     async def _send(self, message: object) -> None:
         await self._output.send_message(OutputTransportMessageUrgentFrame(message=message))
 
-    def _nearfield_stopped(self, reason: NearfieldStopReason, late_ms: int | None) -> None:
-        """The call's Nearfield stopped (voice/noise.py's `NearfieldStep`): its public event."""
-        at = self.setup.clock.wall()
+    def _nearfield_stopped(
+        self, reason: NearfieldStopReason, late_ms: int | None, back_in_s: int | None
+    ) -> None:
+        """The call's Nearfield stopped or paused (voice/noise.py's `NearfieldStep`): its public
+        event."""
+        at, call_id = self.setup.clock.wall(), self.setup.call_id
         stopped = NearfieldStopped(
-            call_id=self.setup.call_id, at=at, reason=reason, late_ms=late_ms
+            call_id=call_id, at=at, reason=reason, late_ms=late_ms, back_in_s=back_in_s
         )
         self.setup.emit(stopped)
+
+    def _nearfield_resumed(self, paused_ms: int) -> None:
+        """The call's Nearfield back after a pause: its public event."""
+        at, call_id = self.setup.clock.wall(), self.setup.call_id
+        self.setup.emit(NearfieldResumed(call_id=call_id, at=at, paused_ms=paused_ms))
 
     def _wait(self, waiting: bool) -> None:
         if self.longer is not None:

@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 from t2_agentic_voice.core.config import VoiceSettings
-from t2_agentic_voice.core.events import Event, NearfieldStopped
+from t2_agentic_voice.core.events import Event, NearfieldResumed, NearfieldStopped
 from t2_agentic_voice.core.identity import Caller, Consent
 from t2_agentic_voice.voice import pipeline as pipeline_module
 from t2_agentic_voice.voice.pipeline import CallPipeline
@@ -150,13 +150,14 @@ def test_under_nearfield_one_nearfield_is_heard_after_the_tap_by_the_detector_an
     assert [p for p in processors if isinstance(p, NearfieldStep)] == [step]  # one a call
 
 
-def test_when_nearfield_stops_the_call_emits_its_event_once(
+def test_nearfield_paused_back_and_stopped_are_the_calls_events(
     settings: VoiceSettings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """D-161: a Nearfield that stops (voice/noise.py's `NearfieldStep`) is the call's public
-    `NearfieldStopped`, which the test console flags; told twice, it is emitted once."""
+    """D-161: a Nearfield that pauses, comes back or stops (voice/noise.py's `NearfieldStep`) is
+    the call's public `NearfieldStopped` (with `back_in_s` for a pause) and `NearfieldResumed`,
+    which the test console and Agent Lab flag; a stop told twice is emitted once."""
     from t2_agentic_voice.core.settings.noise import NoiseSettings
-    from t2_agentic_voice.voice.noise import NearfieldStep
+    from t2_agentic_voice.voice.noise import NearfieldStep, _Piece
 
     monkeypatch.setattr(pipeline_module, "HANGUP_WAIT_S", 0.0)
     near = settings.model_copy(update={"noise": NoiseSettings(nearfield=True)})
@@ -164,12 +165,18 @@ def test_when_nearfield_stops_the_call_emits_its_event_once(
     async def stop(pipeline: CallPipeline, session: Recorder) -> None:
         processors = _flat(pipeline.worker.pipeline.processors)
         (step,) = [p for p in processors if isinstance(p, NearfieldStep)]
-        step._stop("behind", 0.42)
-        step._stop("behind", 0.9)
+        step._pause(0.42)
+        step._counted(step_piece, 0.02)  # the first piece filtered after it: back
+        step._stop("model", None)
+        step._stop("model", None)
 
+    step_piece = _Piece(b"", b"", 0.0, filtered=True, at=1e9)
     emitted: list[Event] = []
     _end(near, stop, emitted=emitted)
-    stopped = [e for e in emitted if isinstance(e, NearfieldStopped)]
-    assert [(e.call_id, e.turn_id, e.reason, e.late_ms) for e in stopped] == [
-        ("call-1", None, "behind", 420)
+    nearfield = [e for e in emitted if isinstance(e, NearfieldStopped | NearfieldResumed)]
+    assert [e.call_id for e in nearfield] == ["call-1"] * 3
+    told = [
+        (e.reason, e.late_ms, e.back_in_s) for e in nearfield if isinstance(e, NearfieldStopped)
     ]
+    assert told == [("behind", 420, 10), ("model", None, None)]
+    assert isinstance(nearfield[1], NearfieldResumed) and nearfield[1].paused_ms == 0

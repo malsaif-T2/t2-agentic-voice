@@ -84,6 +84,7 @@ NAMES = {
         "GuardBlocked",
         "Interrupted",
         "ModelUsage",
+        "NearfieldResumed",
         "NearfieldStopped",
         "ProviderFailed",
         "ToolFinished",

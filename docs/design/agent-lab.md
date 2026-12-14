@@ -160,8 +160,8 @@ below).
   folded row from the watch, `web/watch.js`); and under it the dock: Call, or Save and talk for
   an unsaved draft (one press saves, prepares and calls), the button to the agent's talk page
   (shown for a saved agent with no unsaved change and no fix needed, never during a call), Hang
-  up, Mute, the state and the reason, and above the state a red line when the call's Nearfield
-  stopped (from the watch). During a call the list, the builder and the menus are
+  up, Mute, the state and the reason, and across the dock a line when the call's Nearfield
+  paused or stopped (red) or is back (amber), from the watch. During a call the list, the builder and the menus are
   locked ("Hang up to change the agent."). Under `env` dev the test console's link shows.
 - **Getting ready** (`web/ready.js`): the agent in hand, or a voice picked, asks
   `POST /api/agents/{id}/prepare` for the saved revision on that voice; a 202 is asked again at
@@ -712,14 +712,16 @@ A change in the flight app can now break the lab's start or tests (D-146's conse
 ## The watch
 
 The watch (`watch.py`, `watch_routes.py`, the page's `web/watch.js`) gives the lab page each
-call's tool lines: what each tool call was given, what came back, and its outcome; and the line
-of the call's Nearfield stopped (D-161), which the page shows as a red line above the call's
-state, kept until the next call starts (the owner, 2026-12-14: the stop's indication on Agent
-Lab too).
+call's tool lines: what each tool call was given, what came back, and its outcome; and the lines
+of the call's Nearfield paused or stopped and back (D-161), which the page shows as a line
+across the call's dock, red while paused or stopped (with when it tries again), amber once it is
+back, kept until the next call starts (the owner, 2026-12-14: the stop's indication on Agent Lab
+too).
 
-- **What it observes:** `ToolStarted`, `NearfieldStopped` and `CallEnded` alone (`WATCHED`); a
-  `ToolFinished` is a `ToolStarted`, told apart by `isinstance`, so each finish is kept once; a
-  `NearfieldStopped` is the line `nearfield_stopped` with its `reason` and `late_ms`.
+- **What it observes:** `ToolStarted`, `NearfieldStopped`, `NearfieldResumed` and `CallEnded`
+  alone (`WATCHED`); a `ToolFinished` is a `ToolStarted`, told apart by `isinstance`, so each
+  finish is kept once; a `NearfieldStopped` is the line `nearfield_stopped` with its `reason`,
+  `late_ms` and `back_in_s`, a `NearfieldResumed` the line `nearfield_resumed` with `paused_ms`.
 - **What it keeps,** in memory alone on an injectable clock: at most 400 lines a call, each
   argument and result text cut at 2,000 characters with a cut flag (a finished
   `search_documents` line also carries its passages' `titles`, whole), the last 20 calls (past them

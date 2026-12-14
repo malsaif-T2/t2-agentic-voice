@@ -5951,12 +5951,28 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   passes as it came, as late as the model's output, and so does every piece after it until one
   has waited less than 0.1 s (`NEARFIELD_ON_TIME_S`), where the model starts again afresh, the
   48 ms of audio as it came bridging its delay, so the stream has no gap and no repeat
-  (`noise_nearfield_caught_up`). Only the third catch-up within a minute
-  (`NEARFIELD_CATCH_UPS`, `NEARFIELD_CATCH_UP_WINDOW_S`) stops it for the rest of the call, with
-  the stop's event and red flag as before. The wait is measured on the thread, so a pause of
-  the call's loop alone (not Nearfield's doing) no longer counts against it, and each number is
-  in seconds of the caller's audio, so the rule holds on a faster or slower server: a fast one
-  never catches up, a slower one pays at most about 0.2 s once per pause, one that cannot keep
-  up gives up within seconds and frees its CPU for its other calls. `noise_nearfield_waited`
+  (`noise_nearfield_caught_up`). The wait is measured on the thread, so a pause of the call's
+  loop alone (not Nearfield's doing) does not count against it, and each number is in seconds
+  of the caller's audio, so the rule holds on a faster or slower server. `noise_nearfield_waited`
   gives both waits (`longest_ms` to be let go, `queued_ms` for the thread), the catch-ups and
-  the audio they passed.
+  the audio they passed, and the pauses below.
+- **Amended (2026-12-14, Nearfield pauses and comes back):** the first version stopped Nearfield
+  for the rest of the call at its third catch-up within a minute, and on Agent Lab it stopped
+  in every one of the owner's calls ("it failed every time in a short time too. I think because
+  the machine is busy"): another session's full test run with coverage on all cores was running,
+  Smart Turn took 469 ms where it takes 50 to 150, and three catch-ups came within half a
+  second, 1 to 22 s in. Replayed through Agent Lab under that kind of load: idle, the longest
+  wait 23 ms; under the test suite on five workers, 31 ms; with coverage on every core and six
+  spinners on top, Nearfield fell behind again and again in the call's first seconds (its
+  greeting, its connections), then kept up. Raising the priority of Nearfield's thread, or of
+  the whole server, only delayed the stop (15 s, 32 s): it helps against other programs, not a
+  server busy with its own calls, so it was left out. Now Nearfield never stops for falling
+  behind: when more than 2 s of the last 10 s of the caller's audio had to pass unfiltered
+  (`NEARFIELD_GIVE_UP_S`, `NEARFIELD_GIVE_UP_WINDOW_S`), it pauses, the audio passing as it came
+  (as late, the model not run, which frees the server), and tries again afresh after 10 s of the
+  caller's audio (`NEARFIELD_PAUSE_S`), each later pause in the call twice as long as the one
+  before, at most 160 s (`NEARFIELD_PAUSE_MAX_S`). The pause is the event `NearfieldStopped`
+  with `back_in_s`, logged as `noise_nearfield_stopped`; its end is the new event
+  `NearfieldResumed` (`paused_ms`), logged as `noise_nearfield_resumed`. The test console and
+  Agent Lab show the pause in red, with when it tries again, and in amber once Nearfield is back.
+  Only a model that cannot be made stops it for the call (`back_in_s` none).

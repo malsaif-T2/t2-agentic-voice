@@ -1,14 +1,14 @@
 """The test console's Noise panel (plan 017; api/static/dev-console-noise.js, dev-console.html,
-dev-console.js; api/dev_console.py): it starts on its defaults, the browser's steps on and
-the server's switches off, the level gate too, and a Start then asks the microphone as
-before and sends those switches to `POST dev/noise` before the offer, in the shape the route
-takes; a change is remembered in this browser and sent with the next call, a remembered value
-that no longer fits falls back; once the microphone is open it shows what the browser applied
-beside what was asked; each call it starts is labelled with what it changed from the defaults
-in the calls list and its summary, after a reload too;
-it names the server's own switches; a call whose Nearfield stopped is flagged in red above the
-page's call, in the calls list and in its summary; and the console serves its module to this
-machine alone, the module reading only ids the page has. The page runs in the fake browser
+dev-console.js; api/dev_console.py): it starts on its defaults, the browser's steps on and the
+server's switches off, the level gate too, and a Start then asks the microphone as before and
+sends those switches to `POST dev/noise` before the offer, in the shape the route takes; a
+change is remembered in this browser and sent with the next call, a remembered value that no
+longer fits falls back; once the microphone is open it shows what the browser applied beside
+what was asked; each call it starts is labelled with what it changed from the defaults in the
+calls list and its summary, after a reload too; it names the server's own switches; a call
+whose Nearfield paused or stopped is flagged in red above the page's call, in the calls list
+and in its summary, in amber once it is back; and the console serves its module to this machine
+alone, the module reading only ids the page has. The page runs in the fake browser
 (tests/browser.py)."""
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import asyncio
 import json
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import httpx
 import pytest
@@ -200,26 +200,66 @@ def test_each_call_this_page_starts_is_labelled_after_a_reload_too(tmp_path: Pat
     assert text(shown["snapshots"][0]) == "Noise: gate (room +5 dB, caller −8 dB) · Nearfield"
 
 
-def test_a_call_whose_nearfield_stopped_is_flagged_in_red(tmp_path: Path) -> None:
-    event = {"call_id": "c-1", "at": AT, "turn_id": None, "reason": "behind", "late_ms": 420}
-    stopped = {"seq": 2, "type": "NearfieldStopped", "call_id": "c-1", "ended": False}
-    records = [*FEED, {**stopped, "event": event}]
+PAUSED: Final = (
+    "Nearfield paused: the server fell behind (more than 2 s of the last 10 s of the caller's audio"
+    " went unfiltered); it tries again in 10 s."
+)
+
+
+def _nearfield_feed(*events: tuple[str, dict[str, Any]]) -> dict[str, Any]:
+    """The feed's answers: the call started, then each of `events` (its type, its fields)."""
+    records = [*FEED]
+    for kind, fields in events:
+        event = {"call_id": "c-1", "at": AT, "turn_id": None, **fields}
+        records.append({"seq": len(records) + 1, "type": kind, "call_id": "c-1", "ended": False})
+        records[-1]["event"] = event
     feed = {"feed": "f-1", "last": len(records), "records": records}
-    answers = {"GET feed": {"sequence": [[200, feed], [404, {}]]}}
-    steps = [{"do": "wait", "ms": 50}, _snap("nearfield-flag"), _snap("calls"), _snap("summary")]
-    flag, calls, summary = browse_console(tmp_path, steps, answers=answers)["snapshots"]
-    said = (
-        "Nearfield stopped: it fell behind 3 times in a minute (the last time, the caller's audio"
-        " waited 420 ms on it); the call goes on without it."
-    )
-    assert "hidden" not in flag["attrs"] and text(flag) == f"Call c-1: {said}"
-    assert "Nearfield stopped" in [text(node) for node in descendants(calls)]
+    return {"GET feed": {"sequence": [[200, feed], [404, {}]]}}
+
+
+NEARFIELD_STEPS: Final = [
+    {"do": "wait", "ms": 50},
+    _snap("nearfield-flag"),
+    _snap("calls"),
+    _snap("summary"),
+]
+
+
+def test_a_call_whose_nearfield_paused_is_flagged_in_red_then_amber_once_back(
+    tmp_path: Path,
+) -> None:
+    paused = ("NearfieldStopped", {"reason": "behind", "late_ms": 420, "back_in_s": 10})
+    shown = browse_console(tmp_path, NEARFIELD_STEPS, answers=_nearfield_feed(paused))
+    flag, calls, summary = shown["snapshots"]
+    assert "hidden" not in flag["attrs"] and text(flag) == f"Call c-1: {PAUSED}"
+    assert flag["attrs"].get("class") == "flag"  # red
+    assert "Nearfield paused" in [text(node) for node in descendants(calls)]
     (banner,) = [n for n in descendants(summary) if n["attrs"].get("id") == "call-nearfield"]
-    assert text(banner) == said and banner["attrs"].get("class") == "flag"
-    quiet = {"feed": "f-1", "last": len(FEED), "records": FEED}
-    plain = {"GET feed": {"sequence": [[200, quiet], [404, {}]]}}
-    shown = browse_console(tmp_path / "plain", steps[:2], answers=plain)
-    assert "hidden" in shown["snapshots"][0]["attrs"]  # no flag while Nearfield runs
+    assert text(banner) == PAUSED and banner["attrs"].get("class") == "flag"
+    back = ("NearfieldResumed", {"paused_ms": 10_020})
+    shown = browse_console(
+        tmp_path / "back", NEARFIELD_STEPS, answers=_nearfield_feed(paused, back)
+    )
+    flag, _, summary = shown["snapshots"]
+    said = "Nearfield is back after its pause (paused once in this call)."
+    assert text(flag) == f"Call c-1: {said}" and flag["attrs"].get("class") == "flag back"
+    quiet = {
+        "GET feed": {"sequence": [[200, {"feed": "f-1", "last": 1, "records": FEED}], [404, {}]]}
+    }
+    plain = browse_console(tmp_path / "plain", NEARFIELD_STEPS[:2], answers=quiet)
+    assert "hidden" in plain["snapshots"][0]["attrs"]  # no flag while Nearfield runs
+
+
+def test_a_call_whose_nearfield_model_could_not_be_made_is_flagged_stopped(
+    tmp_path: Path,
+) -> None:
+    stopped = ("NearfieldStopped", {"reason": "model", "late_ms": None, "back_in_s": None})
+    flag, calls, _ = browse_console(tmp_path, NEARFIELD_STEPS, answers=_nearfield_feed(stopped))[
+        "snapshots"
+    ]
+    said = "Nearfield stopped: its model could not be made; the call goes on without it."
+    assert text(flag) == f"Call c-1: {said}" and flag["attrs"].get("class") == "flag"
+    assert "Nearfield stopped" in [text(node) for node in descendants(calls)]
 
 
 def test_the_panel_names_the_servers_own_switches(tmp_path: Path) -> None:

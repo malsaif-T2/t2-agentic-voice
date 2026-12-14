@@ -2,10 +2,12 @@
 plan 017, D-161): the step changes only the caller's mono 16 kHz audio frames; the call never
 waits on the model, its frames leaving in their turn; the pieces that come while the model is
 made go on as they came; when Nearfield falls behind, the pieces waiting pass as they came, as
-late, and it starts again afresh, logged; falling behind again and again stops it for the rest
-of the call, the call told once; every piece stays paired with its audio for the detector; each
-call logs its waits and catch-ups; and a call at another rate, or a server without the extra,
-runs without it, logged."""
+late, and it starts again afresh, logged; too much audio passed so pauses it, the pieces passing
+as they came, and it comes back afresh after the pause, each pause twice as long as the one
+before, the call told of each; a model that cannot be made stops it for the rest of the call;
+every piece stays paired with its audio for the detector; each call logs its waits, catch-ups
+and pauses; and a call at another rate, or a server without the extra, runs without it,
+logged."""
 
 from __future__ import annotations
 
@@ -230,29 +232,65 @@ def test_when_nearfield_falls_behind_the_audio_waiting_passes_and_it_starts_agai
     assert waited["queued_ms"] >= caught["waited_ms"] and waited["stopped"] is False  # type: ignore[operator]
 
 
-def test_falling_behind_again_and_again_stops_nearfield_for_the_rest_of_the_call(
+def test_too_much_audio_unfiltered_pauses_nearfield_and_it_comes_back(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.INFO)
-    monkeypatch.setattr(noise, "NEARFIELD_CATCH_UPS", 2)
-    model = Pausing({0, 1})  # each group's first run pauses: two catch-ups
+    monkeypatch.setattr(noise, "NEARFIELD_GIVE_UP_S", 0.05)  # past 50 ms unfiltered: a pause
+    monkeypatch.setattr(noise, "NEARFIELD_PAUSE_S", 0.2)
+    model = Pausing({0})  # the first run takes 0.3 s: the four pieces behind it pass
     tap = NearTap(lambda: model, call_id="call-1")
     tap.make()
-    told: list[tuple[str, int | None]] = []
-    step, tail = NearfieldStep(tap, stopped=lambda *stop: told.append(stop)), Tail()
-    groups = [noise_at(-20.0, 0.1, seed=seed) for seed in (14, 15, 16)]
+    told: list[tuple[str, int | None, int | None]] = []
+    back: list[int] = []
+    step, tail = NearfieldStep(tap, stopped=lambda *s: told.append(s), resumed=back.append), Tail()
+    groups = [noise_at(-20.0, 0.1, seed=14), noise_at(-20.0, 0.2, seed=15)]
+    groups.append(noise_at(-20.0, 0.3, seed=16))
     _in_turns(step, tail, groups)
-    assert step.stopped and model.runs == 2
-    heard = _audio_out(tail)
-    assert heard[-len(groups[2]) :] == groups[2]  # after the stop, as it came
-    assert tap.take(len(heard))[-len(groups[2]) :] == groups[2]
-    assert len(_logged(caplog, "noise_nearfield_caught_up")) == 1  # the first catch-up ended
+    audio = b"".join(groups)
+    assert tap.take(len(audio)) == late(audio)  # each piece paired with its own, none lost
+    assert not step.stopped and step.pauses == 1 and model.resets == 1  # afresh once, after it
     (stopped,) = _logged(caplog, "noise_nearfield_stopped")
-    assert (stopped["call_id"], stopped["reason"]) == ("call-1", "behind")
-    assert stopped["late_ms"] > 200  # type: ignore[operator]
-    assert told == [("behind", stopped["late_ms"])]  # the call told once
+    assert (stopped["reason"], stopped["back_in_s"]) == ("behind", 0)
+    assert told == [("behind", stopped["late_ms"], 0)]
+    (resumed,) = _logged(caplog, "noise_nearfield_resumed")
+    assert back == [resumed["paused_ms"]] and 160 <= back[0] <= 240
+    # The last group, after the pause and the model's delay, is the model's again.
+    last = samples(_audio_out(tail))[-(len(groups[2]) // 2 - DELAY) :]
+    assert np.abs(last - 0.5 * samples(late(audio))[-len(last) :]).max() <= 1
     (waited,) = _logged(caplog, "noise_nearfield_waited")
-    assert (waited["catch_ups"], waited["stopped"]) == (2, True)
+    assert (waited["pauses"], waited["paused_ms"], waited["stopped"]) == (1, back[0], False)
+
+
+def test_each_pause_is_twice_as_long_as_the_one_before_up_to_its_most(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(noise, "NEARFIELD_PAUSE_MAX_S", 30.0)
+    told: list[tuple[str, int | None, int | None]] = []
+    step = NearfieldStep(NearTap(Held), stopped=lambda *s: told.append(s))
+    for _ in range(4):
+        step._pause(0.25)
+    assert told == [("behind", 250, back) for back in (10, 20, 30, 30)]
+    assert step.pauses == 4 and not step.stopped
+
+
+def test_a_model_that_cannot_be_made_stops_nearfield_for_the_rest_of_the_call(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level(logging.WARNING)
+
+    def broken() -> Held:
+        raise RuntimeError("no model")
+
+    told: list[tuple[str, int | None, int | None]] = []
+    tap = NearTap(broken, call_id="call-1")
+    step, tail = NearfieldStep(tap, stopped=lambda *s: told.append(s)), Tail()
+    audio = noise_at(-20.0, 0.1, seed=17)
+    _in_turns(step, tail, [audio, audio])
+    assert _audio_out(tail) == audio + audio  # as it came, never late
+    assert step.stopped and told == [("model", None, None)]  # told once
+    (stopped,) = _logged(caplog, "noise_nearfield_stopped")
+    assert (stopped["reason"], stopped["late_ms"], stopped["back_in_s"]) == ("model", None, None)
 
 
 @pytest.mark.parametrize(

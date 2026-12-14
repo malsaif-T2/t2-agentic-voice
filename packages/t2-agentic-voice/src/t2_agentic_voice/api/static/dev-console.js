@@ -8,9 +8,9 @@
 // POST dev/stt before its offer), remembered in this browser, and with the switches of its
 // Noise panel (dev-console-noise.js, plan 017): the browser's steps on the microphone and the
 // server's noise switches (POST dev/noise before the offer), each call this page starts
-// labelled with them in the calls list and its summary. A call whose Nearfield stopped
-// (`NearfieldStopped`, D-161) is flagged in red: above the page's call, in the calls list and in
-// its summary. Every text is set with textContent, never as HTML: the events hold what callers
+// labelled with them in the calls list and its summary. A call whose Nearfield paused or stopped
+// (`NearfieldStopped`, D-161) is flagged in red, in amber once it is back (`NearfieldResumed`):
+// above the page's call, in the calls list and in its summary. Every text is set with textContent, never as HTML: the events hold what callers
 // said and what tools returned.
 
 import { VoiceClient } from "../client/1/t2v-client.js";
@@ -90,7 +90,7 @@ function callOf(id) {
       record: [], // the call's record of completed actions
       failures: [],
       usage: [],
-      nearfieldStopped: null, // its NearfieldStopped event, once Nearfield stopped
+      nearfield: null, // Nearfield's state once it paused or stopped: {state, event, pauses}
     });
   }
   return view.calls.get(id);
@@ -191,27 +191,40 @@ function apply(record) {
     case "TransportFailed":
       call.failures.push({ at, text: `connection failed at ${event.stage}` });
       break;
-    case "NearfieldStopped":
-      call.nearfieldStopped = event;
-      call.failures.push({ at, text: nearfieldText(event) });
+    case "NearfieldStopped": {
+      const state = event.back_in_s === null ? "stopped" : "paused";
+      call.nearfield = { state, event, pauses: (call.nearfield?.pauses ?? 0) + (state === "paused" ? 1 : 0) };
+      call.failures.push({ at, text: nearfieldText(call.nearfield) });
+      break;
+    }
+    case "NearfieldResumed":
+      if (call.nearfield) call.nearfield = { ...call.nearfield, state: "back" };
       break;
   }
   return call;
 }
 
-// What a call's NearfieldStopped says: why Nearfield stopped, and that the call goes on.
-function nearfieldText(event) {
-  const why = event.reason === "behind" ? `it fell behind 3 times in a minute (the last time, the caller's audio waited ${ms(event.late_ms)} on it)` : "its model could not be made";
-  return `Nearfield stopped: ${why}; the call goes on without it.`;
+// What a call's Nearfield state says: paused (and when it tries again), back, or stopped.
+function nearfieldText(nearfield) {
+  const times = nearfield.pauses === 1 ? "once" : `${nearfield.pauses} times`;
+  if (nearfield.state === "back") return `Nearfield is back after its pause (paused ${times} in this call).`;
+  if (nearfield.state === "stopped") return "Nearfield stopped: its model could not be made; the call goes on without it.";
+  return `Nearfield paused: the server fell behind (more than 2 s of the last 10 s of the caller's audio went unfiltered); it tries again in ${nearfield.event.back_in_s} s.`;
 }
 
-// The red flag above the page's call: the chosen call's Nearfield stopped (with Follow newest
-// on, the newest call, this page's own while it runs).
+// The flag's class: red while Nearfield is paused or stopped, amber once it is back.
+function flagClass(nearfield) {
+  return nearfield.state === "back" ? "flag back" : "flag";
+}
+
+// The flag above the page's call: the chosen call's Nearfield paused, back or stopped (with
+// Follow newest on, the newest call, this page's own while it runs).
 function drawFlag(call) {
   const flag = $("nearfield-flag");
-  const stopped = call?.nearfieldStopped ?? null;
-  flag.hidden = stopped === null;
-  flag.textContent = stopped === null ? "" : `Call ${call.id.slice(0, 10)}: ${nearfieldText(stopped)}`;
+  const nearfield = call?.nearfield ?? null;
+  flag.hidden = nearfield === null;
+  flag.className = nearfield === null ? "flag" : flagClass(nearfield);
+  flag.textContent = nearfield === null ? "" : `Call ${call.id.slice(0, 10)}: ${nearfieldText(nearfield)}`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -304,7 +317,7 @@ function drawCalls() {
       { type: "button", class: `call${call.id === view.chosen ? " chosen" : ""}`, "aria-current": call.id === view.chosen ? "true" : undefined },
       el("span", { class: "call-id", text: call.id.slice(0, 10) }),
       live ? badge("live", "live") : badge(call.report.ended_by),
-      call.nearfieldStopped ? badge("Nearfield stopped", "bad") : null,
+      call.nearfield ? badge(call.nearfield.state === "stopped" ? "Nearfield stopped" : "Nearfield paused", call.nearfield.state === "back" ? "warn" : "bad") : null,
       el("span", { class: "muted small", text: `${started} · ${turns} turn${turns === 1 ? "" : "s"}${view.own?.callId === call.id ? " · this page" : ""}` }),
       label ? el("span", { class: "muted small noise-label", text: label }) : null,
     );
@@ -526,7 +539,7 @@ function drawSummary(call, turns, ttfas) {
   const cuts = turns.reduce((sum, t) => sum + t.interruptions.length, 0);
   const toolCalls = [...call.tools.values()];
   const sections = [
-    call.nearfieldStopped ? el("p", { class: "flag", id: "call-nearfield", role: "alert", text: nearfieldText(call.nearfieldStopped) }) : null,
+    call.nearfield ? el("p", { class: flagClass(call.nearfield), id: "call-nearfield", role: "alert", text: nearfieldText(call.nearfield) }) : null,
     el(
       "div",
       { class: "metrics" },
@@ -620,7 +633,8 @@ function gist(record) {
     case "GuardBlocked": return e.reason;
     case "ProviderFailed": return `${e.kind}${e.retryable ? " (retryable)" : ""}`;
     case "TransportFailed": return e.stage;
-    case "NearfieldStopped": return e.late_ms === null ? e.reason : `${e.reason}, ${ms(e.late_ms)}`;
+    case "NearfieldStopped": return [e.reason, e.late_ms === null ? null : ms(e.late_ms), e.back_in_s === null ? null : `back in ${e.back_in_s} s`].filter(Boolean).join(", ");
+    case "NearfieldResumed": return `after ${ms(e.paused_ms)}`;
     case "CallEnded": return `ended: ${e.report.ended_by}`;
     default: return "";
   }

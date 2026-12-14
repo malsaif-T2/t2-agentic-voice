@@ -5,8 +5,8 @@ dropped 10 minutes after it ended; one finish
 kept per tool call through a real `VoiceRuntime`'s `on`, which hands an observer of `ToolStarted`
 its subclass `ToolFinished` too; a claim the first page's, another refused, one before any event
 binding the call; a finished search of documents carrying its passages' titles whole; the
-call's Nearfield stopped a line among its tool lines, in their order, through a real runtime's
-`on` too; and no argument or result text in a log line."""
+call's Nearfield paused, stopped or back a line among its tool lines, in their order, through a
+real runtime's `on` too; and no argument or result text in a log line."""
 
 from __future__ import annotations
 
@@ -36,6 +36,7 @@ from t2_agentic_voice.events import (
     CallEnded,
     CallReport,
     Event,
+    NearfieldResumed,
     NearfieldStopped,
     ToolFinished,
     ToolStarted,
@@ -154,13 +155,17 @@ def test_a_line_carries_what_the_page_shows_its_texts_cut_with_a_flag() -> None:
     assert second["result"] == over[:MAX_TEXT] and second["result_cut"] is True
 
 
-def test_nearfield_stopped_is_a_line_among_the_calls_tool_lines_in_their_order() -> None:
-    stopped = NearfieldStopped(call_id=CALL, at=AT, reason="behind", late_ms=240)
+def test_nearfield_paused_and_back_are_lines_among_the_calls_tool_lines_in_their_order() -> None:
+    paused = NearfieldStopped(call_id=CALL, at=AT, reason="behind", late_ms=240, back_in_s=10)
+    back = NearfieldResumed(call_id=CALL, at=AT, paused_ms=10_020)
     watch = Watch()
-    seen(watch, started(), stopped, finished())
+    seen(watch, started(), paused, finished(), back)
     kept = lines(watch, claimed(watch))
-    assert [line["kind"] for line in kept] == ["started", "nearfield_stopped", "finished"]
-    assert kept[1] == {"n": 2, "kind": "nearfield_stopped", "reason": "behind", "late_ms": 240}
+    kinds = ["started", "nearfield_stopped", "finished", "nearfield_resumed"]
+    assert [line["kind"] for line in kept] == kinds
+    told = {"reason": "behind", "late_ms": 240, "back_in_s": 10}
+    assert kept[1] == {"n": 2, "kind": "nearfield_stopped", **told}
+    assert kept[3] == {"n": 4, "kind": "nearfield_resumed", "paused_ms": 10_020}
 
 
 def test_a_finished_search_of_documents_carries_its_passages_titles_whole() -> None:

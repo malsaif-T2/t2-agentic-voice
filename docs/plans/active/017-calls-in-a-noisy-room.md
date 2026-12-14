@@ -356,6 +356,21 @@ device must still be heard).
   now carries `NearfieldStopped` as a `nearfield_stopped` line, and the lab page shows it as a
   red line above the call's state, kept until the next call starts. A lab server takes the
   switch from its environment (`T2V_NOISE__NEARFIELD=true`), as the flight server does.
+- 2026-12-14: the owner, after calls on Agent Lab: "it failed every time in a short time too. I
+  think because the machine is busy." Another session's full test run (`pytest -n auto --cov`)
+  was running; Smart Turn took 469 ms (50 to 150 idle), and Nearfield caught up three times
+  within half a second, which stopped it. Replayed through Agent Lab (the owner's call as the
+  microphone, probes on the thread, the loop and garbage collection): idle, longest wait 23 ms;
+  the test suite on five workers, 31 ms; with coverage on every core, 125 ms and no catch-up;
+  with six spinners on top, stopped 2 s in. The model alone under that load took 20 to 29% of
+  real time, and a model beside a busy Python thread showed nothing in a simulation, so the
+  cost sits in the call's whole process being slow at the call's start. Raising the priority
+  of Nearfield's thread stopped it at 15 s, of the whole server at 32 s; a give-up on the share
+  of audio passed unfiltered (2 s of 10) still stopped it 6 s in, after 15 catch-ups. So it
+  pauses instead (D-161, amended again): past 2 s of the last 10 s unfiltered, the audio passes
+  as it came for 10 s of the caller's audio, then Nearfield tries again afresh, each later
+  pause twice as long, at most 160 s; the events `NearfieldStopped` (with `back_in_s`) and
+  `NearfieldResumed`, red then amber on the test console and Agent Lab.
 - 2026-12-14: the owner: "level gate shouldn't be a default anymore". `NoiseSettings.gate` now
   defaults to off (the dev console's panel starts with it off too), so every noise switch is off
   by default; `T2V_NOISE__GATE=true` or the console's panel turns it on.

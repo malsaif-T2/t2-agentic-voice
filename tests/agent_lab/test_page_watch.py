@@ -1,14 +1,15 @@
-"""A call's tool lines on Agent Lab's page (apps/agent-lab/web/watch.js, captions.js, call.js), run
-in the fake browser (tests/browser.py) on the page's markup with the library's client: the watch
-loaded at the call, its secret asked for as the call starts and the call claimed by its id once
-it started, the secret in no address or body; a tool call started then finished one folded row,
-its summary the tool's name, its outcome and its time, its fold what it was given and what came
-back, pretty and as text; a write the rail held drawn "not run", with the words the model was
-told; a row still running when the call's lines end said to have no result reported; and a
-watch that fails leaving the call and its captions as they are; and the call's Nearfield stopped
-(the watch's `nearfield_stopped` line) a red line above the call's state, no row, kept after the
-call ends. The rows' places, on a probe of captions.js alone: after their caller's line and that
-turn's earlier rows, else at the end."""
+"""A call's tool lines on Agent Lab's page (apps/agent-lab/web/watch.js, captions.js, call.js),
+run in the fake browser (tests/browser.py) on the page's markup with the library's client: the
+watch loaded at the call, its secret asked for as the call starts and the call claimed by its
+id once it started, the secret in no address or body; a tool call started then finished one
+folded row, its summary the tool's name, its outcome and its time, its fold what it was given
+and what came back, pretty and as text; a write the rail held drawn "not run", with the words
+the model was told; a row still running when the call's lines end said to have no result
+reported; and a watch that fails leaving the call and its captions as they are; and the call's
+Nearfield paused or stopped (the watch's `nearfield_stopped` line) a red line across the call's
+dock, amber once it is back (`nearfield_resumed`), no row, kept after the call ends. The rows'
+places, on a probe of captions.js alone: after their caller's line and that turn's earlier
+rows, else at the end."""
 
 from __future__ import annotations
 
@@ -125,20 +126,26 @@ def test_a_row_still_running_when_the_lines_end_has_no_result_reported(tmp_path:
 
 
 @pytest.mark.parametrize(
-    ("reason", "said"),
+    ("reason", "back_in_s", "said"),
     [
         (
             "behind",
-            "Nearfield stopped: it fell behind 3 times in a minute (the last time, the caller's"
-            " audio waited 240 ms on it); the call goes on without it.",
+            10,
+            "Nearfield paused: the server fell behind (more than 2 s of the last 10 s of the"
+            " caller's audio went unfiltered); it tries again in 10 s.",
         ),
-        ("model", "Nearfield stopped: its model could not be made; the call goes on without it."),
+        (
+            "model",
+            None,
+            "Nearfield stopped: its model could not be made; the call goes on without it.",
+        ),
     ],
 )
-def test_nearfield_stopped_is_a_red_line_above_the_calls_state(
-    tmp_path: Path, reason: str, said: str
+def test_nearfield_paused_or_stopped_is_a_red_line_across_the_calls_dock(
+    tmp_path: Path, reason: str, back_in_s: int | None, said: str
 ) -> None:
     stopped = {"n": 2, "kind": "nearfield_stopped", "reason": reason, "late_ms": 240}
+    stopped["back_in_s"] = back_in_s
     steps = [OPEN, whole(), *CALL, whole(), receive(wire(Ended(reason="hangup"))), whole()]
     before, during, after = page(tmp_path, steps, _given([line(1), stopped]))["snapshots"]
     assert "hidden" in at(before, "call-nearfield")["attrs"]
@@ -147,6 +154,17 @@ def test_nearfield_stopped_is_a_red_line_above_the_calls_state(
     assert flag["attrs"]["role"] == "alert" and flag["attrs"]["class"] == "flag"
     assert len(_rows(during)) == 1  # the tool's row alone
     assert text(at(after, "call-nearfield")) == said  # kept once the call ended
+
+
+def test_nearfield_back_after_its_pause_turns_the_line_amber(tmp_path: Path) -> None:
+    paused = {"n": 1, "kind": "nearfield_stopped", "reason": "behind", "late_ms": 240}
+    paused["back_in_s"] = 10
+    back = {"n": 2, "kind": "nearfield_resumed", "paused_ms": 10_020}
+    steps = [OPEN, *CALL, whole()]
+    (seen,) = page(tmp_path, steps, _given([paused], [back]))["snapshots"]
+    flag = at(seen, "call-nearfield")
+    assert text(flag) == "Nearfield is back after its pause."
+    assert flag["attrs"]["class"] == "flag back" and "hidden" not in flag["attrs"]
 
 
 @pytest.mark.parametrize("failing", ["POST watch", "GET events"])

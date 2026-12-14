@@ -1,9 +1,9 @@
 """Each call's tool lines for the page that claimed the call (D-142): what the lab page's folded
-tool rows show (watch_routes.py serves them, web/watch.js reads them), and the line of the
-call's Nearfield stopped, which the page flags in red (D-161).
+tool rows show (watch_routes.py serves them, web/watch.js reads them), and the lines of the
+call's Nearfield paused or stopped and back, which the page flags (D-161).
 
-- **What it observes**: `ToolStarted`, `NearfieldStopped` and `CallEnded` alone (`WATCHED`),
-  registered in make_app
+- **What it observes**: `ToolStarted`, `NearfieldStopped`, `NearfieldResumed` and `CallEnded`
+  alone (`WATCHED`), registered in make_app
   beside the rail (`runtime.on(kind)(watch.observed)` for each). `ToolFinished` is a
   `ToolStarted`, and the runtime hands an observer each subclass of the kind it observes, so
   observing both would keep each finish twice: `observed` tells a finish by `isinstance` first.
@@ -13,9 +13,10 @@ call's Nearfield stopped, which the page flags in red (D-161).
   call dropped first and the oldest running one only when none has ended, so a running call's rows
   outlive the calls that come and go beside it (plan 012's whole-plan review); each call dropped
   `KEPT_S` after its `CallEnded`. Nothing is written to disk.
-- **Nearfield stopped** (`NearfieldStopped`, the library's `noise.nearfield` switch): its line is
-  `nearfield_stopped` with the event's `reason` (`behind` or `model`) and `late_ms`, among the
-  call's lines in their order.
+- **Nearfield paused or stopped** (`NearfieldStopped`, the library's `noise.nearfield` switch):
+  its line is `nearfield_stopped` with the event's `reason` (`behind` or `model`), `late_ms` and
+  `back_in_s` (when it tries again; none for a stop); **back** (`NearfieldResumed`):
+  `nearfield_resumed` with `paused_ms`; each among the call's lines in their order.
 - **A search of documents** (`search_documents`, D-149): its finished line also carries
   `titles`, the passages' titles in rank order, each whole, read from its whole result (an empty
   list when nothing came back or it failed), so the page shows what came back beside the cut
@@ -51,6 +52,7 @@ from t2_agentic_voice import get_logger
 from t2_agentic_voice.events import (
     CallEnded,
     Event,
+    NearfieldResumed,
     NearfieldStopped,
     ToolFinished,
     ToolStarted,
@@ -73,7 +75,12 @@ __all__ = [
     "titles",
 ]
 
-WATCHED: Final[tuple[type[Event], ...]] = (ToolStarted, NearfieldStopped, CallEnded)
+WATCHED: Final[tuple[type[Event], ...]] = (
+    ToolStarted,
+    NearfieldStopped,
+    NearfieldResumed,
+    CallEnded,
+)
 MAX_EVENTS: Final = 400
 MAX_TEXT: Final = 2_000
 MAX_CALLS: Final = 20
@@ -149,9 +156,12 @@ def _line(n: int, event: ToolStarted) -> dict[str, JsonValue]:
     return line
 
 
-def _stopped(n: int, event: NearfieldStopped) -> dict[str, JsonValue]:
-    """The page's line for the call's Nearfield stopped, the call's `n`th."""
-    return {"n": n, "kind": "nearfield_stopped", "reason": event.reason, "late_ms": event.late_ms}
+def _nearfield(n: int, event: NearfieldStopped | NearfieldResumed) -> dict[str, JsonValue]:
+    """The page's line for the call's Nearfield paused, stopped or back, the call's `n`th."""
+    if isinstance(event, NearfieldResumed):
+        return {"n": n, "kind": "nearfield_resumed", "paused_ms": event.paused_ms}
+    told: dict[str, JsonValue] = {"reason": event.reason, "late_ms": event.late_ms}
+    return {"n": n, "kind": "nearfield_stopped", **told, "back_in_s": event.back_in_s}
 
 
 @dataclass(frozen=True)
@@ -189,8 +199,8 @@ class Watch:
         return len(self._calls)
 
     async def observed(self, event: Event) -> None:
-        """Keep a tool call's start or finish, or the call's Nearfield stopped; mark an ended
-        call: `runtime.on(kind)(watch.observed)` for each kind of `WATCHED`."""
+        """Keep a tool call's start or finish, or the call's Nearfield paused, stopped or back;
+        mark an ended call: `runtime.on(kind)(watch.observed)` for each kind of `WATCHED`."""
         self._sweep()
         if isinstance(event, CallEnded):
             ended = self._calls.get(event.call_id)
@@ -198,7 +208,7 @@ class Watch:
                 ended.ended_at = self._clock()
                 ended.woken()
             return
-        if not isinstance(event, ToolStarted | NearfieldStopped):
+        if not isinstance(event, ToolStarted | NearfieldStopped | NearfieldResumed):
             return
         held = self._call(event.call_id)
         if len(held.events) >= MAX_EVENTS:
@@ -207,7 +217,7 @@ class Watch:
                 log.info("watch_call_full", call_id=event.call_id, kept=MAX_EVENTS)
             return
         n = len(held.events) + 1
-        made = _line(n, event) if isinstance(event, ToolStarted) else _stopped(n, event)
+        made = _line(n, event) if isinstance(event, ToolStarted) else _nearfield(n, event)
         held.events.append(made)
         held.woken()
 

@@ -151,12 +151,22 @@ class TransportFailed(Event):
 
 class NearfieldStopped(Event):
     """The call's Nearfield (the `noise.nearfield` switch; D-160, D-161) stopped, and the call
-    goes on without it: `behind`, it fell behind three times within a minute, the last time a
-    piece of the caller's audio waiting `late_ms` for it (voice/noise.py's catch-up rule);
-    `model`, its model could not be made (no `late_ms`)."""
+    goes on without it: `behind`, the server could not keep up (more than 2 s of the last 10 s of
+    the caller's audio passed unfiltered, the last piece waiting `late_ms` for it; voice/noise.py's
+    rule), so it pauses and tries again after `back_in_s` more of the caller's audio
+    (`NearfieldResumed` once it is back); `model`, its model could not be made (no `late_ms`), for
+    the rest of the call (no `back_in_s`)."""
 
     reason: NearfieldStopReason
     late_ms: int | None = Field(default=None, ge=0, le=MAX_MS)
+    back_in_s: int | None = Field(default=None, ge=0, le=3600)
+
+
+class NearfieldResumed(Event):
+    """The call's Nearfield is back after a pause (`NearfieldStopped` with `back_in_s`): the
+    caller's audio that passed unfiltered in the pause, `paused_ms`."""
+
+    paused_ms: int = Field(ge=0, le=MAX_MS)
 
 
 class ToolStarted(_TurnEvent):
@@ -247,5 +257,6 @@ EVENTS: tuple[type[Event], ...] = (
     ProviderFailed,
     TransportFailed,
     NearfieldStopped,
+    NearfieldResumed,
     TurnMetrics,
 )
