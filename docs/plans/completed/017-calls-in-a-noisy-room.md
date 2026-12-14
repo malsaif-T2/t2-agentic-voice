@@ -1,6 +1,6 @@
 # 017 · Calls in a noisy room, with free tools only
 
-Status: active · Milestone: M9 · Started: 2026-12-09
+Status: completed · Milestone: M9 · Started: 2026-12-09 · Completed: 2026-12-14
 
 *Started on the owner's word of 2026-12-09 ("Start the free fixes"), after the study of
 2026-12-08 (the side-session note `noise-and-background-tools-2026-12-08/report.md`) and its
@@ -21,30 +21,30 @@ running tool on our own talker.
 
 ## Acceptance criteria
 
-- [ ] Each switch below can be turned on for one call from the dev console's Noise panel, and for
+- [x] Each switch below can be turned on for one call from the dev console's Noise panel, and for
   every call of a server through `T2V_NOISE__*` settings (the server-side ones); all are off by
   default, and a call with all off is as today (the existing tests pass unchanged).
-- [ ] **Level gate** (`noise.gate`): a sound starts speech only when it is clearly louder than the
+- [x] **Level gate** (`noise.gate`): a sound starts speech only when it is clearly louder than the
   room's own level and not far below the caller's own speaking level; tests on synthetic audio
   show a quiet far voice gated and a near voice passed, with the caller's quieter tail kept.
-- [ ] **Cleaner** (`noise.cleaner`): a steady-noise cleaner (numpy, no download) on the speech
+- [x] **Cleaner** (`noise.cleaner`): a steady-noise cleaner (numpy, no download) on the speech
   detector's audio alone, or on all the audio the call hears; tests show steady noise lowered and
   a voice kept.
-- [ ] **Strict detector** (`noise.strict_detector`): the detector's floor and confidence raised.
-- [ ] **Room rules** (`noise.room_rules`): the overlap judge is told other voices may be audible,
+- [x] **Strict detector** (`noise.strict_detector`): the detector's floor and confidence raised.
+- [x] **Room rules** (`noise.room_rules`): the overlap judge is told other voices may be audible,
   and an overlap the rule would stop on its words alone is confirmed by the judge first; a stop
   word said near-alone still stops at once.
-- [ ] **Browser switches** (the dev console's, per call): the browser's noise suppression, auto
+- [x] **Browser switches** (the dev console's, per call): the browser's noise suppression, auto
   gain and echo cancellation each on or off, voice isolation asked for, and a high-pass filter;
   what the browser actually applied is shown for the call.
-- [ ] **A replay** (`poe noise-replay`): a recorded call's caller track through each server-side
+- [x] **A replay** (`poe noise-replay`): a recorded call's caller track through each server-side
   arm, printing each arm's speech starts and speech seconds, those before a given second counted
   as noise alone; no model, no spend.
-- [ ] A listening sound said while our talker's reply is in progress and none of it played no
+- [x] A listening sound said while our talker's reply is in progress and none of it played no
   longer cancels it or its tool (D-150's rule extended to our talker).
-- [ ] The owner's tries: noise from a phone, each switch alone and in combination; the kept ones
+- [x] The owner's tries: noise from a phone, each switch alone and in combination; the kept ones
   recorded in the decision log as the owner's.
-- [ ] `uv run poe check` passes, and the docs this plan touched are updated.
+- [x] `uv run poe check` passes, and the docs this plan touched are updated.
 
 ## Plan
 
@@ -374,8 +374,31 @@ device must still be heard).
 - 2026-12-14: the owner: "level gate shouldn't be a default anymore". `NoiseSettings.gate` now
   defaults to off (the dev console's panel starts with it off too), so every noise switch is off
   by default; `T2V_NOISE__GATE=true` or the console's panel turns it on.
+- 2026-12-14: the owner tried the pause on Agent Lab: "it works now, the STT is a bit worse",
+  and closed the plan ("we have to wrap up here"). Merged into `main` with the two flight-fix
+  commits main held (`bd20bed4`, `aa1a9f6a`); the merged branch's full gate: 13680 passed,
+  3 skipped. Plan closed.
+
+## Closing notes
+
+- **What a team gets:** every noise switch (`T2V_NOISE__*`, the dev console's Noise panel per
+  call), each off by default: the level gate, the cleaner, the strict detector, the room rules,
+  the browser's switches, and Nearfield (D-160, D-161), the one that removes a near colleague's
+  voice, which pauses and comes back on a busy server and is flagged on the test console and
+  Agent Lab. `poe noise-replay` compares the server's arms on a recorded call.
+- **Open, for a later plan:** speech-to-text hears Nearfield's output a little worse than the
+  raw audio (the owner, 2026-12-14; the 2026-12-13 replays had seen the same on some phrases),
+  so whether Nearfield becomes a default waits on a measured comparison of the words heard, with
+  and without it. The browser's own noise suppression was never tried (the owner, 2026-12-10).
+  A neural cleaner (GTCRN), a browser denoiser and a check of the caller's own voice stay parked
+  (the Plan's last paragraph).
 
 ## Decision log
+
+- 2026-12-14: the switches kept, from the owner's tries: all stay, each off by default. Nearfield
+  is the one the owner calls with (`T2V_NOISE__NEARFIELD=true`); the level gate, on by default
+  from 2026-12-10, is off again (the owner, 2026-12-14); side talk was dropped (the owner,
+  2026-12-10). The owner's.
 
 - 2026-12-10: Nearfield's `fast` model with none of its own post-processing, from the replay
   (the fewest of the colleague's phrases with every one of the caller's kept); the gate hears
