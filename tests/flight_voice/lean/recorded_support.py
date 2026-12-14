@@ -12,6 +12,7 @@ from flight_voice.flight_data.recorded import recorded
 from flight_voice.lean.booking_check import BookingCheck
 from flight_voice.lean.deps import LeanDeps
 from flight_voice.lean.draft import LeanBook
+from flight_voice.lean.results import HeldRegister
 from flight_voice.said import Tag
 
 from tests.flight_voice.lean.lean_support import LeanCall
@@ -29,8 +30,9 @@ NIGHT_BACK: Final = "XY54-2026-11-26"
 LATE_BACK: Final = "F3140-2026-11-26"
 
 
-def recorded_call(tag: Tag = "en") -> LeanCall:
-    """A call on the real network over the recorded answers (the module's docstring)."""
+def recorded_call(tag: Tag = "en", register: HeldRegister | None = "saudi") -> LeanCall:
+    """A call on the real network over the recorded answers (the module's docstring), held in
+    `register` as the app holds its calls (Saudi unless set)."""
     places = real_places()
     deps = LeanDeps(
         data=recorded(),
@@ -41,6 +43,7 @@ def recorded_call(tag: Tag = "en") -> LeanCall:
         check=BookingCheck(),
         bookable=False,
         network="real",
+        register=register,
     )
     return LeanCall(tag, deps=deps)
 

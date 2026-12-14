@@ -2,7 +2,8 @@
 answer of RUH-JED on 2026-11-26 replayed and the fake London days: every option row of a
 listing carries its flight's link (the `tfs=` search checked in a browser), «احجز» / "Book";
 the trip card carries one per chosen leg the moment a flight is chosen, with no tool to call,
-and `choose_flights` says each chosen leg's link is ready; no url is in any text the guard or
+and `choose_flights` says each chosen leg's link is ready, the trip chosen, not booked (the
+owner's live call of 2026-12-10 heard «حجزت لك»); no url is in any text the guard or
 the model reads; the real line declares no booking claims (the owner, 2026-11-22: a guard on «تم
 الحجز» must not cause an error on a line that books nothing); the mock's cards
 carry no link. And a search's progress line waits about 1.5 s on the real network alone."""
@@ -102,7 +103,7 @@ def test_a_one_way_pick_puts_its_link_on_the_trip_card_at_once_and_says_it_is_re
     picked = call.choose(outbound_id=cheapest["id"])
     answer = data(picked)
     assert answer["missing"] == [] and answer["total"] == 429
-    assert answer["outbound"]["link"] == "ready"
+    assert answer["outbound"]["link"] == "ready" and "chosen, not booked" in answer["note"]
     assert picked.card is not None and picked.card.slot == "review" and card_passes(picked)
     assert [(link.label, link.url) for link in picked.card.links] == [("Book on flynas", CHECKED)]
     assert not picked.done
@@ -117,6 +118,7 @@ def test_a_round_trip_gets_a_link_per_chosen_leg_in_the_callers_language() -> No
     done = call.choose(return_id=ids(out, "return")[0])
     answer = data(done)
     assert (answer["outbound"]["link"], answer["return"]["link"]) == ("ready", "ready")
+    assert "chosen, not booked" in answer["note"]
     assert done.card is not None and done.card.slot == "review"
     out_link, back_link = done.card.links
     assert (out_link.label, back_link.label) == (

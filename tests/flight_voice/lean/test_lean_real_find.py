@@ -310,14 +310,41 @@ def test_a_span_gives_the_days_checked_and_those_that_could_not_be() -> None:
 
 
 def test_the_arabic_reply_names_airlines_and_cities_in_arabic() -> None:
+    # The call is held in Saudi, as the app holds it: its words alone, no MSA key to say (the
+    # owner's live call of 2026-12-10 read «fares_are_msa» aloud).
     answer = data(real_call(tag="ar-SA").find(destination="لندن", depart=OUT.isoformat()))
     assert answer["fares_are"] == "للشخص، رايح بس، بسعر الحين"
-    assert answer["fares_are_msa"] == "للشخص، ذهاب فقط، بسعر الآن"
+    assert answer["route"] == "من الرياض للندن"
+    assert not [key for key in answer if key.endswith("_msa")]
     day = _day(answer)
     assert day["airlines"][0]["airline"] == "السعودية"
     by_dubai = next(o for o in day["options"] if o["stops"] == 1 and o["via"][0]["city"] == "دبي")
     assert by_dubai["airline"] == "طيران الإمارات"
-    assert json.dumps(answer, ensure_ascii=False).count("للشخص") == 2  # the basis and its MSA
+    assert json.dumps(answer, ensure_ascii=False).count("للشخص") == 1
+    msa = data(
+        real_call(tag="ar-SA", register="msa").find(destination="لندن", depart=OUT.isoformat())
+    )
+    assert msa["fares_are"] == "للشخص، ذهاب فقط، بسعر الآن"
+    assert msa["route"] == "من الرياض إلى لندن"
+    assert not [key for key in msa if key.endswith("_msa")]
+
+
+def test_a_held_arabic_call_hears_its_trip_and_its_span_in_its_register_alone() -> None:
+    call = real_call(tag="ar-SA")
+    found = data(call.find(destination="لندن", depart=OUT.isoformat()))
+    trip = data(call.choose(outbound_id=_day(found)["options"][0]["id"]))
+    assert (trip["route"], trip["trip"]) == ("من الرياض للندن", "رايح بس")
+    assert not [key for key in trip if key.endswith("_msa")]
+    span = SpanQuery(origin=RIYADH, destination=LONDON, first=OUT, last=OUT + timedelta(days=1))
+    fares = DayFares(query=span, status="ok", days=(DayFare(day=OUT, lowest=Money(amount=2480)),))
+    days = data(
+        real_call(FakeFlightData(spans={"RUH-LHR": fares}), tag="ar-SA", register="msa").find(
+            destination="لندن",
+            depart={"first": OUT.isoformat(), "last": (OUT + timedelta(days=1)).isoformat()},
+        )
+    )
+    assert days["route"] == "من الرياض إلى لندن" and days["fares_are"].endswith("بسعر الآن")
+    assert not [key for key in days if key.endswith("_msa")]
 
 
 def test_a_busy_day_lists_at_most_six_and_keeps_each_airline() -> None:

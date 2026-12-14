@@ -11,6 +11,7 @@ from flight_voice.flight_data.model import Layover, Offer
 from flight_voice.lean.booking_check import BookingCheck
 from flight_voice.lean.deps import LeanDeps
 from flight_voice.lean.draft import LeanBook
+from flight_voice.lean.results import HeldRegister
 from flight_voice.said import Tag
 
 from tests.flight_voice.flight_data.fake import (
@@ -81,8 +82,11 @@ def london_back(adults: int = 1) -> tuple[Offer, ...]:
     )
 
 
-def real_call(data: FakeFlightData | None = None, tag: Tag = "en") -> LeanCall:
-    """A call on the real network over `data` (a fake with the London days unless given)."""
+def real_call(
+    data: FakeFlightData | None = None, tag: Tag = "en", register: HeldRegister | None = "saudi"
+) -> LeanCall:
+    """A call on the real network over `data` (a fake with the London days unless given),
+    held in `register` as the app holds its calls (Saudi unless set)."""
     if data is None:
         data = FakeFlightData()
         data.set(answered(query(RIYADH, LONDON, OUT), london_day()))
@@ -97,6 +101,7 @@ def real_call(data: FakeFlightData | None = None, tag: Tag = "en") -> LeanCall:
         check=BookingCheck(),
         bookable=False,
         network="real",
+        register=register,
     )
     return LeanCall(tag, deps=deps)
 

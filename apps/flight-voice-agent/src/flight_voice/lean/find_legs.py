@@ -5,8 +5,12 @@ for, then the pool and the listing (listing.py), as the model and the draft hold
 language, or the airline's code) is matched against each airline flying that day, its code, its
 names and its aliases, the generic words ("air", "airlines", «طيران», «الخطوط» …) set aside; an
 exact match wins. No airline matched is `no_flights_for_airline`, with the airlines that do fly
-the day; two or more `which_airline`, with them. Then the pool and the listing, so `count`,
-`airlines` and `more` are over the pool, never over the raw answer.
+the day; two or more `which_airline`, with them. **Connecting flights**, when the caller asks for
+them (the real network's `connecting`), are kept next, alone: the pool keeps a connection beside
+a nonstop only when it is much cheaper (listing.py), so on 2026-12-10 a caller asking for an
+indirect flight Riyadh to Dubai heard there was none. None left is `no_connecting_flights`, the
+trip untouched. Then the pool and the listing, so `count`, `airlines` and `more` are over the
+pool, never over the raw answer.
 
 The refusals are here too: a day with no flight (`no_flights`, with the nearest days that have
 one, or a note when they were not checked), a route the mock does not serve (`not_served`, with
@@ -120,21 +124,34 @@ def by_name(
 
 
 def built(
-    answer: DayOffers, *, airline: str | None, tag: Tag, travelers: int, places: Places
+    answer: DayOffers,
+    *,
+    airline: str | None,
+    tag: Tag,
+    travelers: int,
+    places: Places,
+    connecting: bool = False,
 ) -> Built | dict[str, JsonValue]:
-    """One leg from `answer` (status ok), narrowed to `airline` when given: the module's
-    docstring; the airline filter's refusal as data."""
+    """One leg from `answer` (status ok), narrowed to `airline` when given and to its
+    connecting flights when `connecting`: the module's docstring; either filter's refusal as
+    data."""
     offers: Sequence[Offer] = answer.offers
     if airline is not None:
         narrowed = by_name(offers, airline, tag)
         if isinstance(narrowed, dict):
             return narrowed
         offers = narrowed
+    if connecting:
+        offers = tuple(o for o in offers if not o.nonstop)
+        if not offers:
+            return {"status": "no_connecting_flights", "day": answer.query.day.isoformat()}
     held = pool(offers)
     shown = listed(held)
     options = tuple(option_of(o, tag, travelers, places.get) for o in shown)
     data = leg_list(answer.query.day, options, tag, count=len(held), airlines=by_airline(held, tag))
-    return Built(data, Listed(day=answer.query.day, offers=shown, pool=held, airline=airline))
+    day = answer.query.day
+    kept = Listed(day=day, offers=shown, pool=held, airline=airline, connecting=connecting)
+    return Built(data, kept)
 
 
 def no_flights(day: date, nearest: Sequence[date], tag: Tag) -> ToolResult:
@@ -195,13 +212,16 @@ def both_legs(
     *,
     back_only: bool = False,
     out_airline: str | None = None,
+    connecting: bool = False,
+    out_connecting: bool = False,
 ) -> tuple[Built, Built | None] | dict[str, JsonValue]:
-    """Both legs built, narrowed to `airline`; the way back unnarrowed when the airline does
-    not fly it; the outbound's refusal as data; the way back None when it was not checked.
-    With `back_only` (a search for the way back read as the trip's return, find_return.py) the
-    airline was asked of the way back alone: the outbound keeps its own listing's airline
-    (`out_airline`, None for every airline), and the way back's refusal is the answer, as that
-    search alone would have given."""
+    """Both legs built, narrowed to `airline` and to connecting flights when `connecting`;
+    the way back unnarrowed when either filter leaves it nothing; the outbound's refusal as data;
+    the way back None when it was not checked. With `back_only` (a search for the way back read
+    as the trip's return, find_return.py) the filters were asked of the way back alone: the
+    outbound keeps its own listing's (`out_airline`, None for every airline, and
+    `out_connecting`), and the way back's refusal is the answer, as that search alone would have
+    given."""
     out, home = answers
     went = built(
         out,
@@ -209,12 +229,20 @@ def both_legs(
         tag=tag,
         travelers=travelers,
         places=places,
+        connecting=out_connecting if back_only else connecting,
     )
     if isinstance(went, dict):
         return went
     if not isinstance(home, DayOffers):
         return went, None
-    came = built(home, airline=airline, tag=tag, travelers=travelers, places=places)
+    came = built(
+        home,
+        airline=airline,
+        tag=tag,
+        travelers=travelers,
+        places=places,
+        connecting=connecting,
+    )
     if isinstance(came, dict) and back_only:
         return came
     if isinstance(came, dict):

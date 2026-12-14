@@ -37,8 +37,9 @@ held over its date (weekday.py). Then:
   `flights_per_day` each day is searched and summed up (its flights, lowest and highest
   prices, first and last departures, airlines), for a question beyond each day's cheapest.
 
-On the mock, the search is as run F reads it, before plan 011's round 2: no `flights_per_day`
-or `one_way` in its schema (find_schema.py), no way back read as the return, a search with no
+On the mock, the search is as run F reads it, before plan 011's round 2: no `flights_per_day`,
+`one_way` or `connecting` in its schema (find_schema.py), no deep search of an empty day
+(port.py's `trip_days`), no way back read as the return, a search with no
 return day one way, the outbound's card. Its progress line is due at once there (run F's
 timing) and after about 1.5 s on the real network (`PROGRESS_LIVE_AT_S`), so a fast or cached
 answer never opens with it. The parameters' descriptions are in find_schema.py.
@@ -84,6 +85,7 @@ from flight_voice.lean.find_schema import (
     AIRLINE,
     CABIN,
     CITY,
+    CONNECTING,
     DEPART,
     ONE_WAY,
     ORIGIN,
@@ -170,6 +172,7 @@ def find_flights(deps: LeanDeps) -> Tool:
         airline: Annotated[str | None, Field(max_length=40, description=AIRLINE)] = None,
         flights_per_day: Annotated[bool, Field(description=PER_DAY)] = False,
         one_way: Annotated[bool, Field(description=ONE_WAY)] = False,
+        connecting: Annotated[bool, Field(description=CONNECTING)] = False,
     ) -> ToolResult:
         tag: Tag = ctx.language
         draft = deps.trips.get(ctx.call_id)
@@ -212,7 +215,15 @@ def find_flights(deps: LeanDeps) -> Tool:
         try:
             if isinstance(depart, DaySpan):
                 asked = SpanAsked(
-                    deps.data, (start, end), kept, party, today, deps.network, tag, flights_per_day
+                    deps.data,
+                    (start, end),
+                    kept,
+                    party,
+                    today,
+                    deps.network,
+                    tag,
+                    flights_per_day,
+                    held=deps.register,
                 )
                 spanned = await span_search(asked, depart)
                 if isinstance(spanned, ToolResult):
@@ -226,7 +237,7 @@ def find_flights(deps: LeanDeps) -> Tool:
                 if back is None
                 else out_q.model_copy(update={"origin": end, "destination": start, "day": back})
             )
-            out, home = await trip_days(deps.data, out_q, back_q)
+            out, home = await trip_days(deps.data, out_q, back_q, deeper=real)
         except FlightDataUnavailableError as error:
             raise ToolError(SEARCH_DOWN if error.lasting else SEARCH_FAILED) from None
         refusal = refused_answer(out, deps.places, tag)
@@ -238,9 +249,16 @@ def find_flights(deps: LeanDeps) -> Tool:
         for day, answer in ((depart, out), (back, home)):
             if day is not None and isinstance(answer, DayOffers) and answer.status == "no_flights":
                 return no_flights(day, await nearest(deps.data, answer.query, today), tag)
-        out_airline = None if plan is None else plan.airline
         legs = both_legs(
-            (out, home), airline, tag, party, deps.places, back_only=turned, out_airline=out_airline
+            (out, home),
+            airline,
+            tag,
+            party,
+            deps.places,
+            back_only=turned,
+            out_airline=None if plan is None else plan.airline,
+            connecting=connecting,
+            out_connecting=plan is not None and plan.connecting,
         )
         if isinstance(legs, dict):
             return lean_result(legs)
@@ -261,9 +279,13 @@ def find_flights(deps: LeanDeps) -> Tool:
         made, early = kept_return(change.draft) if real else (change.draft, None)
         deps.trips.put(ctx.call_id, made)
         deps.check.mark(ctx.call_id, made)
-        said, msa = route_said((start, end), tag)
+        said, msa = route_said((start, end), tag, deps.register)
         basis, basis_msa = fares_are(
-            tag, round_trip=not made.one_way, travelers=party, network=deps.network
+            tag,
+            round_trip=not made.one_way,
+            travelers=party,
+            network=deps.network,
+            held=deps.register,
         )
         home_back, shown = way_back(made, back, came, tag, deps.places, turned=turned, real=real)
         listed = (went.data, *([home_back] if isinstance(home_back, LegList) else []))

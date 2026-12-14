@@ -121,7 +121,7 @@ def test_the_mocks_search_has_no_flag_as_run_f_reads_it() -> None:
     real_schema = dict(find_flights(_over_the_mock().deps).tool_schema().parameters)
     mock, real = mock_schema.pop("properties"), real_schema.pop("properties")
     assert isinstance(mock, dict) and isinstance(real, dict)
-    assert REAL_ONLY == ("flights_per_day", "one_way")
+    assert REAL_ONLY == ("flights_per_day", "one_way", "connecting")
     assert not set(REAL_ONLY) & set(mock) and set(REAL_ONLY) <= set(real)
     # The same fields, the weekdays' and the return day's described as run F read them (the
     # real network asks for a weekday plainly: weekday.py's SAID_OUT, SAID_BACK).

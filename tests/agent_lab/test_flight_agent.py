@@ -1,7 +1,8 @@
 """The flight app's lean agent built into Agent Lab (D-146; agent_lab/flight_agent.py): from the
 flight app's own composition, on real flights only (SerpApi with its key, else the recorded
 answers on the day they were recorded for; never the mock, so no `book_trip` and no
-`traveler_profile`), held in Saudi Arabic at the medium offer, with the observers the flight
+`traveler_profile`), held in Saudi Arabic at the medium offer, its tools' results worded in that
+register alone, with the observers the flight
 server registers, each given its own calls alone; a call that names it runs its tools on the
 recorded flights offline, its cards carrying the links to book; and not built, with why logged,
 when its setting is off, its flight settings do not load or its recorded flights are missing.
@@ -21,6 +22,7 @@ from agent_lab.choices import GPT_OSS_MEDIUM
 from agent_lab.flight_agent import RECORDED_DAY, REGISTER, flight_agent, real_fields
 from agent_lab.settings import Settings
 from flight_voice.caller_register import REGISTER_WORDS
+from flight_voice.flight_data.compose import lean_deps
 from flight_voice.flight_data.settings import Source, refused_source
 from flight_voice.lean.agent import NAME, OBSERVED
 from flight_voice.settings import load_flight_data
@@ -81,6 +83,21 @@ def test_with_the_key_it_searches_the_real_network(tmp_path: Path) -> None:
     with built(tmp_path, serpapi_key=SecretStr(MADE_UP_KEY)) as saad:
         assert _source(saad) == "serpapi"
         assert [tool.name for tool in saad.agent.tools] == ["find_flights", "choose_flights"]
+
+
+def test_its_results_are_worded_in_the_register_its_calls_are_held_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # With no MSA form beside a Saudi one, no key like fares_are_msa is there to be read aloud.
+    held: list[object] = []
+
+    def spied(*args: Any, **kwargs: Any) -> Any:
+        held.append(kwargs.get("register"))
+        return lean_deps(*args, **kwargs)
+
+    monkeypatch.setattr("agent_lab.flight_agent.lean_deps", spied)
+    with built(tmp_path):
+        assert held == [REGISTER]
 
 
 def test_the_values_it_restates_are_the_flight_apps() -> None:

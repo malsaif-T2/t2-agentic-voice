@@ -1714,10 +1714,13 @@ would mislead: a full flight, a route not served, a date outside the window):
   the start unless another), the day they leave as an ISO date or a span of at most two months, 62
   days (`{"first", "last"}`, the owner's ruling of 2026-11-17), the return day or null (one way, or not said yet), and the cabin and the
   travelers (the trip's own, economy and one at first). A day gives the route in the caller's
-  register (`route`, with `route_msa` beside a Saudi reply's), the fares' basis in it
-  (`fares_are`, with `fares_are_msa`: "per person, each way" on a round trip, "per person" on a
-  one way, «للشخص، رايح بس», «للشخص، ذهاب فقط»; no English digit word, as "910, one way" reads
-  as one number to the output guard, f-dev-lean-3), and the outbound flights, with a round
+  register (`route`, with `route_msa` beside a Saudi reply's on the mock), the fares' basis in it
+  (`fares_are`, with `fares_are_msa` on the mock: "per person, each way" on a round trip, "per
+  person" on a one way, «للشخص، رايح بس», «للشخص، ذهاب فقط»; no English digit word, as "910, one
+  way" reads as one number to the output guard, f-dev-lean-3); on the real network, whose calls
+  the app holds in one register (`words.fixed_register`), each in that register alone, with no
+  `_msa` field, and the instructions name neither these keys nor `fares_are` (the owner's call
+  of 2026-12-10 read «fares_are_msa» aloud); and the outbound flights, with a round
   trip's return by its day alone and a note that its flights come with `choose_flights` once the
   outbound is chosen, or with its `list_leg` when the caller asks about the way back first
   (given both days' flights, the model listed both in one reply, over the words a reply may
@@ -1748,11 +1751,18 @@ would mislead: a full flight, a route not served, a date outside the window):
   where the trip was lost); with the outbound chosen its card is the return's with the pick
   beside it, else the return's day alone, the way out to settle first (D-137); an airline
   asked then narrows the way back alone, the outbound left whole, and one that does not fly
-  it is that search's `no_flights_for_airline`. The way back's flights are those leaving two
+  it is that search's `no_flights_for_airline`. With `connecting` (the real network's; the
+  owner's call of 2026-12-10, where a caller asking for an indirect flight Riyadh to Dubai heard
+  there was none) a day lists its connecting flights alone, after the airline filter and before
+  the pool, which otherwise keeps a connection beside a nonstop only when it is much cheaper;
+  none is `no_connecting_flights`, the trip untouched; no new search is made, the day's answer
+  holding every itinerary of one stop or fewer; the outbound's listing keeps the flag when the
+  way back is read as the return, and asked of the way back it narrows the way back alone, as
+  an airline does. A span takes no `connecting`: the model finds the day, then searches it. The way back's flights are those leaving two
   hours after the chosen way out lands (`lean/turnaround.py`); a new search for the way out
   on a round trip, with no return day, keeps the trip round, the way back following the new
   route on its day, unless `one_way`. The mock's search stays as run F reads it: no
-  `flights_per_day` or `one_way` in its schema, no way back read as the return, the
+  `flights_per_day`, `one_way` or `connecting` in its schema, no way back read as the return, the
   outbound's card. Its refusals are data: `not_served` with the cities,
   `date_problem` naming the window, `cabin_not_offered`, `no_flights` with the nearest days. On
   the real network its progress line is due after about 1.5 s, so a cached answer never opens
@@ -1762,7 +1772,7 @@ would mislead: a full flight, a route not served, a date outside the window):
   back's before the way out is chosen too, leg by leg being the default, never a rule), each
   optional: the model resolves the caller's pick itself from the options it was given. It
   gives the trip so far: the route and the trip's kind (`trip`, with `trip_msa` beside a Saudi
-  reply's), each chosen leg's id, name, aircraft, day, times, length, `nonstop` and fare
+  reply's on the mock, in the call's register alone on the real network), each chosen leg's id, name, aircraft, day, times, length, `nonstop` and fare
   (`book_trip`'s `already_booked` gives the legs booked in the same shape), the travelers, the
   cabin,
   `missing` (the first of it listed again in `listed`, one leg at a time: the outbound's until
@@ -1791,8 +1801,11 @@ would mislead: a full flight, a route not served, a date outside the window):
   model. A link is `flight_data/links.py`'s `leg_link`: the Google Flights `tfs=` search for that
   leg, one way, on its day, from its first airport to its last, filtered to its marketing
   carriers, in the call's cabin and for its adults, the page in Arabic for an Arabic reply
-  (checked in a browser on 2026-11-19). On the real network `choose_flights` declares
-  `LEAN_CLAIMS` and no result of it is done, so the guard holds every booking claim.
+  (checked in a browser on 2026-11-19). On the real network nothing books, so no tool declares
+  a booking claim (D-136), and the notes that end a trip say it is chosen, not booked, the
+  caller booking each leg from its link (`lean/choose_notes.py`; the owner's call of 2026-12-10
+  heard «حجزت لك»); the instructions ask for a pick said as chosen, never as booked, at most one
+  question, at the end, and nothing in brackets (that call heard «(يوم أو تاريخ)»).
 - `traveler_profile` is today's tool.
 
 **The prompt** (`lean/instructions/en.md` and `ar-SA.md`, about 30 lines each, filled by

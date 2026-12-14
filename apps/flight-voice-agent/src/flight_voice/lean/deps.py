@@ -7,7 +7,10 @@ the mock's ten airports, its flights carrying the airline's code and names, and 
 registered. On the real network (plan 011's block B) the source is a flight data provider and
 `bookable` is false: `book_trip` is not registered, the cards carry the links to book on the
 airline's own site (D-126, D-130), and the vocabulary and pronunciation are the real network's
-(`terms` replacing persona.py's, `pronounce` added to the airline's code).
+(`terms` replacing persona.py's, `pronounce` added to the airline's code). There `register` is
+the register the app holds every Arabic call in (`words.fixed_register`), so the results give
+its words alone (results.py's `worded`); None, as on the mock, gives a Saudi reply's MSA form
+beside it.
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ from flight_voice.flight_data.model import Carrier
 from flight_voice.flight_data.port import FlightData, Places
 from flight_voice.lean.booking_check import BookingCheck
 from flight_voice.lean.draft import LeanBook
-from flight_voice.lean.results import Network
+from flight_voice.lean.results import HeldRegister, Network
 from flight_voice.persona import Names
 
 __all__ = ["LeanDeps", "carrier_of", "mock_deps"]
@@ -43,6 +46,7 @@ class LeanDeps:
     network: Network = "mock"
     pronounce: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
     terms: tuple[str, ...] | None = None
+    register: HeldRegister | None = None
 
 
 def carrier_of(names: Names) -> Carrier:

@@ -98,9 +98,10 @@ def _day() -> date:
 
 
 def test_the_lean_deps_on_the_mock_are_the_mocks_and_book() -> None:
-    deps = lean_deps(_fields(), airline(), Names(), today=_day)
+    deps = lean_deps(_fields(), airline(), Names(), today=_day, register="saudi")
     assert isinstance(deps.data, MockFlightData)
     assert (deps.bookable, deps.network, deps.terms) == (True, "mock", None)
+    assert deps.register is None  # the mock's results as run F reads them
     assert deps.today() == _day()
 
 
@@ -111,8 +112,8 @@ def test_the_lean_deps_off_the_mock_are_the_real_networks_and_do_not_book(source
         flight_data_fixtures=FIXTURES,
         serpapi_key=SecretStr("made-up-serpapi-key-zq9"),
     )
-    deps = lean_deps(fields, airline(), Names(), today=_day)
-    assert deps.data.name == source
+    deps = lean_deps(fields, airline(), Names(), today=_day, register="msa")
+    assert deps.data.name == source and deps.register == "msa"
     assert isinstance(deps.places, Directory) and deps.trips.home.code == "RUH"
     assert (deps.bookable, deps.network, deps.terms) == (False, "real", REAL_TERMS)
     assert set(deps.pronounce) == {"SV", "XY", "F3", "RX"}

@@ -9,7 +9,10 @@ alone, with what it serves or sells). A source that could not answer raises
 span, a day that could not be checked is `known=False`, and a day whose flights were not counted
 (a fare calendar prices each day but counts none) has `flights` None. A span asked `each_day`
 (plan 011's round 2: the caller asks beyond each day's cheapest price) is read day by day, never
-from a fare calendar, and each day it answered holds its `offers`.
+from a fare calendar, and each day it answered holds its `offers`. A `deep` day is searched as
+Google Flights' own page searches, slower (port.py's `trip_days` asks one after a day searched
+alone came back empty), its key its own, so a cache holds the quick answer and the deep one
+apart.
 """
 
 from __future__ import annotations
@@ -35,26 +38,28 @@ def _place_key(place: Place) -> str:
 
 
 class OfferQuery(_Frozen):
-    """One leg on one day: from where, to where, the cabin and the travelers."""
+    """One leg on one day: from where, to where, the cabin and the travelers; `deep` when it
+    is searched as Google Flights' own page searches (the module's docstring)."""
 
     origin: Place
     destination: Place
     day: date
     cabin: Cabin = "economy"
     adults: int = Field(default=1, ge=1, le=9)
+    deep: bool = False
 
     def key(self) -> str:
         """The query as one string, for a cache and the logs: "RUH-JED-2026-11-19-economy-1"; a
-        place of several airports joins them with "+" ("RUH-LHR+LGW+STN-...")."""
-        return "-".join(
-            (
-                _place_key(self.origin),
-                _place_key(self.destination),
-                self.day.isoformat(),
-                self.cabin,
-                str(self.adults),
-            )
+        place of several airports joins them with "+" ("RUH-LHR+LGW+STN-..."); a deep one ends
+        "-deep"."""
+        parts = (
+            _place_key(self.origin),
+            _place_key(self.destination),
+            self.day.isoformat(),
+            self.cabin,
+            str(self.adults),
         )
+        return "-".join((*parts, "deep") if self.deep else parts)
 
 
 class SpanQuery(_Frozen):
