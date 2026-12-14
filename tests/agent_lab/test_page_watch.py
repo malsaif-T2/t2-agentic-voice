@@ -5,8 +5,10 @@ it started, the secret in no address or body; a tool call started then finished 
 its summary the tool's name, its outcome and its time, its fold what it was given and what came
 back, pretty and as text; a write the rail held drawn "not run", with the words the model was
 told; a row still running when the call's lines end said to have no result reported; and a
-watch that fails leaving the call and its captions as they are. The rows' places, on a probe of
-captions.js alone: after their caller's line and that turn's earlier rows, else at the end."""
+watch that fails leaving the call and its captions as they are; and the call's Nearfield stopped
+(the watch's `nearfield_stopped` line) a red line above the call's state, no row, kept after the
+call ends. The rows' places, on a probe of captions.js alone: after their caller's line and that
+turn's earlier rows, else at the end."""
 
 from __future__ import annotations
 
@@ -120,6 +122,31 @@ def test_a_row_still_running_when_the_lines_end_has_no_result_reported(tmp_path:
     assert text(_rows(during)[0]["children"][0]["children"][0]) == "add_note · running"
     assert text(_rows(after)[0]["children"][0]["children"][0]) == "add_note · no result reported"
     assert text(at(after, "call-state")) == "The call has ended."
+
+
+@pytest.mark.parametrize(
+    ("reason", "said"),
+    [
+        (
+            "behind",
+            "Nearfield stopped: it fell behind 3 times in a minute (the last time, the caller's"
+            " audio waited 240 ms on it); the call goes on without it.",
+        ),
+        ("model", "Nearfield stopped: its model could not be made; the call goes on without it."),
+    ],
+)
+def test_nearfield_stopped_is_a_red_line_above_the_calls_state(
+    tmp_path: Path, reason: str, said: str
+) -> None:
+    stopped = {"n": 2, "kind": "nearfield_stopped", "reason": reason, "late_ms": 240}
+    steps = [OPEN, whole(), *CALL, whole(), receive(wire(Ended(reason="hangup"))), whole()]
+    before, during, after = page(tmp_path, steps, _given([line(1), stopped]))["snapshots"]
+    assert "hidden" in at(before, "call-nearfield")["attrs"]
+    flag = at(during, "call-nearfield")
+    assert "hidden" not in flag["attrs"] and text(flag) == said
+    assert flag["attrs"]["role"] == "alert" and flag["attrs"]["class"] == "flag"
+    assert len(_rows(during)) == 1  # the tool's row alone
+    assert text(at(after, "call-nearfield")) == said  # kept once the call ended
 
 
 @pytest.mark.parametrize("failing", ["POST watch", "GET events"])

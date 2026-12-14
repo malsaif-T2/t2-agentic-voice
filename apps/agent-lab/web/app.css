@@ -255,6 +255,7 @@ button, .button-link { min-block-size: 38px; padding-block: 6px; padding-inline:
 .call .lights li::before { box-shadow: 0 0 9px var(--dot); } /* no glow while off: --dot is unset */
 .mark { font-size: 0.8125rem; }
 .state { font-weight: 600; }
+.flag { flex-basis: 100%; margin: 0; padding: 8px 12px; border-radius: 8px; background: #b91c1c; color: #fff; font-weight: 700; }
 
 /* The conversation, the stage's focal area: a glass log, the agent's turns open on the stage,
    the caller's in a tinted bubble at the line's end, its newest line followed. */

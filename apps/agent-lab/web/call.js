@@ -20,7 +20,7 @@
 // `lock`), "Hang up to change the agent." Then Hang up, Mute, the state and the captions of what
 // was heard and said (captions.js), each tool call folded in among them from the server's watch
 // (watch.js, loaded at the first call; once the call ends, the rows still running are settled
-// when the server says it ended); under `env` dev the test console's link, shown once the first
+// when the server says it ended), and a red line when its Nearfield stopped (D-161), kept till the next call; under `env` dev the test console's link, shown once the first
 // call asks whether the server serves it. Every text is set as text.
 
 import { Captions } from "./captions.js";
@@ -162,6 +162,7 @@ export class CallPanel {
       return;
     }
     this.captions.clear(this.builder.draft?.title ?? "");
+    this.#nearfield(null);
     if (!this.#probed) {
       this.#probed = true; // served under env dev alone: its link shown only where it answers
       fetch("voice/dev/console", { cache: "no-store" })
@@ -220,9 +221,15 @@ export class CallPanel {
     watching.then((watch) => {
       if (watch === null || n !== this.#calls) return watch?.stop();
       this.#watch = watch;
-      watch.follow(callId, (e) => this.captions.tool(e));
+      watch.follow(callId, (e) => (e.kind === "nearfield_stopped" ? this.#nearfield(e) : this.captions.tool(e)));
       if (this.#call === null) this.#settled();
     });
+  }
+
+  // The red line of the call's Nearfield stopped (`line`, the watch's), or none (null).
+  #nearfield(line) {
+    const said = line?.reason === "behind" ? fill(WORDS.nearfieldBehind, { ms: line.late_ms ?? 0 }) : WORDS.nearfieldModel;
+    Object.assign(this.$("call-nearfield"), { hidden: line === null, textContent: line === null ? "" : said });
   }
 
   // The call ended: its rows still running settled once the server says it ended too.

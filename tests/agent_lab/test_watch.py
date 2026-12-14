@@ -4,8 +4,9 @@ characters with its flag, the last 20 calls, an ended one dropped before a runni
 dropped 10 minutes after it ended; one finish
 kept per tool call through a real `VoiceRuntime`'s `on`, which hands an observer of `ToolStarted`
 its subclass `ToolFinished` too; a claim the first page's, another refused, one before any event
-binding the call; a finished search of documents carrying its passages' titles whole; and no
-argument or result text in a log line."""
+binding the call; a finished search of documents carrying its passages' titles whole; the
+call's Nearfield stopped a line among its tool lines, in their order, through a real runtime's
+`on` too; and no argument or result text in a log line."""
 
 from __future__ import annotations
 
@@ -31,7 +32,14 @@ from agent_lab.watch import (
 from agent_lab.writes import NOT_CONFIRMED, NOT_REACHABLE, NOT_YET, STILL_RUNNING
 from t2_agentic_voice import Providers, VoiceRuntime, VoiceSettings
 from t2_agentic_voice.api import observers
-from t2_agentic_voice.events import CallEnded, CallReport, Event, ToolFinished, ToolStarted
+from t2_agentic_voice.events import (
+    CallEnded,
+    CallReport,
+    Event,
+    NearfieldStopped,
+    ToolFinished,
+    ToolStarted,
+)
 
 from tests.leaks import holding, shown
 from tests.t2_agentic_voice.fakes import FakeSpeechToText, FakeTextToSpeech
@@ -146,6 +154,15 @@ def test_a_line_carries_what_the_page_shows_its_texts_cut_with_a_flag() -> None:
     assert second["result"] == over[:MAX_TEXT] and second["result_cut"] is True
 
 
+def test_nearfield_stopped_is_a_line_among_the_calls_tool_lines_in_their_order() -> None:
+    stopped = NearfieldStopped(call_id=CALL, at=AT, reason="behind", late_ms=240)
+    watch = Watch()
+    seen(watch, started(), stopped, finished())
+    kept = lines(watch, claimed(watch))
+    assert [line["kind"] for line in kept] == ["started", "nearfield_stopped", "finished"]
+    assert kept[1] == {"n": 2, "kind": "nearfield_stopped", "reason": "behind", "late_ms": 240}
+
+
 def test_a_finished_search_of_documents_carries_its_passages_titles_whole() -> None:
     long = "Made-up group › made-up.pdf › " + "t" * 170
     found = {"passages": [{"id": "c-1", "title": long, "text": "x" * 3000}, {"title": "Second"}]}
@@ -223,6 +240,7 @@ def test_one_finish_kept_per_tool_call_through_a_real_runtimes_on() -> None:
         for n in range(3):
             runtime._emit(started(n))
             runtime._emit(finished(n))
+        runtime._emit(NearfieldStopped(call_id=CALL, at=AT, reason="model"))
         runtime._emit(ended())
         await queue.join()
         task.cancel()
@@ -230,10 +248,11 @@ def test_one_finish_kept_per_tool_call_through_a_real_runtimes_on() -> None:
     secret = claimed(watch)
     asyncio.run(scene())
     kept = lines(watch, secret)
-    kinds = [(line["kind"], line["tool_call_id"]) for line in kept]
-    assert kinds == [(kind, f"t-{n}") for n in range(3) for kind in ("started", "finished")]
-    assert [line["n"] for line in kept] == [1, 2, 3, 4, 5, 6]  # each counted once
-    assert watch.read(CALL, secret, 6) == Page((), True)
+    kinds = [(line["kind"], line.get("tool_call_id")) for line in kept]
+    tools = [(kind, f"t-{n}") for n in range(3) for kind in ("started", "finished")]
+    assert kinds == [*tools, ("nearfield_stopped", None)]
+    assert [line["n"] for line in kept] == [1, 2, 3, 4, 5, 6, 7]  # each counted once
+    assert watch.read(CALL, secret, 7) == Page((), True)
 
 
 def test_another_pages_claim_is_refused_and_a_made_up_secret_reads_nothing() -> None:

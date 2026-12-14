@@ -218,6 +218,8 @@ export const WORDS = {
   callStarting: "Starting the call…",
   callReady: "Ready.",
   callFailed: "The call could not start. Try again.",
+  nearfieldBehind: "Nearfield stopped: it fell behind 3 times in a minute (the last time, the caller's audio waited {ms} ms on it); the call goes on without it.",
+  nearfieldModel: "Nearfield stopped: its model could not be made; the call goes on without it.",
   preparing: "Getting {voice} ready for this agent: the first time only, up to about a minute.",
   voiceGone: "This agent's voice, {voice}, is not offered on this server: the server's own is used.",
   voiceIdle: "Voice: waiting for a saved agent",
