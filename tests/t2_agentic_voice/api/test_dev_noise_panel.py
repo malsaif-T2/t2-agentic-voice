@@ -6,8 +6,10 @@ takes; a change is remembered in this browser and sent with the next call, a rem
 that no longer fits falls back; once the microphone is open it shows what the browser applied
 beside what was asked; each call it starts is labelled with what it changed from the defaults
 in the calls list and its summary, after a reload too;
-it names the server's own switches; and the console serves its module to this machine alone,
-the module reading only ids the page has. The page runs in the fake browser (tests/browser.py)."""
+it names the server's own switches; a call whose Nearfield stopped is flagged in red above the
+page's call, in the calls list and in its summary; and the console serves its module to this
+machine alone, the module reading only ids the page has. The page runs in the fake browser
+(tests/browser.py)."""
 
 from __future__ import annotations
 
@@ -192,6 +194,25 @@ def test_each_call_this_page_starts_is_labelled_after_a_reload_too(tmp_path: Pat
     own = [*_set("noise-gate-caller", "8"), *_tick("noise-nearfield", True), START]
     numbered = _console(tmp_path / "numbered", [*own, _snap("call-noise")], storage={}, feed=True)
     assert text(numbered["snapshots"][0]) == "Noise: gate (room +5 dB, caller −8 dB) · Nearfield"
+
+
+def test_a_call_whose_nearfield_stopped_is_flagged_in_red(tmp_path: Path) -> None:
+    event = {"call_id": "c-1", "at": AT, "turn_id": None, "reason": "behind", "late_ms": 420}
+    stopped = {"seq": 2, "type": "NearfieldStopped", "call_id": "c-1", "ended": False}
+    records = [*FEED, {**stopped, "event": event}]
+    feed = {"feed": "f-1", "last": len(records), "records": records}
+    answers = {"GET feed": {"sequence": [[200, feed], [404, {}]]}}
+    steps = [{"do": "wait", "ms": 50}, _snap("nearfield-flag"), _snap("calls"), _snap("summary")]
+    flag, calls, summary = browse_console(tmp_path, steps, answers=answers)["snapshots"]
+    said = "Nearfield stopped: the caller's audio waited 420 ms on it; the call goes on without it."
+    assert "hidden" not in flag["attrs"] and text(flag) == f"Call c-1: {said}"
+    assert "Nearfield stopped" in [text(node) for node in descendants(calls)]
+    (banner,) = [n for n in descendants(summary) if n["attrs"].get("id") == "call-nearfield"]
+    assert text(banner) == said and banner["attrs"].get("class") == "flag"
+    quiet = {"feed": "f-1", "last": len(FEED), "records": FEED}
+    plain = {"GET feed": {"sequence": [[200, quiet], [404, {}]]}}
+    shown = browse_console(tmp_path / "plain", steps[:2], answers=plain)
+    assert "hidden" in shown["snapshots"][0]["attrs"]  # no flag while Nearfield runs
 
 
 def test_the_panel_names_the_servers_own_switches(tmp_path: Path) -> None:

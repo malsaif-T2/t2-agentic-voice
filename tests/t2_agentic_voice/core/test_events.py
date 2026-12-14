@@ -24,6 +24,7 @@ from t2_agentic_voice.core.events import (
     GuardBlocked,
     Interrupted,
     ModelUsage,
+    NearfieldStopped,
     ProviderFailed,
     ToolFinished,
     ToolStarted,
@@ -64,6 +65,7 @@ def test_the_events_are_the_closed_list_the_session_emits() -> None:
         "GuardBlocked",
         "ProviderFailed",
         "TransportFailed",
+        "NearfieldStopped",
         "TurnMetrics",
     ]
     assert all(issubclass(e, Event) and e.model_config.get("frozen") for e in EVENTS)
@@ -93,6 +95,7 @@ def test_every_event_carries_its_call_its_turn_and_its_time() -> None:
         GuardBlocked(call_id="c-1", turn_id=1, at=AT, reason="unsupported_id"),
         ProviderFailed(call_id="c-1", at=AT, kind="rate_limited", retryable=True),
         TransportFailed(call_id="c-1", at=AT, stage="connect"),
+        NearfieldStopped(call_id="c-1", at=AT, reason="behind", late_ms=310),
         TurnMetrics(call_id="c-1", turn_id=2, at=AT, stt_ms=310.0, ttfa_ms=900.0),
     ]
     assert [type(e) for e in [started, *events]] == list(EVENTS)
@@ -124,6 +127,8 @@ def test_an_interruption_names_the_rules_step_only_when_the_rule_decided() -> No
         (AgentSpeechEnded, {"turn_id": 0, "text": "", "played_fraction": 1.5}),
         (ProviderFailed, {"kind": "broken", "retryable": False}),
         (TransportFailed, {"stage": "dns"}),
+        (NearfieldStopped, {"reason": "slow"}),
+        (NearfieldStopped, {"reason": "behind", "late_ms": -1}),
         (TurnMetrics, {"turn_id": 0, "stt_ms": -1.0}),
         (TurnMetrics, {"turn_id": 0, "played_ms": -1.0}),
         (ToolStarted, {"tool": "search_help", "tool_call_id": "t-1"}),  # a turn's event

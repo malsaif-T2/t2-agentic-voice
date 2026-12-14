@@ -17,6 +17,8 @@ from the call's `noise` group:
 from __future__ import annotations
 
 import asyncio
+import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Final
@@ -25,6 +27,7 @@ from pipecat.audio.vad.vad_analyzer import VADAnalyzer
 from pipecat.frames.frames import Frame, InputAudioRawFrame, SystemFrame
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
 
+from t2_agentic_voice.core.events import NearfieldStopReason
 from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.core.settings.noise import NoiseSettings
 from t2_agentic_voice.core.settings.turns import TurnSettings
@@ -33,6 +36,9 @@ from t2_agentic_voice.voice.noise_near import NEARFIELD_RATE, NearTap
 from t2_agentic_voice.voice.noise_vad import RoomDetector
 
 log = get_logger(__name__)
+
+# What the call is told when its Nearfield stops: why, and how long the piece waited (ms).
+NearfieldStops = Callable[[NearfieldStopReason, int | None], None]
 
 # The most the caller's audio may wait on Nearfield, at the step, before the call goes on
 # without it: a model on a busy server that falls behind would make every reply as late as the
@@ -62,12 +68,14 @@ def noise_detector(
     return RoomDetector(detector, noise, turns, call_id=call_id, near=near)
 
 
-def noise_steps(noise: NoiseSettings, near: NearTap | None = None) -> list[FrameProcessor]:
+def noise_steps(
+    noise: NoiseSettings, near: NearTap | None = None, *, stopped: NearfieldStops | None = None
+) -> list[FrameProcessor]:
     """The steps after the caller's tap, in order: the cleaner's when `noise.cleaner` is `all`,
-    then Nearfield's when the call has one (`near`)."""
+    then Nearfield's when the call has one (`near`), telling `stopped` should it stop."""
     steps: list[FrameProcessor] = [CleanerStep()] if noise.cleaner == "all" else []
     if near is not None:
-        steps.append(NearfieldStep(near))
+        steps.append(NearfieldStep(near, stopped=stopped))
     return steps
 
 
@@ -101,7 +109,8 @@ class CleanerStep(FrameProcessor):
 @dataclass
 class _Leaving:
     """A frame on its way out of `NearfieldStep`, in its turn: Nearfield's work on it (`job`,
-    for the caller's audio it filters), when it came (on the loop's clock), and whether the
+    for the caller's audio it filters), when it came (`time.perf_counter`, finer than the loop's
+    clock on Windows), and whether the
     audio it goes with is kept for the detector (`kept`)."""
 
     frame: Frame
@@ -119,7 +128,8 @@ class NearfieldStep(FrameProcessor):
     one taken at once, and the frames leave in the order they came, a frame other than audio
     after the audio before it (a system frame at once, as Pipecat has them). A piece that waits
     on Nearfield longer than `NEARFIELD_LATE_S` stops it for the rest of the call, logged once
-    as `noise_nearfield_stopped`: the pieces still waiting and every one after go on as they came.
+    as `noise_nearfield_stopped`, and told to `stopped` (the call's `NearfieldStopped` event, which
+    the test console flags): the pieces still waiting and every one after go on as they came.
     So do the pieces that come while the model is being made, at the call's first audio. At the
     call's end the step logs `noise_nearfield_waited`: the pieces Nearfield filtered, the longest
     one waited on it, and whether it stopped.
@@ -130,9 +140,10 @@ class NearfieldStep(FrameProcessor):
     as Nearfield's output for a filtered piece, the piece itself for one let go as it came (a
     piece of another rate or more channels is let go so too)."""
 
-    def __init__(self, tap: NearTap) -> None:
+    def __init__(self, tap: NearTap, *, stopped: NearfieldStops | None = None) -> None:
         super().__init__(name="t2v-nearfield")
         self.tap = tap
+        self._stopped = stopped
         self._thread = ThreadPoolExecutor(max_workers=1, thread_name_prefix="t2v-nearfield")
         self._making: asyncio.Future[object] | None = None
         self._leaving: asyncio.Queue[_Leaving] = asyncio.Queue()
@@ -174,7 +185,7 @@ class NearfieldStep(FrameProcessor):
         if self.stopped or not self.tap.made:
             return _Leaving(frame, kept=True)
         job = loop.run_in_executor(self._thread, self.tap.filter, frame.audio)
-        return _Leaving(frame, job, loop.time(), kept=True)
+        return _Leaving(frame, job, time.perf_counter(), kept=True)
 
     async def _send(self) -> None:
         """Lets the frames handed to it go, in their turn, each piece once Nearfield is done."""
@@ -187,7 +198,7 @@ class NearfieldStep(FrameProcessor):
         frame, job = leaving.frame, leaving.job
         if job is not None and not self.stopped and isinstance(frame, InputAudioRawFrame):
             filtered, original = await job
-            late = asyncio.get_running_loop().time() - leaving.came
+            late = time.perf_counter() - leaving.came
             self._pieces, self._longest = self._pieces + 1, max(self._longest, late)
             if late > NEARFIELD_LATE_S:
                 self._stop("behind", late)
@@ -199,13 +210,15 @@ class NearfieldStep(FrameProcessor):
             self.tap.keep(frame.audio)
         await self.push_frame(frame, FrameDirection.DOWNSTREAM)
 
-    def _stop(self, reason: str, late: float | None) -> None:
+    def _stop(self, reason: NearfieldStopReason, late: float | None) -> None:
         if not self.stopped:
             self.stopped = True
             late_ms = None if late is None else round(late * 1000)
             log.warning(
                 "noise_nearfield_stopped", call_id=self.tap.call_id, reason=reason, late_ms=late_ms
             )
+            if self._stopped is not None:
+                self._stopped(reason, late_ms)
 
     async def cleanup(self) -> None:
         """Pipecat's cleanup, then the step's sender stopped and its thread let go (a piece in

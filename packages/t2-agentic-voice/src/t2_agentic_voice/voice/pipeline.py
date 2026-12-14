@@ -38,7 +38,12 @@ from pipecat.transports.smallwebrtc.transport import SmallWebRTCTransport
 from pipecat.workers.runner import WorkerRunner
 
 from t2_agentic_voice.core.errors import T2VoiceError
-from t2_agentic_voice.core.events import EndReason, TransportStage
+from t2_agentic_voice.core.events import (
+    EndReason,
+    NearfieldStopped,
+    NearfieldStopReason,
+    TransportStage,
+)
 from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.domain.ports.language_classifier import LanguageClassifier
 from t2_agentic_voice.domain.ports.speech_to_text import SpeechToText
@@ -143,7 +148,8 @@ class CallPipeline:
         longer, unfinished = self.longer, at_stop  # each unfinished pause told to the bridge
         vad, user_turns = turn_processors(detector, analyzer, turns, longer, unfinished=unfinished)
         processors: list[FrameProcessor] = [] if input is None else [input]
-        processors += [CallerTap(events), *noise_steps(noise, near), vad, user_turns]
+        steps = noise_steps(noise, near, stopped=self._nearfield_stopped)
+        processors += [CallerTap(events), *steps, vad, user_turns]
         processors += [self.stt_bridge, bridge]
         processors += [self.tts_bridge, ClauseGate(events), output]
         processors += [OutputTap(events, self.tts_bridge.played)]
@@ -206,6 +212,14 @@ class CallPipeline:
 
     async def _send(self, message: object) -> None:
         await self._output.send_message(OutputTransportMessageUrgentFrame(message=message))
+
+    def _nearfield_stopped(self, reason: NearfieldStopReason, late_ms: int | None) -> None:
+        """The call's Nearfield stopped (voice/noise.py's `NearfieldStep`): its public event."""
+        at = self.setup.clock.wall()
+        stopped = NearfieldStopped(
+            call_id=self.setup.call_id, at=at, reason=reason, late_ms=late_ms
+        )
+        self.setup.emit(stopped)
 
     def _wait(self, waiting: bool) -> None:
         if self.longer is not None:

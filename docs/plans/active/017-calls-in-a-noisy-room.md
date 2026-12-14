@@ -327,6 +327,12 @@ device must still be heard).
   awaits a thread for each frame, and a timing check of the path is a live call measured against
   its recording (the call's own times start after the detector, so they cannot see audio waiting
   before it); the replay of a recording feeds the model directly and showed nothing.
+- 2026-12-14: the owner: "make a visible flag on the console when "noise_nearfield_stopped" so I
+  can tell during the call". Nearfield's stop is now the call's public event `NearfieldStopped`
+  (its reason, `behind` or `model`, and how long the piece waited), and the test console shows
+  it in red above the page's call, as a badge in the calls list, at the top of the call's
+  summary and in its event log. The step's waits are timed with `time.perf_counter` (the
+  loop's clock moves in 15.6 ms steps on Windows, so a short wait read 0).
 
 ## Decision log
 

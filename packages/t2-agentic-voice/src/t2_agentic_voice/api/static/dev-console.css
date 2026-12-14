@@ -197,6 +197,9 @@ input[type="number"] { width: 90px; }
 pre.json { background: var(--sunk); border-radius: 8px; padding: 8px 10px; margin: 4px 0; max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .note { margin: 6px 0 0; font-size: 12px; }
 .note.bad { color: var(--bad); }
+/* A call whose Nearfield stopped: seen at a glance during the call. */
+.flag { flex-basis: 100%; margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--bad); color: #fff; font-weight: 700; }
+.flag[hidden] { display: none; }
 .empty { text-align: center; padding: 24px 0; }
 
 /* The call's summary. */

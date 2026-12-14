@@ -2,8 +2,8 @@
 plan 017, D-161): the step changes only the caller's mono 16 kHz audio frames; the call never
 waits on the model, its frames leaving in their turn; the pieces that come while the model is
 made, and every one after a piece kept waiting too long, go on as they came, each still paired
-with its audio for the detector; each call logs the longest wait; and a call at another rate, or
-a server without the extra, runs without it, logged."""
+with its audio for the detector, the call told of the stop once; each call logs the longest wait;
+and a call at another rate, or a server without the extra, runs without it, logged."""
 
 from __future__ import annotations
 
@@ -169,7 +169,8 @@ def test_a_piece_kept_waiting_too_long_stops_nearfield_for_the_rest_of_the_call(
     model = Gated(gain=0.5)
     tap = NearTap(lambda: model, call_id="call-1")
     tap.make()
-    step, tail = NearfieldStep(tap), Tail()
+    told: list[tuple[str, int | None]] = []
+    step, tail = NearfieldStep(tap, stopped=lambda *stop: told.append(stop)), Tail()
     first, rest = noise_at(-20.0, 0.1, seed=12), noise_at(-20.0, 0.2, seed=13)
     pieces, piece = (len(first) + len(rest)) // (PIECE * 2), PIECE * 2
 
@@ -192,6 +193,7 @@ def test_a_piece_kept_waiting_too_long_stops_nearfield_for_the_rest_of_the_call(
     fields = stopped.fields  # type: ignore[attr-defined]
     assert (fields["call_id"], fields["reason"]) == ("call-1", "behind")
     assert fields["late_ms"] >= 50
+    assert told == [("behind", fields["late_ms"])]  # the call told once
 
 
 @pytest.mark.parametrize(

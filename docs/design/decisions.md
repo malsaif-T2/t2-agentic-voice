@@ -5930,8 +5930,11 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   piece to its thread without waiting and lets the frames go in their order from one sender;
   the pieces that come while the model is being made go on as they came; a piece that waits on
   Nearfield more than 0.3 s (`NEARFIELD_LATE_S`) stops it for the rest of the call
-  (`noise_nearfield_stopped`), the call going on as it would without; and the step logs, at the
-  call's end, the longest any piece waited (`noise_nearfield_waited`). The tap keeps, for each
+  (`noise_nearfield_stopped`, and the public event `NearfieldStopped`, which the test console
+  flags in red, as the owner asked: "make a visible flag on the console when
+  noise_nearfield_stopped so I can tell during the call"), the call going on as it would
+  without; and the step logs, at the call's end, the longest any piece waited
+  (`noise_nearfield_waited`). The tap keeps, for each
   piece let go, filtered or not, the audio the detector pairs with it. The owner's call replayed
   through the server so: the longest wait 141 ms, the detector 0.2 to 0.35 s behind the audio as
   without Nearfield, the replies heard 1.5 to 2.8 s after the speech ended.

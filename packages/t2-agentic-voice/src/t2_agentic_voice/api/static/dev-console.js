@@ -8,8 +8,10 @@
 // POST dev/stt before its offer), remembered in this browser, and with the switches of its
 // Noise panel (dev-console-noise.js, plan 017): the browser's steps on the microphone and the
 // server's noise switches (POST dev/noise before the offer), each call this page starts
-// labelled with them in the calls list and its summary. Every text is set with textContent,
-// never as HTML: the events hold what callers said and what tools returned.
+// labelled with them in the calls list and its summary. A call whose Nearfield stopped
+// (`NearfieldStopped`, D-161) is flagged in red: above the page's call, in the calls list and in
+// its summary. Every text is set with textContent, never as HTML: the events hold what callers
+// said and what tools returned.
 
 import { VoiceClient } from "../client/1/t2v-client.js";
 import { keepLabel, labelFor, setUpNoise, showApplied, showServerOwn } from "./console-noise.js";
@@ -88,6 +90,7 @@ function callOf(id) {
       record: [], // the call's record of completed actions
       failures: [],
       usage: [],
+      nearfieldStopped: null, // its NearfieldStopped event, once Nearfield stopped
     });
   }
   return view.calls.get(id);
@@ -188,8 +191,27 @@ function apply(record) {
     case "TransportFailed":
       call.failures.push({ at, text: `connection failed at ${event.stage}` });
       break;
+    case "NearfieldStopped":
+      call.nearfieldStopped = event;
+      call.failures.push({ at, text: nearfieldText(event) });
+      break;
   }
   return call;
+}
+
+// What a call's NearfieldStopped says: why Nearfield stopped, and that the call goes on.
+function nearfieldText(event) {
+  const why = event.reason === "behind" ? `the caller's audio waited ${ms(event.late_ms)} on it` : "its model could not be made";
+  return `Nearfield stopped: ${why}; the call goes on without it.`;
+}
+
+// The red flag above the page's call: the chosen call's Nearfield stopped (with Follow newest
+// on, the newest call, this page's own while it runs).
+function drawFlag(call) {
+  const flag = $("nearfield-flag");
+  const stopped = call?.nearfieldStopped ?? null;
+  flag.hidden = stopped === null;
+  flag.textContent = stopped === null ? "" : `Call ${call.id.slice(0, 10)}: ${nearfieldText(stopped)}`;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -282,6 +304,7 @@ function drawCalls() {
       { type: "button", class: `call${call.id === view.chosen ? " chosen" : ""}`, "aria-current": call.id === view.chosen ? "true" : undefined },
       el("span", { class: "call-id", text: call.id.slice(0, 10) }),
       live ? badge("live", "live") : badge(call.report.ended_by),
+      call.nearfieldStopped ? badge("Nearfield stopped", "bad") : null,
       el("span", { class: "muted small", text: `${started} · ${turns} turn${turns === 1 ? "" : "s"}${view.own?.callId === call.id ? " · this page" : ""}` }),
       label ? el("span", { class: "muted small noise-label", text: label }) : null,
     );
@@ -469,6 +492,7 @@ function replyCard(call, reply) {
 
 function drawChosen() {
   const call = view.calls.get(view.chosen);
+  drawFlag(call);
   $("no-turns").hidden = Boolean(call);
   $("export").disabled = !call;
   if (!call) {
@@ -502,6 +526,7 @@ function drawSummary(call, turns, ttfas) {
   const cuts = turns.reduce((sum, t) => sum + t.interruptions.length, 0);
   const toolCalls = [...call.tools.values()];
   const sections = [
+    call.nearfieldStopped ? el("p", { class: "flag", id: "call-nearfield", role: "alert", text: nearfieldText(call.nearfieldStopped) }) : null,
     el(
       "div",
       { class: "metrics" },
@@ -548,7 +573,7 @@ function drawSummary(call, turns, ttfas) {
     sections.push(el("ul", {}, call.failures.map((f) => el("li", { class: "small", text: f.text ?? `interrupted: ${f.kind}` }))));
   }
   sections.push(el("p", { class: "muted small mono", dir: "ltr", text: `call ${call.id}${report?.consent_version ? ` · consent ${report.consent_version}` : ""}` }));
-  $("summary").replaceChildren(...sections);
+  $("summary").replaceChildren(...sections.filter(Boolean));
 }
 
 function compact(text) {
@@ -595,6 +620,7 @@ function gist(record) {
     case "GuardBlocked": return e.reason;
     case "ProviderFailed": return `${e.kind}${e.retryable ? " (retryable)" : ""}`;
     case "TransportFailed": return e.stage;
+    case "NearfieldStopped": return e.late_ms === null ? e.reason : `${e.reason}, ${ms(e.late_ms)}`;
     case "CallEnded": return `ended: ${e.report.ended_by}`;
     default: return "";
   }

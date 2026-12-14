@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from t2_agentic_voice.core.config import VoiceSettings
+from t2_agentic_voice.core.events import Event, NearfieldStopped
 from t2_agentic_voice.core.identity import Caller, Consent
 from t2_agentic_voice.voice import pipeline as pipeline_module
 from t2_agentic_voice.voice.pipeline import CallPipeline
@@ -21,10 +22,13 @@ from tests.t2_agentic_voice.voice.kit import Recorder, ToneVAD, voice_calls
 
 
 def _end(
-    settings: VoiceSettings, step: Callable[[CallPipeline, Recorder], Awaitable[None]]
+    settings: VoiceSettings,
+    step: Callable[[CallPipeline, Recorder], Awaitable[None]],
+    *,
+    emitted: list[Event] | None = None,
 ) -> Recorder:
     """Build a call's pipeline with a session that never hangs up, run `step`, then end the
-    call from outside and wait for its end."""
+    call from outside and wait for its end; the call's public events kept in `emitted`."""
     built = voice_calls(settings)
     session = Recorder()
 
@@ -44,6 +48,8 @@ def _end(
         await asyncio.wait_for(pipeline.finished.wait(), timeout=20)
 
     asyncio.run(run())
+    if emitted is not None:
+        emitted += built.emitted
     return session
 
 
@@ -142,3 +148,28 @@ def test_under_nearfield_one_nearfield_is_heard_after_the_tap_by_the_detector_an
     detector = vad._vad_controller._vad_analyzer
     assert isinstance(detector, RoomDetector) and detector._near is step.tap
     assert [p for p in processors if isinstance(p, NearfieldStep)] == [step]  # one a call
+
+
+def test_when_nearfield_stops_the_call_emits_its_event_once(
+    settings: VoiceSettings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-161: a Nearfield that stops (voice/noise.py's `NearfieldStep`) is the call's public
+    `NearfieldStopped`, which the test console flags; told twice, it is emitted once."""
+    from t2_agentic_voice.core.settings.noise import NoiseSettings
+    from t2_agentic_voice.voice.noise import NearfieldStep
+
+    monkeypatch.setattr(pipeline_module, "HANGUP_WAIT_S", 0.0)
+    near = settings.model_copy(update={"noise": NoiseSettings(nearfield=True)})
+
+    async def stop(pipeline: CallPipeline, session: Recorder) -> None:
+        processors = _flat(pipeline.worker.pipeline.processors)
+        (step,) = [p for p in processors if isinstance(p, NearfieldStep)]
+        step._stop("behind", 0.42)
+        step._stop("behind", 0.9)
+
+    emitted: list[Event] = []
+    _end(near, stop, emitted=emitted)
+    stopped = [e for e in emitted if isinstance(e, NearfieldStopped)]
+    assert [(e.call_id, e.turn_id, e.reason, e.late_ms) for e in stopped] == [
+        ("call-1", None, "behind", 420)
+    ]

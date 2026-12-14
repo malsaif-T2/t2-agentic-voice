@@ -72,6 +72,9 @@ UnconfirmedKind = Literal["failed", "unknown"]
 # Where a call's connection failed: its offer could not be answered; it never connected (ICE
 # failed, or the offer-to-connected deadline passed); or it dropped after it connected.
 TransportStage = Literal["offer", "connect", "media"]
+# Why the call's Nearfield stopped (voice/noise.py's `NearfieldStep`, D-161): a piece of the
+# caller's audio waited on it past its limit, or its model could not be made.
+NearfieldStopReason = Literal["behind", "model"]
 
 
 class _Frozen(BaseModel):
@@ -144,6 +147,15 @@ class TransportFailed(Event):
     """The call's connection failed at `stage`."""
 
     stage: TransportStage
+
+
+class NearfieldStopped(Event):
+    """The call's Nearfield (the `noise.nearfield` switch; D-160, D-161) stopped, and the call
+    goes on without it: `behind`, a piece of the caller's audio waited on it `late_ms`; `model`,
+    its model could not be made (no `late_ms`)."""
+
+    reason: NearfieldStopReason
+    late_ms: int | None = Field(default=None, ge=0, le=MAX_MS)
 
 
 class ToolStarted(_TurnEvent):
@@ -233,5 +245,6 @@ EVENTS: tuple[type[Event], ...] = (
     GuardBlocked,
     ProviderFailed,
     TransportFailed,
+    NearfieldStopped,
     TurnMetrics,
 )
