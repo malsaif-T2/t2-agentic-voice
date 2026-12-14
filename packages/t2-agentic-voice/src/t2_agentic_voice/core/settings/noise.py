@@ -20,7 +20,8 @@ number here is PROPOSED by the agent (plan 017), not measured.
   audio the call hears after the caller's tap, the speech detector, speech-to-text and Smart
   Turn alike (D-161): it keeps the voice nearest the microphone and turns down noise and voices
   farther away (voice/noise_near.py), and while it runs the gate does not decide; the call never
-  waits on it, and should it fall behind, the call goes on without it. Aimed at a colleague's
+  waits on it: should it fall behind, the audio waiting passes as it came and it starts again,
+  and should it fall behind again and again, the call goes on without it. Aimed at a colleague's
   voice as loud as the caller's, which the gate lets through.
 - `room_rules`: the overlap judge (D-069) is told other voices may be audible, and an overlap the
   rule would stop on its words alone is the judge's to confirm first; a stop word said
@@ -94,7 +95,9 @@ class NoiseSettings(Group):
             "audio the call hears (the speech detector, speech-to-text and Smart Turn) and turns "
             "down noise and voices farther away, 48 ms later; the recording keeps the audio as "
             "it came, and the level gate does not decide while it runs; should the server fall "
-            "behind (a piece waiting more than 0.3 s), the call goes on without it, logged. Needs "
+            "behind (a piece waiting more than 0.2 s), the audio waiting passes as it came and "
+            "Nearfield starts again, and after three times in a minute the call goes on without "
+            "it, logged. Needs "
             "the library's `nearfield` extra: without it a call logs that and runs without."
         ),
     )

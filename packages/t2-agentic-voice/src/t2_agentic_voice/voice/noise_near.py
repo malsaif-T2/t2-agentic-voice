@@ -7,7 +7,10 @@ comes with the library's `nearfield` extra; only this module loads it, by its li
 - `nearfield_installed` says whether the extra is installed.
 - `NearVoice.filter` takes PCM16 at `NEARFIELD_RATE` in pieces of any size and gives back as
   many samples as it is given, `delay` samples late (the model's own delay, 48 ms for its
-  `MODEL`: it starts with that many zeros), together with the audio as it came delayed alike.
+  `MODEL`: it starts with that many zeros), together with the audio as it came delayed alike;
+  `NearVoice.pass_on` gives a piece back as it came, as late, without the model (a call's
+  Nearfield catching up), and the next piece filtered starts the model afresh, the audio as it
+  came bridging its delay, so the stream has no gap and no repeat.
 - `NearTap` is one call's Nearfield, shared (D-161): voice/noise.py's `NearfieldStep` has it
   filter each piece of the caller's audio after the call's tap and gives the call its output in
   place of the piece, so the speech detector, speech-to-text and Smart Turn all hear the caller
@@ -59,6 +62,10 @@ class NearModel(Protocol):
         """The cleaned samples that are ready, for `audio` at 16 kHz in [-1, 1]."""
         ...
 
+    def reset(self) -> None:
+        """Starts the stream afresh, as when made."""
+        ...
+
 
 def nearfield_installed() -> bool:
     """Whether the library's `nearfield` extra is installed."""
@@ -80,9 +87,16 @@ class NearVoice:
         self._model = model
         self._filtered: NDArray[np.float32] = np.zeros(self.delay, np.float32)
         self._original: NDArray[np.int16] = np.zeros(self.delay, np.int16)
+        self._afresh = False  # pieces were passed on: the next filtered starts the model afresh
 
     def filter(self, pcm16: bytes) -> tuple[bytes, bytes]:
         """`pcm16` filtered, and as it came, each as long as `pcm16` and `delay` samples late."""
+        if self._afresh:
+            # The model starts afresh; the `delay` samples not given back yet, as they came,
+            # stand for what it would have given for them.
+            self._afresh = False
+            self._model.reset()
+            self._filtered = self._original.astype(np.float32) / _SCALE
         samples = np.frombuffer(pcm16, dtype=np.int16)
         cleaned = self._model.process(samples.astype(np.float32) / _SCALE)
         self._filtered = np.concatenate([self._filtered, cleaned.astype(np.float32)])
@@ -91,6 +105,14 @@ class NearVoice:
         original, self._original = _take(self._original, len(samples))
         pcm = np.clip(np.round(filtered * _SCALE), -_SCALE, _SCALE - 1).astype(np.int16)
         return pcm.tobytes(), original.tobytes()
+
+    def pass_on(self, pcm16: bytes) -> tuple[bytes, bytes]:
+        """`pcm16` as it came, `delay` samples late, twice (what the call hears and what the
+        detector pairs with it), without the model, which starts afresh at the next `filter`."""
+        self._afresh = True
+        self._original = np.concatenate([self._original, np.frombuffer(pcm16, dtype=np.int16)])
+        original, self._original = _take(self._original, len(pcm16) // 2)
+        return original.tobytes(), original.tobytes()
 
 
 class NearTap:
@@ -145,6 +167,10 @@ class NearTap:
         """`pcm16` through Nearfield (`NearVoice.filter`): what the call hears, and the audio as
         it came, each as long as `pcm16` and the model's delay late."""
         return self.make().filter(pcm16)
+
+    def pass_on(self, pcm16: bytes) -> tuple[bytes, bytes]:
+        """`pcm16` as it came, as late, without the model (`NearVoice.pass_on`)."""
+        return self.make().pass_on(pcm16)
 
     def keep(self, original: bytes) -> None:
         """What the detector is to pair with the next piece let go, after those before it."""

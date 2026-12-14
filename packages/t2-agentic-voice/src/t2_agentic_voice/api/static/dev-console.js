@@ -201,7 +201,7 @@ function apply(record) {
 
 // What a call's NearfieldStopped says: why Nearfield stopped, and that the call goes on.
 function nearfieldText(event) {
-  const why = event.reason === "behind" ? `the caller's audio waited ${ms(event.late_ms)} on it` : "its model could not be made";
+  const why = event.reason === "behind" ? `it fell behind 3 times in a minute (the last time, the caller's audio waited ${ms(event.late_ms)} on it)` : "its model could not be made";
   return `Nearfield stopped: ${why}; the call goes on without it.`;
 }
 

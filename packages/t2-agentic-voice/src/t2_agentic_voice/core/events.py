@@ -151,8 +151,9 @@ class TransportFailed(Event):
 
 class NearfieldStopped(Event):
     """The call's Nearfield (the `noise.nearfield` switch; D-160, D-161) stopped, and the call
-    goes on without it: `behind`, a piece of the caller's audio waited on it `late_ms`; `model`,
-    its model could not be made (no `late_ms`)."""
+    goes on without it: `behind`, it fell behind three times within a minute, the last time a
+    piece of the caller's audio waiting `late_ms` for it (voice/noise.py's catch-up rule);
+    `model`, its model could not be made (no `late_ms`)."""
 
     reason: NearfieldStopReason
     late_ms: int | None = Field(default=None, ge=0, le=MAX_MS)

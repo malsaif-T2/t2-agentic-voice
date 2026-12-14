@@ -333,6 +333,24 @@ device must still be heard).
   it in red above the page's call, as a badge in the calls list, at the top of the call's
   summary and in its event log. The step's waits are timed with `time.perf_counter` (the
   loop's clock moves in 15.6 ms steps on Windows, so a short wait read 0).
+- 2026-12-14: the owner, after five calls: Nearfield "seems to work great, when it is actually
+  working", but stops "more often than we desire"; the fix "has to work on other machines too".
+  Two of the five stopped (302 and 303 ms, 3.5 s and 47 s in). Measured: three read-only studies
+  (the model's cost, the pauses' sources, the rule) and a skeptic's review of them, then the
+  owner's call `JY8O` replayed through the server with probes. Idle, the longest wait was 16 ms;
+  with six of eight threads busy, 170 ms; with all eight busy, the waits grew to 5 s; a gen-2
+  garbage collection under load paused the process 258 ms. The stops were single pauses, and
+  the model's cost could not remove a pause (the Python around its run is 6% of it). So
+  Nearfield now catches up (D-161, amended 2026-12-14): a piece that waited for its thread more
+  than 0.2 s passes as it came, as late, the pieces after it too until one waited under 0.1 s,
+  and the model starts again afresh, its delay bridged by the audio as it came; only the third
+  catch-up within a minute stops it for the call. The same call replayed with the rule: idle, no
+  catch-up (longest wait 22 ms); six threads busy, none (54 ms); ten spinners on the eight
+  threads, none (74 ms). With four forced pauses of the whole process (0.3 to 0.56 s, as a
+  garbage collection), the old rule would have stopped at two (327 and 564 ms); the new one
+  passed 0.12 s of audio once and ran on to the end. Lesson: a guard on a real-time step judges
+  the step's own backlog, measured where the step works, and recovers; a one-way stop on one
+  late piece turns any pause of the server into the rest of the call without the feature.
 
 ## Decision log
 

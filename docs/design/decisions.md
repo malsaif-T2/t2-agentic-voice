@@ -5938,3 +5938,25 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   piece let go, filtered or not, the audio the detector pairs with it. The owner's call replayed
   through the server so: the longest wait 141 ms, the detector 0.2 to 0.35 s behind the audio as
   without Nearfield, the replies heard 1.5 to 2.8 s after the speech ended.
+- **Amended (2026-12-14, Nearfield catches up):** in the owner's next calls Nearfield worked well
+  while it ran but stopped "more often than we desire" (two of five calls, waits of 302 and
+  303 ms, 3.5 s and 47 s in; the other calls' longest 10, 20 and 237 ms), and the owner asked
+  for a fix that holds on servers whose specs no one knows. The stops were single pauses, not
+  a model too slow: idle, the replayed call's longest wait was 16 ms; with six of the laptop's
+  eight threads busy, 170 ms; with all eight, the waits grew to 5 s (a server that cannot keep
+  up); and a gen-2 garbage collection under load paused the whole process for 258 ms. Making
+  the model cheaper could not remove a pause (the Python around its run is 6% of its cost; more
+  of its own threads cost more CPU). So the one-way stop became a catch-up: a piece that has
+  waited for Nearfield's thread more than 0.2 s when its turn comes (`NEARFIELD_BEHIND_S`)
+  passes as it came, as late as the model's output, and so does every piece after it until one
+  has waited less than 0.1 s (`NEARFIELD_ON_TIME_S`), where the model starts again afresh, the
+  48 ms of audio as it came bridging its delay, so the stream has no gap and no repeat
+  (`noise_nearfield_caught_up`). Only the third catch-up within a minute
+  (`NEARFIELD_CATCH_UPS`, `NEARFIELD_CATCH_UP_WINDOW_S`) stops it for the rest of the call, with
+  the stop's event and red flag as before. The wait is measured on the thread, so a pause of
+  the call's loop alone (not Nearfield's doing) no longer counts against it, and each number is
+  in seconds of the caller's audio, so the rule holds on a faster or slower server: a fast one
+  never catches up, a slower one pays at most about 0.2 s once per pause, one that cannot keep
+  up gives up within seconds and frees its CPU for its other calls. `noise_nearfield_waited`
+  gives both waits (`longest_ms` to be let go, `queued_ms` for the thread), the catch-ups and
+  the audio they passed.

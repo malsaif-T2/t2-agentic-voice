@@ -18,10 +18,11 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections import deque
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, NamedTuple
 
 from pipecat.audio.vad.vad_analyzer import VADAnalyzer
 from pipecat.frames.frames import Frame, InputAudioRawFrame, SystemFrame
@@ -40,10 +41,21 @@ log = get_logger(__name__)
 # What the call is told when its Nearfield stops: why, and how long the piece waited (ms).
 NearfieldStops = Callable[[NearfieldStopReason, int | None], None]
 
-# The most the caller's audio may wait on Nearfield, at the step, before the call goes on
-# without it: a model on a busy server that falls behind would make every reply as late as the
-# audio it waited for, and the wait would only grow (the owner's calls of 2026-12-13).
-NEARFIELD_LATE_S: Final = 0.3
+# Nearfield falling behind (D-161, amended 2026-12-14). A piece of the caller's audio that has
+# waited for Nearfield's thread more than `NEARFIELD_BEHIND_S` when its turn comes passes as it
+# came (as late as the model's output), and so does every piece after it until one has waited
+# less than `NEARFIELD_ON_TIME_S`, where Nearfield starts again, afresh: a catch-up. A pause of
+# the whole server then costs a few pieces unfiltered, not the call's Nearfield (the owner's
+# stops of 2026-12-14 were single pauses of 240-300 ms; a gen-2 garbage collection under load took
+# 258 ms), and the call is never more than about `NEARFIELD_BEHIND_S` late for it. A server that
+# cannot keep up (the laptop with all of its cores busy: waits of 5 s) falls behind again and
+# again: `NEARFIELD_CATCH_UPS` catch-ups within `NEARFIELD_CATCH_UP_WINDOW_S` stop Nearfield for
+# the rest of the call, which frees the server for its other calls. Every number is in seconds
+# of the caller's audio, so the rule holds on any server, faster or slower than the laptop.
+NEARFIELD_BEHIND_S: Final = 0.2
+NEARFIELD_ON_TIME_S: Final = 0.1
+NEARFIELD_CATCH_UPS: Final = 3
+NEARFIELD_CATCH_UP_WINDOW_S: Final = 60.0
 
 
 def near_tap(noise: NoiseSettings, *, call_id: str | None = None) -> NearTap | None:
@@ -106,15 +118,25 @@ class CleanerStep(FrameProcessor):
         frame.audio = self._cleaner.clean(frame.audio)
 
 
+class _Piece(NamedTuple):
+    """Nearfield's work on one piece of the caller's audio: what the call hears, the audio the
+    detector pairs with it, how long the piece waited for the thread (s), and whether the model
+    filtered it (else it passed as it came, as late: a catch-up)."""
+
+    audio: bytes
+    original: bytes
+    waited: float
+    filtered: bool
+
+
 @dataclass
 class _Leaving:
     """A frame on its way out of `NearfieldStep`, in its turn: Nearfield's work on it (`job`,
-    for the caller's audio it filters), when it came (`time.perf_counter`, finer than the loop's
-    clock on Windows), and whether the
-    audio it goes with is kept for the detector (`kept`)."""
+    for the caller's audio it takes), when it came (`time.perf_counter`, finer than the loop's
+    clock on Windows), and whether the audio it goes with is kept for the detector (`kept`)."""
 
     frame: Frame
-    job: asyncio.Future[tuple[bytes, bytes]] | None = None
+    job: asyncio.Future[_Piece] | None = None
     came: float = 0.0
     kept: bool = False
 
@@ -126,13 +148,17 @@ class NearfieldStep(FrameProcessor):
 
     The call never waits on the model: a piece is handed to the thread as it comes and the next
     one taken at once, and the frames leave in the order they came, a frame other than audio
-    after the audio before it (a system frame at once, as Pipecat has them). A piece that waits
-    on Nearfield longer than `NEARFIELD_LATE_S` stops it for the rest of the call, logged once
-    as `noise_nearfield_stopped`, and told to `stopped` (the call's `NearfieldStopped` event, which
-    the test console flags): the pieces still waiting and every one after go on as they came.
-    So do the pieces that come while the model is being made, at the call's first audio. At the
-    call's end the step logs `noise_nearfield_waited`: the pieces Nearfield filtered, the longest
-    one waited on it, and whether it stopped.
+    after the audio before it (a system frame at once, as Pipecat has them). When Nearfield falls
+    behind, it catches up (`NEARFIELD_BEHIND_S`, the rule's numbers beside it): the pieces
+    waiting pass as they came, as late, and Nearfield starts again afresh, logged once the
+    catch-up ends as `noise_nearfield_caught_up` (how long its first piece waited, how much audio
+    passed). The catch-up that is the `NEARFIELD_CATCH_UPS`-th within the window stops it for the
+    rest of the call, logged once as `noise_nearfield_stopped`, and told to `stopped` (the call's
+    `NearfieldStopped` event, which the test console flags): the pieces still waiting and every
+    one after go on as they came. So do the pieces that come while the model is being made, at
+    the call's first audio. At the call's end the step logs `noise_nearfield_waited`: the pieces
+    Nearfield filtered, the longest any waited for the thread and to be let go, its catch-ups and
+    the audio they passed, and whether it stopped.
 
     The tap decides at the first piece whether Nearfield can run (16 kHz, one channel, the extra
     installed); when it cannot, every frame passes as it came. When it can, the tap keeps, for
@@ -151,7 +177,12 @@ class NearfieldStep(FrameProcessor):
         self._sender: asyncio.Task[None] | None = None
         # Whether Nearfield stopped for the call (fell behind, or its model was not made).
         self.stopped = False
-        self._pieces, self._longest = 0, 0.0  # the pieces filtered, the longest wait (s)
+        self._catching_up = False  # on the thread: the pieces pass as they came
+        self._behind: deque[float] = deque()  # when the catch-ups within the window began
+        self._passing: float | None = None  # on the loop: the wait that began the catch-up
+        self._passed = 0.0  # the audio passed in that catch-up (s)
+        self._pieces, self._catch_ups, self._passed_all = 0, 0, 0.0
+        self._longest, self._queued = 0.0, 0.0  # the longest waits: to be let go, for the thread
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
         await super().process_frame(frame, direction)
@@ -184,8 +215,21 @@ class NearfieldStep(FrameProcessor):
             self._stop("model", None)
         if self.stopped or not self.tap.made:
             return _Leaving(frame, kept=True)
-        job = loop.run_in_executor(self._thread, self.tap.filter, frame.audio)
-        return _Leaving(frame, job, time.perf_counter(), kept=True)
+        came = time.perf_counter()
+        job = loop.run_in_executor(self._thread, self._take, frame.audio, came)
+        return _Leaving(frame, job, came, kept=True)
+
+    def _take(self, pcm16: bytes, came: float) -> _Piece:
+        """On the thread: the piece filtered, or passed as it came when Nearfield catches up
+        (`NEARFIELD_BEHIND_S`)."""
+        waited = time.perf_counter() - came
+        if self._catching_up:
+            self._catching_up = waited >= NEARFIELD_ON_TIME_S
+        else:
+            self._catching_up = waited > NEARFIELD_BEHIND_S
+        if self._catching_up:
+            return _Piece(*self.tap.pass_on(pcm16), waited, filtered=False)
+        return _Piece(*self.tap.filter(pcm16), waited, filtered=True)
 
     async def _send(self) -> None:
         """Lets the frames handed to it go, in their turn, each piece once Nearfield is done."""
@@ -197,18 +241,41 @@ class NearfieldStep(FrameProcessor):
     async def _let_go(self, leaving: _Leaving) -> None:
         frame, job = leaving.frame, leaving.job
         if job is not None and not self.stopped and isinstance(frame, InputAudioRawFrame):
-            filtered, original = await job
-            late = time.perf_counter() - leaving.came
-            self._pieces, self._longest = self._pieces + 1, max(self._longest, late)
-            if late > NEARFIELD_LATE_S:
-                self._stop("behind", late)
-            frame.audio = filtered
-            self.tap.keep(original)
+            piece = await job
+            self._longest = max(self._longest, time.perf_counter() - leaving.came)
+            self._queued = max(self._queued, piece.waited)
+            self._counted(piece, len(frame.audio) / (2 * NEARFIELD_RATE))
+            frame.audio = piece.audio
+            self.tap.keep(piece.original)
         elif leaving.kept and isinstance(frame, InputAudioRawFrame):
             if job is not None:
                 job.cancel()  # Nearfield stopped: one not begun is never run
             self.tap.keep(frame.audio)
         await self.push_frame(frame, FrameDirection.DOWNSTREAM)
+
+    def _counted(self, piece: _Piece, seconds: float) -> None:
+        """A piece let go, counted: a catch-up begun (the last that stops Nearfield) or ended."""
+        if piece.filtered:
+            self._pieces += 1
+            if self._passing is not None:
+                log.info(
+                    "noise_nearfield_caught_up",
+                    call_id=self.tap.call_id,
+                    waited_ms=round(self._passing * 1000),
+                    passed_ms=round(self._passed * 1000),
+                )
+                self._passing = None
+            return
+        if self._passing is None:
+            self._passing, self._passed, self._catch_ups = piece.waited, 0.0, self._catch_ups + 1
+            now = time.perf_counter()
+            self._behind.append(now)
+            while now - self._behind[0] > NEARFIELD_CATCH_UP_WINDOW_S:
+                self._behind.popleft()
+            if len(self._behind) >= NEARFIELD_CATCH_UPS:
+                self._stop("behind", piece.waited)
+        self._passed += seconds
+        self._passed_all += seconds
 
     def _stop(self, reason: NearfieldStopReason, late: float | None) -> None:
         if not self.stopped:
@@ -233,5 +300,8 @@ class NearfieldStep(FrameProcessor):
                 call_id=self.tap.call_id,
                 pieces=self._pieces,
                 longest_ms=round(self._longest * 1000),
+                queued_ms=round(self._queued * 1000),
+                catch_ups=self._catch_ups,
+                passed_ms=round(self._passed_all * 1000),
                 stopped=self.stopped,
             )

@@ -204,7 +204,10 @@ def test_a_call_whose_nearfield_stopped_is_flagged_in_red(tmp_path: Path) -> Non
     answers = {"GET feed": {"sequence": [[200, feed], [404, {}]]}}
     steps = [{"do": "wait", "ms": 50}, _snap("nearfield-flag"), _snap("calls"), _snap("summary")]
     flag, calls, summary = browse_console(tmp_path, steps, answers=answers)["snapshots"]
-    said = "Nearfield stopped: the caller's audio waited 420 ms on it; the call goes on without it."
+    said = (
+        "Nearfield stopped: it fell behind 3 times in a minute (the last time, the caller's audio"
+        " waited 420 ms on it); the call goes on without it."
+    )
     assert "hidden" not in flag["attrs"] and text(flag) == f"Call c-1: {said}"
     assert "Nearfield stopped" in [text(node) for node in descendants(calls)]
     (banner,) = [n for n in descendants(summary) if n["attrs"].get("id") == "call-nearfield"]

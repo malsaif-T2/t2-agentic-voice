@@ -1,10 +1,11 @@
 """Nearfield on the caller's audio (voice/noise_near.py, voice/noise_vad.py; plan 017, D-160,
 D-161): both tracks keep their length and come out delayed alike, whatever the pieces; the
-installed model never falls further behind than its delay; the whole call hears Nearfield's
-output, the speech detector included, while the detector's volume floor and the gate hear the
-audio as it came; the gate does not decide while Nearfield runs; the model is made once, at the
-call's first audio; and a replay feeds Nearfield as a call does (the step's own tests are in
-test_noise_near_step.py)."""
+installed model never falls further behind than its delay; pieces passed on while Nearfield
+catches up leave both tracks whole, the model starting afresh after them; the whole call hears
+Nearfield's output, the speech detector included, while the detector's volume floor and the
+gate hear the audio as it came; the gate does not decide while Nearfield runs; the model is
+made once, at the call's first audio; and a replay feeds Nearfield as a call does (the step's
+own tests are in test_noise_near_step.py)."""
 
 from __future__ import annotations
 
@@ -116,6 +117,37 @@ def test_the_installed_model_never_falls_further_behind_than_its_delay() -> None
     for chunk in _pieces(noise_at(-25.0, 0.5, seed=6), [320, 77]):
         out, heard = voice.filter(chunk)
         assert len(out) == len(heard) == len(chunk)
+
+
+def test_pieces_passed_on_leave_both_tracks_whole_and_the_model_starts_afresh() -> None:
+    model = Held(gain=0.5)
+    voice, audio = NearVoice(model), noise_at(-20.0, 0.6, seed=14)
+    pieces = list(_pieces(audio, [PIECE]))
+    before, passed, after = pieces[:10], pieces[10:15], pieces[15:]
+    out: list[bytes] = []
+    kept: list[bytes] = []
+    for piece in before:
+        heard, original = voice.filter(piece)
+        out.append(heard)
+        kept.append(original)
+    for piece in passed:
+        heard, original = voice.pass_on(piece)
+        assert heard == original  # as it came, as late
+        out.append(heard)
+        kept.append(original)
+    assert model.resets == 0
+    for piece in after:
+        heard, original = voice.filter(piece)
+        out.append(heard)
+        kept.append(original)
+    assert model.resets == 1  # afresh once, at the first piece after
+    assert b"".join(kept) == late(audio)
+    # The call hears the model's output, then the audio as it came from the first piece passed
+    # on until the model's delay after the last, then the model's output again: no gap, no repeat.
+    raw_from, raw_to = len(b"".join(before)) // 2, len(b"".join(before + passed)) // 2 + DELAY
+    gain = np.full(len(audio) // 2, 0.5)
+    gain[raw_from:raw_to] = 1.0
+    assert np.abs(samples(b"".join(out)) - gain * samples(late(audio))).max() <= 1
 
 
 @pytest.mark.parametrize("sizes", [[320], [100, 7, 1000, 320]], ids=str)

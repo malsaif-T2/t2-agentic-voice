@@ -1,7 +1,7 @@
 """What the Nearfield tests share (plan 017, D-160, D-161; voice/noise_near.py and voice/noise.py's
 `NearfieldStep`): the volume floor off (`TURNS`), the real model's delay (`DELAY`), a stand-in
-for the model (`Held`), and audio as late as the model gives it (`late`) or as numbers
-(`samples`)."""
+for the model (`Held`, which counts its restarts), and audio as late as the model gives it
+(`late`) or as numbers (`samples`)."""
 
 from __future__ import annotations
 
@@ -23,6 +23,10 @@ class Held:
         self.latency_samples = DELAY
         self.gain, self.hold = gain, hold
         self._pending: NDArray[np.float32] = np.zeros(0, np.float32)
+        self.resets = 0
+
+    def reset(self) -> None:
+        self._pending, self.resets = np.zeros(0, np.float32), self.resets + 1
 
     def process(self, audio: NDArray[np.float32]) -> NDArray[np.float32]:
         self._pending = np.concatenate([self._pending, audio])
