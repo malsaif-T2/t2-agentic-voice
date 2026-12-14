@@ -67,11 +67,12 @@ async def _noise(
     return await post(http, "/dev/noise", {"call_id": call_id, "offer_secret": secret, **switches})
 
 
-def test_every_switch_is_off_by_default_the_gate_too() -> None:
-    noise = NoiseSettings()  # the gate off since the owner's ruling of 2026-12-14
-    assert not noise.any_on()
+def test_nearfield_alone_is_on_by_default_every_other_switch_off() -> None:
+    noise = NoiseSettings()  # Nearfield on by a measurement (D-161), the gate off (2026-12-14)
+    assert noise.any_on()
     switches = (noise.gate, noise.cleaner, noise.strict_detector, noise.nearfield, noise.room_rules)
-    assert switches == (False, "off", False, False, False)
+    assert switches == (False, "off", False, True, False)
+    assert not NoiseSettings(nearfield=False).any_on()
     assert NoiseSettings(gate=True).any_on()
     assert NoiseSettings(nearfield=True).any_on()
 
@@ -125,7 +126,8 @@ def test_all_off_is_kept_so_the_console_can_undo_the_servers_own(tmp_path: Path)
     async def scene() -> None:
         async with _serving(harness.app()) as http:
             call_id, secret = await _joined(http)
-            assert (await _noise(http, call_id, secret, {"gate": False})).status_code == 204
+            off = {"gate": False, "nearfield": False}
+            assert (await _noise(http, call_id, secret, off)).status_code == 204
             taken = harness.built[-1]["chosen"](call_id)
             assert taken is not None and not taken.settings.noise.any_on()
 

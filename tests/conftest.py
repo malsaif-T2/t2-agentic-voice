@@ -150,9 +150,15 @@ def _restore(states: Mapping[str, _State]) -> None:
 
 @pytest.fixture
 def settings(tmp_path: Path) -> VoiceSettings:
-    """Settings for a test, built in code: `env=test`, and a var_dir of the test's own, never
-    the developer's var/."""
+    """Settings for a test, built in code: `env=test`, a var_dir of the test's own, never the
+    developer's var/, and Nearfield off: the tests' caller is a synthetic tone, which Nearfield
+    (on by default, D-161) rightly removes as no near voice, so a test of Nearfield turns it on."""
     from t2_agentic_voice.core.config import VoiceSettings
+    from t2_agentic_voice.core.settings.noise import NoiseSettings
     from t2_agentic_voice.core.settings.storage import StorageSettings
 
-    return VoiceSettings(env="test", storage=StorageSettings(var_dir=tmp_path / "var"))
+    return VoiceSettings(
+        env="test",
+        storage=StorageSettings(var_dir=tmp_path / "var"),
+        noise=NoiseSettings(nearfield=False),
+    )

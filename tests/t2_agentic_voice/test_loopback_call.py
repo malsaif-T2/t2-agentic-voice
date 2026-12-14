@@ -29,6 +29,7 @@ from minimal_example.app import agent
 from t2_agentic_voice.adapters.phrase_cache import PhraseCache
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.events import CallEnded
+from t2_agentic_voice.core.settings.noise import NoiseSettings
 from t2_agentic_voice.core.settings.storage import StorageSettings
 from t2_agentic_voice.core.settings.tts import LanguageTag
 from t2_agentic_voice.domain.ports.text_to_speech import AudioChunk
@@ -77,7 +78,9 @@ async def talk(browser: Browser) -> None:
 def test_a_browser_like_peer_joins_speaks_and_hears_its_words_said_back(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    settings = VoiceSettings(env="dev", storage=StorageSettings(var_dir=tmp_path / "var"))
+    # Nearfield off: the peer's voice is a tone, which Nearfield removes as no near voice.
+    storage, noise = StorageSettings(var_dir=tmp_path / "var"), NoiseSettings(nearfield=False)
+    settings = VoiceSettings(env="dev", storage=storage, noise=noise)
     stt, tts = FakeSpeechToText([HEARD]), PitchedSpeech([HEARD])
     app, emitted = echo_runtime(settings, stt, tts)
     asked: list[str] = []

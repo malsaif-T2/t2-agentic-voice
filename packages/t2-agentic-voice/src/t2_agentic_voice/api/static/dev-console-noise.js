@@ -13,14 +13,15 @@
 const $ = (id) => document.getElementById(id);
 // Where this browser remembers the panel, and the labels of the calls this page started (the
 // newest MOST_LABELS).
-const NOISE_KEY = "t2v.dev-console.noise";
+// The key's version changes with the defaults, so a choice stored before starts from the new ones.
+const NOISE_KEY = "t2v.dev-console.noise.2";
 const LABELS_KEY = "t2v.dev-console.noise-calls";
 const MOST_LABELS = 50;
 // The panel's defaults: the browser's steps as the client asks them by default, and the
-// server's switches as NoiseSettings' defaults: all off, the level gate too.
+// server's switches as NoiseSettings' defaults: Nearfield on, the rest off, the level gate too.
 const DEFAULTS = {
   microphone: { noiseSuppression: true, autoGainControl: true, echoCancellation: true, voiceIsolation: false, highPassHz: 0 },
-  noise: { gate: false, gate_above_room_db: 5, gate_below_caller_db: 12, cleaner: "off", strict_detector: false, nearfield: false, room_rules: false },
+  noise: { gate: false, gate_above_room_db: 5, gate_below_caller_db: 12, cleaner: "off", strict_detector: false, nearfield: true, room_rules: false },
 };
 const HIGH_PASS = [0, 80, 120, 150];
 const CLEANERS = ["off", "detector", "all"];
@@ -127,12 +128,13 @@ function serverParts(noise) {
 }
 
 // The server's switches that differ from the defaults, as words: the gate when it differs (off,
-// or on with its numbers), and any other switch on.
+// or on with its numbers), Nearfield when off, and any other switch on.
 function changedParts(noise) {
   const own = ["gate_above_room_db", "gate_below_caller_db"].some((f) => noise[f] !== DEFAULTS.noise[f]);
   const differs = noise.gate !== DEFAULTS.noise.gate || (noise.gate && own);
   const gate = !differs ? [] : noise.gate ? [gateWords(noise)] : ["gate off"];
-  return [...gate, ...otherParts(noise)];
+  const others = otherParts(noise).filter((part) => part !== "Nearfield");
+  return [...gate, ...(noise.nearfield ? [] : ["Nearfield off"]), ...others];
 }
 
 // One line naming what a call's choice turned on or off, against the defaults.

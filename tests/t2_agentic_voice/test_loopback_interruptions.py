@@ -37,6 +37,7 @@ import pytest
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.events import AgentSpeechEnded, Event, Interrupted, UserTurnEnded
 from t2_agentic_voice.core.settings.interruptions import InterruptionSettings
+from t2_agentic_voice.core.settings.noise import NoiseSettings
 from t2_agentic_voice.core.settings.storage import StorageSettings
 from t2_agentic_voice.domain.ports.speech_to_text import AudioClip, Transcript
 from t2_agentic_voice.domain.words import PRESET_WORDS
@@ -91,6 +92,7 @@ def two_step(tmp_path: Path) -> VoiceSettings:
         env="dev",
         storage=StorageSettings(var_dir=tmp_path / "var"),
         interruptions=InterruptionSettings(mode="two_step"),
+        noise=NoiseSettings(nearfield=False),  # the peer's voice is a tone: Nearfield removes it
     )
 
 

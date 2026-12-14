@@ -17,6 +17,7 @@ from t2_agentic_voice.core.errors import ProviderError
 from t2_agentic_voice.core.events import Event
 from t2_agentic_voice.core.identity import Caller, Consent
 from t2_agentic_voice.core.logging import FIELDS
+from t2_agentic_voice.core.settings.noise import NoiseSettings
 from t2_agentic_voice.core.settings.storage import StorageSettings
 from t2_agentic_voice.core.settings.turns import TurnSettings
 from t2_agentic_voice.domain.ports.speech_to_text import AudioClip, Transcript
@@ -277,7 +278,8 @@ def test_a_turn_with_a_pause_in_it_is_one_request(tmp_path: Path) -> None:
     """Through the whole file-fed pipeline, with a turn analyzer that calls the first pause
     unfinished: speech, a pause past the detector's stop, more speech, then the turn's end; the
     speech-to-text bridge sends Whisper one request holding both parts and the pause."""
-    settings = VoiceSettings(env="test", storage=StorageSettings(var_dir=tmp_path / "var"))
+    storage, noise = StorageSettings(var_dir=tmp_path / "var"), NoiseSettings(nearfield=False)
+    settings = VoiceSettings(env="test", storage=storage, noise=noise)  # the caller is a tone
     built = voice_calls(settings, stt=FakeSpeechToText(["one turn"]), incomplete=1)
     pause = bytes(round(0.6 * 16_000) * 2)
     clip = AudioClip(pcm16=tone(0.6, 16_000) + pause + tone(0.6, 16_000))
@@ -314,7 +316,10 @@ def test_a_turn_no_analyzer_ends_is_ended_by_the_silence_fallback_and_billed_non
     `TRAIL_S` after the detector's last stop, so the fallback's silence is not sent."""
     turns = TurnSettings(max_silence_ms=1000)
     settings = VoiceSettings(
-        env="test", turns=turns, storage=StorageSettings(var_dir=tmp_path / "var")
+        env="test",
+        turns=turns,
+        storage=StorageSettings(var_dir=tmp_path / "var"),
+        noise=NoiseSettings(nearfield=False),  # the caller is a tone
     )
     built = voice_calls(settings, stt=FakeSpeechToText(["late"]), incomplete=1)
 

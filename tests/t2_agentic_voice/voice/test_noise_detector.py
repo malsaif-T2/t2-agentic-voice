@@ -61,9 +61,9 @@ def _starts(states: list[VADState]) -> int:
 @pytest.mark.parametrize(
     "noise",
     [
-        NoiseSettings(gate=False),
-        NoiseSettings(gate=False, cleaner="all"),
-        NoiseSettings(gate=False, room_rules=True),
+        NoiseSettings(gate=False, nearfield=False),
+        NoiseSettings(gate=False, nearfield=False, cleaner="all"),
+        NoiseSettings(gate=False, nearfield=False, room_rules=True),
     ],
     ids=["all off", "cleaner on all", "room rules"],
 )
@@ -72,10 +72,12 @@ def test_with_the_detectors_switches_off_the_detector_is_itself(noise: NoiseSett
     assert noise_detector(inner, noise, TURNS) is inner
 
 
-def test_by_default_the_detector_is_itself_and_the_gate_on_wraps_it() -> None:
+def test_by_default_nearfield_wraps_the_detector_and_without_it_the_gate_on_does() -> None:
     inner = LoudVAD(vad_params(TURNS))
-    assert noise_detector(inner, NoiseSettings(), TURNS) is inner
-    assert isinstance(noise_detector(inner, NoiseSettings(gate=True), TURNS), RoomDetector)
+    assert isinstance(noise_detector(inner, NoiseSettings(), TURNS), RoomDetector)  # D-161
+    assert noise_detector(inner, NoiseSettings(nearfield=False), TURNS) is inner
+    gated = NoiseSettings(gate=True, nearfield=False)
+    assert isinstance(noise_detector(inner, gated, TURNS), RoomDetector)
 
 
 def test_the_wrapper_takes_the_turns_parameters_and_the_strict_values_raise_them() -> None:
@@ -193,5 +195,5 @@ def test_the_summary_is_logged_once_when_the_pipeline_ends(
         "strict_detector",
         "nearfield",
     }
-    assert fields["nearfield"] is False
+    assert fields["nearfield"] is False  # no Nearfield tap given to this detector
     assert inner.cleaned_up

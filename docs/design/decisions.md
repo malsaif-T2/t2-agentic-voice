@@ -5976,3 +5976,35 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   `NearfieldResumed` (`paused_ms`), logged as `noise_nearfield_resumed`. The test console and
   Agent Lab show the pause in red, with when it tries again, and in amber once Nearfield is back.
   Only a model that cannot be made stops it for the call (`back_in_s` none).
+- **Amended (2026-12-14, Nearfield on by default, on a measurement):** the owner asked for the
+  best settings as every page's default, found by the agent's own measurement, not taken from
+  their tries ("Do not assume the best settings, find them yourself"). The measurement: 48 of the
+  golden set's takes with known words (24 on the laptop's microphone, 12 wired, 12 bluetooth;
+  Saudi, MSA, English, mixed), each mid-call (another take of the caller first, then 3 s of the
+  interference alone, then the take, then 2 s alone) under five conditions: a quiet room; a far
+  voice (the agent's recorded clauses, another voice, given a room's echo, more echo than direct
+  sound as at about 2 m) 6 dB below the caller and as loud as the caller; a babble of four far
+  voices 5 dB below; steady pink noise 5 dB below. Each server setting replayed offline: the
+  speech detector through the library's noise replay, and the words through Scribe v3 (the
+  pages' default) on what each setting gives speech-to-text, the raw sent twice for Scribe's
+  own variation. Word error rate, raw / Nearfield / the cleaner on all audio / both: quiet 7.5 /
+  9.0 / 7.8 / 8.1 (Nearfield worse on 8 takes, better on 3, p = 0.23; its character error rate
+  4.6 against 4.5; the raw sent again 7.8); far voice 6 dB below 58.7 / 26.0 / 72.8 / 30.6; as
+  loud 127.5 / 39.6 / 149.4 / 46.5 (better on 39 takes, worse on 3); babble 61.6 / 46.5 / 71.7 /
+  54.0; steady noise 42.2 / 44.5 / 49.7 / 61.3. The detector: with no filter, the far voice
+  started 55 to 64 false turns over the 48 takes and opened the caller's turn before they spoke
+  in 27 to 38 of them, the babble held turns open a median 8.3 s; the gate, the cleaner and the
+  strict detector left that about as it was; with Nearfield, none, every take's own start found,
+  40 to 60 ms later than in the quiet room (median), and the gate, the cleaner or the strict
+  detector on top gave nothing more (the strict detector 60 ms later still). So the default is
+  Nearfield on, every other switch off (`NoiseSettings.nearfield` defaults to true; the test
+  console's panel starts with it on, its stored choice's key renewed so a choice stored before
+  starts from the new defaults). Two limits: Nearfield lets a far voice through before the
+  caller has spoken at all (at a call's start, the only voice is the nearest; mid-call it removed
+  the far voice alone from 66 dB to silence), and a busy server's catch-ups cost words: replayed
+  with a catch-up of 120 ms each second (as in the owner's Agent Lab calls on the busy laptop,
+  105 to 123 of them a call), the quiet room's word error rate rose from 7.5 to 17.3 (worse on
+  18 takes, p = 0.001), the owner's "the STT is a bit worse". The browser's own processing was
+  not measured (it needs a real microphone; the takes were recorded with it on, the pages'
+  default), so it stays as it was. The tests' shared settings turn Nearfield off, since their
+  caller is a synthetic tone, which Nearfield removes.

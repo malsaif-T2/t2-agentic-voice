@@ -29,7 +29,7 @@ from tests.browser import Shown, Step, descendants, text
 from tests.t2_agentic_voice.api.runtime_support import LOOPBACK, PREFIX, Harness, dev_settings
 from tests.t2_agentic_voice.console_support import STATIC, browse_console, requests_to
 
-KEY = "t2v.dev-console.noise"
+KEY = "t2v.dev-console.noise.2"
 LABELS = "t2v.dev-console.noise-calls"
 ASKED_BEFORE = {
     "echoCancellation": True,
@@ -43,7 +43,7 @@ SERVER_DEFAULTS = {
     "gate_below_caller_db": 12,
     "cleaner": "off",
     "strict_detector": False,
-    "nearfield": False,
+    "nearfield": True,
     "room_rules": False,
 }
 CHOSEN = {"call_id": "c-1", "offer_secret": "made-up-secret"}
@@ -91,7 +91,8 @@ def test_the_panel_starts_on_its_defaults_and_a_start_sends_them(tmp_path: Path)
     values = ["noise-high-pass", "noise-gate-room", "noise-gate-caller", "noise-cleaner"]
     shown = _console(tmp_path, [*map(_snap, names + values), START])
     switches, fields = shown["snapshots"][: len(names)], shown["snapshots"][len(names) :]
-    assert [s["checked"] for s in switches] == [True, True, True, False, False, False, False, False]
+    on = [True, True, True, False, False, False, True, False]  # Nearfield on by default (D-161)
+    assert [s["checked"] for s in switches] == on
     assert [f["value"] for f in fields] == ["0", "5", "12", "off"]
     assert shown["constraints"] == [{"audio": ASKED_BEFORE}]
     assert shown["transceivers"] == [{"track": "microphone", "stream": "microphone"}]
@@ -192,12 +193,13 @@ def test_each_call_this_page_starts_is_labelled_after_a_reload_too(tmp_path: Pat
     assert label in [text(node) for node in descendants(reloaded["snapshots"][0])]
     plain = _console(tmp_path / "plain", [START, _snap("call-noise")], feed=True)
     assert text(plain["snapshots"][0]) == "Noise: defaults"
-    own = [*_set("noise-gate-caller", "8"), *_tick("noise-nearfield", True), START]
+    own = [*_set("noise-gate-caller", "8"), *_tick("noise-nearfield", False), START]
     numbered = _console(tmp_path / "numbered", [*own, _snap("call-noise")], storage={}, feed=True)
-    assert text(numbered["snapshots"][0]) == "Noise: Nearfield"  # the gate's numbers: it is off
+    said = text(numbered["snapshots"][0])
+    assert said == "Noise: Nearfield off"  # the gate's numbers alone: it is off
     gated = [*_tick("noise-gate", True), *own]
     shown = _console(tmp_path / "gated", [*gated, _snap("call-noise")], storage={}, feed=True)
-    assert text(shown["snapshots"][0]) == "Noise: gate (room +5 dB, caller −8 dB) · Nearfield"
+    assert text(shown["snapshots"][0]) == "Noise: gate (room +5 dB, caller −8 dB) · Nearfield off"
 
 
 PAUSED: Final = (

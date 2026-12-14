@@ -169,7 +169,8 @@ def test_the_tap_gives_the_call_the_filtered_audio_and_keeps_the_audio_for_the_d
 
 
 def test_nearfield_gives_the_call_a_tap_shared_by_its_step_and_its_detector() -> None:
-    assert near_tap(NoiseSettings()) is None
+    assert near_tap(NoiseSettings(nearfield=False)) is None
+    assert isinstance(near_tap(NoiseSettings()), NearTap)  # on by default (D-161)
     near = NoiseSettings(gate=False, nearfield=True)
     tap = near_tap(near)
     assert isinstance(tap, NearTap)

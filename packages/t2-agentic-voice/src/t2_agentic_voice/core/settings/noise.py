@@ -1,9 +1,9 @@
 """The `noise` group: what a call does about a noisy room (plan 017).
 
-Every switch is off by default, the gate too since the owner's ruling of 2026-12-14 ("level gate
-shouldn't be a default anymore"; on by default from their ruling of 2026-12-10, plan 017's progress
-log), so none changes a call until the owner's tries keep it (the evaluation design's rule for a
-change to a measured outcome, GP-18). The dev console may set them for one call (`POST dev/noise`,
+Nearfield is on by default (the owner, 2026-12-14: the optimized settings the default on every
+page; D-161); every other switch is off by default, the gate too since the owner's ruling of
+2026-12-14 ("level gate shouldn't be a default anymore"; on by default from their ruling of
+2026-12-10, plan 017's progress log). The dev console may set them for one call (`POST dev/noise`,
 api/dev_noise.py); `T2V_NOISE__*` sets them for every call of a server. Every default number here
 is PROPOSED by the agent (plan 017), not measured.
 
@@ -89,7 +89,7 @@ class NoiseSettings(Group):
         ),
     )
     nearfield: bool = Field(
-        default=False,
+        default=True,
         description=(
             "Whether Nearfield, a small model, keeps the voice nearest the microphone in all the "
             "audio the call hears (the speech detector, speech-to-text and Smart Turn) and turns "
@@ -111,7 +111,8 @@ class NoiseSettings(Group):
     )
 
     def any_on(self) -> bool:
-        """Whether any switch is on: with none, a call is as it was before plan 017."""
+        """Whether any switch is on: with none (Nearfield turned off too), a call is as it was
+        before plan 017."""
         return (
             self.gate
             or self.cleaner != "off"

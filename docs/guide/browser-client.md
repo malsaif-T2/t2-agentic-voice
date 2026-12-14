@@ -286,7 +286,7 @@ reports no filter. The server's own noise switches (`T2V_NOISE__GATE`, off by de
 others in [.env.example](../../.env.example)) work on what the call receives; the test console tries
 both kinds for one call ("Trying the noise switches in the dev console", below).
 
-One of them, `T2V_NOISE__NEARFIELD` (off by default, D-160, D-161), runs Nearfield, a small
+One of them, `T2V_NOISE__NEARFIELD` (on by default since a measurement of 2026-12-14, D-161; `false` turns it off), runs Nearfield, a small
 model that keeps the voice nearest the microphone and turns down noise and voices farther away,
 on all the audio the call hears: the speech detector, speech-to-text and Smart Turn hear its
 output, 48 ms later, so a colleague talking behind the caller is turned down for the

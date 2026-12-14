@@ -490,10 +490,11 @@ def two_step(tmp_path: Path) -> VoiceSettings:
         env="dev",
         storage=StorageSettings(var_dir=tmp_path / "var"),
         interruptions=InterruptionSettings(mode="two_step"),
+        noise=NoiseSettings(nearfield=False),  # the peer's voice is a tone: Nearfield removes it
     )
 ```
 
-`InterruptionSettings`, `WordSettings` and `TurnSettings` come from `t2_agentic_voice`, beside
+`InterruptionSettings`, `NoiseSettings`, `WordSettings` and `TurnSettings` come from `t2_agentic_voice`, beside
 `VoiceSettings`.
 
 ## One turn, and a stop over its reply
