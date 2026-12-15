@@ -292,7 +292,8 @@ on all the audio the call hears: the speech detector, speech-to-text and Smart T
 output, 48 ms later, so a colleague talking behind the caller is turned down for the
 turn-taking and the words alike; the call's recording keeps the audio as it came, and the level gate stands aside
 while Nearfield runs. The call never waits on the model: should the server fall behind (a piece
-waiting more than 0.2 s), the audio waiting passes as it came and Nearfield starts again at
+waiting for it), it filters all the audio waiting in one go, about five times as fast as it is
+spoken; only audio that waited more than 0.5 s passes as it came, and Nearfield starts again at
 once, logged as `noise_nearfield_caught_up`; should more than 2 s of the last 10 s of the
 caller's audio have passed so, Nearfield pauses for 10 s of the caller's audio (each later pause
 in the call twice as long), the audio passing as it came, then starts again: it logs

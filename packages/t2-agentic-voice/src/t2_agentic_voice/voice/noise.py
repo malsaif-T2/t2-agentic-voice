@@ -9,9 +9,8 @@ from the call's `noise` group:
 - `noise_steps`: the steps after the caller's tap, in order: under `cleaner = "all"`,
   `CleanerStep`, which cleans all the audio the call hears (the detector, Smart Turn and
   speech-to-text); then, with a Nearfield, `NearfieldStep`, through which they all hear
-  Nearfield's output. The tap
-  stays before them, so a recorded call keeps the browser's audio and can be replayed through
-  every arm (voice/noise_replay.py).
+  Nearfield's output. The tap stays before them, so a recorded call keeps the browser's audio and
+  can be replayed through every arm (voice/noise_replay.py).
 """
 
 from __future__ import annotations
@@ -44,23 +43,19 @@ NearfieldStops = Callable[[NearfieldStopReason, int | None, int | None], None]
 # What the call is told when its Nearfield is back after a pause: the pause's audio (ms).
 NearfieldResumes = Callable[[int], None]
 
-# Nearfield falling behind (D-161, amended 2026-12-14). A piece of the caller's audio that has
-# waited for Nearfield's thread more than `NEARFIELD_BEHIND_S` when its turn comes passes as it
-# came (as late as the model's output), and so does every piece after it until one has waited
-# less than `NEARFIELD_ON_TIME_S`, where Nearfield starts again, afresh: a catch-up. A pause of
-# the whole server then costs a few pieces unfiltered, not the call's Nearfield (the owner's
-# stops of 2026-12-14 were single pauses of 240-300 ms; a gen-2 garbage collection under load took
-# 258 ms), and the call is never more than about `NEARFIELD_BEHIND_S` late for it. When more than
+# Nearfield falling behind (D-161, amended 2026-12-15). The audio waiting for Nearfield's thread is
+# filtered all at once when its turn comes: the model takes a backlog about five times as fast as
+# it is spoken, so a pause of the server costs a moment's lateness, no word and no restart. Only
+# a piece that has waited more than `NEARFIELD_BEHIND_S` passes as it came (as late as the model's
+# output), and so does every piece after it until one has waited less than `NEARFIELD_ON_TIME_S`,
+# where Nearfield starts again, afresh: a catch-up, which costs speech-to-text words, so the call
+# is never more than about `NEARFIELD_BEHIND_S` late for it. When more than
 # `NEARFIELD_GIVE_UP_S` of the last `NEARFIELD_GIVE_UP_WINDOW_S` of the caller's audio had to pass
 # so, the server cannot keep up for now: Nearfield pauses, the audio passing as it came (as late,
-# the model not run, which frees the server for its other calls), and tries again afresh after
-# `NEARFIELD_PAUSE_S` of the caller's audio, each later pause of the call twice as long as the one
-# before, at most `NEARFIELD_PAUSE_MAX_S`. A loaded laptop is slowest at a call's start (its
-# greeting, its connections): there Nearfield fell behind again and again for its first seconds,
-# then kept up (2026-12-14), and a rule that stopped it for the rest of the call stopped every
-# such call. Every number is in seconds of the caller's audio, so the rule holds on any server,
-# faster or slower than the laptop.
-NEARFIELD_BEHIND_S: Final = 0.2
+# the model not run), and tries again afresh after `NEARFIELD_PAUSE_S` of the caller's audio, each
+# later pause of the call twice as long as the one before, at most `NEARFIELD_PAUSE_MAX_S`. Every
+# number is in seconds of the caller's audio, so the rule holds on any server.
+NEARFIELD_BEHIND_S: Final = 0.5
 NEARFIELD_ON_TIME_S: Final = 0.1
 NEARFIELD_GIVE_UP_S: Final = 2.0
 NEARFIELD_GIVE_UP_WINDOW_S: Final = 10.0
@@ -165,8 +160,9 @@ class NearfieldStep(FrameProcessor):
 
     The call never waits on the model: a piece is handed to the thread as it comes and the next
     one taken at once, and the frames leave in the order they came, a frame other than audio
-    after the audio before it (a system frame at once, as Pipecat has them). When Nearfield falls
-    behind, it catches up (`NEARFIELD_BEHIND_S`, the rule's numbers beside it): the pieces
+    after the audio before it (a system frame at once, as Pipecat has them). The pieces waiting
+    when the thread is free are filtered at once, in one run of the model. When Nearfield falls
+    too far behind, it catches up (`NEARFIELD_BEHIND_S`, the rule's numbers beside it): the pieces
     waiting pass as they came, as late, and Nearfield starts again afresh, logged once the
     catch-up ends as `noise_nearfield_caught_up` (how long its first piece waited, how much audio
     passed). More than `NEARFIELD_GIVE_UP_S` of the caller's audio passed so within the last
@@ -204,6 +200,10 @@ class NearfieldStep(FrameProcessor):
         self._sender: asyncio.Task[None] | None = None
         # Whether Nearfield stopped for the call (its model was not made); its pauses so far.
         self.stopped, self.pauses = False, 0
+        # The pieces handed to the thread and not taken yet (its audio, when it came); on the
+        # thread, those it took and did not give back yet.
+        self._handed: deque[tuple[bytes, float]] = deque()
+        self._done: deque[_Piece] = deque()
         self._catching_up = False  # on the thread: the pieces pass as they came
         # On the thread: the caller's audio it took (s), and up to where a pause runs (s of it).
         self._taken, self._pause_ends = 0.0, 0.0
@@ -250,23 +250,41 @@ class NearfieldStep(FrameProcessor):
         if self.stopped or not self.tap.made:
             return _Leaving(frame, kept=True)
         came = time.perf_counter()
-        job = loop.run_in_executor(self._thread, self._take, frame.audio, came)
+        self._handed.append((frame.audio, came))
+        job = loop.run_in_executor(self._thread, self._take)
         return _Leaving(frame, job, came, kept=True)
 
-    def _take(self, pcm16: bytes, came: float) -> _Piece:
-        """On the thread: the piece filtered, or passed as it came when Nearfield catches up
-        (`NEARFIELD_BEHIND_S`) or pauses (`NEARFIELD_PAUSE_S`)."""
-        waited = time.perf_counter() - came
+    def _take(self) -> _Piece:
+        """On the thread, once for each piece handed to it: the next piece, of those taken."""
+        if not self._done:
+            self._done.extend(self._took())
+        return self._done.popleft()
+
+    def _took(self) -> list[_Piece]:
+        """On the thread: every piece waiting filtered at once; or the next one passed as it came,
+        when Nearfield catches up (`NEARFIELD_BEHIND_S`) or pauses (`NEARFIELD_PAUSE_S`)."""
+        pcm16, came = self._handed.popleft()
+        now = time.perf_counter()
+        waited = now - came
         self._taken += len(pcm16) / (2 * NEARFIELD_RATE)
-        if self._taken <= self._pause_ends:
-            return _Piece(*self.tap.pass_on(pcm16), waited, filtered=False, at=self._taken)
-        if self._catching_up:
-            self._catching_up = waited >= NEARFIELD_ON_TIME_S
-        else:
-            self._catching_up = waited > NEARFIELD_BEHIND_S
-        if self._catching_up:
-            return _Piece(*self.tap.pass_on(pcm16), waited, filtered=False, at=self._taken)
-        return _Piece(*self.tap.filter(pcm16), waited, filtered=True, at=self._taken)
+        paused = self._taken <= self._pause_ends
+        if not paused:
+            late = NEARFIELD_ON_TIME_S if self._catching_up else NEARFIELD_BEHIND_S
+            self._catching_up = waited > late
+        if paused or self._catching_up:
+            return [_Piece(*self.tap.pass_on(pcm16), waited, filtered=False, at=self._taken)]
+        taken = [(pcm16, waited, self._taken)]
+        while self._handed:
+            pcm16, came = self._handed.popleft()
+            self._taken += len(pcm16) / (2 * NEARFIELD_RATE)
+            taken.append((pcm16, now - came, self._taken))
+        audio, original = self.tap.filter(b"".join(piece for piece, _, _ in taken))
+        done, start = [], 0
+        for piece, waited, at in taken:
+            end = start + len(piece)
+            done.append(_Piece(audio[start:end], original[start:end], waited, filtered=True, at=at))
+            start = end
+        return done
 
     async def _send(self) -> None:
         """Lets the frames handed to it go, in their turn, each piece once Nearfield is done."""

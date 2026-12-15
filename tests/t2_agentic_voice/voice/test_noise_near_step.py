@@ -1,13 +1,13 @@
 """Nearfield's step in a call (voice/noise.py's `NearfieldStep`, voice/noise_near.py's `NearTap`;
 plan 017, D-161): the step changes only the caller's mono 16 kHz audio frames; the call never
 waits on the model, its frames leaving in their turn; the pieces that come while the model is
-made go on as they came; when Nearfield falls behind, the pieces waiting pass as they came, as
-late, and it starts again afresh, logged; too much audio passed so pauses it, the pieces passing
-as they came, and it comes back afresh after the pause, each pause twice as long as the one
-before, the call told of each; a model that cannot be made stops it for the rest of the call;
-every piece stays paired with its audio for the detector; each call logs its waits, catch-ups
-and pauses; and a call at another rate, or a server without the extra, runs without it,
-logged."""
+made go on as they came; the pieces waiting are filtered at once; when Nearfield falls too far
+behind, the pieces waiting pass as they came, as late, and it starts again afresh, logged; too
+much audio passed so pauses it, the pieces passing as they came, and it comes back afresh after
+the pause, each pause twice as long as the one before, the call told of each; a model that
+cannot be made stops it for the rest of the call; every piece stays paired with its audio for
+the detector; each call logs its waits, catch-ups and pauses; and a call at another rate, or a
+server without the extra, runs without it, logged."""
 
 from __future__ import annotations
 
@@ -189,10 +189,17 @@ def _in_turns(step: NearfieldStep, tail: Tail, groups: list[bytes]) -> None:
     def left(count: int) -> Callable[[], bool]:
         return lambda: len(tail.of(InputAudioRawFrame)) == count
 
+    def begun(before: float, count: int) -> Callable[[], bool]:
+        return lambda: step._taken > before or left(count)()
+
     async def feed(worker: PipelineWorker) -> None:
         out = 0
         for group in groups:
-            for frame in _frames(group):
+            first, *rest = _frames(group)
+            before = step._taken
+            await worker.queue_frame(first)
+            await until(begun(before, out + 1))  # the first piece taken alone, the rest behind it
+            for frame in rest:
                 await worker.queue_frame(frame)
             out += len(group) // (PIECE * 2)
             await until(left(out))
@@ -204,10 +211,28 @@ def _logged(caplog: pytest.LogCaptureFixture, name: str) -> list[dict[str, objec
     return [r.fields for r in caplog.records if r.getMessage() == name]  # type: ignore[attr-defined]
 
 
-def test_when_nearfield_falls_behind_the_audio_waiting_passes_and_it_starts_again(
+def test_the_audio_waiting_is_filtered_at_once_and_none_passes_as_it_came(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     caplog.set_level(logging.INFO)
+    model = Pausing({0})  # the server stops 0.3 s in the first piece's run; 24 wait behind it
+    tap = NearTap(lambda: model, call_id="call-1")
+    tap.make()
+    step, tail = NearfieldStep(tap), Tail()
+    audio = noise_at(-20.0, 0.5, seed=18)
+    _in_turns(step, tail, [audio])
+    assert model.runs < 10 and model.resets == 0  # a run for what waited, not one for each piece
+    assert np.abs(samples(_audio_out(tail)) - 0.5 * samples(late(audio))).max() <= 1
+    assert tap.take(len(audio)) == late(audio)  # each piece paired with its own
+    (waited,) = _logged(caplog, "noise_nearfield_waited")
+    assert (waited["pieces"], waited["catch_ups"], waited["passed_ms"]) == (25, 0, 0)
+
+
+def test_when_nearfield_falls_behind_the_audio_waiting_passes_and_it_starts_again(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level(logging.INFO)
+    monkeypatch.setattr(noise, "NEARFIELD_BEHIND_S", 0.2)
     model = Pausing({0})  # the first piece's run takes 0.3 s; four pieces wait behind it
     tap = NearTap(lambda: model, call_id="call-1")
     tap.make()
@@ -236,6 +261,7 @@ def test_too_much_audio_unfiltered_pauses_nearfield_and_it_comes_back(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     caplog.set_level(logging.INFO)
+    monkeypatch.setattr(noise, "NEARFIELD_BEHIND_S", 0.2)
     monkeypatch.setattr(noise, "NEARFIELD_GIVE_UP_S", 0.05)  # past 50 ms unfiltered: a pause
     monkeypatch.setattr(noise, "NEARFIELD_PAUSE_S", 0.2)
     model = Pausing({0})  # the first run takes 0.3 s: the four pieces behind it pass

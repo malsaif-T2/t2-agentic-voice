@@ -1,6 +1,7 @@
 """The runtime's start, inside its lifespan (api/runtime.py's "The lifespan", which says what is
-opened, in what order, and how each part is closed): `start`, and what it runs off the loop, every
-secret the settings name read (`_resolve_secrets`) and the platform detection the Groq SDK runs
+opened, in what order, and how each part is closed): `start`, and what it runs off the loop, the
+interpreter's threads made to take turns quickly (`_quick_turns`), every secret the settings name
+read (`_resolve_secrets`) and the platform detection the Groq SDK runs
 before its first request (`_warm`, TD-012). It reads the observers' bounds through
 api/observers.py, where a test patches them. api/runtime.py gives `_resolve_secrets` and `_warm`
 too, where they were.
@@ -10,8 +11,9 @@ from __future__ import annotations
 
 import asyncio
 import platform
+import sys
 from contextlib import AsyncExitStack
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from t2_agentic_voice.agent.talker import chat_talkers
 from t2_agentic_voice.api import observers
@@ -30,6 +32,24 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 
+# How long a thread of the server may run Python while another waits for its turn (Python's own
+# default is 5 ms). Python runs one thread's code at a time, and a call's models (Nearfield, the
+# speech detector, Smart Turn) each ask for their turn again many times for every 20 ms of audio:
+# beside one thread busy with Python, Nearfield took 373% of real time at 5 ms and 24% at 0.5 ms
+# (the owner's laptop idle, 2026-12-15; D-161), so any busy moment of the server's own starved
+# it. Under 1 ms on purpose: Windows rounds a wait of 1 ms or more up to its clock's tick (about
+# 15 ms), and 1 ms was no better than 5.
+SWITCH_INTERVAL_S: Final = 0.0005
+
+
+def _quick_turns(stack: AsyncExitStack) -> None:
+    """Python's switch interval at `SWITCH_INTERVAL_S` while the runtime runs, put back as it was
+    at its close; left alone when it is as short already."""
+    before = sys.getswitchinterval()
+    if before > SWITCH_INTERVAL_S:
+        sys.setswitchinterval(SWITCH_INTERVAL_S)
+        stack.callback(sys.setswitchinterval, before)
+
 
 async def start(runtime: VoiceRuntime, stack: AsyncExitStack) -> None:
     """Start `runtime`, each part's close pushed on `stack` as it is opened."""
@@ -38,6 +58,7 @@ async def start(runtime: VoiceRuntime, stack: AsyncExitStack) -> None:
     settings, agent = runtime._settings, runtime._agent
     lock = LockFile.take(settings.storage.var_dir)
     stack.callback(lock.release)
+    _quick_turns(stack)
     await asyncio.to_thread(_resolve_secrets, settings)
     providers = runtime._providers or Providers.from_settings(settings)
     classifier = await opened(providers, agent, settings, stack)  # each turn's language

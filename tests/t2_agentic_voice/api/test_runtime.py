@@ -1,7 +1,8 @@
 """The runtime (api/runtime.py): built with no IO, refusing settings its `env` refuses even in a
 copy that skipped validation; its router refusing `env` test and a runtime with no identity
 source, but under `t2v dev`; its lifespan opening each part in order and closing each, on the way
-out and after a failure at start, the lock released; and the providers built from the
+out and after a failure at start, the lock released, Python's threads taking turns quickly
+meanwhile; and the providers built from the
 settings."""
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
+import sys
 from pathlib import Path
 from typing import Any, ClassVar, cast
 
@@ -25,6 +27,7 @@ from t2_agentic_voice.api.runtime import (
     Providers,
     VoiceRuntime,
 )
+from t2_agentic_voice.api.runtime_start import SWITCH_INTERVAL_S
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.errors import ConfigurationError, ProviderError
 from t2_agentic_voice.core.settings.groq import GroqSettings
@@ -256,6 +259,27 @@ def test_the_lifespan_runs_once_at_a_time(tmp_path: Path) -> None:
                     pass  # refused first
 
     asyncio.run(scene())
+
+
+@pytest.mark.parametrize(("before", "during"), [(0.005, SWITCH_INTERVAL_S), (0.0001, 0.0001)])
+def test_threads_take_turns_quickly_while_the_runtime_runs_and_as_before_after(
+    tmp_path: Path, before: float, during: float
+) -> None:
+    """D-161: Python's 5 ms starves a call's models beside any busy thread; a shorter one set by
+    the team is kept. Under 1 ms, which Windows would round up to its clock's tick."""
+    assert SWITCH_INTERVAL_S < 0.001
+    harness, own = Harness(dev_settings(tmp_path)), sys.getswitchinterval()
+
+    async def scene() -> None:
+        async with serving(harness.app()):
+            assert sys.getswitchinterval() == pytest.approx(during)
+        assert sys.getswitchinterval() == pytest.approx(before)
+
+    sys.setswitchinterval(before)
+    try:
+        asyncio.run(scene())
+    finally:
+        sys.setswitchinterval(own)
 
 
 def test_a_short_secret_in_a_file_stops_the_start(tmp_path: Path) -> None:

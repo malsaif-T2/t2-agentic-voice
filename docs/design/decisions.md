@@ -6008,3 +6008,26 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   not measured (it needs a real microphone; the takes were recorded with it on, the pages'
   default), so it stays as it was. The tests' shared settings turn Nearfield off, since their
   caller is a synthetic tone, which Nearfield removes.
+- **Amended (2026-12-15, what starved Nearfield):** the owner's call on an idle laptop still paused
+  Nearfield twice (10.7 s in, as their first turn ended; 42.2 s in, after a flight search). The
+  load of other programs, blamed until now, was not the cause. Python runs one thread's code at a
+  time, and Nearfield's thread asks for its turn again many times for every 20 ms of audio,
+  waiting each time up to Python's switch interval (5 ms; Windows rounds it up to its clock's
+  tick, about 15 ms): beside a single thread busy with Python, on an idle laptop, it took 373% of
+  real time, against 22% alone. So any busy moment of the server itself starved it; a laptop on
+  battery, or otherwise slowed (2.5 to 3 times slower in Windows' efficiency mode), reached that
+  sooner: the owner's two calls of 2026-12-14 with 105 and 123 catch-ups ran on battery. Two
+  changes. The runtime sets Python's switch interval to 0.5 ms while it runs
+  (`SWITCH_INTERVAL_S`, api/runtime_start.py; put back at its close, a shorter one kept), which
+  brings the 373% to 24% (1 ms is no better than 5 on Windows). And the audio waiting for Nearfield is
+  filtered in one run of the model, about five times as fast as it is spoken, its output the same
+  to the sample as piece by piece, in place of passing unfiltered with the model started afresh;
+  only audio that waited more than 0.5 s (`NEARFIELD_BEHIND_S`, 0.2 before) still passes so.
+  Measured in turns of 12 s, two rounds, a thread busy 2 s of every 4: batching alone came up to
+  2.4 s late (58% of the audio over 0.5 s); Nearfield in a process of its own, up to 0.6 s; both
+  changes, up to 0.47 s, and 0.25 s on the slowed laptop, none over 0.5 s, for 0.37 of a core
+  against 0.32 when nothing is busy. In real 60 s calls on Agent Lab, a thread busy 2 s of every 8:
+  24 catch-ups and 6.7 s unfiltered before, none after (longest wait 42 ms); on the laptop slowed
+  as well, none after (longest 495 ms, so close to the limit). A process of its own was left out: no better, and more to
+  run. The cost: two threads busy with Python at once slow each other down (to about a quarter
+  between them on Windows).

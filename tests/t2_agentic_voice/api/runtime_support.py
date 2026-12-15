@@ -29,6 +29,7 @@ from t2_agentic_voice.api.runtime import Providers, VoiceRuntime
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.errors import JoinRejected
 from t2_agentic_voice.core.identity import Caller, Consent
+from t2_agentic_voice.core.settings.noise import NoiseSettings
 from t2_agentic_voice.core.settings.storage import StorageSettings
 from t2_agentic_voice.domain.declaration import Language, VoiceAgent
 from t2_agentic_voice.domain.ports.chat_model import ChatModel
@@ -56,7 +57,9 @@ PLAIN = Consent(version=None, record_audio=False)
 
 
 def dev_settings(tmp_path: Path, **groups: Any) -> VoiceSettings:
-    """Settings a router serves (`env` dev; `test` is refused), under the test's own folder."""
+    """Settings a router serves (`env` dev; `test` is refused), under the test's own folder;
+    Nearfield off, since it would take out the tests' caller, a tone (D-161)."""
+    groups.setdefault("noise", NoiseSettings(nearfield=False))
     return VoiceSettings(env="dev", storage=StorageSettings(var_dir=tmp_path / "var"), **groups)
 
 

@@ -80,7 +80,8 @@ def test_nearfield_alone_is_on_by_default_every_other_switch_off() -> None:
 def test_a_calls_switches_are_taken_once_on_the_runtimes_own_speech_to_text(
     tmp_path: Path,
 ) -> None:
-    harness = Harness(_settings(tmp_path))
+    settings = _settings(tmp_path)
+    harness, own = Harness(settings), settings.noise.model_copy()
 
     async def scene() -> None:
         async with _serving(harness.app()) as http:
@@ -95,7 +96,7 @@ def test_a_calls_switches_are_taken_once_on_the_runtimes_own_speech_to_text(
             assert taken.settings.noise == NoiseSettings.model_validate(GATED)
             assert taken.stt is harness.stt and taken.stt_model is None
             assert taken.settings.stt == harness.runtime._settings.stt
-            assert harness.runtime._settings.noise == NoiseSettings()  # the server's own kept
+            assert harness.runtime._settings.noise == own  # the server's own kept
             assert (await offered(http, one, secret)).status_code == 200
             late = await _noise(http, one, secret, GATED)
             assert (late.status_code, late.json()["code"]) == (409, "already_offered")
