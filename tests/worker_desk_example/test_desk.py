@@ -188,7 +188,9 @@ async def test_an_order_goes_when_the_turn_has_ended_on_its_words() -> None:
     await scene.connect()
     await scene.desk.worker.start("find a laptop")
     given = await scene.desk.change(scene.ctx("only lenovo"), "both", "Lenovo only")
-    assert given == {"status": "Passed on. The job goes on with it."}
+    assert given == {
+        "status": "Passed on. The job goes on with it; what it had asked before is dropped."
+    }
     assert _changes(scene) == []  # the person may still go on
     await scene.ended("Only Lenovo.")
     assert _changes(scene) == ["only lenovo (The talker understood: Lenovo only)"]
@@ -390,3 +392,21 @@ async def test_a_clean_start_forgets_the_job_and_the_chat() -> None:
     await scene.desk.start_over()
     assert "No job yet." in scene.board("hello") and not scene.desk.chat.lines
     await scene.desk.aclose()
+
+
+@pytest.mark.parametrize(("played", "left"), [(1.0, 0), (0.1, 1)])
+@in_a_loop
+async def test_a_step_read_out_in_the_reply_it_opened_under_is_not_read_out_again(
+    played: float, left: int
+) -> None:
+    """The step opened after the reply's note was read, so that note did not have it."""
+    scene = Scene([Step("Opening the form", 2), NeedsYes("send the form")])
+    await scene.connect()
+    scene.live.held = asyncio.Event()  # the call is busy with the person's turn
+    await scene.worker.start("fill in the form")
+    scene.board("any news")
+    turn = await scene.ended("any news")
+    await scene.clock.advance(4)
+    scene.desk.step_to_approve()  # approve_step, called in the same reply
+    await scene.answered(turn, "The job is ready to send the form.", played)
+    assert len(scene.desk.bell.news.untold()) == left

@@ -10,7 +10,7 @@ import pytest
 from t2_agentic_voice import ProviderError
 from t2_agentic_voice.evals import FunctionLLM, ScriptedLLM
 from t2_agentic_voice.ports import ChatEvent
-from worker_desk_example.model_player import ModelPlayer
+from worker_desk_example.model_player import ModelPlayer, _read
 from worker_desk_example.shapes import RefusedError
 from worker_desk_example.worker import (
     Ask,
@@ -153,3 +153,9 @@ async def test_a_model_that_gives_no_move_is_asked_again_then_fails_the_job() ->
     await clock.advance(20)
     job = worker.snapshot()
     assert job is not None and job.state == "failed" and len(job.steps) == 2
+
+
+def test_a_step_never_repeats_the_read_backs_own_opening() -> None:
+    """Heard in a live call: "The job is ready to The job is ready to book a table"."""
+    made = _read('{"move": "approve", "text": "The job is ready to book a table for three"}')
+    assert isinstance(made, NeedsYes) and made.text == "book a table for three"

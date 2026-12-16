@@ -57,7 +57,7 @@ type Control = Literal["pause", "resume"]
 # What each order's tool answers the talker: how things stand from now on, newer than the note.
 PASSED_ON: Final = {
     "start_task": "Passed on. The job has just begun.",
-    "change_task": "Passed on. The job goes on with it.",
+    "change_task": "Passed on. The job goes on with it; what it had asked before is dropped.",
     "answer_question": "Passed on. That question is closed, and the job goes on.",
     "decline_step": "Passed on. The step will not be done.",
 }
@@ -77,6 +77,7 @@ class Desk:
         self.jobs, self.orders = Jobs(worker), Orders(self._order_refused)
         self._typed: set[int] = set()  # the call's turns that were typed
         self._settling: int | None = None  # the step a spoken yes is approving now
+        self._reading: int | None = None  # the step the talker's reply under way reads out
         worker.listen(self._happened)
 
     async def run(self) -> None:
@@ -159,6 +160,9 @@ class Desk:
         self.chat.said("talker", "spoken", said)
         turn = self.turns.replied(event.turn_id, heard=bool(said) and event.played_fraction > 0)
         told = said not in self._notices | {""}  # a reply, not the error line
+        if told and self._reading is not None and event.played_fraction >= HEARD:
+            self.bell.news.closed(self._reading)  # it may have opened after the note was read
+        self._reading = None
         if turn is not None and told and event.played_fraction >= HEARD:
             self.bell.news.told(turn.shown)
 
@@ -273,6 +277,7 @@ class Desk:
             raise ToolError(
                 "This step spends money: only the Approve button on the page approves it. Say so."
             )
+        self._reading = step.number
         return step
 
     async def approve_spoken(self, number: int) -> None:

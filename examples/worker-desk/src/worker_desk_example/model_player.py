@@ -10,6 +10,7 @@ job (`FEWEST`, `MOST` moves) are kept in code where the prompt alone may not hol
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from typing import Annotated, Final, Literal
 
@@ -97,6 +98,9 @@ _MOVES: TypeAdapter[_StepMove | _AskMove | _ApproveMove | _FinishMove] = TypeAda
 )
 
 
+_OPENING = re.compile(r"^(the job is|i am|i'm) ready to\s+", re.IGNORECASE)
+
+
 def _read(text: str) -> Move | None:
     """The move `text` holds, its JSON object alone; None when it holds none."""
     try:
@@ -110,7 +114,8 @@ def _read(text: str) -> Move | None:
         case _AskMove():
             return Ask(made.text, options=made.options, goal=made.goal)
         case _ApproveMove():
-            return NeedsYes(made.text, text_ar=made.text_ar, pays=made.pays, goal=made.goal)
+            what = _OPENING.sub("", made.text)  # the read-back says it itself
+            return NeedsYes(what, text_ar=made.text_ar, pays=made.pays, goal=made.goal)
         case _FinishMove():
             return Finish(made.text, goal=made.goal)
 

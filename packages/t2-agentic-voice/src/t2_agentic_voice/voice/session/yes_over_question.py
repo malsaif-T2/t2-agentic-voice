@@ -51,7 +51,10 @@ on, with any words (below).
   that ends the reply, the first turn a reply at most. Answered, the words go to their agent as
   the next turn: a user message after a text question, through their `answer` after a pause.
 - **An agent with a board** (plan 020) is held to the same: its talker asks its worker's questions,
-  which city or which name, whose answer is a word on no yes list.
+  which city or which name, whose answer is a word on no yes list. Its talker also says news after
+  a question, so the question need not end the reply (`after_question`): a turn begun once any
+  question of the reply could be heard is answered, and so is one begun once the reply was over, in
+  its tail, whatever it said, unless it was a listening sound: there is no voice to go on.
 """
 
 from __future__ import annotations
@@ -95,6 +98,24 @@ class Held:
     heard: HeardWords
     event: Transcribed
     reply_id: ReplyId
+    listening: bool = False  # a listening sound, by the verdict
+
+
+def after_question(reply: Reply, speech_at: float | None, *, listening: bool) -> bool:
+    """Whether speech begun at `speech_at` answers `reply`, which has ended, for an agent with a
+    board (the module's last point)."""
+    if speech_at is None or not reply.clauses or reply.cut or reply.stopped:
+        return False
+    if any(clause.part is not None for clause in reply.clauses) or not reply.over(speech_at):
+        return False
+    if not listening and reply.ended_at is not None and speech_at >= reply.ended_at:
+        return True
+    asked = [
+        began(reply, (index,))
+        for index, clause in enumerate(reply.clauses)
+        if clause.played and clause.caption.rstrip().endswith(QUESTION_MARKS)
+    ]
+    return any(heard_at is not None and heard_at <= speech_at for heard_at in asked)
 
 
 def over_question(reply: Reply, speech_at: float | None) -> bool:
@@ -133,7 +154,8 @@ class YesOverQuestion:
         self._follows, self._answer = follows, answer
         self._guarded, self._sync, self._clock = guarded, sync, setup.clock
         agent = setup.agent  # any words, always (D-155; plan 020)
-        self._any = agent.brain is not None or agent.board is not None
+        self._board = agent.board is not None
+        self._any = agent.brain is not None or self._board
         self._on = setup.settings.interruptions.answer_yes_over_question or self._any
         self._wait_s = setup.settings.turns.vad_start_ms / 1000 + LAG_S
         self._held: list[Held] = []
@@ -169,7 +191,10 @@ class YesOverQuestion:
             return False
         if self._any and verdict.reason != "listening" and speech_at is not None:
             self._let_go(speech_at)  # the caller's later word takes an earlier one back
-        self._held.append(Held(turn=turn, heard=heard, event=event, reply_id=reply_id))
+        listening = verdict.reason == "listening"
+        self._held.append(
+            Held(turn=turn, heard=heard, event=event, reply_id=reply_id, listening=listening)
+        )
         self._line("question_yes_held", turn)
         return True
 
@@ -282,7 +307,10 @@ class YesOverQuestion:
             return "stopped"
         if held.reply_id in self._answered:
             return "second"
-        return None if over_question(reply, held.heard.speech_at) else "not_over"
+        speech_at = held.heard.speech_at
+        if self._board and after_question(reply, speech_at, listening=held.listening):
+            return None
+        return None if over_question(reply, speech_at) else "not_over"
 
     def _keeps(self, heard: HeardWords) -> bool:
         """Whether `heard`, words the voice went on over, keep a held yes: another yes, or

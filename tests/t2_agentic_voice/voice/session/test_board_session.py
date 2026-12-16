@@ -151,6 +151,50 @@ def test_a_short_answer_over_its_question_is_the_next_turn(
     assert [turn.words for turn in talker.turns[1:]] == (["Jeddah"] if board else [])
 
 
+@AGENTS
+@pytest.mark.parametrize("over", ["the sentence after its question", "its tail"])
+def test_a_short_answer_after_its_question_is_the_next_turn(
+    settings: VoiceSettings, board: bool, over: str
+) -> None:
+    """A live call, 2026-12-16: "Would you like the weather now, or after it? The booking still
+    waits.", then "After it." 0.2 s past its end: an overlap of the tail, let go as no answer."""
+    script = two_clauses("Now, or after it?", "The made-up booking still waits.", "en")
+    io, _session, talker = board_call(settings, script, agent=BOARD_AGENT if board else AGENT)
+
+    async def drive() -> None:
+        await summary_played(io)
+        if over == "its tail":
+            await question_ends(io)
+            await io.clock.advance(0.1)
+        await said(io, 1, "After that")
+        if over != "its tail":
+            await question_ends(io)
+        await waited(io)
+
+    asyncio.run(drive())
+    assert [turn.words for turn in talker.turns[1:]] == (["After that"] if board else [])
+
+
+@pytest.mark.parametrize(("words", "answered"), [("Jeddah", True), ("mm-hmm", False)])
+def test_words_in_the_tail_of_a_reply_that_asked_nothing(
+    settings: VoiceSettings, words: str, answered: bool
+) -> None:
+    """The voice is silent by then, so there is nothing to go on over: a word of the caller's own
+    is a turn, and a listening sound is still none."""
+    script = two_clauses("I found a made-up trip.", "It leaves at 9.", "en")
+    io, _session, talker = board_call(settings, script, agent=BOARD_AGENT)
+
+    async def drive() -> None:
+        await summary_played(io)
+        await question_ends(io)
+        await io.clock.advance(0.1)
+        await said(io, 1, words)
+        await waited(io)
+
+    asyncio.run(drive())
+    assert [turn.words for turn in talker.turns[1:]] == ([words] if answered else [])
+
+
 def _quiet(turn: TalkerTurn) -> list[Step]:
     return answer() if turn.app else answer(SAID)
 
