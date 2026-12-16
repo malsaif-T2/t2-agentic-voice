@@ -64,6 +64,11 @@ Both go in the agent's `tools`, each name once.
   tool of yours that writes outside an action, names the phrases that say its write was done,
   said only once a result of it marked `ToolResult(done=True)` came in the call
   ([safety.md](safety.md), "A tool that writes").
+- **`read_only=True`** says that the tool changes nothing. It matters on a turn your app started
+  (`speak_up`, for an agent with a `board`): no one asked for anything then, so the talker is
+  offered only the tools that say it, and the actions, which ask the caller first. The default is
+  False, so a tool that starts or changes something is never run there by accident.
+  `knowledge_tool` is read-only already, and a tool with `claims=` may not be.
 
 ### Wrapping a function you already have
 

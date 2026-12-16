@@ -32,7 +32,10 @@ turn's (agent/turn.py): it is dropped before any clause of it reaches here.
   it writes for the call's day in each of the agent's languages, the team's words the same
   every day and the day's dates true), which its talker keeps as evidence from the call's first
   reply (agent/talker.py), since a phone number or a price its team wrote there is the team's
-  own word. A number from the model's own knowledge (a year, an oven's heat) stays blocked.
+  own word; and, for an agent with a board (plan 020), each note its talker was given, from the
+  turn it was read in (agent/board_reader.py): the app's word on its worker's results, which no
+  tool of the call returned. A note backs no claim (rule A): it is no record of an action.
+  A number from the model's own knowledge (a year, an oven's heat) stays blocked.
 
 Both run on what the record and the tools hold as each clause comes, so a write that completes
 during a reply is evidence from then on.

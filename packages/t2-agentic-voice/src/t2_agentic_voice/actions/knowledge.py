@@ -93,6 +93,7 @@ def knowledge_tool(
         timeout_s=timeout_s,
         progress=progress,
         progress_after_s=progress_after_s,
+        read_only=True,
     )
 
 

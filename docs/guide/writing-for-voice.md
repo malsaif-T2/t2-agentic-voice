@@ -67,6 +67,38 @@ CALLBACK_INSTRUCTIONS = (
 )
 ```
 
+## The note on your worker's job
+
+An agent in front of a slow worker (a browsing agent, a long job) declares a `board`: a function
+that returns a note on how the work stands. The talker reads it afresh at every turn, at the end of
+the caller's message, and its numbers may be said as a tool's may. An agent with a board also gets
+three rules after the others: the note is the truth about the work, and what it does not say the
+talker does not know; say what it marks as not told yet, after answering the caller, and never read
+it out; and on a turn your app started, say what is new, call the action the note asks for, or say
+nothing.
+
+So write the note as a few plain sentences, the most important first:
+
+```python
+async def board(ctx: BoardContext) -> str | None:
+    job = desk.job_of(ctx.call_id)
+    return None if job is None else job.note()
+```
+
+- Weak: "status=WAITING q=dest_city step=14/30". The talker has to guess what it means, and may say
+  "step 14".
+- Better: "The job: find a flight to Riyadh. It is waiting for an answer, not told yet: which day
+  does the caller want to leave? It has found nothing yet."
+- **Mark what was not told**, and take the mark off only when `speak_up` says the caller heard it.
+  The board only reads: it may be asked twice for one turn, so it must not mark anything itself.
+- **Say what is not known** ("It has found nothing yet"), or the talker may fill the gap.
+- **Keep it short and quick.** At most 2,000 characters are read, the rest is cut. A board that
+  takes over 0.3 s, or fails, leaves the turn without a note. An async board runs on the call's
+  event loop, a plain one in a worker thread, as a tool does.
+- **It proves no action.** For an agent that declares actions, "your request has been sent" is
+  still said only on the action's own result or a status tool's, whatever the note says
+  ([tools-and-actions.md](tools-and-actions.md), "Lookups: a status tool").
+
 ## Short spoken clauses
 
 Each clause goes to the voice as soon as the model has written it, while the model writes the

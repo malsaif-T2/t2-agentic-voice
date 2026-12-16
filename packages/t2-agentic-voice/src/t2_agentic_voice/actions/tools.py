@@ -11,8 +11,10 @@ to have its result discarded (the design's 3.2).
   whether the model may write that line itself under `session.model_progress_line`
   (`model_line`, True by default; False keeps the stock line, as a tool that changes things
   wants, since its line is said while the change may not yet be agreed); what a barge-in does to
-  it (`on_interrupt`: `cancel`, the default for a read tool, or `finish`); and `bind`, its
-  parameters filled from the session, never shown to the talker (`from_caller`).
+  it (`on_interrupt`: `cancel`, the default for a read tool, or `finish`); `bind`, its
+  parameters filled from the session, never shown to the talker (`from_caller`); and `read_only`,
+  the team's word that it changes nothing (False: not said, since a tool may write, D-113). Only
+  a tool that says so runs on a turn the app started (plan 020), where no one asked for anything.
 - **`@tool`** makes one of an async or a sync function (a sync one runs in a worker thread),
   its parameters read from the signature; a parameter annotated `CallContext` is the call's
   context, found by its type, and optional. **`Tool.from_function`** wraps an existing function
@@ -54,6 +56,7 @@ from pydantic import (
     JsonValue,
     PrivateAttr,
     ValidationError,
+    ValidationInfo,
     field_validator,
     model_validator,
 )
@@ -95,6 +98,7 @@ _FIXES = {
     "bind": 'bind each parameter with from_caller("subject") or another field of the caller',
     "reports_on": 'name the actions its results report on, as reports_on=["open_request"]',
     "claims": "give claims a Claims of the phrases, by language, that say its write was done",
+    "read_only": "give read_only=True only to a tool that changes nothing, and so has no claims",
 }
 
 
@@ -214,12 +218,20 @@ class Tool(_Frozen):
     )
     reports_on: tuple[Annotated[str, Field(pattern=TOOL_NAME)], ...] = ()
     claims: InstanceOf[Claims] | None = None
+    read_only: bool = False
 
     @field_validator("description")
     @classmethod
     def _says_something(cls, value: str) -> str:
         if not value.strip():
             raise ValueError("a tool's description tells the talker when to call it")
+        return value
+
+    @field_validator("read_only")
+    @classmethod
+    def _writes_nothing(cls, value: bool, info: ValidationInfo) -> bool:
+        if value and info.data.get("claims") is not None:
+            raise ValueError("a tool whose claims say its write was done is not read-only")
         return value
 
     @model_validator(mode="after")
@@ -243,6 +255,7 @@ class Tool(_Frozen):
         bind: Mapping[str, FromCaller] | None = None,
         reports_on: Sequence[str] = (),
         claims: Claims | None = None,
+        read_only: bool = False,
     ) -> Tool:
         """`function`, async or sync, as a tool named `name` (the function's own by default):
         its parameters' model read from its signature, a `CallContext` parameter and those
@@ -263,6 +276,7 @@ class Tool(_Frozen):
             "bind": bound,
             "reports_on": reports_on,
             "claims": claims,
+            "read_only": read_only,
         }
         try:
             return cls.model_validate(values)
@@ -297,6 +311,7 @@ def tool(
     bind: Mapping[str, FromCaller] | None = None,
     reports_on: Sequence[str] = (),
     claims: Claims | None = None,
+    read_only: bool = False,
 ) -> Callable[[Callable[..., Any]], Tool]:
     """The decorator that makes an async or a sync function a `Tool` (`Tool.from_function`'s
     arguments): `@tool(description="...", timeout_s=3)`."""
@@ -314,6 +329,7 @@ def tool(
             bind=bind,
             reports_on=reports_on,
             claims=claims,
+            read_only=read_only,
         )
 
     return made
