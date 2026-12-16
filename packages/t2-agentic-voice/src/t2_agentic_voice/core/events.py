@@ -23,6 +23,7 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from t2_agentic_voice.core.app_turns import AppTurnSource
 from t2_agentic_voice.core.call_report import CallReport as CallReport
 from t2_agentic_voice.core.call_report import CandidateType as CandidateType
 from t2_agentic_voice.core.call_report import ClientConnection as ClientConnection
@@ -114,6 +115,15 @@ class UserTurnEnded(_TurnEvent):
 
     heard: str
     reply_played: str | None = None
+
+
+class AppTurnBegan(_TurnEvent):
+    """The app started the turn (`LiveCall`, plan 020), before every other event of it: `typed`,
+    the caller's words typed into the call, which its `UserTurnEnded` then holds; or `app`, the
+    talker speaking up by itself, which no `UserTurnEnded` follows, since no one said anything.
+    A call the app starts no turn in has none."""
+
+    source: AppTurnSource
 
 
 class Interrupted(Event):
@@ -245,6 +255,7 @@ EVENTS: tuple[type[Event], ...] = (
     CallStarted,
     CallEnded,
     UserTurnEnded,
+    AppTurnBegan,
     Interrupted,
     AgentSpeechEnded,
     ToolStarted,

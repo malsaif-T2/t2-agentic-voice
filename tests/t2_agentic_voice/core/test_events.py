@@ -14,6 +14,7 @@ from t2_agentic_voice.core.events import (
     ActionCompleted,
     ActionUnconfirmed,
     AgentSpeechEnded,
+    AppTurnBegan,
     CallEnded,
     CallReport,
     CallStarted,
@@ -55,6 +56,7 @@ def test_the_events_are_the_closed_list_the_session_emits() -> None:
         "CallStarted",
         "CallEnded",
         "UserTurnEnded",
+        "AppTurnBegan",
         "Interrupted",
         "AgentSpeechEnded",
         "ToolStarted",
@@ -80,6 +82,7 @@ def test_every_event_carries_its_call_its_turn_and_its_time() -> None:
     events = [
         CallEnded(call_id="c-1", at=AT, report=_report()),
         UserTurnEnded(call_id="c-1", turn_id=0, at=AT, heard=""),
+        AppTurnBegan(call_id="c-1", turn_id=1, at=AT, source="app"),
         Interrupted(call_id="c-1", turn_id=1, at=AT, kind="stop"),
         AgentSpeechEnded(call_id="c-1", turn_id=1, at=AT, text="x", played_fraction=0.5),
         ToolStarted(call_id="c-1", turn_id=1, at=AT, tool="search_help", tool_call_id="t-1"),
@@ -119,6 +122,7 @@ def test_an_interruption_names_the_rules_step_only_when_the_rule_decided() -> No
     ("event", "values"),
     [
         (UserTurnEnded, {"heard": "x"}),  # a turn's event names its turn
+        (AppTurnBegan, {"turn_id": 0, "source": "speech"}),  # the caller's own has no event of it
         (CallStarted, {"turn_id": -1}),
         (CallStarted, {"turn_id": MAX_INDEX + 1}),
         (CallStarted, {"at": datetime(2026, 11, 2, 12, 0)}),  # no time zone
@@ -147,6 +151,16 @@ def test_an_event_refuses_what_is_not_in_its_list(
 ) -> None:
     with pytest.raises(ValidationError):
         event.model_validate({"call_id": "c-1", "at": AT} | values)
+
+
+def test_a_turns_record_names_its_source_only_when_it_is_not_speech() -> None:
+    """A call the app starts no turn in is reported exactly as before there were any."""
+    spoken = TurnRecord(turn_id=0, heard="hello")
+    assert spoken.source == "speech" and "source" not in spoken.model_dump()
+    assert "source" not in spoken.model_dump_json()
+    told = TurnRecord(turn_id=1, heard="", source="app")
+    assert told.model_dump()["source"] == "app"
+    assert TurnRecord.model_validate_json(told.model_dump_json()) == told
 
 
 def test_turn_metrics_are_a_turns_times() -> None:

@@ -31,6 +31,7 @@ from t2_agentic_voice.voice.session.commands import (
     HangUp,
     HearOverlap,
     ListenIn,
+    OpenAppTurn,
     ReadBackWait,
     Send,
     Speak,
@@ -40,6 +41,8 @@ from t2_agentic_voice.voice.session.io import SYSTEM_CLOCK, CallSetup, Commands,
 from t2_agentic_voice.voice.session.session_events import (
     SESSION_EVENTS,
     AgentAudio,
+    AppTurnAsked,
+    AppTurnOpened,
     CallerAudio,
     ClauseFailed,
     ClausePlayed,
@@ -58,6 +61,7 @@ from t2_agentic_voice.voice.session.session_events import (
     TurnClosed,
     TurnHeld,
     TurnOpened,
+    WithdrawAsked,
 )
 
 FRAME = AudioChunk(pcm16=b"\x00\x00" * 2400, sample_rate=24_000)  # a cached phrase's 0.1 s
@@ -89,6 +93,9 @@ EVENTS: list[SessionEvent] = [
     CallerAudio(pcm16=b"\x00\x00" * 320, sample_rate=16_000, at=3.3),
     AgentAudio(pcm16=b"\x00\x00" * 480, sample_rate=24_000, at=3.3),
     FromClient(message=parse_client_message({"v": 1, "type": "hangup"}), at=3.4),
+    AppTurnAsked(at=3.5, words=None, urgent=False, ended=lambda end: None),  # plan 020
+    AppTurnOpened(at=3.6, turn_id=1),
+    WithdrawAsked(at=3.7, done=lambda waited: None),
     TransportFailure(stage="media", at=40.0),
     Ending(reason="caller_left", at=41.0),
 ]
@@ -101,8 +108,18 @@ COMMAND_EXAMPLES: list[Command] = [
     HangUp(reason="hangup"),
     ReadBackWait(waiting=True),
     EndPause(turn_id=0, stopped_at=1.5),
+    OpenAppTurn(source="app"),
 ]
-TURNS = {TurnOpened, TurnHeld, HoldResumed, TurnClosed, Transcribing, Transcribed, PauseWords}
+TURNS = {
+    AppTurnOpened,
+    TurnOpened,
+    TurnHeld,
+    HoldResumed,
+    TurnClosed,
+    Transcribing,
+    Transcribed,
+    PauseWords,
+}
 CLAUSES = {Synthesizing, ClauseQueued, ClausePlayed, ClauseFailed}
 
 

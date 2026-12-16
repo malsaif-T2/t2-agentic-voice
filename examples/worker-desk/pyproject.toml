@@ -1,0 +1,21 @@
+[project]
+name = "t2-agentic-voice-worker-desk-example"
+version = "0.1.0"
+description = "Our talker in front of a slow worker, with T2 Agentic Voice: a pretend browsing job the talker starts, follows, steers and tells the news of, by voice and typing in one page."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.162.0",
+    "pydantic>=2.13.5",
+    "t2-agentic-voice",
+    "uvicorn>=0.54.0",
+]
+
+[tool.uv.sources]
+t2-agentic-voice = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.11.31,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "worker_desk_example"

@@ -26,6 +26,7 @@ from t2_agentic_voice.voice.session.commands import (
     HangUp,
     HearOverlap,
     ListenIn,
+    OpenAppTurn,
     ReadBackWait,
     Send,
     Speak,
@@ -46,6 +47,11 @@ from t2_agentic_voice.voice.session.session_events import (
     TurnOpened,
 )
 
+from tests.t2_agentic_voice.app_turn_fakes import (
+    app_turn_asked,
+    app_turn_opened,
+    withdraw_asked,
+)
 from tests.t2_agentic_voice.fake_session import FakeSession
 from tests.t2_agentic_voice.fakes import FakeClock, FakePhrases
 from tests.t2_agentic_voice.session_fakes import (
@@ -68,6 +74,7 @@ ONE_OF_EACH: list[Command] = [
     HangUp(reason="hangup"),
     ReadBackWait(waiting=True),
     EndPause(turn_id=0, stopped_at=1.0),
+    OpenAppTurn(source="app"),
 ]
 
 
@@ -213,6 +220,9 @@ def test_the_fake_io_hands_a_session_every_event_at_the_clocks_time(
         await io.client(Hangup(v=1, type="hangup"))
         with pytest.raises(InvalidRequestError):
             await io.client({"v": 1, "type": "hangup", "consent": True})
+        await app_turn_asked(io)
+        await app_turn_opened(io, 2)
+        await withdraw_asked(io)
         await io.ending()
 
     asyncio.run(call())

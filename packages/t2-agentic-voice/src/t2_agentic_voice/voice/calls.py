@@ -48,6 +48,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from time import perf_counter
 from typing import TYPE_CHECKING
 
+from t2_agentic_voice.core.app_turns import AppTurnEnd
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.errors import InvalidRequestError, NotFoundError
 from t2_agentic_voice.core.events import CallId
@@ -60,6 +61,7 @@ from t2_agentic_voice.domain.ports.chat_model import ChatModel
 from t2_agentic_voice.domain.ports.language_classifier import LanguageClassifier
 from t2_agentic_voice.domain.ports.speech_to_text import SpeechToText
 from t2_agentic_voice.domain.ports.text_to_speech import TextToSpeech
+from t2_agentic_voice.voice import app_turns
 from t2_agentic_voice.voice.call_setup_of import call_setup_of
 from t2_agentic_voice.voice.calls_start import elapsed_ms, warm
 
@@ -215,6 +217,20 @@ class VoiceCalls:
         if call.pipeline.ending:
             return "ended"
         return "connected" if call.pipeline.connected else "connecting"
+
+    async def app_turn(
+        self, call_id: CallId, *, words: str | None = None, urgent: bool = False
+    ) -> AppTurnEnd:
+        """A turn the app starts (the `Calls` protocol's `app_turn`; voice/app_turns.py)."""
+        return await app_turns.app_turn(self._pipeline_of(call_id), words=words, urgent=urgent)
+
+    async def withdraw(self, call_id: CallId) -> bool:
+        """Withdraw a waiting read-back (the `Calls` protocol's `withdraw`)."""
+        return await app_turns.withdraw(self._pipeline_of(call_id))
+
+    def _pipeline_of(self, call_id: CallId) -> CallPipeline | None:
+        call = self._calls.get(call_id)
+        return None if call is None else call.pipeline
 
     async def end(self, call_id: CallId) -> None:
         """End the call now (the `Calls` protocol's `end`)."""

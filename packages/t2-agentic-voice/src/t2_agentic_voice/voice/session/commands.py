@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from t2_agentic_voice.core.app_turns import AppTurnSource
 from t2_agentic_voice.core.events import EndReason, TurnId
 from t2_agentic_voice.core.settings.tts import LanguageTag
 from t2_agentic_voice.domain.ports.text_to_speech import AudioChunk
@@ -125,7 +126,26 @@ class EndPause:
     stopped_at: float
 
 
-Command = ListenIn | HearOverlap | Speak | StopSpeaking | Send | HangUp | ReadBackWait | EndPause
+@dataclass(frozen=True, kw_only=True)
+class OpenAppTurn:
+    """Number the turn the app starts now (plan 020), from `source`: the speech-to-text bridge,
+    which numbers every turn, gives it the call's next number, or refuses it while a turn of the
+    caller's is open; either way it answers with one `AppTurnOpened`."""
+
+    source: AppTurnSource
+
+
+Command = (
+    ListenIn
+    | HearOverlap
+    | Speak
+    | StopSpeaking
+    | Send
+    | HangUp
+    | ReadBackWait
+    | EndPause
+    | OpenAppTurn
+)
 COMMANDS: tuple[type[Command], ...] = (
     ListenIn,
     HearOverlap,
@@ -135,4 +155,5 @@ COMMANDS: tuple[type[Command], ...] = (
     HangUp,
     ReadBackWait,
     EndPause,
+    OpenAppTurn,
 )

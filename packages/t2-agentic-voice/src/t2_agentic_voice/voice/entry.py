@@ -21,6 +21,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
+from t2_agentic_voice.core.app_turns import AppTurnEnd
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.events import CallId
 from t2_agentic_voice.core.identity import Caller, Consent
@@ -96,6 +97,19 @@ class Calls(Protocol):
     def phase(self, call_id: CallId) -> CallPhase | None:
         """Where the call stands; None for a call it does not hold, an ended call it has
         forgotten included (once its peer closed)."""
+
+    async def app_turn(
+        self, call_id: CallId, *, words: str | None = None, urgent: bool = False
+    ) -> AppTurnEnd:
+        """A turn the app starts (`LiveCall`, plan 020): with `words`, the caller's, typed; with
+        none, the talker speaking up from its agent's board, sooner after a question of its own
+        when `urgent`. Returns once the turn has ended, with how: "dropped" for a call it does
+        not hold or that ends first. InvalidRequestError to speak up for an agent with no
+        board."""
+
+    async def withdraw(self, call_id: CallId) -> bool:
+        """Withdraw the read-back that waits for the caller's yes, nothing said as a decline;
+        whether one waited (False for a call it does not hold or that has ended)."""
 
     async def end(self, call_id: CallId) -> None:
         """End the call now (`server`), if it holds it; return once its peer is closed."""

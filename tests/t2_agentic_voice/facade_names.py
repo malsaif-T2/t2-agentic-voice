@@ -74,6 +74,7 @@ NAMES = {
         "ActionCompleted",
         "ActionUnconfirmed",
         "AgentSpeechEnded",
+        "AppTurnBegan",
         "CallEnded",
         "CallReport",
         "CallStarted",

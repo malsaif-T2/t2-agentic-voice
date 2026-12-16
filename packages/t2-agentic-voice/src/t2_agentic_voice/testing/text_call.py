@@ -65,6 +65,7 @@ from t2_agentic_voice.actions.agent_tools import action_runner, actions_of, talk
 from t2_agentic_voice.actions.memory_outbox import MemoryOutbox
 from t2_agentic_voice.actions.record import ActionRecord
 from t2_agentic_voice.agent.talker import Talker, TalkerCall, brain_talkers, talker_factory
+from t2_agentic_voice.core.app_turns import AppTurnEnd
 from t2_agentic_voice.core.clock import SYSTEM_CLOCK, Clock
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.events import Event
@@ -264,6 +265,12 @@ class TextCall:
         side.hand(FromClient(message=Stop(v=1, type="stop"), at=self._time.now()))
         await self._drive().quiet()
         self._failed()
+
+    async def speak_up(self, *, urgent: bool = False) -> AppTurnEnd:
+        """The app has the talker speak up from its agent's board, as `LiveCall.speak_up` does;
+        returns once that turn has ended, with how, the clock moved as far as that takes."""
+        self._parts()
+        raise NotImplementedError("the session does not take an app's turn yet")
 
     def fault_read_back(self, fault: ClauseFault) -> None:
         """Arm a fault for the next read-back's summary to play: its first clause to end comes

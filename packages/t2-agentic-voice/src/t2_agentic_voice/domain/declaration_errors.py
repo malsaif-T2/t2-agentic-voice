@@ -83,6 +83,10 @@ _FIXES: dict[str, str] = {
         'give `while_waiting` "lines" or "talker", and "talker" only beside a `brain`; the '
         "runtime's chat model then answers the caller while their agent works."
     ),
+    "board": (
+        "give `board` a function, plain or async, that takes a BoardContext and returns the "
+        "note's text or None, beside `instructions` and with no `brain`."
+    ),
 }
 # The notices' FIX, by the way the language was built: through its preset, which gives the text
 # of each kind it is not given, or without one (`model_validate`), which gives none.

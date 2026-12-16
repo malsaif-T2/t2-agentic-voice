@@ -20,6 +20,7 @@ members = [
     "t2-agentic-voice",
     "t2-agentic-voice-minimal-example",
     "t2-agentic-voice-team-agent-example",
+    "t2-agentic-voice-worker-desk-example",
     "t2-agentic-voice-workspace",
 ]
 overrides = [{ name = "groq", specifier = ">=1.7.0" }]
@@ -4062,6 +4063,25 @@ requires-dist = [
 ]
 
 [[package]]
+name = "t2-agentic-voice-worker-desk-example"
+version = "0.1.0"
+source = { editable = "examples/worker-desk" }
+dependencies = [
+    { name = "fastapi" },
+    { name = "pydantic" },
+    { name = "t2-agentic-voice" },
+    { name = "uvicorn" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "fastapi", specifier = ">=0.162.0" },
+    { name = "pydantic", specifier = ">=2.13.5" },
+    { name = "t2-agentic-voice", editable = "packages/t2-agentic-voice" },
+    { name = "uvicorn", specifier = ">=0.54.0" },
+]
+
+[[package]]
 name = "t2-agentic-voice-workspace"
 version = "0.1.0"
 source = { virtual = "." }
@@ -4072,6 +4092,7 @@ dependencies = [
     { name = "t2-agentic-voice" },
     { name = "t2-agentic-voice-minimal-example" },
     { name = "t2-agentic-voice-team-agent-example" },
+    { name = "t2-agentic-voice-worker-desk-example" },
 ]
 
 [package.dev-dependencies]
@@ -4101,6 +4122,7 @@ requires-dist = [
     { name = "t2-agentic-voice", editable = "packages/t2-agentic-voice" },
     { name = "t2-agentic-voice-minimal-example", editable = "examples/minimal" },
     { name = "t2-agentic-voice-team-agent-example", editable = "examples/team-agent" },
+    { name = "t2-agentic-voice-worker-desk-example", editable = "examples/worker-desk" },
 ]
 
 [package.metadata.requires-dev]

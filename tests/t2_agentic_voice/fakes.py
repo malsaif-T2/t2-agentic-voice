@@ -38,6 +38,8 @@ from t2_agentic_voice.domain.ports.speech_to_text import AudioClip, DataFlow, Tr
 from t2_agentic_voice.domain.ports.text_to_speech import AudioChunk
 from t2_agentic_voice.voice.calls import CallPhase, Candidate
 
+from tests.t2_agentic_voice.app_turn_fakes import FakeAppTurns
+
 if TYPE_CHECKING:
     from pipecat.frames.frames import Frame, OutputAudioRawFrame
     from pipecat.transports.base_output import BaseOutputTransport
@@ -252,7 +254,7 @@ async def _settle(turns: int = 10) -> None:
         await asyncio.sleep(0)
 
 
-class FakeCalls:
+class FakeCalls(FakeAppTurns):
     """voice's entry point as api's tests need it (voice/calls.py's `Calls`), starting no
     pipeline: it answers an offer with a text that names the call, refusing one in `refused`
     (as the F7 offer, or one it cannot read) and a call ID it already holds, and refusing any
@@ -263,6 +265,7 @@ class FakeCalls:
     ended, and how often it was started and closed."""
 
     def __init__(self, *, refused: Collection[str] = ()) -> None:
+        super().__init__()
         self.refused = refused
         self.offers: dict[CallId, tuple[str, Caller, Consent, Language]] = {}
         self.candidates: dict[CallId, list[Candidate]] = {}

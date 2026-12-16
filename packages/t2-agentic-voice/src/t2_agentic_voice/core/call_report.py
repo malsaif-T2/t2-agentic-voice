@@ -13,6 +13,7 @@ from typing import Annotated, Final, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from t2_agentic_voice.core.app_turns import TurnSource
 from t2_agentic_voice.core.ids import MAX_MS, CallId, TurnId
 from t2_agentic_voice.core.settings.tts import LanguageTag
 
@@ -131,7 +132,9 @@ class TurnRecord(_Frozen):
     spoke, the greeting included, or just after), its reply stopped by the caller, or the turn
     left unfinished (the call ended before its transcript came, so nothing was heard); whether
     its first chat request went out on a kept-alive connection (`warm_connection`, None when no
-    request went or the chat model does not say); and its times. Provisional."""
+    request went or the chat model does not say); its times; and where it came from (`source`:
+    the caller's speech, words typed, or the app, whose turn has nothing `heard`), left out of
+    its JSON for speech, so a call the app starts no turn in is reported as before. Provisional."""
 
     turn_id: TurnId
     language: LanguageTag | None = None
@@ -145,6 +148,7 @@ class TurnRecord(_Frozen):
     unfinished: bool = False
     warm_connection: bool | None = None
     times: TurnTimes = Field(default_factory=TurnTimes)
+    source: TurnSource = Field(default="speech", exclude_if=lambda source: source == "speech")
 
 
 class CallReport(_Frozen):

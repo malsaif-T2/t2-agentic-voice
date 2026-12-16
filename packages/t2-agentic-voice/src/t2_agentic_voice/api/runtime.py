@@ -74,6 +74,7 @@ from t2_agentic_voice.api.call_options import CallChoice, CallOptions
 from t2_agentic_voice.api.choice_calls import CallChoices, ChoiceBuilders, call_choices_of
 from t2_agentic_voice.api.dev_feed import DevFeed
 from t2_agentic_voice.api.dev_noise import CallNoises
+from t2_agentic_voice.api.live_calls import LiveCall
 
 # The observers' queue and the start are apart, each module within the size a module may have
 # (ARCH-SIZE); each of their names is given here too, where it was.
@@ -244,6 +245,15 @@ class VoiceRuntime:
         none, one not yet offered, or one past the last MOST_KEPT
         (api/choice_calls.py), and for every call with `server.call_choices` off."""
         return None if self._choices is None else self._choices.call_choice(call_id)
+
+    def live_call(self, call_id: str) -> LiveCall | None:
+        """The call `call_id` while it is connected, for the app to have the talker speak up in
+        it, or to hand it typed words (api/live_calls.py); None for any other: one not connected
+        yet, one that ended, or any while the runtime is stopped."""
+        running = self._running
+        if running is None or running.calls.phase(call_id) != "connected":
+            return None
+        return LiveCall(call_id, _calls=running.calls)
 
     @asynccontextmanager
     async def _lifespan(self) -> AsyncIterator[None]:

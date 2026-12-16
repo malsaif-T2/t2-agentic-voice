@@ -143,10 +143,12 @@ class TalkerTurn(_Plain):
     when not known), for a talker that times a line of its own from it; and a `note` of the
     system's, in square brackets, that the turn's own message ends with (None for none): the
     waiting talker's board, what a team's agent is still working on (agent/waiting_talker.py,
-    D-158)."""
+    D-158), or the agent's own (domain/board.py), which the talker reads itself. `app` marks a
+    turn the app started (plan 020): no one spoke, so its `words` are "", which no other turn's
+    are; a reply with no clause is then its silence, never a failure."""
 
     turn_id: TurnId
-    words: str = Field(min_length=1)
+    words: str
     language: _Heard | None = None
     asked: _Heard | None = None
     hold_language: bool = False
@@ -156,3 +158,10 @@ class TalkerTurn(_Plain):
     conversation: Conversation = Field(default_factory=Conversation)
     spoken_at: float | None = None
     note: str | None = Field(default=None, min_length=1)
+    app: bool = False
+
+    @model_validator(mode="after")
+    def _words_unless_the_apps(self) -> Self:
+        if self.app == bool(self.words):
+            raise ValueError("a caller's turn has words, and a turn the app started has none")
+        return self

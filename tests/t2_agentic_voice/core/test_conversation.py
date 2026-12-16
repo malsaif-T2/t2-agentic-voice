@@ -40,6 +40,11 @@ def test_a_turn_handed_to_the_talker_holds_the_call_as_heard() -> None:
         turn.words = "other"  # type: ignore[misc]
 
 
+def test_a_turn_the_app_started_has_no_words() -> None:
+    turn = TalkerTurn(turn_id=3, words="", app=True, note="[the job is done]")
+    assert turn.app and not TalkerTurn(turn_id=3, words="hello").app
+
+
 def test_the_fates_are_the_heard_historys() -> None:
     """The session's heard history (voice/session/history.py) keeps the same closed lists."""
     clause = get_args(SaidClause.model_fields["fate"].annotation)
@@ -58,6 +63,7 @@ def test_the_fates_are_the_heard_historys() -> None:
         (SaidReply, {"reply_id": -1}),
         (PastTurn, {"turn_id": 0, "words": "x", "fate": "ignored"}),
         (TalkerTurn, {"turn_id": 0, "words": ""}),  # nothing heard reaches no talker
+        (TalkerTurn, {"turn_id": 0, "words": "x", "app": True}),  # no one spoke in the app's
         (TalkerTurn, {"turn_id": 0, "words": "x", "language": "a"}),
         (TalkerTurn, {"turn_id": 0, "words": "x", "said": "y"}),
     ],

@@ -28,7 +28,8 @@ ROOT = Path(__file__).resolve().parents[2]
 # group (TD-089); plan 011 a card's links (`CardLink`, D-126); plan 014 what a team's brain gets
 # and gives (`TeamTurn`, `PauseVoice`, D-150), and the brain of a team's LangGraph agent
 # (`TeamAgent`, D-151); plan 015 what a team's `on_pause` and `on_progress` are shown
-# (`PauseContext`, D-154; `TeamProgress`, D-153).
+# (`PauseContext`, D-154; `TeamProgress`, D-153); plan 020 an app's side of a call under way
+# (`LiveCall`, `AppTurnEnd`) and what its agent's board is asked for (`BoardContext`).
 ROOT_NAMES = {
     "TelnyxSettings",
     "NabrahSettings",
@@ -37,6 +38,8 @@ ROOT_NAMES = {
     "ActionContext",
     "ActionNotSent",
     "ActionRejected",
+    "AppTurnEnd",
+    "BoardContext",
     "CallContext",
     "Caller",
     "Card",
@@ -65,6 +68,7 @@ ROOT_NAMES = {
     "TeamProgress",
     "TeamTurn",
     "LimitSettings",
+    "LiveCall",
     "LlmSettings",
     "LoggingSettings",
     "NoiseSettings",

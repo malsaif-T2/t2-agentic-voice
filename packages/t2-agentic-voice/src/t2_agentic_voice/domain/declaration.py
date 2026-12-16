@@ -43,6 +43,7 @@ from pydantic import (
 )
 
 from t2_agentic_voice.core.settings.tts import LanguageTag
+from t2_agentic_voice.domain.board import Board, a_board, board_needs_a_talker
 from t2_agentic_voice.domain.brain_declaration import a_brain, brain_alone
 from t2_agentic_voice.domain.brain_lines import with_waiting_lines
 from t2_agentic_voice.domain.declaration_errors import Declared
@@ -135,9 +136,11 @@ class VoiceAgent(Declared):
     caller's new words while their agent works: "lines" (the default, D-150's restart: new words
     cancel their run and start it again, joined, and only waiting lines are said) or "talker"
     (our own talker answers them, on the call's chat model, while their run goes on;
-    agent/waiting_talker.py), which needs a brain. It runs the talker when it declares
-    instructions or a brain (`talks`). Frozen, with no IO; built once and handed to the
-    runtime."""
+    agent/waiting_talker.py), which needs a brain. Or `board` (plan 020), beside the
+    instructions: a function giving the app's note on what its worker is doing, read afresh for
+    every turn of the talker's, for an app that puts our talker in front of a slow worker
+    (domain/board.py). It runs the talker when it declares instructions or a brain (`talks`).
+    Frozen, with no IO; built once and handed to the runtime."""
 
     name: str
     # Given as any sequence (a list, as the design writes it), kept as a tuple.
@@ -155,6 +158,7 @@ class VoiceAgent(Declared):
     instructions_as_evidence: bool = False
     brain: Annotated[Brain | BrainFunction | None, PlainValidator(a_brain)] = None
     while_waiting: Literal["lines", "talker"] = "lines"
+    board: Annotated[Board | None, PlainValidator(a_board)] = None
 
     @field_validator("name")
     @classmethod
@@ -203,6 +207,13 @@ class VoiceAgent(Declared):
     def _waits_on_a_brain(cls, value: str, info: ValidationInfo) -> str:
         if value == "talker" and info.data.get("brain") is None:
             raise ValueError("our talker answers while a team's agent works, so it needs a brain")
+        return value
+
+    @field_validator("board")
+    @classmethod
+    def _read_by_our_talker(cls, value: Board | None, info: ValidationInfo) -> Board | None:
+        instructed = info.data.get("instructions") is not None
+        board_needs_a_talker(value, instructed=instructed, brain=info.data.get("brain"))
         return value
 
     @model_validator(mode="after")

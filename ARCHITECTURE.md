@@ -45,6 +45,8 @@ examples/minimal/            the smallest app: the guide's quickstart, and a tes
 examples/team-agent/         a team's own agent given a voice (D-150): a LangChain `create_agent`
                              help desk on gpt-oss-120b, plugged in with `brain=TeamAgent(graph)`,
                              its approval step spoken through `on_pause`; served on port 7865
+examples/worker-desk/        our talker in front of a slow worker (plan 020): a pretend browsing job
+                             it starts, follows and steers, told as it stands by `board=...`
 tests/                       one subfolder per package, harness/ for the checks' own tests, and
                              the helpers every package's tests share (leaks.py, isolation.py)
 ```

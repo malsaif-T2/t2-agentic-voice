@@ -15,6 +15,7 @@ dependencies = [
     "agent-lab",
     "t2-agentic-voice-minimal-example",
     "t2-agentic-voice-team-agent-example",
+    "t2-agentic-voice-worker-desk-example",
 ]
 
 [tool.uv]
@@ -37,6 +38,7 @@ flight-voice-agent = { workspace = true }
 agent-lab = { workspace = true }
 t2-agentic-voice-minimal-example = { workspace = true }
 t2-agentic-voice-team-agent-example = { workspace = true }
+t2-agentic-voice-worker-desk-example = { workspace = true }
 # On Linux, torch and torchaudio (the library's `ecapa` extra, D-086) come from
 # PyTorch's CPU index, whose wheels bring no CUDA package, so this workspace's lock holds none
 # (tests/harness/test_install.py). uv reads an index only inside its own workspace: a team that
@@ -94,7 +96,7 @@ ignore_fail = "return_non_zero"
 
 [tool.poe.tasks.types]
 help = "Static type check (mypy strict) of the members, scripts/, and tests/"
-cmd = "mypy packages/t2-agentic-voice/src apps/ole5-voice-agent/src apps/flight-voice-agent/src apps/agent-lab/src examples/minimal/src examples/team-agent/src scripts tests"
+cmd = "mypy packages/t2-agentic-voice/src apps/ole5-voice-agent/src apps/flight-voice-agent/src apps/agent-lab/src examples/minimal/src examples/team-agent/src examples/worker-desk/src scripts tests"
 
 [tool.poe.tasks.arch]
 help = "Enforce the layers and module rules of harness.toml (a FIX line for every violation)"
@@ -289,6 +291,7 @@ mypy_path = [
     "apps/agent-lab/src",
     "examples/minimal/src",
     "examples/team-agent/src",
+    "examples/worker-desk/src",
 ]
 explicit_package_bases = true
 

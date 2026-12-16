@@ -13,9 +13,11 @@ the call's end cancelled included (io.py's usage).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from typing import Literal
 
+from t2_agentic_voice.core.app_turns import AppTurnEnd
 from t2_agentic_voice.core.errors import ProviderErrorKind
 from t2_agentic_voice.core.events import EndReason, LanguageBy, TransportStage, TurnId
 from t2_agentic_voice.core.yes_inputs import HeardSource
@@ -241,6 +243,43 @@ class FromClient:
 
 
 @dataclass(frozen=True, kw_only=True)
+class AppTurnAsked:
+    """The app asks for a turn (`LiveCall`, plan 020): with `words`, the caller's, typed; with
+    none, the talker speaking up, sooner after a question of its own when `urgent`. The session
+    waits for the moment it may begin, then asks the speech-to-text bridge for its number
+    (`OpenAppTurn`). `ended` is told how the turn ended, at most once, on the call's loop, and
+    returns at once; it may never be told when the call ends first, which its asker sees to
+    (voice/app_turns.py)."""
+
+    at: float
+    words: str | None = field(repr=False)
+    urgent: bool
+    ended: Callable[[AppTurnEnd], None] = field(repr=False, compare=False)
+
+
+@dataclass(frozen=True, kw_only=True)
+class AppTurnOpened:
+    """The speech-to-text bridge's answer to an `OpenAppTurn`, one for each, in order:
+    `turn_id`, the number the app's turn takes, the call's next; or None, refused, since a turn
+    of the caller's is open, whose `TurnOpened` came before this. It is the whole of the
+    turn's opening: no `TurnOpened`, `TurnClosed`, `Transcribing` or `Transcribed` follows for
+    it, since nothing was heard."""
+
+    at: float
+    turn_id: TurnId | None
+
+
+@dataclass(frozen=True, kw_only=True)
+class WithdrawAsked:
+    """The app asks that the read-back waiting for the caller's yes be withdrawn, nothing said as
+    a decline (`LiveCall.withdraw`): `done` is told whether one waited, as `AppTurnAsked.ended`
+    is told its end."""
+
+    at: float
+    done: Callable[[bool], None] = field(repr=False, compare=False)
+
+
+@dataclass(frozen=True, kw_only=True)
 class TransportFailure:
     """The call's connection failed at `stage`: `connect` when ICE failed or voice's own deadline
     from offer to connected passed (items 11 and 21), `media` when the path dropped after it
@@ -278,6 +317,9 @@ SessionEvent = (
     | CallerAudio
     | AgentAudio
     | FromClient
+    | AppTurnAsked
+    | AppTurnOpened
+    | WithdrawAsked
     | TransportFailure
     | Ending
 )
@@ -297,6 +339,9 @@ SESSION_EVENTS: tuple[type[SessionEvent], ...] = (
     CallerAudio,
     AgentAudio,
     FromClient,
+    AppTurnAsked,
+    AppTurnOpened,
+    WithdrawAsked,
     TransportFailure,
     Ending,
 )

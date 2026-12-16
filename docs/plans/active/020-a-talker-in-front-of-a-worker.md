@@ -100,19 +100,56 @@ yes) and the tools that only read, never a tool that writes: nobody asked for an
 
 ## Tracks
 
+Block 0 laid down every interface below; a track fills in its own side and edits only its own files.
+A track that needs a change in another's file asks the lead for it. Paths are inside the library's
+package or its tests (`tests/t2_agentic_voice/`) unless they begin elsewhere.
+
 | Track | Owns |
 | --- | --- |
-| A | `agent/`, `domain/board.py`'s rules, `tests/.../agent/` |
-| B | `voice/`, `api/`, `core/app_turns.py`, their tests |
-| C | `examples/worker-desk/`, its tests and task |
+| A, the talker | `agent/`; `domain/board.py`; `core/conversation.py`; `actions/` (the marker of a tool that writes). Tests: `agent/`, `actions/`, `domain/test_board.py`, `core/test_conversation.py`, `test_no_action_baseline.py` and `fixtures/`. Guide: `tools-and-actions.md`, `writing-for-voice.md` |
+| B, the call | `voice/`; `api/`; `testing/`; `core/app_turns.py`, `core/call_report.py`, `core/events.py`, `core/tracing.py`, `core/tracing_tts.py`; the rest of `domain/`, if a rule of the call must move. Tests: `voice/`, `api/`, `testing/`, the same `core/` modules' tests, `app_turn_fakes.py`, `fakes.py`, `fake_session.py`, `session_fakes.py` and their tests, the loopback and browser tests. Guide: `concepts.md`, `browser-client.md`, `testing.md` |
+| C, the example | `examples/worker-desk/`; `tests/worker_desk_example/`; its `worker-desk` task in `pyproject.toml` (a task must name a module that exists) and that task's row in `CLAUDE.md`; a guide page, `docs/guide/talker-and-worker.md`, and its row in the guide's index |
+| The lead | this plan, `harness.toml`, `uv.lock`, the library's `__init__.py` and `events.py` facade with their name tests, `docs/design/`, `docs/SECURITY.md`, the roadmap |
+
+The seams, each with the side that fills it:
+
+- **The note.** `VoiceAgent.board` is declared and checked. A reads it as the turn's request is built
+  (a `BoardContext`), cleans and caps it, and puts it in `TalkerTurn.note`. The session never reads it.
+- **The app's turn, to the talker.** B hands A a `TalkerTurn(app=True, words="")`. A answers with
+  clauses, a read-back, or no clause at all: `ReplyDone` with nothing said is silence, which B plays
+  as silence on an app's turn (today `voice/session/talker_play.py` says the error notice). In the
+  heard history such a turn is a `PastTurn` with words "", which already reaches no message.
+- **The request, from the app.** `LiveCall` (done) calls `Calls.app_turn` and `Calls.withdraw`
+  (`VoiceCalls` hands both to `voice/app_turns.py`, whose two functions B fills in). They hand the
+  session `AppTurnAsked` or `WithdrawAsked` and wait for its answer or the call's end. Calls that join
+  a waiting `speak_up`, and the free moment, are the session's.
+- **The turn's number.** The session gives `OpenAppTurn(source)`; the speech-to-text bridge answers
+  with one `AppTurnOpened(turn_id)`, None while a caller's turn is open. `SessionCommands` takes it as
+  `open_turn`; B wires that to the bridge in `voice/pipeline.py`, and into `testing/text_side.py`.
+- **The records.** B emits `AppTurnBegan(source)` before the turn's other events, and sets
+  `TurnRecord.source`; both leave a call with no such turn's events and report as they were.
+- **In tests.** `TextCall.speak_up(urgent=False)` returns the `AppTurnEnd` (a stub that B fills in). Until
+  then A tests through `ChatTalker.reply` and C against its own fake of `LiveCall`.
 
 ## Progress log
 
 - 2026-12-16: the plan written and the worktree made from `main` at 6a76ee39 with plan 018 merged
   (conflicts in three documents only). The study, two designs and two critiques behind it are in the
   session's notes (`web-agent-talker-2026-12-16`).
+- 2026-12-16: Block 0, the interfaces: `domain/board.py` and `VoiceAgent.board` with its checks,
+  `TalkerTurn.app`, `core/app_turns.py`, `LiveCall` with `VoiceRuntime.live_call`, the entry point's
+  `app_turn` and `withdraw`, three session events and one command, `AppTurnBegan` and
+  `TurnRecord.source`, and the empty member `examples/worker-desk`. What is still a stub raises
+  NotImplementedError: `voice/app_turns.py` for a live call, and `TextCall.speak_up`.
 
 ## Decision log
 
 - 2026-12-16: milestone M17, and decision numbers from one past the next free one (the 163rd on):
   another active branch holds the ones between.
+- 2026-12-16 (Block 0): the app's turn opens by one event of its own (`AppTurnOpened`), not by the
+  caller's `TurnOpened` to `Transcribed` replayed, as a text call's typed turn does: those would write
+  speech times into the recording and count a speech-to-text request that never went.
+- 2026-12-16 (Block 0): a new event says a turn was the app's, rather than a field on the old ones,
+  whose JSON stays as it was. The report's `TurnRecord.source` is left out of its JSON for speech.
+- 2026-12-16 (Block 0): a mistake of the app's code raises InvalidRequestError (`speak_up` with no
+  board, typed text that is empty or over 4,000 characters); a call that has ended never does.
