@@ -30,6 +30,7 @@ decisions (`D-NNN`), which are permanent. Living docs cite only milestones in th
 | M13 | Voice for a team's own agent: their words, restarted on new words | done ([014](completed/014-voice-for-a-teams-agent.md)); the general gaps a study of real team agents found go to the next plan |
 | M14 | Voice for any team's agent: general across their designs | done ([015](completed/015-voice-for-any-team-agent.md)); Web_Agent given a voice in its own page for the owner's demo |
 | M15 | Our talker keeps the caller company while their agent works (W13) | in progress ([016](active/016-while-their-agent-works.md)) |
+| M17 | A talker in front of a worker, for the Web Agent's voice and chat | in progress ([020](active/020-a-talker-in-front-of-a-worker.md)) |
 
 Status is `planned`, `in progress` (with links to its active plans) or `done` (with links to
 its completed plans). Between milestones, [garbage-collection rounds](../harness/garbage-collection.md)
@@ -511,6 +512,16 @@ its run and starts it again.
 - *Outside the repository:* the zoo's Web_Agent page and Ole5's try serve with the setting on.
 
 *Done when* plan 016's acceptance criteria hold and the owner's try passes.
+
+**M17 · A talker in front of a worker.** On 2026-12-16 the owner asked for the Web Agent's voice and
+chat to be redone "using our package from scratch", and approved the proposal the same day ("Yes,
+start it"). The talker handles every word in and out; the web agent plans and browses.
+- *Library:* the app's note before each talker turn, a turn the app starts (news, or typed words),
+  and the caller's "stop" heard while the agent is silent.
+- *An example:* the talker in front of a pretend job, to settle the rhythm and the wording.
+- *Outside the repository:* the Web Agent's own front, on these.
+
+*Done when* plan 020's acceptance criteria hold and the owner's tries pass.
 
 ## The next phase, after M7
 
