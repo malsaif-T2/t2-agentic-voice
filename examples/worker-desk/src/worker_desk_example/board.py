@@ -1,7 +1,8 @@
 """The note the talker reads before every reply (plan 020): the job's true state in a few lines,
 under `MOST` characters, written by code. It is facts, kept short on purpose: the more a board
-says, the more a model guesses from it. While a job runs it says outright that nobody knows its
-outcome. What was not told yet comes last, where the model heeds it best."""
+says, the more a model guesses from it. How far the work is stays off it (`status`, behind the tool
+`task_status`): measured, the talker recited it in nearly every reply. What was not told yet comes
+last, where the model heeds it best."""
 
 from __future__ import annotations
 
@@ -23,6 +24,10 @@ _STATES: Final = {
 PROGRESS: Final = (
     "QUIET FOR A WHILE: say in under ten words what the job is doing now, nothing else."
 )
+# Else a model may say "I'm on it" and pass nothing on.
+UNSENT: Final = (
+    "If they just asked for, changed or answered something: call the tool before you speak."
+)
 NOTHING: Final = "Nothing to tell: say nothing."
 
 
@@ -43,6 +48,17 @@ def question_line(asked: Open) -> str:
     """A question with its number and its choices."""
     choices = f" Choices: {', '.join(asked.options)}." if asked.options else ""
     return cut(f'question {asked.number}: "{cut(asked.text, 160)}"{choices}', 260)
+
+
+def status(job: Snapshot | None) -> str:
+    """How the work goes, for the one who asks (the tool `task_status`)."""
+    if job is None or job.over:
+        return state_line(job)
+    done = "; ".join(cut(step, 70) for step in job.steps[-2:])
+    parts = [f"Last done: {done}"] if done else []
+    parts += [f"Now: {cut(job.current, 90)}"] if job.current else []
+    parts += [f"Under way for {job.seconds:.0f} seconds", "No result yet, and no telling how long"]
+    return f"{'. '.join(parts)}."
 
 
 def step_line(step: Open) -> str:
@@ -75,6 +91,8 @@ def render(
         lines.append(f'Starts after it: "{cut(next_up, 100)}".')
     if given:
         lines.append(f"They already gave: {cut('; '.join(given), 200)}.")
+    if not app_turn:
+        lines.append(UNSENT)
     if news:
         lines.append(f"NOT TOLD YET: {cut(' '.join(item.text for item in news), 430)}")
     elif app_turn:
@@ -91,19 +109,13 @@ def cut_note(note: str) -> str:
 
 
 def _job(job: Snapshot, *, untold: set[int], ends: bool) -> list[str]:
-    lines = [f'Job: "{cut(job.goal, 180)}". {_STATES[job.state]}, {job.seconds:.0f} seconds.']
+    lines = [f'Job: "{cut(job.goal, 180)}". {_STATES[job.state]}.']
     if job.over:
         if not ends:  # told already: here for a question about it, never to be said again
             result = f" {cut(job.result, 320)}" if job.result else ""
             lines.append(f"Its end was told.{result}")
         return lines
-    done = [cut(step, 70) for step in job.steps[-2:]]
-    if done:
-        lines.append(f"Last done: {'; '.join(done)}.")
-    if job.current:
-        lines.append(f"Now: {cut(job.current, 90)}.")
     if job.open is not None and job.open.number not in untold:
         line = question_line(job.open) if job.open.kind == "question" else step_line(job.open)
         lines.append(f"OPEN, told already: {line}")
-    lines.append("No result yet: you do not know the outcome.")
     return lines

@@ -77,6 +77,7 @@ def test_the_tools_take_text_only_when_the_talker_words_it() -> None:
         worded = {name for name, tool in tools.items() if "message" in tool.parameters.model_fields}
         carrying = {"start_task", "change_task", "answer_question"}
         assert worded == (set() if words == "caller" else carrying)
+        assert tools.pop("task_status").read_only
         assert {tool.on_interrupt for tool in tools.values()} == {"finish"}  # each one writes
 
 
@@ -161,4 +162,4 @@ def test_the_settings_are_the_profiles_unless_the_environment_sets_them(tmp_path
     assert ours.turns.second_look and ours.turns.early_at_stop and ours.noise.nearfield
     assert ours.interruptions.yes_over_read_back and ours.stt.live_language == "detected"
     assert ours.llm.reply_line_always and ours.llm.switch_note
-    assert (ours.tts.provider, ours.llm.reasoning_effort) == ("groq", "high")
+    assert (ours.tts.provider, ours.llm.reasoning_effort) == ("groq", "medium")

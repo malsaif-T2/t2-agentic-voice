@@ -50,8 +50,11 @@ The function takes a `BoardContext` (the caller, the call, the language, the wor
 
 - **Keep it short.** The library cuts it at about 2,000 characters; the example stays under 1,200.
   The more a board says, the more a model guesses from it.
-- **Say what is not known.** While the job runs, the example's note says "No result yet: you do not
-  know the outcome."
+- **Leave out what is not news.** Measured with a real model: with the job's steps and "no result
+  yet" on the note, the talker recited them in nearly every reply. They are behind a tool that only
+  reads (`task_status`), called when the caller asks how it goes.
+- **Ask for the tool first.** The example's note ends by saying to call the tool before speaking:
+  without it the model often said "I'm on it" and passed nothing on.
 - **Put the news last**, under its own words ("NOT TOLD YET"). An agent with a board is told to
   answer the caller first, then say what the note marks as not told; do not ask for another order.
 - **Be quick.** The library waits 0.3 s for the note; a late one is left out of that turn.

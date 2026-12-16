@@ -9,7 +9,7 @@ import asyncio
 
 import pytest
 from t2_agentic_voice import AppTurnEnd, ToolError
-from worker_desk_example.board import MOST, NOTHING, PROGRESS
+from worker_desk_example.board import MOST, NOTHING, PROGRESS, status
 from worker_desk_example.shapes import RefusedError
 from worker_desk_example.worker import Ask, Finish, NeedsYes, Step
 
@@ -38,9 +38,12 @@ async def test_the_note_says_what_is_known_and_that_the_outcome_is_not() -> None
     await scene.desk.typed("find a lamp like https://shop.example/lamp under 200")
     await scene.clock.advance(4)
     note = scene.board("how is it going")
-    assert '"find a lamp like https://shop.example/lamp under 200". working on it, 4' in note
-    assert "Last done: Opening the shop." in note and "Now: Comparing prices." in note
-    assert "you do not know the outcome" in note and "NOT TOLD YET" not in note
+    assert '"find a lamp like https://shop.example/lamp under 200". working on it.' in note
+    # How far it is, only for the one who asks: on the note, the talker says it in every reply.
+    assert "Comparing prices" not in note and "NOT TOLD YET" not in note
+    asked = status(scene.worker.snapshot())
+    assert "Last done: Opening the shop. Now: Comparing prices." in asked
+    assert "No result yet" in asked
     assert "They already gave: https://shop.example/lamp" in note
 
 
@@ -185,7 +188,7 @@ async def test_an_order_goes_when_the_turn_has_ended_on_its_words() -> None:
     await scene.connect()
     await scene.desk.worker.start("find a laptop")
     given = await scene.desk.change(scene.ctx("only lenovo"), "both", "Lenovo only")
-    assert given["status"] == "passed on, not done yet" and "working on it" in str(given)
+    assert given == {"status": "Passed on. The job goes on with it."}
     assert _changes(scene) == []  # the person may still go on
     await scene.ended("Only Lenovo.")
     assert _changes(scene) == ["only lenovo (The talker understood: Lenovo only)"]

@@ -172,6 +172,17 @@ The seams, each with the side that fills it:
   voice and on the page. The desk's bookkeeping went to `turns.py` and `jobs.py`. The gate: 14136
   passed, 3 skipped. Scripted models only: whether a real one rewords a held claim, or picks the
   right job to cancel, is for the owner's tries.
+- 2026-12-16: the first real model on it, gpt-oss-120b, 85 lines as they were written (the
+  comparison's 75, and ten where a different job is asked for while one runs, added at the owner's
+  question), each scored in code by what reached the job. As merged: at high effort 6 of 8 replies
+  ran out of room while the model thought; at medium 18 of 25 right, the rest mostly "I'm on it"
+  with no tool called. Four changes, each from what was seen: effort medium; the note ends by asking
+  for the tool before the words; a tool's answer no longer calls the job "waiting for the person";
+  the steps and "no result yet" went behind `task_status`, since nearly every reply recited them.
+  After: 46 of 48 on the hardest kinds, all 20 changes passed on, the first clause at 1.5 s (median).
+  Low effort was quicker (0.8 s) but made up a match time and a gym. Also tried on 25 lines:
+  qwen3.8-27b 13 right, minimax-m2.7 21 with a made-up weather report. OpenAI's models could not be
+  tried: every request was refused as limited, as when the account had no credit.
 
 ## Decision log
 

@@ -9,6 +9,9 @@ what a talker in front of a slow worker needs beside it:
   is not asked again.
 - **Longer calls** (`limits`): a person watches a job for minutes without a word; and more approved
   steps a day than the callers of a help desk need.
+- **The model's effort** is the library's own, medium, not Agent Lab's high (D-145): over 85 lines
+  it passed on 60 of 62 orders and first spoke after 1.6 s. High ran out of room before it
+  answered in 6 of 8 replies, and low told facts it made up (plan 020's log).
 - Nearfield is on by the library's own default, and is left so.
 
 Its folder is `<storage.var_dir>/worker-desk`, since the runtime's lock allows one process a
@@ -24,7 +27,6 @@ from pydantic import BaseModel
 from t2_agentic_voice import StorageSettings, TtsSettings, VoiceSettings
 
 APP_FOLDER: Final = "worker-desk"
-GPT_OSS: Final = "openai/gpt-oss-120b"
 # Each group's settings turned on, by name (the module's docstring).
 TURNED_ON: Final[Mapping[str, Mapping[str, object]]] = {
     "warmup": {"at_start": True, "at_join": True, "after_cancel": True},
@@ -86,10 +88,7 @@ def with_profile(voice: VoiceSettings) -> VoiceSettings:
     )
     update: dict[str, object] = {"storage": storage, "tts": _tts(voice.tts)}
     for name, values in TURNED_ON.items():
-        # Effort high, as Agent Lab holds it (D-145), while the model is the one it was set for.
-        high = name == "llm" and voice.llm.model == GPT_OSS
-        wanted = {**values, "reasoning_effort": "high"} if high else values
-        update[name] = _unset(getattr(voice, name), wanted)
+        update[name] = _unset(getattr(voice, name), values)
     return voice.model_copy(update=update)
 
 

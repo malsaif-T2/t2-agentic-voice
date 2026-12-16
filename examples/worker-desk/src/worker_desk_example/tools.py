@@ -30,6 +30,7 @@ from t2_agentic_voice import (
     action,
 )
 
+from worker_desk_example.board import status
 from worker_desk_example.desk import Control, Desk
 from worker_desk_example.jobs import Beside, Which
 from worker_desk_example.shapes import RefusedError
@@ -193,7 +194,17 @@ def desk_tools(desk: Desk, words: Words) -> list[Tool | Action]:
     async def cancelled(ctx: CallContext, which: WhichField = "current") -> Answer:
         return await desk.cancel(ctx, which)
 
+    async def status_now(ctx: CallContext) -> Answer:
+        return {"status": status(desk.worker.snapshot())}
+
     return [
+        Tool.from_function(
+            status_now,
+            name="task_status",
+            description="How the job is going, only when they ask: found anything, how long?",
+            read_only=True,
+            model_line=False,
+        ),
         _start(desk, words),
         _carrying(
             words,

@@ -54,6 +54,13 @@ OBSERVED: Final[tuple[type[Event], ...]] = (
     Interrupted,
 )
 type Control = Literal["pause", "resume"]
+# What each order's tool answers the talker: how things stand from now on, newer than the note.
+PASSED_ON: Final = {
+    "start_task": "Passed on. The job has just begun.",
+    "change_task": "Passed on. The job goes on with it.",
+    "answer_question": "Passed on. That question is closed, and the job goes on.",
+    "decline_step": "Passed on. The step will not be done.",
+}
 STOPPED: Final = "They said stop, so the job is paused. Ask them now: cancel it, or carry on?"
 
 
@@ -295,7 +302,7 @@ class Desk:
         send: Callable[[], Awaitable[None]],
     ) -> dict[str, JsonValue]:
         """Note an order of this turn's, and say how the job stood as it was given."""
-        before, turn = state_line(self.worker.snapshot()), self.turns.of(ctx.heard)
+        turn = self.turns.of(ctx.heard)
 
         async def passed_on() -> None:
             await send()
@@ -304,7 +311,7 @@ class Desk:
 
         heard = self.turns.whole(ctx.heard) if sent else turn.words
         await self.orders.note(Order(tool, turn, heard, message, sent, passed_on))
-        return {"status": "passed on, not done yet", "job_before": before}
+        return {"status": PASSED_ON.get(tool, "done")}
 
     def _order_refused(self, order: Order) -> None:
         about = f' ("{cut(order.sent, 80)}")' if order.sent else ""
