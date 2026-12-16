@@ -136,8 +136,7 @@ class BrainTextCall(TextCall):
 async def say_now(call: TextCall, words: str) -> TextTurn:
     """In `call`, the caller says `words` now, with no wait for the agent to be silent."""
     side, session = call._parts()
-    turn_id = call._next_turn
-    call._next_turn += 1
+    turn_id = call._parts()[0].next_turn
     call._said[turn_id] = await hand_typed(
         side,
         session,

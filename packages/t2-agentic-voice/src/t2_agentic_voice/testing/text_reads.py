@@ -43,3 +43,9 @@ class TextReads:
     runner: RecordingRunner | None
     jobs: RecordingJobs | None = None
     record: ActionRecord | None = None
+
+    @property
+    def notes(self) -> tuple[str, ...]:
+        """The notes of its agent's board the talker's model was given, as the output guard holds
+        them (agent/talker.py's `board_notes`); none for an agent with no board."""
+        return () if self.watched is None else self.watched.board_notes

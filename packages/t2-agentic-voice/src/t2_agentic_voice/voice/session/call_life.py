@@ -5,8 +5,8 @@
   0), and its limits start (limits.py's timers, `limits.max_call_s` and `limits.idle_s`).
 - **A limit** plays the `ended` notice, then the call ends once it has played (or at once when
   the cache does not hold it); `idle` holds off while the caller's turn is open, and for an
-  agent with a brain while its reply is written or said, and starts again when it ends (D-150):
-  their agent may work longer, and the caller answers after hearing it.
+  agent with a brain, or a board (plan 020), while its reply is written or said, and starts again
+  when it ends (D-150): their agent may work longer, and the caller answers after hearing it.
 - **The end**, for whatever reason: its timers stop, every reply still asked for is cut, every
   turn not yet heard is unfinished, then the `ended` message when the caller is told, and the
   `HangUp` last (io.py's end).
@@ -26,6 +26,7 @@ from functools import partial
 from t2_agentic_voice.core.events import ClientConnection, EndReason
 from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.voice import protocol as wire
+from t2_agentic_voice.voice.session.app_turns import AppTurns
 from t2_agentic_voice.voice.session.books import CallBooks
 from t2_agentic_voice.voice.session.commands import HangUp, ListenIn
 from t2_agentic_voice.voice.session.interrupter import Interrupter
@@ -62,8 +63,10 @@ class CallLife:
         guarded: Guarded,
         sync: Callable[[], Awaitable[None]],
         pauses: PauseAsks | None = None,
+        app_turns: AppTurns | None = None,
     ) -> None:
         self._setup, self._commands, self._books = setup, commands, books
+        self._app_turns = app_turns  # the turns the app starts (app_turns.py)
         self._pauses = pauses  # the second look's requests (pause_ask.py)
         self._speaker, self._turns, self._confirming = speaker, turns, confirming
         self._interrupter, self._talking = interrupter, talking
@@ -117,6 +120,8 @@ class CallLife:
         await self._speaker.cut(at)
         if self._talking is not None:
             await self._talking.end()
+        if self._app_turns is not None:  # once the replies cut above told theirs
+            self._app_turns.end()
         self._turns.end()
         self._books.recorder.line(at, "ended", reason=reason)
         _log.info("call_ended", call_id=self._setup.call_id, reason=reason)
@@ -127,7 +132,7 @@ class CallLife:
     async def _limit(self, limit: Limit) -> None:
         """At `limit`: the `ended` notice, then the call ends once it has played (or at once
         when the cache does not hold it). `idle` holds off while the caller's turn is open, or a
-        brain's reply is in progress."""
+        brain's or a board's reply is in progress."""
         now = self._setup.clock.now()
         if self.over() or not self.limits.passed(limit, now):
             return
@@ -140,9 +145,11 @@ class CallLife:
         await self._sync()
 
     def _answering(self) -> bool:
-        """Whether an agent with a brain has a reply in progress, written or said (D-150)."""
-        replies = self._speaker.playback.in_progress()
-        return self._setup.agent.brain is not None and any(r.kind == "answer" for r in replies)
+        """Whether an agent with a brain or a board has a reply in progress, written or said
+        (D-150, plan 020)."""
+        replies, agent = self._speaker.playback.in_progress(), self._setup.agent
+        works = agent.brain is not None or agent.board is not None
+        return works and any(r.kind == "answer" for r in replies)
 
     async def finish(self) -> None:
         """The call's stream ended: its timers and its recording finish first, whatever comes

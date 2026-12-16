@@ -148,6 +148,7 @@ class CallPipeline:
             hang_up=self._hung_up,
             wait=self._wait,
             end_pause=self._end_pause,
+            open_turn=lambda source: self.stt_bridge.open_turn(),
             record=record,
         )
         longer, unfinished = self.longer, at_stop  # each unfinished pause told to the bridge

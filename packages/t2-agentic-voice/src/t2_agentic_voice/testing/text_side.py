@@ -16,7 +16,9 @@ the session under test is the real one (testing/text_call.py).
   fixed phrase), its first audio queued at once, and its clause played `chars_per_second` later,
   clauses one after another; `StopSpeaking` drops every clause asked for so far, and every event
   of one still waiting (io.py's stop path); `HearOverlap` marks a turn an overlap, whose whole
-  overlap part the call's caller then sends (the fake speech-to-text); each `Send` is kept;
+  overlap part the call's caller then sends (the fake speech-to-text); `OpenAppTurn` numbers a
+  turn the app starts, the call's next (`next_turn`), or refuses it while a turn of the caller's
+  is open, as the speech-to-text bridge does; each `Send` is kept;
   `HangUp` ends the call, after which only a request's report is handed. A clause plays whole
   unless `fault`, asked as it ends, names a fault for it (plan 007): it comes back cut short
   (`cut_short`), with no audio (`no_audio`), or its request fails (`failed`). With `heard_in`
@@ -50,12 +52,14 @@ from t2_agentic_voice.voice.session.commands import (
     Command,
     HangUp,
     HearOverlap,
+    OpenAppTurn,
     Send,
     Speak,
     StopSpeaking,
 )
 from t2_agentic_voice.voice.session.io import Clock, Session, SpeechTake
 from t2_agentic_voice.voice.session.session_events import (
+    AppTurnOpened,
     ClauseFailed,
     ClausePlayed,
     ClauseQueued,
@@ -63,6 +67,8 @@ from t2_agentic_voice.voice.session.session_events import (
     Synthesizing,
     Transcribed,
     Transcribing,
+    TurnClosed,
+    TurnOpened,
 )
 
 # When a virtual clock's time of day starts: a fixed instant, so a text call is deterministic.
@@ -129,7 +135,7 @@ class VirtualClock:
             self._now = max(self._now, due)
             woken.set_result(None)
             await settle()
-        self._now = end
+        self._now = max(self._now, end)  # a wait beside this one may have moved it further
         await settle()
 
 
@@ -177,6 +183,8 @@ class TextSide:
         self.steps = 0  # every event handed and every command given, so a wait sees progress
         self.fault: Callable[[Speak], ClauseFault | None] | None = None
         self.heard_in: str | None = None  # the language each transcript names from now on
+        self.next_turn = 0  # the number the call's next turn takes
+        self._turn_open = False
 
     def start(self, session: Session) -> None:
         """Hand every event from now on to `session`, on a task of the side's own."""
@@ -193,6 +201,10 @@ class TextSide:
         if self.heard_in is not None and isinstance(event, Transcribed) and event.transcript:
             heard = event.transcript.model_copy(update={"language": self.heard_in})
             event = dataclasses.replace(event, transcript=heard)
+        if isinstance(event, TurnOpened):
+            self.next_turn, self._turn_open = max(self.next_turn, event.turn_id + 1), True
+        elif isinstance(event, TurnClosed):
+            self._turn_open = False
         self.steps += 1
         self._waiting.append(event)
         self._ready.set()
@@ -226,6 +238,10 @@ class TextSide:
                     self._player = None
             case HearOverlap(turn_id=turn_id) if self.ended is None:
                 self.overlaps.add(turn_id)
+            case OpenAppTurn() if self.ended is None:
+                refused, at = self._turn_open, self.clock.now()
+                self.hand(AppTurnOpened(turn_id=None if refused else self.next_turn, at=at))
+                self.next_turn += 0 if refused else 1
             case Send(message=message):
                 self.sent.append(message)
             case HangUp(reason=reason):

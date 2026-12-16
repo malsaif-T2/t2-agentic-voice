@@ -80,6 +80,12 @@ class WatchedTalker:
             if close is not None:
                 await close()
 
+    @property
+    def board_notes(self) -> tuple[str, ...]:
+        """The board's notes `inner`'s model was given, the guard's evidence; none for another
+        talker than the library's own."""
+        return tuple(getattr(self.inner, "board_notes", ()))
+
     def stopped(self) -> None:
         stop = getattr(self.inner, "stopped", None)
         if stop is not None:

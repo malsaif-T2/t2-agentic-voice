@@ -110,6 +110,14 @@ the caller heard only its start. Ole5's widget shows a cut clause muted and ende
 keeping each clause in an element of its own so the mark lands on the right one. A caller's
 caption is never cut.
 
+## Words typed on the page
+
+The client has no method for typing into a call: your page sends the words to your own server,
+which hands them on with `LiveCall.typed` ([concepts.md](concepts.md), "Turns your app starts").
+The session then sends them back as the caller's caption, like words it heard, once their turn
+begins. If your page shows typed words as they are sent, skip that caption or it shows them twice.
+A turn the talker starts itself sends no caller's caption: the agent's captions simply come.
+
 ## Cards
 
 A talker's reply says every step of its answer aloud, and nothing the caller needs is only on a

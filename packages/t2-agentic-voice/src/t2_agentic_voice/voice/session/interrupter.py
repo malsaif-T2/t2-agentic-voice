@@ -44,6 +44,11 @@ pause request said whole stays a command. The fixed repeat (D-064) is a session'
 and for an agent with a brain a repeat request said while no reply is in progress: their agent is
 not asked again (D-150).
 
+**For an agent with a board** (plan 020) its worker goes on while the voice is silent, so a stop or
+pause request said whole while no reply plays is about the work, not the voice: it is the talker's,
+as any turn is, its held transcript starting it early too, and so is one said in the tail of a
+reply that had ended, which stopped nothing. Over a reply that plays it stops the voice, as above.
+
 **Over an action's read-back** a stop that cuts it is told to the call's confirming state first
 (`Confirming.cut_by`), and a repeat request over it, or said whole while it is confirming, has
 the session say it again (`_read_again`): read_back.py says what each does to it.
@@ -51,7 +56,8 @@ the session say it again (`_read_again`): read_back.py says what each does to it
 **A yes over a reply's closing question** that it went on over, under
 `interruptions.answer_yes_over_question` (D-116), is held until the reply ends, then answered as
 the caller's next turn unless words said after it let it go (yes_over_question.py; `flush`). In a
-call with a brain any go-on word over its question is held and answered, with no setting (D-155).
+call with a brain, or with a board, any go-on word over its question is held and answered, with no
+setting (D-155).
 """
 
 from __future__ import annotations
@@ -113,6 +119,7 @@ class Interrupter(OverlapActs):
         )
         self._talker = setup.talker is not None
         self._brain = setup.agent.brain is not None  # D-150
+        self._board = setup.agent.board is not None  # plan 020
         # A stop said alone tells a brain's talker, as the client's Stop does (D-158).
         stopped = getattr(setup.talker, "stopped", None) if self._brain else None
         self._stop_said: Callable[[], None] = stopped if callable(stopped) else _nothing
@@ -198,15 +205,18 @@ class Interrupter(OverlapActs):
         each a command, the replies answering earlier turns stopped first (`_stop_earlier`);
         any other is answered, as under `drop`, but listening sounds while a reply is in
         progress, which go on (`_listening`). While confirming, a whole stop or pause request
-        declines the read-back, the talker asking what to change (the owner's stop ruling)."""
+        declines the read-back, the talker asking what to change (the owner's stop ruling). For
+        an agent with a board such a request is the talker's at any time (the module's)."""
         self.yes_over.heard(turn, heard, event, answered=True)
         command = None if self._over() else self.command(heard)
+        lone = command == "stop" and self._board
         if command == "stop" and self._confirming.active:
             self._confirming.decline(turn.turn_id, "stopped")
             command = None
+        command = None if lone else command
         read_back = self._confirming.read_back if command == "repeat" else None
         replay = self._brain and not self._speaker.playback.in_progress()  # the session's (D-150)
-        if command is None and self._listening(turn.turn_id, heard):
+        if command is None and not lone and self._listening(turn.turn_id, heard):
             self._recorder.line(event.at, "listening", turn_id=turn.turn_id)
             self._turns.ended(turn, "went_on")
             self._turns.settle(turn)
@@ -229,9 +239,12 @@ class Interrupter(OverlapActs):
 
     def starts(self, turn_id: TurnId, heard: HeardWords | None) -> bool:
         """Whether the turn `turn_id`'s held transcript `heard` may start the talker early
-        (talking.py's early start): not a stop or pause request said whole, nor listening
-        sounds a reply in progress goes on over (`_listening`), which it would stop."""
-        return self.command(heard) != "stop" and not self._listening(turn_id, heard)
+        (talking.py's early start): not a stop or pause request said whole, but for an agent
+        with a board while no read-back waits, nor listening sounds a reply in progress goes on
+        over (`_listening`), which it would stop."""
+        if self.command(heard) == "stop":
+            return self._board and not self._confirming.active
+        return not self._listening(turn_id, heard)
 
     def _listening(self, turn_id: TurnId, heard: HeardWords | None) -> bool:
         """Whether `heard`, the turn `turn_id` said while the agent was silent, is listening
@@ -324,6 +337,8 @@ class Interrupter(OverlapActs):
             await self._read_again(turn, plan, event.at)
         stop = heard is not None and self.command(heard) == "stop"
         stop = stop and not self._confirming.declines(turn.turn_id)  # a read-back's: answered
+        if self._board and turn.cut_reply is None:  # said in a tail: it stopped nothing
+            stop = False
         if plan is not None or (state is not None and not failed and (heard is None or stop)):
             if stop and plan is None:
                 self._stop_said()
@@ -335,8 +350,13 @@ class Interrupter(OverlapActs):
     async def flush(self, at: float) -> None:
         """After each step of the session's, at `at`: each yes held over a closing question
         answered or let go once due (yes_over_question.py's), quiet when no words are on the way."""
-        quiet = self._turns.all_heard and not self._overlaps.open_turns and not self._held
-        await self.yes_over.flush(at, quiet=quiet)
+        await self.yes_over.flush(at, quiet=self.quiet)
+
+    @property
+    def quiet(self) -> bool:
+        """Whether no words of the caller's are on the way: no turn open or awaiting its
+        transcript, no overlap undecided, and none of their transcripts held."""
+        return self._turns.all_heard and not self._overlaps.open_turns and not self._held
 
     def receipt(self, speech_at: float | None, *, quiet: bool = False) -> ReadBackReceipt | None:
         """The current read-back's receipt, built now, for a turn whose speech began at

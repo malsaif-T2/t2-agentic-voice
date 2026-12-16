@@ -142,13 +142,19 @@ class Speaker:
         return reply
 
     async def open_reply(
-        self, at: float, *, turn_id: TurnId | None, scope: CancelScope | None = None
+        self,
+        at: float,
+        *,
+        turn_id: TurnId | None,
+        scope: CancelScope | None = None,
+        unasked: bool = False,
     ) -> OpenReply:
         """Open the talker's reply to `turn_id` at `at` (None for an action's outcome, which
-        answers no turn), before its first clause: its scope (a new one, or `scope`, which its
-        work began in) and its span opened, its clauses added as they come, closed once its
-        work is done (open_reply.py)."""
+        answers no turn; `unasked` when it speaks up), before its first clause: its scope (a new
+        one, or `scope`, which its work began in) and its span opened, its clauses added as they
+        come, closed once its work is done (open_reply.py)."""
         reply = self.playback.open("answer", turn_id=turn_id)
+        reply.unasked = unasked
         opened = self._opened(reply, (), scope=scope)
         return OpenReply(reply_id=reply.reply_id, scope=opened, writer=self, setup=self._setup)
 
@@ -372,7 +378,8 @@ class Speaker:
         if reply.to_tell and reply.ended_at is not None and not (reply.stopped or reply.cut):
             words = (clause.played and not clause.progress for clause in reply.clauses)
             heard = reply.kind == "answer" and any(words)
-            await self.notice("cut_off" if heard else "error", reply.ended_at)
+            if heard or not reply.unasked:
+                await self.notice("cut_off" if heard else "error", reply.ended_at)
         await self._scopes[reply.reply_id].cancel()
         played = self._history.reply(reply.reply_id).played_fraction
         self._events.spoke(reply.turn_id, reply.text, played)

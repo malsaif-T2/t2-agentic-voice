@@ -85,8 +85,9 @@ class Reply:
     ended playing (`ended_at` set however it ended), whether a clause failed and the caller was told
     of it (`told`: one `error` notice a reply), whether a stop dropped it (`stopped`), or a stop or
     the call's end (`cut`), how long after its end speech still counts as over it (`tail_s`: none
-    after the caller's own `stop`), and whether it is still being written (`open`: the talker's,
-    until closed)."""
+    after the caller's own `stop`), whether it is still being written (`open`: the talker's,
+    until closed), and whether no one asked for it (`unasked`: the talker speaking up,
+    app_turns.py), so one that fails before a word is heard is not told."""
 
     reply_id: ReplyId
     kind: ReplyKind
@@ -102,6 +103,7 @@ class Reply:
     cut: bool = False
     tail_s: float = DROP_AFTER_S
     open: bool = False
+    unasked: bool = False
 
     @property
     def sounding(self) -> bool:

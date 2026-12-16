@@ -606,8 +606,8 @@ keeps talking in the same turn, the turn's own transcript is read again, and may
 agent. One exception, with a talker, under `interruptions.answer_yes_over_question` (off by
 default; D-116): a yes said over the question that ends a reply, or in the 0.3 s after it, is
 answered as the caller's next turn once the reply ends, unless the caller said other words
-after it ([safety.md](safety.md), "A yes over any reply's question"). In a call with a brain,
-any go-on word said over their agent's question, a no or «تمام» as much as a yes, is held and
+after it ([safety.md](safety.md), "A yes over any reply's question"). In a call with a brain, or with
+a board, any go-on word said over the agent's question, a no or «تمام» as much as a yes, is held and
 answered that way, with no setting (D-155).
 
 **Words said while a tool runs.** A turn said while a reply's tool still runs, with nothing yet
@@ -652,6 +652,46 @@ Under `two_step`, a turn said while the agent is not speaking is read whole too:
 
 If the caller began speaking just before a reply to an earlier turn started, so that no overlap
 opened, such a command first stops that reply. Under `drop`, every such turn is answered.
+
+For an agent with a board (below) a stop or pause request said while no reply plays is about the
+work, not the voice, so the talker answers it as any turn. Over a reply it stops the voice.
+
+## Turns your app starts
+
+An agent in front of slow work (a browsing agent, a long job) declares a `board`: a function that
+returns, for each turn, a short note on where that work stands. Your app then reaches a call under
+way through `runtime.live_call(call_id)`, which gives a `LiveCall`, or None for a call that is not
+connected:
+
+```python
+live = runtime.live_call(call_id)
+if live is not None:
+    end = await live.speak_up()  # the work's news, told at the next free moment
+```
+
+- **`speak_up(urgent=False)`** has the talker say what the board holds and it has not told yet. It
+  waits for a free moment: the caller is not speaking and their words have been answered, no reply
+  is in progress, no read-back waits for its yes, and, unless `urgent`, 5 seconds have passed since
+  a reply that ended in a question. Calls made while one waits join it, so ten pieces of news make
+  one turn. A caller who speaks before its first sound drops it: their own turn reads the same
+  board. A talker with nothing to say stays silent.
+- **`typed(text)`** answers words the caller typed on your page, aloud, as a turn of theirs. It
+  waits while they speak, and stops a reply in progress as new words do. Typed words never confirm
+  an action: while a read-back waits, they withdraw it as a correction and are answered.
+- **`withdraw()`** puts away a read-back that waits, when a button on your page settled its step.
+  Nothing is said; it returns whether one waited.
+
+The first two return an `AppTurnEnd` once the turn has ended. Its `how` is `said`; `silent`;
+`cut`, by a stop, new words or the call's end; `dropped`, before any of it was heard; or `failed`,
+the model or the voice. `played` is the share of the reply the caller heard, and `text` the
+clauses they heard any of. Count news as told when `how` is `said`, or `cut` with most of it
+`played`. A call that has ended answers `dropped` (or False), never an error.
+
+These turns take numbers among the caller's. Observers get `AppTurnBegan` with the turn's
+`source` (`app` or `typed`), which the turn's record in the `CallReport` carries too; a turn the
+talker began has no heard words and no `UserTurnEnded`. For an agent with a board, two more things
+differ: any short answer said over its question is held and answered (D-155), and the idle limit
+starts again when a reply ends.
 
 ## The words
 

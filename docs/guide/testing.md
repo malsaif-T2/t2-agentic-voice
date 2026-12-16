@@ -121,7 +121,15 @@ your own (`caller=`, "The caller", below); its language is the agent's first unl
 | `await call.user(text, at="tool_running")` | Said while a tool of the reply runs |
 | `await call.advance(seconds)` | The clock moves on: what is due by then runs, a progress line, a tool's timeout, the clauses' playing, an action's write |
 | `await call.stop()` | The client's Stop |
+| `await call.speak_up(urgent=False)` | Your app has the talker speak up from the agent's board, as `LiveCall.speak_up` does |
+| `await call.typed(text)` | The caller types `text` on your page, as `LiveCall.typed` hands it |
+| `await call.withdraw()` | Your app withdraws a read-back that waits, as `LiveCall.withdraw` does |
 | `call.fault_read_back(fault)` | The next read-back's summary never plays whole: its first clause to end comes back `cut_short`, with `no_audio`, or `failed` |
+
+The last three are your app's side of the call ([concepts.md](concepts.md), "Turns your app
+starts"). `speak_up` and `typed` move the clock until their turn has ended and return its
+`AppTurnEnd`; `call.app_turns` holds those turns, each read as the one `user` returns. The board's
+notes count as evidence in `call.violations`, as they do for the output guard.
 
 A turn's speech takes its length at `chars_per_second`, then the speech detector's stop delay
 (`turns.vad_stop_ms`), with the agent's reply playing on under it. `user` returns the turn once
