@@ -6100,3 +6100,77 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   as well, none after (longest 495 ms, so close to the limit). A process of its own was left out: no better, and more to
   run. The cost: two threads busy with Python at once slow each other down (to about a quarter
   between them on Windows).
+
+## D-163 · An app's worker told to the talker by a note: `VoiceAgent(board=...)`, a function read afresh for every turn, at the end of the turn's message, within 0.3 s; its numbers may be said, but it backs no claim that an action was done; an agent with a board also has a stop said in silence, and a short answer said over its question, answered · 2026-12-16 · Accepted (the owner's "Yes, start it", 2026-12-16, on the proposal of plan 020; written from what was built, at the merge)
+
+- **Context:** T2's Web Agent browses for minutes while its voice is mostly silent, and the owner
+  asked for its voice and chat to be redone "using our package from scratch". A talker that learns
+  of the job by a tool, or from its own earlier words, speaks of it as it was. The study read and
+  ran today's code against such a call: the most urgent word in it, "stop" said while no one
+  speaks, reached no one; a price told from anything but a tool's result was blocked; and one word
+  said over the end of the talker's question was taken for a listening sound.
+- **Decision** (domain/board.py, agent/board_reader.py):
+  1. `VoiceAgent.board` is a function, plain or async, from a `BoardContext` (the caller, the call,
+     the turn's language, its words, whether the app started it) to the note's text, or None. It
+     needs `instructions`, and is refused with `brain=`, whose agent knows its own work.
+  2. It is read once for each turn, before the first model request, with 0.3 s on the call's clock.
+     Late, failing or not text, the turn goes on without it, logged by its kind alone.
+  3. The note has no square bracket or control character left in it, and at most 2,000 characters.
+     It ends the turn's own message, so it is never in the history, and the prompt of an agent with
+     a board, alone, gets three rules on reading one (`BOARD_RULES`).
+  4. Its numbers are evidence for the output guard's rule B, from that turn on. Rule A is as it was:
+     a claim that an action was done still needs the call's record (docs/SECURITY.md, invariant 2).
+  5. Under `two_step`, for an agent with a board: a stop or wait request said alone while no reply
+     plays is the talker's, as any turn; D-155's rule on a short answer over a question holds; and
+     the idle limit starts again when a reply that sounded ends.
+- **Consequences:** the talker speaks of the job as it stands now, with no tool call. An agent with
+  no board is sent, and emits, what it did before, byte for byte
+  (`tests/t2_agentic_voice/test_no_board_baseline.py`). A result worded as the agent's own doing ("I
+  have booked your table") after a button's approval is held back by rule A, and said in other words
+  only under `guard.retry_claims`; the guide says how to word the note and the prompt.
+- **Set aside:** the note as evidence of a claim: it is the app's word, but a note that a job is
+  under way would then let the model say it is done, and the guard could not tell the two apart. To
+  be looked at again if the owner's tries lose replies to it. A status tool in the note's place (one
+  more model request a turn); the note kept in the history (the model reads old states as news).
+- **Evidence:** plan 020 and its two critiques; `tests/worker_desk_example/test_whole_call.py`, the
+  example over the real session, talker, tools and guard. No live call yet.
+
+## D-164 · Turns an app starts: `VoiceRuntime.live_call(call_id)` gives a `LiveCall` that has the talker speak up at a free moment (`speak_up`), answers words typed on the page (`typed`), and puts away a read-back that a button settled (`withdraw`); each says how its turn ended · 2026-12-16 · Accepted (the owner's "Yes, start it", 2026-12-16, on the proposal of plan 020; written from what was built, at the merge)
+
+- **Context:** until now only the caller began a turn. A worker that needs an answer, or is done,
+  has to be able to make the talker speak; a person at a page types a link or an email in the middle
+  of a call; and a step approved by a button left the voice waiting for a spoken yes. A reply that
+  belongs to no turn was tried against the session: it spoke over the caller and stood beside the
+  reply to them. D-158 set aside "a reader opened on its own at a turn boundary"; this is that
+  boundary, for an app that asks for it.
+- **Decision** (voice/session/app_turns.py):
+  1. Every such turn takes its number from the speech-to-text bridge, as the caller's do, at the
+     moment it begins, and is refused while a turn of theirs is open. From then on it is a turn as
+     any other: its stops, its kept replies, its history, its report.
+  2. `speak_up()` carries no text: the talker reads the board as it begins. It waits until every
+     word of the caller's was heard and answered, no reply is in progress, no read-back waits, and,
+     unless `urgent`, 5 s have passed since a reply of ours that ended in a question. Asked again
+     while one waits, it joins that one. A caller who speaks before its first sound drops it.
+  3. On such a turn no one asked for anything, so the talker is offered the agent's actions, which
+     ask the caller, and only the tools that say they change nothing (`Tool.read_only`, new, False
+     unless said; any other is refused unrun). With nothing to tell it is silent, never an error.
+  4. It is answered in the language the call is held in now; in a call whose language never moves,
+     in the caller's last plain one.
+  5. `typed(text)` is the caller's turn in writing: captioned, answered aloud, and it stops a reply
+     as new words do. It never confirms an action: while a read-back waits, it withdraws it as a
+     correction before the yes rule could see it (docs/SECURITY.md, invariant 1).
+  6. `withdraw()` ends the wait for a yes with nothing said and nothing recorded as a decline.
+  7. The first two return an `AppTurnEnd`: `said`, `silent`, `cut`, `dropped` or `failed`, with the
+     share of the reply the caller heard. An app counts its news as told by that, never by a reply
+     having been written. A call that has ended answers `dropped`, or False.
+  8. The public event `AppTurnBegan` names the turn's source, and its record in the report carries
+     it (`TurnRecord.source`); events and reports with no such turn keep their old JSON.
+- **Consequences:** an app's news is told once, by itself, and told again when it was not heard.
+  Nothing here is particular to a web agent. `TextCall` has the same three, and `call.live`, which
+  the app's own code is given in a `LiveCall`'s place.
+- **Set aside:** text given with `speak_up` (it would be old by the time it is said); typed words
+  as a yes (a page has its button); the same talker in writing with no call open.
+- **Evidence:** plan 020; `tests/t2_agentic_voice/voice/session/test_app_turns.py`,
+  `test_app_turns_end.py`, `test_typed_turns.py` and `test_withdraw.py`;
+  `tests/worker_desk_example/test_whole_call.py`. No live call yet; the 5 s are the agent's value,
+  for the owner's ear.

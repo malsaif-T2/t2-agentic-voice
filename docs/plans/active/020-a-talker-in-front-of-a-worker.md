@@ -141,6 +141,26 @@ The seams, each with the side that fills it:
   `app_turn` and `withdraw`, three session events and one command, `AppTurnBegan` and
   `TurnRecord.source`, and the empty member `examples/worker-desk`. What is still a stub raises
   NotImplementedError: `voice/app_turns.py` for a live call, and `TextCall.speak_up`.
+- 2026-12-16: Tracks A, B and C merged, in that order. One conflict, in the text call's evidence:
+  both tracks had given it the board's notes. Kept: the talker's own list, so the call's check takes
+  a note as the model was given it, cleaned and cut. Joined at the merge: a speak-up names the
+  language the call is held in now (the session left it out, so after a switch by a tool the news
+  would have come in the old one); `call.live` in a text call, for the app's own code; and the
+  example's prompt, which asked for the news before the answer where the library's rules ask for the
+  answer first.
+- 2026-12-16: the whole path in text, fourteen scenes on the example
+  (`tests/worker_desk_example/test_whole_call.py`): the real session, talker, tools, guard, desk and
+  worker on one clock, only the model and the job's moves scripted. News told by itself and once; a
+  short line on a long job; a change in the middle; a question asked, answered, and answered over
+  its own end; an answer begun before its question refused; a step approved by one spoken yes, in
+  both languages, and by the button; "no, three people" taken as a change; "stop" in silence; typed
+  words over a reply; a cut result told again. D-163 and D-164 written.
+- 2026-12-16: one call on the example's page in the browser pane, spending nothing: the real
+  runtime, WebRTC, desk and page, with the library's fake speech-to-text and text-to-speech, a
+  scripted model and job, and a silent microphone. A request typed and answered aloud; the question
+  asked by itself, its answer typed; the step read back by itself and approved with the button
+  (`read_back_withdrawn`); the result told by itself within the same second. Each of the five turns
+  ended `said`. No real model or voice has played a part yet.
 
 ## Decision log
 
@@ -153,3 +173,8 @@ The seams, each with the side that fills it:
   whose JSON stays as it was. The report's `TurnRecord.source` is left out of its JSON for speech.
 - 2026-12-16 (Block 0): a mistake of the app's code raises InvalidRequestError (`speak_up` with no
   board, typed text that is empty or over 4,000 characters); a call that has ended never does.
+- 2026-12-16 (the merge): the board's note stays out of the output guard's rule A, as the design
+  said (D-163, "Set aside"). The cost is seen in one scene: after a button's approval, "I have booked
+  your table" is held back and said again in other words, one model request later. The example's
+  prompt and the guide say how to avoid it. For the owner's tries: if replies are lost to it, rule A
+  needs an answer of its own for an app's word.

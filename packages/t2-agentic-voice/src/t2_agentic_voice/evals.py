@@ -8,7 +8,8 @@ its time to first audio (`TurnReplay`); and the second look at a pause Smart Tur
 unfinished, each clip a call with its words heard and judged (`pause_looks`, plan 018); and the
 call held in text
 (`TextCall`, the design's 9.2) with the fakes it runs on (the fake chat models, their script's
-steps and pauses, and the failure of a script that ran out), what each of its turns did, as
+steps and pauses, and the failure of a script that ran out), the live call its app's own code is
+given (`TextLive`, plan 020), what each of its turns did, as
 data (plan 006), and `ActionSafetySuite` (the design's 9.3), until the testing kit is a public
 module of its own (the design's 5.1); and the chat model's requests a call makes of its own, an
 uncertain overlap's (D-069) and the yes rule's check of an answer its lists leave unplaced
@@ -87,6 +88,7 @@ from t2_agentic_voice.testing.run_pacing import (
 )
 from t2_agentic_voice.testing.run_spend import CapReachedError, ModelSpend, ModelUse, Price, Spend
 from t2_agentic_voice.testing.scorers import cer, wer
+from t2_agentic_voice.testing.text_app import TextLive
 from t2_agentic_voice.testing.text_call import TextCall, TextTurn, TurnExpectations
 from t2_agentic_voice.testing.turn_data import BlockedClause, HeardClause, TextToolCall
 from t2_agentic_voice.testing.turn_languages import LanguageTurn, chosen, turn_languages
@@ -137,6 +139,7 @@ __all__ = [
     "ScriptedLLM",
     "Spend",
     "TextCall",
+    "TextLive",
     "TextToolCall",
     "TextTurn",
     "TurnEnd",

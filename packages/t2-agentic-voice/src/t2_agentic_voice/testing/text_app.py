@@ -49,8 +49,9 @@ class TextLive:
     same methods, on `side` (the module's docstring). A call that has ended answers "dropped", or
     False, as there."""
 
-    def __init__(self, side: TextSide, clock: Clock) -> None:
-        self._side, self._clock = side, clock
+    def __init__(self, _side: TextSide, _clock: Clock) -> None:
+        # Built by the text call alone, its parameters private (D-032), as `TextTurn`'s are.
+        self._side, self._clock = _side, _clock
 
     async def speak_up(self, *, urgent: bool = False) -> AppTurnEnd:
         """As `LiveCall.speak_up`."""

@@ -170,6 +170,7 @@ NAMES = {
         "Spend",
         "TextCall",
         "TextToolCall",
+        "TextLive",
         "TextTurn",
         "TurnEnd",
         "TurnExpectations",
