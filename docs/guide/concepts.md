@@ -691,8 +691,8 @@ heard any of. Count news as told when `how` is `said`, or when most of it was `p
 These turns take numbers among the caller's. Observers get `AppTurnBegan` with the turn's
 `source` (`app` or `typed`), which the turn's record in the `CallReport` carries too; a turn the
 talker began has no heard words and no `UserTurnEnded`. For an agent with a board, two more things
-differ: any short answer said over its question is held and answered (D-155), and the idle limit
-starts again when a reply ends.
+differ: any short answer said over or after its question is held and answered (D-155, D-163), and
+the idle limit starts again when a reply ends.
 
 ## The words
 

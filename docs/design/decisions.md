@@ -6140,6 +6140,14 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   untrue here, and the passive («تم حجز الطاولة») is how a result is usually written. Rule A itself
   is as it was. And `whole_command` joins the `languages` facade: a stop said over a reply is still
   the voice's alone, so an app whose worker should pause too reads it as the session does.
+- **Amended after the first live call** (2026-12-16; point 5's short answers): "Would you like the
+  weather now, or after? The booking still waits for your yes.", then "After it." 0.2 s past the end,
+  reached no one: D-155's rule takes words over the question that ends a reply, and this talker says
+  the job's news after its question. For an agent with a board, a short answer begun once any
+  question of the reply could be heard is answered, and so is any word begun once the voice was done
+  (its 0.3 s tail), but a listening sound: there is no voice to go on. An agent with a brain keeps
+  D-155 as it is. A model also recites what a note holds: the guide says to keep progress behind a
+  tool, and the note for what is open and what is news.
 
 ## D-164 · Turns an app starts: `VoiceRuntime.live_call(call_id)` gives a `LiveCall` that has the talker speak up at a free moment (`speak_up`), answers words typed on the page (`typed`), and puts away a read-back that a button settled (`withdraw`); each says how its turn ended · 2026-12-16 · Accepted (the owner's "Yes, start it", 2026-12-16, on the proposal of plan 020; written from what was built, at the merge)
 
