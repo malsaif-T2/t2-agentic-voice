@@ -144,3 +144,23 @@ def test_the_detect_rule_reads_voiced_speech_and_refuses_a_bad_shape() -> None:
 )
 def test_a_spoken_switch_request_asks_for_its_language(text: str, asked: str | None) -> None:
     assert asked_language(text) == asked
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "Faisal99@hotmail.com",  # an Arabic caller's spoken email, as Scribe writes it
+        "faisal99@hotmail.com, 0547891234.",
+        "noura at gmail dot com",
+        "https://forms.example.com/r/8842",
+        "054 789 1234",
+        "RTX 4060, 16GB",
+    ],
+)
+def test_an_address_or_a_number_names_no_language(said: str) -> None:
+    assert switch_to("ar", "English", codes=CODES, named_text=said, detected_text=said) is None
+
+
+def test_a_request_with_an_address_in_it_still_moves_the_call() -> None:
+    said = "My email is faisal99@hotmail.com"
+    assert switch_to("ar", "English", codes=CODES, named_text=None, detected_text=said) == "en"

@@ -58,6 +58,11 @@ turn and the call as it was heard to the events the session plays, within the re
   reply that moved, the session kept a call the caller asked to move in its old language, and a
   short turn after it answered in that one (f10, f-dev-lean-4). The session moves nothing when the
   call is held in that language already (call_language.py).
+- **A reply a tool ends** (plan 020, `ToolResult.say`). When every call of a request succeeded and
+  each result has words to say, they are the reply's last: spoken clause by clause through the
+  guard, as the model's own are, and no request follows, which saves the caller its wait. Words the
+  request itself said already stand alone, so nothing is said twice. With a result that failed, or
+  has none, the model is asked as ever.
 - **Actions** (the design's 6.4 and 8.2). A request offers the agent's actions beside its tools
   (agent/prompt.py's `tool_definitions`). Rule C: once the model calls an action in a request, its
   text after the call is dropped, unspoken and unblocked, with what the splitter held. The call is
@@ -108,6 +113,7 @@ from t2_agentic_voice.agent.clause_gate import ClauseGate
 from t2_agentic_voice.agent.clause_voice import arabic_tag
 from t2_agentic_voice.agent.context import call_context, continued, declined_note, history
 from t2_agentic_voice.agent.events import (
+    ClauseBlocked,
     LanguageMoved,
     ReadBackRequested,
     ReplyDone,
@@ -121,9 +127,9 @@ from t2_agentic_voice.agent.question_limit import REASON
 from t2_agentic_voice.agent.speech_guard import claimants
 from t2_agentic_voice.agent.stray_script import StrayScript
 from t2_agentic_voice.agent.switch_note import said_now
-from t2_agentic_voice.agent.tool_calls import Memory, ToolCalls, exchange
+from t2_agentic_voice.agent.tool_calls import Memory, ToolCalls, ending, exchange
 from t2_agentic_voice.agent.tool_line import ToolLines
-from t2_agentic_voice.agent.turn_answer import Answer, requested
+from t2_agentic_voice.agent.turn_answer import Answer, requested, whole_clauses
 from t2_agentic_voice.agent.turn_request import request_of
 from t2_agentic_voice.core.clock import Clock
 from t2_agentic_voice.core.config import VoiceSettings
@@ -329,6 +335,15 @@ class Turn:
                 break
             if self.gate.questions.stopped:  # nothing more of the reply is said: no request
                 break
+            words = ending(results)
+            if words is not None:
+                last_words = self._last(words)
+                for event in last_words:
+                    yield event
+                if not any(isinstance(e, ClauseBlocked) and e.sent_again for e in last_words):
+                    break
+                messages += self.gate.held_back()
+                most += 1
         self.gate.questions.logged(call_id=self.ctx.call_id, turn_id=self.turn.turn_id)
         self.leak.logged(call_id=self.ctx.call_id, turn_id=self.turn.turn_id)
         _log.info(
@@ -354,6 +369,14 @@ class Turn:
             app_turn=self.turn.app,
         )
         return await noted(self.turn, board, ctx, clock=self.clock, memory=self.memory)
+
+    def _last(self, words: str) -> list[TalkerEvent]:
+        """The tools' `words` that end the reply, through the guard; none when the request said
+        words of its own (the module's docstring)."""
+        if self.gate.said_now:
+            return []
+        self.gate.begin()
+        return self.gate.said(whole_clauses(words, language=self.language))
 
     def _moved(self, tag: LanguageTag) -> None:
         """The reply goes on in `tag`, which the `switch_language` tool moved it to: its clauses

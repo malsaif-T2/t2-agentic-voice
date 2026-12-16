@@ -55,10 +55,8 @@ async def test_a_request_starts_the_job_with_the_words_carried_as_chosen(
     words: Words, sent: str
 ) -> None:
     desk = _desk(Ask("Which colour?"))
-    given = {} if words == "caller" else {"message": MEANT}
-    llm = ScriptedLLM(
-        [ScriptedLLM.call_tool("start_task", **given), ScriptedLLM.reply("I'm looking now.")]
-    )
+    given = {"say": "I'm looking now."} | ({} if words == "caller" else {"message": MEANT})
+    llm = ScriptedLLM([ScriptedLLM.call_tool("start_task", **given)])  # one request, no more
     async with TextCall(talker(desk, words), llm=llm, language="en") as call:
         fed = _Fed(call, desk)
         turn = await call.user(ASKED)
@@ -78,6 +76,7 @@ def test_the_tools_take_text_only_when_the_talker_words_it() -> None:
         carrying = {"start_task", "change_task", "answer_question"}
         assert worded == (set() if words == "caller" else carrying)
         assert tools.pop("task_status").read_only
+        assert tools.pop("just_talk").on_interrupt == "cancel"
         assert {tool.on_interrupt for tool in tools.values()} == {"finish"}  # each one writes
 
 

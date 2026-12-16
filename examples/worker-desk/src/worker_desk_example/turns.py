@@ -42,8 +42,9 @@ def spoken_s(heard: str) -> float:
 class Turn:
     """A turn of the person's: its words, the question that was open when they began (`question`,
     None for none), the new job it may be the choice about (`offered`, its words), its number once
-    it ended, the news on its board, how often the talker read the board for it (`readings`), and
-    the pieces it goes on with (`before`, None until asked for)."""
+    it ended, the news on its board, how often the talker read the board for it (`readings`), the
+    pieces it goes on with (`before`, None until asked for), and whether the talker's answer to it
+    was sent back once (`sent_back`)."""
 
     words: str
     question: int | None
@@ -52,6 +53,7 @@ class Turn:
     shown: frozenset[int] = field(default_factory=frozenset)
     readings: int = 0
     before: tuple[str, ...] | None = None
+    sent_back: bool = False
 
 
 class Turns:

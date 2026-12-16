@@ -33,6 +33,8 @@ HELD = "the output guard held back"
 PROGRESS = "Still on it."
 DONE = "Okay, I'm on it."
 CHOICE = "Paused. Shall I cancel it, or carry on?"
+# The tools with no line of the talker's.
+SILENT = {"approve_step", "task_status", "switch_language"}
 # One tool call of the model's: its name and its arguments.
 type Call = tuple[str, dict[str, Any]]
 # What it calls for each of the caller's lines: one tool, or several in one answer.
@@ -90,7 +92,7 @@ class Model:
         if words in self.orders:
             asked_for = self.orders[words]
             given = asked_for if isinstance(asked_for, list) else [asked_for]
-            return ScriptedLLM.call_tools(*given)
+            return ScriptedLLM.call_tools(*(self._worded(*call) for call in given))
         if "Call approve_step" in self._untold(now):
             return ScriptedLLM.call_tool("approve_step")
         told = [self.says.get(words, ""), self._news(now)]
@@ -98,6 +100,13 @@ class Model:
         for news, claim in self.claims.items():
             text = claim if news in text and (self.stubborn or not held) else text
         return ScriptedLLM.reply(text) if text else []
+
+    @staticmethod
+    def _worded(tool: str, given: dict[str, Any]) -> Call:
+        """The call with the line the talker says as it gives it, unless the test gave one."""
+        if tool in SILENT:
+            return tool, given
+        return tool, {"say": CHOICE if tool == "pause_task" else DONE, **given}
 
     @staticmethod
     def _untold(now: str) -> str:

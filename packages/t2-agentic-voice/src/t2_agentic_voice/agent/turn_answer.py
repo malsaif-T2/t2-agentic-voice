@@ -29,6 +29,7 @@ from t2_agentic_voice.agent.events import ModelReplied, ModelRequested, TalkerEv
 from t2_agentic_voice.agent.plain_speech import DotRuns
 from t2_agentic_voice.core.errors import ProviderError
 from t2_agentic_voice.core.logging import get_logger
+from t2_agentic_voice.core.settings.tts import LanguageTag
 from t2_agentic_voice.domain.ports.chat_model import (
     ChatRequest,
     Done,
@@ -73,6 +74,12 @@ class Answer:
             stray_characters=stray,
             stray_scripts=scripts,
         )
+
+
+def whole_clauses(text: str, *, language: LanguageTag) -> list[str]:
+    """`text`, whole already, in the clauses a reply in `language` streams in."""
+    splitter = ClauseStream(max_chars=None, whole_sentences=language == "en")
+    return [*splitter.feed(text), *splitter.close()]
 
 
 async def requested(

@@ -6193,3 +6193,23 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   which now counts a sentence the guard held back as not heard. And typed words no longer stop a
   confirmed action's outcome that has not sounded yet (point 5): it is said, then they are
   answered, as after spoken words.
+
+## D-166 · A tool may end the reply with its own words: `ToolResult.say`, spoken through the output guard, with no second model request · 2026-12-16 · Proposed (built in plan 020; the owner rules at its try)
+
+- **Context:** a tool that passes an order on has nothing to find out, yet the reply took two model
+  requests: one for the call, one for "Sure, only Lenovo then". With a real model the second one cost
+  about 0.6 s of silence and was where it went wrong: it asked a question of its own after the
+  order, or repeated the one the worker was about to ask.
+- **Decision** (actions/tools.py, agent/turn.py, agent/tool_calls.py's `ending`):
+  1. `ToolResult.say` holds words that end the reply, often an argument the model wrote in the call.
+  2. When every call of a request succeeded and each result has some, they are spoken, the same line
+     once, clause by clause through the gate the model's own words pass (both rules of the output
+     guard, the question limit, plain speech), and no request follows.
+  3. Words the request itself said stand alone: nothing is said twice. With a failed result, or one
+     with no words, the model is asked as before. A clause held back is asked for again as before.
+- **Consequences:** a tool that does not set it changes nothing. The words are spoken when the call is
+  whole, not as they stream, so it suits a line or two.
+- **Set aside:** forcing a tool call in the request (`tool_choice`): not needed, the prompt and the
+  note suffice, and a forced call leaves a model no way to speak after a result.
+- **Evidence:** plan 020's log: the same 85 lines, the first words at 0.9 to 1.0 s (median) where it
+  was 1.5 to 1.6 s, and 82 right where it was 77; `tests/t2_agentic_voice/agent/test_tool_ends_reply.py`.

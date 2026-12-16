@@ -10,7 +10,7 @@ Use this when the worker and the conversation are two things: the caller may tal
 goes on. If your LangGraph agent *is* the conversation, give it a voice with
 [team-agents.md](team-agents.md) instead.
 
-**Status.** New, and not yet heard in a live call.
+**Status.** New; tried in a few live calls, not yet used by people.
 
 ## The four parts
 
@@ -53,8 +53,13 @@ The function takes a `BoardContext` (the caller, the call, the language, the wor
 - **Leave out what is not news.** Measured with a real model: with the job's steps and "no result
   yet" on the note, the talker recited them in nearly every reply. They are behind a tool that only
   reads (`task_status`), called when the caller asks how it goes.
-- **Ask for the tool first.** The example's note ends by saying to call the tool before speaking:
-  without it the model often said "I'm on it" and passed nothing on.
+- **Have every answer be a tool call.** Left to speak freely, the model said "I'm on it" and passed
+  nothing on, and while a job ran it made up the weather and the price of gold. In the example the
+  line to say is an argument of each order (`say`, which the tool gives back as `ToolResult.say`, so
+  the model is not asked twice), and what passes nothing on is a tool too, `just_talk`, which names
+  why. Measured on 94 requests, 93 were then handled rightly, and none was answered from memory.
+- **Leave a question the caller has not heard off their own turn's note.** A model that read it there
+  asked it over what they had just said. The example asks it in a turn of its own, right after.
 - **Put the news last**, under its own words ("NOT TOLD YET"). An agent with a board is told to
   answer the caller first, then say what the note marks as not told; do not ask for another order.
 - **Be quick.** The library waits 0.3 s for the note; a late one is left out of that turn.

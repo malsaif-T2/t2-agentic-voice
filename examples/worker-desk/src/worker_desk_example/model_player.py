@@ -18,7 +18,16 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, TypeAdapter,
 from t2_agentic_voice import ProviderError, get_logger
 from t2_agentic_voice.ports import ChatMessage, ChatModel, ChatRequest, TextDelta
 
-from worker_desk_example.worker import Ask, Finish, Job, Lately, Move, NeedsYes, Step
+from worker_desk_example.worker import (
+    APPROVED,
+    Ask,
+    Finish,
+    Job,
+    Lately,
+    Move,
+    NeedsYes,
+    Step,
+)
 
 MODEL: Final = "openai/gpt-oss-120b"
 # How many moves a job takes, and how long a step may.
@@ -42,8 +51,9 @@ Rules:
 - Ask only for a detail you truly need and cannot find in the request, the answers or the chat
   lines: a name, a date, a choice. One question at a time, never the same one twice.
 - Before anything is sent, ordered, booked or paid, use approve and wait. Its text goes on from
-  "The job is ready to": what will be done, with every detail that matters; text_ar says the same
-  as an Arabic noun phrase. pays is true when money is spent. After a no, do not do it.
+  "The job is ready to", in under twelve words, since it is read aloud: what, where, when, how
+  many, the price. Never their email, phone or other answers; text_ar says the same as an Arabic
+  noun phrase. pays is true when money is spent. After a no, do not do it.
 - Finish after {FEWEST} to {MOST} moves, with a result that fits the goal: names, prices in riyals,
   times. Say what was sent only if it was approved."""
 
@@ -135,9 +145,13 @@ class ModelPlayer:
     async def move(self, job: Job) -> Move:
         for _ in range(2):
             move = _read(await self._asked(job))
+            if isinstance(move, NeedsYes) and job.log and job.log[-1].startswith(APPROVED):
+                move = None  # it has its yes: asked for the same one again, a model is asked anew
             if move is not None:
                 self._lost = 0
                 return move
+        if job.log and job.log[-1].startswith(APPROVED):
+            return Step("Sending it")
         self._lost += 1
         log.warning("pretend_move_unread", lost=self._lost)
         if self._lost >= 3:

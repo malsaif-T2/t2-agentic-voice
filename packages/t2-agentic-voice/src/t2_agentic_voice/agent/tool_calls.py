@@ -138,6 +138,15 @@ def exchange(calls: Sequence[ToolCallRequest], results: dict[str, ToolResult]) -
     ]
 
 
+def ending(results: Mapping[str, ToolResult]) -> str | None:
+    """The words that end the reply, when every one of `results` succeeded and has some
+    (`ToolResult.say`), each once; else None: the model is asked what to say."""
+    if not all(result.ok and result.say and result.say.strip() for result in results.values()):
+        return None
+    lines = dict.fromkeys((result.say or "").strip() for result in results.values())
+    return " ".join(lines) or None
+
+
 def _finishes(tool: Tool | None) -> bool:
     return tool is not None and tool.on_interrupt == "finish"
 

@@ -185,7 +185,10 @@ class ToolResult(_Frozen):
     `ok`, False when the call failed (a `ToolError`, any other failure, the timeout, an
     argument the talker got wrong), its `data` then saying why, and `failure` naming what failed
     for the call's trace (D-078): a word or two the runner sets, never a value; `done`, True when
-    it did what its tool's `claims` say (its write made in the call), its texts their evidence."""
+    it did what its tool's `claims` say (its write made in the call), its texts their evidence;
+    `say`, the words that end the reply, when the tool already has them, often an argument the
+    model wrote (agent/turn.py): they are spoken as the model's own, through the output guard, and
+    the model is not asked again."""
 
     data: JsonValue = None
     card: Card | None = None
@@ -193,6 +196,7 @@ class ToolResult(_Frozen):
     ok: bool = True
     failure: str | None = None
     done: bool = False
+    say: str | None = None
 
     def texts(self) -> tuple[str, ...]:
         """The texts the output guard reads as this result's evidence: its data as JSON, then

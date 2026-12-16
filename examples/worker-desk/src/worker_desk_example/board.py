@@ -26,7 +26,19 @@ PROGRESS: Final = (
 )
 # Else a model may say "I'm on it" and pass nothing on.
 UNSENT: Final = (
-    "If they just asked for, changed or answered something: call the tool before you speak."
+    "Answer with a tool. Did they just ask for, choose, change or answer something? Then it is "
+    "never just_talk."
+)
+# And asked the question again over the very answer to it.
+ANSWER: Final = (
+    "If their words may answer the open question, even in a word: answer_question with them now, "
+    "and do not ask it again."
+)
+# And took "after it" for no answer to the job's question, so the new job was never queued.
+CHOICE: Final = (
+    'You just asked them, of a new job, "{}": instead of the job under way, or after it? One word '
+    "is enough of an answer (later, now, never mind, «بعده», «بداله», «لا خلاص»): choose_job. "
+    "Anything else they say is answered as ever, and chooses nothing."
 )
 NOTHING: Final = "Nothing to tell: say nothing."
 
@@ -78,20 +90,32 @@ def render(
     next_up: str | None,
     app_turn: bool,
     progress: bool,
+    unheard: bool = False,
+    offered: str = "",
 ) -> str:
     """The note for one turn: `news`, not told yet; `given`, what the person already gave;
-    `next_up`, the job that waits for this one; `progress`, whether a short line is due."""
+    `next_up`, the job that waits for this one; `progress`, whether a short line is due;
+    `unheard`, whether the open question was not asked yet: the note leaves it out, since a model
+    that reads it asks it over whatever the person just said; `offered`,
+    the new job they were just asked about: instead of the one under way, or after it."""
     untold = {item.ref for item in news if item.ref is not None}
     lines = ["The web job as it stands now. Facts, not the person's words."]
     if job is None:
         lines.append("No job yet.")
     else:
-        lines += _job(job, untold=untold, ends=any(item.kind == "end" for item in news))
+        ends = any(item.kind == "end" for item in news)
+        shown = job.model_copy(update={"open": None, "state": "working"}) if unheard else job
+        lines += _job(shown, untold=untold, ends=ends)
     if next_up is not None:
         lines.append(f'Starts after it: "{cut(next_up, 100)}".')
     if given:
         lines.append(f"They already gave: {cut('; '.join(given), 200)}.")
     if not app_turn:
+        asked = None if job is None or job.over or unheard else job.open
+        if offered and job is not None and not job.over:
+            lines.append(CHOICE.format(cut(offered, 160)))
+        elif asked is not None and asked.kind == "question":
+            lines.append(ANSWER)
         lines.append(UNSENT)
     if news:
         lines.append(f"NOT TOLD YET: {cut(' '.join(item.text for item in news), 430)}")

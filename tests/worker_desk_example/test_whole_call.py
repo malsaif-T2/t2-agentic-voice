@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
 from worker_desk_example.agent import notices
 from worker_desk_example.worker import Ask, Finish, Move, NeedsYes, Step
 
@@ -108,6 +109,35 @@ async def test_an_answer_begun_before_the_question_opened_is_refused_and_the_que
         await call.user("Sara")
         await call.advance(20)
         assert call.player_heard("The person answered: Sara") and call.told(RESULT) == 1
+
+
+@pytest.mark.parametrize(
+    ("which", "goal", "waits"),
+    [
+        ("after it", FIND, "what is the weather. that one"),
+        ("instead of it", "what is the weather. that one", None),
+        ("neither", FIND, None),
+    ],
+)
+@in_a_loop
+async def test_the_choice_about_a_new_job_carries_what_was_asked(
+    which: str, goal: str, waits: str | None
+) -> None:
+    """The choice alone does not say what the new job is, and "neither" leaves the first be."""
+    orders = {
+        **START,
+        "what is the weather": ("start_task", {"message": "what is the weather"}),
+        "that one": ("choose_job", {"which": which}),
+    }
+    async with DeskCall([Step("Opening the shop", 60)], orders=orders) as call:
+        await call.user(FIND)
+        await call.user("what is the weather")
+        assert call.job.goal == FIND and call.desk.jobs.next_up is None
+        await call.user("that one")
+        await call.advance(1)
+        assert call.job.goal.startswith(goal)
+        assert (call.desk.jobs.next_up or "").startswith(waits or "")
+        assert (call.desk.jobs.next_up is None) == (waits is None)
 
 
 @in_a_loop

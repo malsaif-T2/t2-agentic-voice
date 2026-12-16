@@ -43,7 +43,7 @@ from worker_desk_example.jobs import Beside, Jobs, Which
 from worker_desk_example.orders import Order, Orders
 from worker_desk_example.shapes import Clock, MachineClock, Open, Worker, WorkerEvent
 from worker_desk_example.turns import Turns
-from worker_desk_example.words import Words, carried
+from worker_desk_example.words import Words, carried, only_stop
 
 OBSERVED: Final[tuple[type[Event], ...]] = (
     CallStarted,
@@ -89,10 +89,14 @@ class Desk:
     def board(self, ctx: BoardContext) -> str:
         """The note for this turn, and the news on it kept, to be settled when it was heard."""
         if ctx.app_turn:
+            unheard, offered = False, ""
             news, progress = self.bell.for_our_turn()
         else:
-            news, progress = self.bell.untold(), False
+            untold, progress = self.bell.untold(), False
+            news = [item for item in untold if item.kind != "question"]  # asked right after it
+            unheard = len(news) < len(untold)
             self.turns.read(ctx.heard, (item.key for item in news))
+            offered = self.turns.of(ctx.heard).offered
         return render(
             self.worker.snapshot(),
             news=news,
@@ -100,6 +104,8 @@ class Desk:
             next_up=self.jobs.next_up,
             app_turn=ctx.app_turn,
             progress=progress,
+            unheard=unheard,
+            offered=offered,
         )
 
     # From the call
@@ -214,7 +220,7 @@ class Desk:
             self.turns.offer(ctx.heard)
             raise ToolError(
                 f"A job is under way, {state_line(job)} Nothing was changed. Ask them once: "
-                "instead of it, or after it? Then call start_task again with beside."
+                "instead of it, or after it? In plain words, with no other tool."
             )
         if job is not None and beside == "after" and waits is not None:
             raise ToolError(f'One job already waits: "{cut(waits, 100)}". Tell them.')
@@ -235,8 +241,14 @@ class Desk:
 
     async def answer(self, ctx: CallContext, words: Words, message: str) -> dict[str, JsonValue]:
         """The answer to the open question, when it was open as the person began to speak."""
-        asked = self._open("question", "No question is open. To pass something on: change_task.")
-        if self.turns.of(ctx.heard).question != asked.number:
+        asked = self._open(
+            "question",
+            "No question is open. A question about the job is task_status; a wish is change_task.",
+        )
+        turn = self.turns.of(ctx.heard)
+        if turn.question != asked.number:  # the reply asks it, so no turn of ours does
+            asks = (i.key for i in self.bell.news.untold() if i.ref == asked.number)
+            turn.shown = turn.shown.union(asks)
             raise ToolError(
                 "They began to speak before this question was asked, so this is no answer to it. "
                 f"Ask them now {question_line(asked)}"
@@ -259,8 +271,30 @@ class Desk:
         self.bell.news.over("paused")  # the talker has their stop, or their answer to it
         return await self._order(ctx, f"{what}_task", "", "", getattr(self.worker, what))
 
+    def second_thought(self, ctx: CallContext) -> bool:
+        """Whether to send the talker's words back to be thought over: once a turn, since a second
+        time would leave the person with no answer at all."""
+        turn = self.turns.of(ctx.heard)
+        first, turn.sent_back = not turn.sent_back, True
+        return first
+
+    def asked_which(self, ctx: CallContext) -> None:
+        """The talker asks, of a new job, "instead of it, or after it?": their next turn may be
+        that choice alone, so what they asked for is kept for it, as when `start` is refused."""
+        if self.jobs.under_way is not None and not self.turns.of(ctx.heard).offered:
+            self.turns.offer(ctx.heard)
+
+    def only_said(self, ctx: CallContext) -> None:
+        """The reply to this turn is the order's own line: no news was told in it, so what its
+        note held is told by a turn of ours."""
+        self.turns.of(ctx.heard).shown = frozenset()
+
     async def cancel(self, ctx: CallContext, which: Which) -> dict[str, JsonValue]:
-        """Cancel the job under way, the one that waits for it, or both."""
+        """Cancel the job under way, the one that waits for it, or both. "Stop" alone cancels
+        nothing that still runs: it pauses, and they choose."""
+        job = self.jobs.under_way
+        if job is not None and job.state != "paused" and only_stop(ctx.heard):
+            raise ToolError("They said only stop. Nothing was cancelled: call pause_task.")
         if which == "next":
             waits = self.jobs.next_up
             if waits is None:

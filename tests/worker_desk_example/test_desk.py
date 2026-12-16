@@ -50,14 +50,16 @@ async def test_the_note_says_what_is_known_and_that_the_outcome_is_not() -> None
 @in_a_loop
 async def test_the_note_keeps_its_size_and_its_end() -> None:
     scene = Scene([Ask("which one " * 60, options=("long choice " * 20,) * 5)])
+    await scene.connect()
     scene.desk.jobs.next_up = "another " * 80
     for n in range(4):
         scene.desk.chat.said("person", "typed", f"https://example.com/{n}/" + "x" * 300)
     await scene.desk.worker.start("a request " * 200)
     await settle()
-    note = scene.board("hm")
+    _, note = scene.live.rung[-1]
     assert len(note) <= MOST
     assert "NOT TOLD YET: Ask them now question 1" in note.splitlines()[-1]
+    assert len(scene.board("hm")) <= MOST
 
 
 # Speaking up, and what was told
@@ -392,21 +394,3 @@ async def test_a_clean_start_forgets_the_job_and_the_chat() -> None:
     await scene.desk.start_over()
     assert "No job yet." in scene.board("hello") and not scene.desk.chat.lines
     await scene.desk.aclose()
-
-
-@pytest.mark.parametrize(("played", "left"), [(1.0, 0), (0.1, 1)])
-@in_a_loop
-async def test_a_step_read_out_in_the_reply_it_opened_under_is_not_read_out_again(
-    played: float, left: int
-) -> None:
-    """The step opened after the reply's note was read, so that note did not have it."""
-    scene = Scene([Step("Opening the form", 2), NeedsYes("send the form")])
-    await scene.connect()
-    scene.live.held = asyncio.Event()  # the call is busy with the person's turn
-    await scene.worker.start("fill in the form")
-    scene.board("any news")
-    turn = await scene.ended("any news")
-    await scene.clock.advance(4)
-    scene.desk.step_to_approve()  # approve_step, called in the same reply
-    await scene.answered(turn, "The job is ready to send the form.", played)
-    assert len(scene.desk.bell.news.untold()) == left

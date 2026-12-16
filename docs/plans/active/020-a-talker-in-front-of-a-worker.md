@@ -183,6 +183,37 @@ The seams, each with the side that fills it:
   Low effort was quicker (0.8 s) but made up a match time and a gym. Also tried on 25 lines:
   qwen3.8-27b 13 right, minimax-m2.7 21 with a made-up weather report. OpenAI's models could not be
   tried: every request was refused as limited, as when the account had no credit.
+- 2026-12-16: **the comparison, as registered.** Same meaning, by two blind judges who agreed on all
+  241 texts: `caller` 121 of 180 plays, `talker` 119, `both` 117; by request (two plays of three) 41,
+  41 and 39 of 60. Under 5 apart, so a tie, and by the keep rule **`both` is kept**. On clear sound
+  79, 75 and 76 of 90. The talker's wording almost never mended a mishearing (Amman, Jazan, a family
+  name and two emails stayed wrong), and in `talker` and `both` it dropped the first half of one
+  email. Added by the talker, beyond what speech-to-text made up: 0, 4 and 5 plays, in `both` beside
+  the true words. So neither of those two met the rule's "no more than once in the set" on its own;
+  `both` is kept by the tie, and the owner may choose otherwise. `caller` ended 8 plays in the
+  error line, the others none. The 45 lines that must send nothing sent nothing in each.
+- 2026-12-16: **whole conversations with both real models** showed what single lines did not: "after
+  it" was promised and never queued, "stop" alone cancelled the job, the same question was heard
+  twice, and beside a running job the talker made up the weather, the price of gold and phone news.
+  Prompt wording did not cure it; four changes of structure did. The line to say goes in the order
+  itself and ends the reply (`ToolResult.say`, D-166); every answer is a tool, `just_talk` among them,
+  which names why; a question not asked yet is off the note of the person's own turn; and code
+  refuses to cancel on "stop" alone. Before, beside a running job: 10 of 26 requests called no tool,
+  three of them answered with a made-up fact. After, 94 requests with and without a job: 93 right,
+  none made up. The 85 lines: 82 right, the first words at 0.9 s (median, p90 1.7 s, speech-to-text
+  not counted).
+- 2026-12-16: **the registered 30 questions about progress**, every answer read, three runs of the
+  last versions: 0 invented facts in two, one guess ("a little left") in the third, within the rule.
+  3 of the first 30 ended in the error line, the model calling tools until its requests ran out; the
+  tools' results now say to speak, and 1 of 48 of the hardest such questions still does.
+- 2026-12-16: **live calls on the page**, English and Saudi, with clips played in place of a
+  microphone: the talker begins 1.9 to 4.0 s after the clip ends (2.3 in the middle), "stop" pauses, "carry on"
+  resumes, no question is heard twice, a typed answer joins the call, a spoken yes approves. Found and
+  fixed: "After it." was read as no answer to the job's question, so the choice about a new job is a
+  tool of its own (`choose_job`, 53 of 54 short choices and other words right; 12 of 24 before);
+  an Arabic caller's spoken email moved the whole call to English, in any app of the library's
+  (`short_reply`, domain/language_switch.py, now leaves addresses and words with digits out); the
+  pretend agent's approvals read out every field for 20 s, and it asked for the same one twice.
 
 ## Decision log
 

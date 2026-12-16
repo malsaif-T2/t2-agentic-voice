@@ -13,6 +13,7 @@ from t2_agentic_voice.ports import ChatEvent
 from worker_desk_example.model_player import ModelPlayer, _read
 from worker_desk_example.shapes import RefusedError
 from worker_desk_example.worker import (
+    APPROVED,
     Ask,
     Finish,
     Job,
@@ -159,3 +160,13 @@ def test_a_step_never_repeats_the_read_backs_own_opening() -> None:
     """Heard in a live call: "The job is ready to The job is ready to book a table"."""
     made = _read('{"move": "approve", "text": "The job is ready to book a table for three"}')
     assert isinstance(made, NeedsYes) and made.text == "book a table for three"
+
+
+@in_a_loop
+async def test_a_step_that_has_its_yes_is_not_asked_for_again() -> None:
+    """The real model asked the person to approve the same form twice in a row."""
+    again = ScriptedLLM.reply('{"move": "approve", "text": "send the form"}')
+    job = Job(goal="x", began=0.0, log=[f"{APPROVED}, and it is done: send the form"])
+    finish = ScriptedLLM.reply('{"move": "finish", "text": "Sent."}')
+    assert await ModelPlayer(ScriptedLLM([again, finish])).move(job) == Finish("Sent.")
+    assert await ModelPlayer(ScriptedLLM([again, again])).move(job) == Step("Sending it")

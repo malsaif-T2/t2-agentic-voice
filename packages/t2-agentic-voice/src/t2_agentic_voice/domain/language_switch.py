@@ -13,7 +13,10 @@ request in the call's current language (voice/stt_requests.py). `switch_to` then
 2. and the turn is a question or request, not a short reply: it holds at least `FEWEST_WORDS`
    words, and neither transcript is made only of `SHORT_REPLIES`: the yes rule's yes and no
    words, the listening sounds and the courtesies of both languages, in both scripts (how
-   Whisper writes «تمام» told English, "Tamam", or "okay" told Arabic, «اوكي»).
+   Whisper writes «تمام» told English, "Tamam", or "okay" told Arabic, «اوكي»). What names no
+   language is left out of the count (`_NO_LANGUAGE`): an email or a web address, written or
+   spelled out ("noura at gmail dot com"), and any word with a digit in it. An Arabic caller's
+   spoken email, written "Faisal99@hotmail.com", moved a call to English (plan 020).
 
 Then the turn's heard words are the detecting request's and the call's current language moves to
 that code; otherwise the transcript in the current language stands and nothing moves.
@@ -26,6 +29,7 @@ the library's is: the talker's `switch_language` tool takes any other wording (a
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -239,6 +243,14 @@ _ASKING: tuple[str, ...] = (
 )
 
 
+# What is written alike in every language: an address spelled out, then a word with a digit, an at
+# sign, a slash or a dot inside it.
+_NO_LANGUAGE = re.compile(
+    r"\S+ at \S+ dot \S+|\S*[\d@/]\S*|\S+\.\w\S*",
+    re.IGNORECASE,
+)
+
+
 @dataclass(frozen=True, kw_only=True)
 class DetectRule:
     """When a turn is also sent naming no language: with at least `from_s` seconds of voiced
@@ -260,9 +272,10 @@ class DetectRule:
 
 
 def short_reply(text: str) -> bool:
-    """Whether `text` is a short reply, never moving the call: fewer than `FEWEST_WORDS` words,
-    or only `SHORT_REPLIES` (the module's docstring)."""
-    return len(rule_form(text).split()) < FEWEST_WORDS or covered(text, SHORT_REPLIES)
+    """Whether `text` is a short reply, never moving the call: fewer than `FEWEST_WORDS` words
+    that name a language, or only `SHORT_REPLIES` (the module's docstring)."""
+    said = rule_form(_NO_LANGUAGE.sub(" ", text))
+    return len(said.split()) < FEWEST_WORDS or covered(text, SHORT_REPLIES)
 
 
 def switch_to(

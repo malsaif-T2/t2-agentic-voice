@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Final, Protocol
 
 from t2_agentic_voice import get_logger
 
@@ -33,6 +33,8 @@ from worker_desk_example.shapes import (
 )
 
 log = get_logger(__name__)
+# How the line of an approved step begins in the job's log.
+APPROVED: Final = "The person approved it"
 
 
 @dataclass(frozen=True)
@@ -175,7 +177,7 @@ class PretendWorker:
         job = self._waiting("step", step_id)
         text = "" if job.open is None else job.open.text
         job.steps.append(text)
-        self._close(job, f"The person approved it, and it is done: {text}")
+        self._close(job, f"{APPROVED}, and it is done, never to be asked for again: {text}")
 
     async def decline(self, step_id: int) -> None:
         job = self._waiting("step", step_id)

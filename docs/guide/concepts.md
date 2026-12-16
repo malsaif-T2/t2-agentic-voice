@@ -145,7 +145,10 @@ my_requests = Tool.from_function(
   thread cannot be stopped.
 - **What it returns** is any value that is JSON (a string, a list, a dict, a pydantic model), or
   a `ToolResult`: `data` for the talker, a `card`, an extra for a client with a screen (below,
-  "Cards"), and `evidence`, texts whose ID-shaped numbers the talker may then say (below).
+  "Cards"), `evidence`, texts whose ID-shaped numbers the talker may then say (below), and `say`,
+  words that end the reply at once, with no second model request: for a tool that only passes
+  something on, its line written by the model as an argument of the call. They pass the output guard
+  as any of its words do.
 - **`on_interrupt`**: `cancel` (the default) cancels the tool with its reply when the caller
   speaks over it or presses Stop; `finish` lets it run on, its result kept for the talker's
   next turn.
