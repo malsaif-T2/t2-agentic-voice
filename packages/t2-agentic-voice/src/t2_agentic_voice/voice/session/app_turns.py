@@ -19,7 +19,9 @@ into the call, and the talker speaking up from its agent's board (`AppTurns`).
   request, no speech times. A speak-up is the talker's `TalkerTurn(app=True)`, with no words and no
   caption. Typed words are heard words whose source is `typed`, captioned and answered as any
   words are, but they never answer a read-back: while one waits they decline it first, as a
-  correction, so the yes rule never sees them (docs/SECURITY.md, invariant 1).
+  correction, so the yes rule never sees them (docs/SECURITY.md, invariant 1). They stop what is
+  in progress, but never a confirmed action's outcome that has not sounded yet (`_outcome`): it
+  is said once, and as over spoken words it plays and the answer follows it.
 - **The caller first** (`opened`). A turn whose speech began before a speak-up's first sound drops
   that speak-up: their own turn reads the same board.
 - **Its end** (`reply_ended`), told once its reply has ended, from what the caller heard of it
@@ -96,8 +98,9 @@ def end_of(reply: Reply, heard: HeardReply, talk: Talk | None) -> AppTurnEnd:
     """How the turn `reply` answered ended (core/app_turns.py's `AppTurnEnd`), from what the
     caller `heard` of it and the talker's run of it. Fixed phrases are no part of the reply's
     words: a progress line tells no news, and neither does the line that says it failed. A clause
-    kept and never said counts as unheard, and so does one that played with no audio; a reply with
-    no words was heard not at all, never whole."""
+    kept and never said counts as unheard, and so do one that played with no audio and one the
+    output guard held back for good (`Talk.held_back`), since the news may have been in it; a reply
+    with no words was heard not at all, never whole."""
     words = [
         (clause, said)
         for clause, said in zip(reply.clauses, heard.clauses, strict=True)
@@ -109,6 +112,7 @@ def end_of(reply: Reply, heard: HeardReply, talk: Talk | None) -> AppTurnEnd:
     ]
     pending = [] if talk is None else [event for event, _ in talk.pending]
     unsaid = sum(len(event.text) for event in pending if isinstance(event, SpokenClause))
+    unsaid += 0 if talk is None else talk.held_back
     total = sum(len(said.text) for _, said in words) + unsaid
     played = sum(len(said.text) * share for (_, said), share in zip(words, shares, strict=True))
     voiceless = any(c.played and (c.cut_short or c.audio_s <= 0) for c, _ in words)
@@ -120,6 +124,12 @@ def end_of(reply: Reply, heard: HeardReply, talk: Talk | None) -> AppTurnEnd:
         began = any(said.fate != "unplayed" for _, said in words)
         return AppTurnEnd(how="cut", played=share, text=text) if began else DROPPED
     return AppTurnEnd(how="said", played=share, text=text) if words else AppTurnEnd(how="silent")
+
+
+def _outcome(reply: Reply) -> bool:
+    """Whether `reply` is a confirmed action's outcome (action_job.py: it answers no turn) with
+    nothing of it heard yet."""
+    return reply.kind == "answer" and reply.turn_id is None and reply.started_at is None
 
 
 class AppTurns:
@@ -232,7 +242,7 @@ class AppTurns:
             if self._talking is not None:
                 await self._talking.yes.asks.cancel()
         progress = self._speaker.playback.in_progress()
-        if progress:
+        if progress and not all(_outcome(reply) for reply in progress):
             turn.cut_reply = progress[-1].reply_id
             await self._speaker.stop(at, client=False)
             self._events.interrupted(progress[-1].turn_id, "new_words")

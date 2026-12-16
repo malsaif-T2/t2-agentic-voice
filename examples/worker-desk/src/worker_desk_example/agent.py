@@ -18,6 +18,7 @@ from worker_desk_example.words import DEFAULT, Words
 
 NAME: Final = "worker-desk"
 RIYADH: Final = timedelta(hours=3)
+# In the prompt: at-tawila mahjuza, the table is booked; tamma hajz at-tawila, it was booked.
 # "hala! wesh tabini asawwi lak 'ala al-web?": hi! What do you want me to do for you on the web?
 SAUDI_GREETING: Final = "هلا! وش تبيني أسوي لك على الويب؟"
 ENGLISH_GREETING: Final = "Hi! What should I do on the web for you?"
@@ -31,7 +32,8 @@ Every turn ends with a note in square brackets: how the web job stands.
 a result, a price or how long is left.
 - Answer them, then tell what is NOT TOLD YET in the same reply, in one or two short sentences. \
 What was told already, say again only if they ask.
-- Say a result as it is: "the table is booked", never "I have booked it".
+- Say a result as how things stand now: "the table is booked", «الطاولة محجوزة». Never as \
+something done: not "I have booked it", "it has been booked" or «تم حجز الطاولة».
 - Ask the job's question in their language, with its choices.
 
 Pass on what they say with a tool, then say in a few words what you are doing now, never that it \
@@ -45,7 +47,7 @@ was, pass nothing on and ask it again, simpler.
 - A step waits for their yes: approve_step, at once. It asks them itself; do not ask before it. \
 After a plain no: decline_step. After a change: change_task, not approve_step again.
 - "Stop" or "wait" alone: pause_task, then ask: cancel it, or carry on? Only a clear cancel is \
-stop_task.
+stop_task, which says which job when another waits after it.
 Two things in one breath: pass on both.
 
 A greeting, thanks, "how is it going", or words for someone else need no tool. Say back once an \

@@ -25,6 +25,11 @@ clause as the model's own words and its rule's note (`held_back`: `CLAIM_HELD` o
 to `guard.retries_per_turn` times a turn (`retries`, the two rules' together). A clause blocked
 once those are spent, or by a rule whose setting is off, goes as `guard.on_block` says, and the
 session says the fixed phrase in its place (voice/session/talker_play.py).
+
+**For an agent with a board** (plan 020) both notes of a claim say otherwise (`CLAIM_HELD_BOARD`,
+`CLAIM_BLOCKED_BOARD`): its worker's results come by the note, so "no result says it was done"
+would be untrue, and push the model to deny a booking that was made. They ask for the result as
+how things stand. The guard's rule itself is the same.
 """
 
 from __future__ import annotations
@@ -33,7 +38,7 @@ from collections.abc import Iterable, Sequence
 
 from t2_agentic_voice.actions.record import ActionRecord
 from t2_agentic_voice.agent.clause_voice import ClauseVoice
-from t2_agentic_voice.agent.context import BLOCKED, CLAIM_BLOCKED
+from t2_agentic_voice.agent.context import BLOCKED, CLAIM_BLOCKED, CLAIM_BLOCKED_BOARD
 from t2_agentic_voice.agent.events import ClauseBlocked, SpokenClause, TalkerEvent
 from t2_agentic_voice.agent.plain_speech import is_speech, spoken
 from t2_agentic_voice.agent.question_limit import QuestionLimit
@@ -56,6 +61,16 @@ CLAIM_HELD = (
     "said something was done: no result of this call says it was done. Go on from what the "
     "caller heard, saying only what the results say: nothing is done until a result says so."
 )
+# For an agent with a board; the Arabic: at-tawila mahjuza, the table is booked; tamma hajz
+# at-tawila, the table has been booked.
+CLAIM_HELD_BOARD = (
+    "Note: the output guard held back the rest of your answer, unspoken, from a sentence worded as "
+    "something done, which no result of this call says. When the note on the work gives that "
+    "result, it is true and may be told, but as how things stand now, never as something you or "
+    'anyone did: "the table is booked" and «الطاولة محجوزة», not "I have booked the table", "the '
+    'table has been booked" or «تم حجز الطاولة». What the note does not give is not done. Go on '
+    "from what the caller heard."
+)
 ID_HELD = (
     "Note: the output guard held back the rest of your answer, unspoken, from a sentence holding "
     "a number that no result of this call gives. Go on from what the caller heard, with only the "
@@ -70,7 +85,7 @@ class ClauseGate:
     call's `record`, the talker's `memory` and the caller's `heard` words, and `scripts` is the
     reply's stray-script filter; each Arabic clause carries the caller's `register`, and an
     Arabic clause of an English reply the `arabic` tag when one is given (agent/clause_voice.py's
-    `arabic_tag`)."""
+    `arabic_tag`); `board`, whether the agent has one, words a claim's notes."""
 
     def __init__(
         self,
@@ -86,8 +101,11 @@ class ClauseGate:
         scripts: StrayScript,
         register: Register | None = None,
         arabic: LanguageTag | None = None,
+        board: bool = False,
     ) -> None:
         self.settings, self.turn_id = settings, turn_id
+        self._claim_held = CLAIM_HELD_BOARD if board else CLAIM_HELD
+        self._claim_blocked = CLAIM_BLOCKED_BOARD if board else CLAIM_BLOCKED
         self.voice = ClauseVoice(language, arabic)  # each clause's tag (agent/clause_voice.py)
         self.register = register
         self.memory, self.scripts = memory, scripts
@@ -105,7 +123,7 @@ class ClauseGate:
         self.not_speech = False  # a clause not speech ended the request (D-111)
         self.held = False  # a clause held back ended the request, which is sent again
         self.retries = 0  # the turn's requests sent again so (`guard.retries_per_turn`)
-        self.note = CLAIM_HELD  # the note of the last clause held back
+        self.note = self._claim_held  # the note of the last clause held back
         self.said_now = 0  # the clauses the request said so far
 
     @property
@@ -160,7 +178,7 @@ class ClauseGate:
             claim = checked.reason == "unsupported_claim"
             again = self._again(claim)
             if not again:  # a clause sent again is answered anew: no note of it
-                self.memory.notes[self.turn_id] = CLAIM_BLOCKED if claim else BLOCKED
+                self.memory.notes[self.turn_id] = self._claim_blocked if claim else BLOCKED
             events.append(
                 ClauseBlocked(
                     text=text,
@@ -172,7 +190,7 @@ class ClauseGate:
             )
             if again:
                 self.held, self.retries = True, self.retries + 1
-                self.note = CLAIM_HELD if claim else ID_HELD
+                self.note = self._claim_held if claim else ID_HELD
                 break
             self.stopped = self.settings.on_block == "drop_rest"
         return events

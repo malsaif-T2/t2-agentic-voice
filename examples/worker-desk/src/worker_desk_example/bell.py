@@ -5,8 +5,10 @@ told in, and the rhythm.
   library finds the free moment. If the person speaks first, the turn is dropped and theirs has
   the same board.
 - **Told is what was heard**: a turn of ours settles the news on its board by its end
-  (`AppTurnEnd`): said, or cut after at least half. News that was not heard rings again at the next
-  quiet moment, a few times (news.py's `MOST_TRIES`), then waits for the person's turn.
+  (`AppTurnEnd`): said, or at least half of it played, whatever stopped the rest (the person, or a
+  sentence the library held back). News that was not heard rings again at the next quiet moment, a
+  few times (news.py's `MOST_TRIES`), then waits for the person's turn.
+- **A paused job asks nothing**: while it is paused, its question or its step is not told.
 - **Quiet work** gets one short line after about 10, then 20, then 40 quiet seconds (`QUIET_S`),
   and only when the job has moved on since the last."""
 
@@ -85,10 +87,20 @@ class Bell:
         """News: kept until it was heard, and rung for now."""
         self._ring(urgent=self.news.add(kind, text, ref=ref).urgent)
 
+    def untold(self, items: Sequence[Item] | None = None) -> Sequence[Item]:
+        """The news to tell now (of `items`, when given): not a paused job's question or step."""
+        job = self._job()
+        held = ("question", "step") if job is not None and job.state == "paused" else ()
+        return [
+            each
+            for each in (self.news.untold() if items is None else items)
+            if each.kind not in held
+        ]
+
     def for_our_turn(self) -> tuple[Sequence[Item], bool]:
         """What a turn of ours is to tell, kept until its end settles it: the news, and with none,
         whether a short line on the work is due."""
-        news = self.news.untold()
+        news = self.untold()
         self._shown = frozenset(item.key for item in news)
         self._progressing = not news and self._line_due()
         return news, self._progressing
@@ -98,7 +110,7 @@ class Bell:
         now = self._clock.now()
         if self.call_id is None or self._ringing or now < self._reply_by:
             return
-        waiting = self.news.worth_a_turn()
+        waiting = self.untold(self.news.worth_a_turn())
         if waiting:
             if now - max(self._rung_at, self._quiet_from) >= _AGAIN_S:
                 self._ring(urgent=any(item.urgent for item in waiting))
@@ -127,7 +139,7 @@ class Bell:
         self._rung_at = self._clock.now()
         if end.how == "dropped":
             return
-        if end.how == "said" or (end.how == "cut" and end.played >= HEARD):
+        if end.how == "said" or end.played >= HEARD:
             self.news.told(self._shown)
         else:
             self.news.tried(self._shown)

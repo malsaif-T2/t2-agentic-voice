@@ -191,6 +191,18 @@ def test_a_result_and_what_was_heard_and_sent(tmp_path: Path) -> None:
     assert text(order) == ("ChangesentHeardlenofoSentlenofo (The talker understood: Lenovo only)")
 
 
+def test_the_job_that_waits_is_shown_and_removed(tmp_path: Path) -> None:
+    async def waits(scene: Scene) -> None:
+        scene.desk.jobs.next_up = "the <b>dollar</b> rate"
+
+    steps: list[Do] = [WHOLE, {"do": "click", "id": "drop-next"}, WHOLE]
+    shown = _page(tmp_path, steps, _state(Step("Looking", 60), then=waits), _state())
+    before, after = shown["snapshots"]
+    assert text(_at(before, "next-up")).strip() == "Next: the <b>dollar</b> rateRemove"
+    assert [body["what"] for body in _posted(shown, "press")] == ["drop_next"]
+    assert "hidden" in _at(after, "next-up")["attrs"]
+
+
 def test_the_way_of_the_words_is_chosen_between_calls(tmp_path: Path) -> None:
     steps: list[Do] = [{"do": "click", "id": "words-caller"}, *CALL, WHOLE]
     shown = _page(tmp_path, steps, _state())

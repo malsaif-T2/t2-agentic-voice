@@ -218,7 +218,7 @@ async def test_words_typed_over_a_reply_stop_it_and_are_answered_in_the_same_con
         await call.user(FIND)
         await call.advance(4)
         await call.user("how is it going")
-        await call.advance(1)
+        await call.advance(2)  # past its first sentence: a text call tells no share of a cut one
         await call.desk.typed(typed)
         await call.advance(8)
         (turn,) = call.app_turns

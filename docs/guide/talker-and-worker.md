@@ -58,10 +58,12 @@ The function takes a `BoardContext` (the caller, the call, the language, the wor
 - Figures on the note may be spoken: they count as evidence for the output guard. A claim that
   something was done does not: if your agent declares an action, "I have booked your table" passes
   only when an action of this call did it, and a result your worker reached by itself, or after a
-  button, leaves no such record. So have the prompt say results as they are ("the table is
-  booked"), and write the note the same way. A claim that slips through is held back and the model
-  asked again with `guard.retry_claims`, as the example has it; without that setting the
-  sentence is simply not said.
+  button, leaves no such record. The passive counts too, and it is how results are usually
+  written: "the table has been booked", «تم حجز الطاولة». So have the prompt say results as how
+  things stand now ("the table is booked", «الطاولة محجوزة»), and write the note the same way. A
+  claim that slips through is held back, and with `guard.retry_claims`, as the example has it, the
+  model is asked again, told that the note's result is true and how to word it; without that
+  setting the sentence is simply not said.
 
 ## Speaking first
 
@@ -76,9 +78,12 @@ end = await live.speak_up(urgent=urgent)
   of date. It may call an action (which asks the caller first), never a tool that writes.
 - It waits for a free moment, and a few seconds after a question of its own unless `urgent`. Use
   `urgent` for what your worker waits on: a question, an approval.
-- **`end.how` says what to do with the news.** `said`, or `cut` with at least half of it `played`:
-  told. `dropped`: the caller spoke first, and their own turn has the same board. `silent` or
-  `failed`: not told; the example tries again at the next quiet moment, three times at most.
+- **How it ended says what to do with the news.** `said`, or at least half of it `played` whatever
+  stopped the rest: told. A `cut` reply may have said enough, and so may a `failed` one: the news
+  was heard, then the model dropped or a later sentence was held back. `played` leaves out the
+  error notice and counts a sentence held back as not heard. `dropped`: the caller spoke first,
+  and their own turn has the same board. Anything else: not told; the example tries again at the
+  next quiet moment, three times at most.
 - The caller's own turn may tell the news too: the example notes what was on its board, and
   settles it on that turn's `AgentSpeechEnded`.
 
@@ -95,12 +100,26 @@ async def turn_ended(self, heard: str) -> None:
     for order in self.kept:
         if order.status != "waiting":
             continue
-        if plain(order.heard) == plain(heard):
+        if plain(order.turn.words) == plain(heard):
             await self._send(order)
         else:
             order.status, order.why = "dropped", "the person went on"
 ```
 
+- **Tell an order given twice by its turn, not its words.** The talker may read a turn again and
+  order anew, which is one order; but "two" may answer two questions in a row, and one breath may
+  hold two jobs. The example counts the readings of its board for that.
+- **A request may come in pieces.** When the caller goes on before your reply made a sound, the
+  talker reads both turns as one message, but `ctx.heard` holds the newest words alone. If you
+  send the caller's words, put the earlier ones first, as the example's `turns.py` does: those of
+  a turn that gave no order and whose reply ended with no `text` or nothing played
+  (`AgentSpeechEnded`), cut by `new_words` (`Interrupted`).
+- **"Stop" over a reply is the voice's.** Said in silence, "stop" reaches the talker, which can
+  pause the work. Said over a reply, the library stops the voice and no one answers. When your
+  work should pause too, do it in code: `Interrupted` of kind `stop` with a `reason` (the page's
+  button gives none), and a turn that `whole_command` (the `languages` facade) reads as `stop`. The
+  two events come in either order. The example pauses the job and has the talker ask: cancel it,
+  or carry on?
 - **Give each question a number**, and answer by it. The example refuses an answer whose words
   began before the question opened. The library's public events do not say when a turn began, so
   the example estimates it from the words' length.

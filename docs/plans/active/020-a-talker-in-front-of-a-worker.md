@@ -161,6 +161,17 @@ The seams, each with the side that fills it:
   asked by itself, its answer typed; the step read back by itself and approved with the button
   (`read_back_withdrawn`); the result told by itself within the same second. Each of the five turns
   ended `said`. No real model or voice has played a part yet.
+- 2026-12-16: the review's nine findings, each real, each with a failing test first. In the library:
+  typed words keep a confirmed action's outcome that has not sounded yet; a sentence the guard held
+  back counts as not heard in `AppTurnEnd.played`; the note on a claim held back no longer tells an
+  agent with a board that nothing was done. In the example: news counts as told by the share heard,
+  however the reply ended; an order is told from a repeat by its turn and reading, so "two" answers
+  two questions and two jobs in one breath both run; a request said in two pieces goes whole, in
+  `caller` and `both` (this had to be before the comparison); "stop" over a reply pauses the job and
+  the talker asks; a new job the person let go stays gone; and the job that waits can be dropped by
+  voice and on the page. The desk's bookkeeping went to `turns.py` and `jobs.py`. The gate: 14136
+  passed, 3 skipped. Scripted models only: whether a real one rewords a held claim, or picks the
+  right job to cancel, is for the owner's tries.
 
 ## Decision log
 
@@ -178,3 +189,12 @@ The seams, each with the side that fills it:
   your table" is held back and said again in other words, one model request later. The example's
   prompt and the guide say how to avoid it. For the owner's tries: if replies are lost to it, rule A
   needs an answer of its own for an app's word.
+- 2026-12-16 (the review): "stop" said over a reply pauses the job too, as "stop" in silence does by
+  the rule above; the page's button that stops the voice does not. The other reading, that over a
+  reply it only means "be quiet", is the owner's to choose in the tries: it is one method of the
+  desk (`_hold`). A stop over a step's read-back stays the talker's (the owner's stop ruling).
+- 2026-12-16 (the review): in `caller`, two jobs in one breath are one job: the words as heard hold
+  both, and the tool takes no text to tell them apart.
+- 2026-12-16 (the review): after "instead of it, or after it?", the new job's words go before the
+  person's next turn only. If that turn is neither (a hesitation), they are let go, and in `caller`
+  the job has to be asked for again.

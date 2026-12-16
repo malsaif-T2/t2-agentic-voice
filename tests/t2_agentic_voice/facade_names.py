@@ -119,6 +119,7 @@ NAMES = {
         "spelling_issues",
         "split_clauses",
         "whisper_prompt",
+        "whole_command",
     },
     "t2_agentic_voice.evals": {
         "ActionSafetySuite",

@@ -88,6 +88,13 @@ CLAIM_BLOCKED = (
     "an action was done that no record or status result holds. Never say an action is done: "
     "the system says how it ended."
 )
+# The same for an agent with a board (plan 020), whose worker's results no record holds: they may
+# be told, as how things stand.
+CLAIM_BLOCKED_BOARD = (
+    "Note: the output guard held back a sentence of the reply to this turn, unspoken: it was "
+    "worded as something done, which no result of this call says. Tell a result of the note on the "
+    "work as how things stand now, never as something done."
+)
 # How a turn that declined an action's read-back is told, by how it declined it.
 DECLINED: Mapping[DeclineKind, str] = {
     "no": "[the caller said no to the read-back of {action}: nothing was done]",

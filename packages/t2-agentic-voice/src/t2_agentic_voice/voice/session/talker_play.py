@@ -75,7 +75,8 @@ class Talk:
     turn's), the wait for its progress line (`waiting`: talking.py's progress line), and, for a
     brain's reply, each clause the talker gave (`spoken`) and the indexes the voice was asked for
     of each played (`asked`, by the clause's id; unplayed.py). `app` marks the talker speaking up
-    (app_turns.py), which no one asked anything of."""
+    (app_turns.py), which no one asked anything of, and `held_back` counts the characters the
+    output guard held back for good, which an app's turn tells as not heard."""
 
     turn_id: TurnId
     words: str
@@ -94,6 +95,7 @@ class Talk:
     spoken: list[SpokenClause] = field(default_factory=list)
     asked: dict[int, tuple[ClauseIndex, ...]] = field(default_factory=dict)
     app: bool = False
+    held_back: int = 0
 
     @property
     def held(self) -> bool:
@@ -163,9 +165,10 @@ class TalkPlayer:
                 if progress is not None:
                     line = self._wording(key, wordings(progress))
                     await reply.add_phrase(line, language=tag, at=at, progress=True)
-            case ClauseBlocked(language=tag, reason=reason, sent_again=again):
+            case ClauseBlocked(text=text, language=tag, reason=reason, sent_again=again):
                 emit(GuardBlocked(call_id=call_id, turn_id=turn_id, at=wall, reason=reason))
                 if not again:  # its request sent once more answers in its place
+                    talk.held_back += len(text)
                     await self._told(talk, reply, tag, at)
             case LanguageMoved(language=tag):
                 moved = tool_moved(self._setup, tag, turn_id)

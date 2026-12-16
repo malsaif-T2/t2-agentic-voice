@@ -15,6 +15,7 @@ from t2_agentic_voice.events import (
     AgentSpeechEnded,
     AppTurnBegan,
     CallStarted,
+    Interrupted,
     UserTurnEnded,
 )
 from worker_desk_example.bell import TICK_S
@@ -139,6 +140,19 @@ class Scene:
             call_id=CALL, turn_id=turn_id, at=_AT, text=text, played_fraction=played
         )
         await self.desk.observed(spoke)
+        await settle()
+
+    async def cut(self, turn_id: int, *, by: str = "", played: float = 0.0) -> None:
+        """The reply to the turn `turn_id` was cut, `played` of it heard: by new words, or by
+        `by`, the "stop" said or the page's "button"."""
+        await self.answered(turn_id, "" if played == 0 else "It is looking", played)
+        at = {"call_id": CALL, "turn_id": turn_id, "at": _AT}
+        reason = "stop_word" if by == "stop" else None
+        await self.desk.observed(
+            Interrupted.model_validate(
+                at | {"kind": "stop" if by else "new_words", "reason": reason}
+            )
+        )
         await settle()
 
     async def pass_time(self, seconds: float) -> None:

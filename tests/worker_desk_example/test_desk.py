@@ -25,7 +25,7 @@ def _changes(scene: Scene) -> list[str]:
 
 def _waits(scene: Scene) -> str | None:
     """The job that waits for the one under way."""
-    return scene.desk.next_up
+    return scene.desk.jobs.next_up
 
 
 # The note
@@ -47,7 +47,7 @@ async def test_the_note_says_what_is_known_and_that_the_outcome_is_not() -> None
 @in_a_loop
 async def test_the_note_keeps_its_size_and_its_end() -> None:
     scene = Scene([Ask("which one " * 60, options=("long choice " * 20,) * 5)])
-    scene.desk.next_up = "another " * 80
+    scene.desk.jobs.next_up = "another " * 80
     for n in range(4):
         scene.desk.chat.said("person", "typed", f"https://example.com/{n}/" + "x" * 300)
     await scene.desk.worker.start("a request " * 200)
@@ -233,7 +233,7 @@ async def test_the_calls_end_drops_an_order_whose_turn_never_ended() -> None:
     scene = Scene(LONG)
     await scene.connect()
     await scene.desk.worker.start("find a laptop")
-    await scene.desk.control(scene.ctx("cancel it"), "stop")
+    await scene.desk.cancel(scene.ctx("cancel it"), "current")
     scene.desk.orders.drop()
     await scene.ended("cancel it")
     job = scene.worker.snapshot()
@@ -332,7 +332,7 @@ async def test_a_job_instead_of_one_cancels_it_and_keeps_the_one_that_waits() ->
     scene = Scene(LONG, LONG)
     await scene.connect()
     await scene.desk.worker.start("compare laptops")
-    scene.desk.next_up = "the weather"
+    scene.desk.jobs.next_up = "the weather"
     await scene.desk.start(scene.ctx("do hotels instead"), "talker", "Find hotels", "replace")
     await scene.ended("do hotels instead")
     job = scene.worker.snapshot()

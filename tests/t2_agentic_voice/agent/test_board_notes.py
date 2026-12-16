@@ -13,10 +13,15 @@ from typing import Any
 
 import pytest
 from t2_agentic_voice.actions.tools import Tool
+from t2_agentic_voice.agent.clause_gate import CLAIM_HELD_BOARD
+from t2_agentic_voice.agent.context import CLAIM_BLOCKED_BOARD
 from t2_agentic_voice.agent.events import ReplyDone, TalkerEvent
 from t2_agentic_voice.agent.prompt import BOARD_RULES, compose_prompt
 from t2_agentic_voice.agent.turn import Turn
+from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.conversation import Conversation, PastTurn, TalkerTurn
+from t2_agentic_voice.core.settings.guard import GuardSettings
+from t2_agentic_voice.domain.action_declaration import Claims
 from t2_agentic_voice.domain.board import READ_LIMIT_S, BoardContext
 from t2_agentic_voice.evals import ScriptedLLM, TextCall
 from t2_agentic_voice.voice.session.scope import CancelScope
@@ -241,3 +246,46 @@ def test_an_agent_without_a_board_reads_none(monkeypatch: pytest.MonkeyPatch) ->
     model = FakeChat(said("Fine."))
     reply(board_talker(model, None), ASKED)
     assert asked_now(model.requests[0]) == ASKED.words
+
+
+async def _book() -> str:
+    return "not yet"
+
+
+# tamma hajz, it has been booked
+BOOKS = Tool.from_function(
+    _book,
+    name="book",
+    description="Book it.",
+    claims=Claims({"en": ["has been booked"], "ar": ["تم حجز"]}),
+)
+
+
+@pytest.mark.parametrize(
+    ("done", "stands"),
+    [
+        ("The table has been booked.", "The table is booked."),
+        # tamma hajz at-tawila; at-tawila mahjuza: the table has been booked; the table is booked
+        ("تم حجز الطاولة.", "الطاولة محجوزة."),
+    ],
+)
+def test_a_result_of_the_note_worded_as_done_is_asked_for_as_it_stands(
+    done: str, stands: str
+) -> None:
+    """The worker's result is true, though no action of the call did it: the model is told how to
+    say it, never that nothing was done."""
+    model = FakeChat(said(done), said(stands))
+    settings = VoiceSettings(env="test", guard=GuardSettings(retry_claims=True))
+    chat = board_talker(model, lambda ctx: "Done: the table is booked.", BOOKS, settings=settings)
+    events = reply(chat, ASKED)
+    assert blocked(events) == [done] and spoken(events) == [stands]
+    assert CLAIM_HELD_BOARD in [m.content for m in model.requests[1].messages]
+
+
+def test_the_turn_after_a_claim_held_back_for_good_is_told_the_same() -> None:
+    model = FakeChat(said("The table has been booked."), said("The table is booked."))
+    chat = board_talker(model, lambda ctx: "Done: the table is booked.", BOOKS)
+    reply(chat, ASKED)
+    past = Conversation(turns=(PastTurn(turn_id=1, words=ASKED.words, fate="answered"),))
+    reply(chat, TalkerTurn(turn_id=2, words="So?", language="en", conversation=past))
+    assert CLAIM_BLOCKED_BOARD in [m.content for m in model.requests[1].messages]

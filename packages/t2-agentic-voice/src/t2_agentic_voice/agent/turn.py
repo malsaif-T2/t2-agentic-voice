@@ -187,6 +187,7 @@ class Turn:
             scripts=self.scripts,
             register=self.register,
             arabic=arabic_tag(settings.tts.voice_by_script, call=call_language, spoken=spoken),
+            board=agent.board is not None,
         )
         notes = settings.guard.drop_stage_notes  # a tag holds a tool's or an action's name
         names = [schema.name for schema in tool_definitions(runner, actions)] if notes else []

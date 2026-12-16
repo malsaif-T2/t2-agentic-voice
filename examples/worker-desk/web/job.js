@@ -64,7 +64,7 @@ export function showJob(state, t, language, press) {
   $("result").hidden = !job?.result;
   $("result-text").textContent = job?.result ?? "";
   $("next-up").hidden = !next;
-  $("next-up").textContent = next ? t.next_up + next : "";
+  $("next-text").textContent = next ? t.next_up + next : "";
   $("controls").hidden = over;
   $("pause").hidden = job?.state === "paused";
   $("resume").hidden = job?.state !== "paused";

@@ -139,6 +139,28 @@ def test_a_model_that_fails_after_some_words_was_not_said(settings: VoiceSetting
     asyncio.run(drive())
 
 
+@pytest.mark.parametrize(
+    ("first", "held"), [(NEWS, "I sent it."), ("Good news.", "I have booked the made-up trip.")]
+)
+def test_a_sentence_the_guard_held_back_counts_as_not_heard(
+    settings: VoiceSettings, first: str, held: str
+) -> None:
+    """So the share tells news that was said from news that was held back."""
+    blocked = ClauseBlocked(language="en", reason="unsupported_claim", text=held)
+    spoken = SpokenClause(text=first, language="en")
+    io, _session, _talker = board_call(settings, _always(spoken, blocked, ReplyDone()))
+
+    async def drive() -> None:
+        ends = await _begun(io)
+        await clause(io, 1)
+        await clause(io, 1, 1)  # the notice
+        (end,) = ends.given
+        assert (end.how, end.text) == ("failed", first)
+        assert end.played == pytest.approx(len(first) / len(first + held))
+
+    asyncio.run(drive())
+
+
 @pytest.mark.parametrize("trouble", ["failed", "no_audio", "cut_short"])
 def test_a_voice_that_fails_was_not_said(settings: VoiceSettings, trouble: str) -> None:
     io, _session, _talker = board_call(settings)

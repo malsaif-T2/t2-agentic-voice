@@ -35,7 +35,7 @@ class Said(_Body):
 class Pressed(_Body):
     """A button: the job's, or the card's of question or step `number`, with a choice's `text`."""
 
-    what: Literal["approve", "decline", "answer", "pause", "resume", "stop"]
+    what: Literal["approve", "decline", "answer", "pause", "resume", "stop", "drop_next"]
     number: int = 0
     text: str = Field(default="", max_length=300)
 
@@ -89,7 +89,7 @@ def state(desk: Desk, way: WordsInUse) -> dict[str, JsonValue]:
         "call": desk.bell.call_id is not None,
         "typed_to": desk.typed_to(),
         "job": None if job is None else job.model_dump(mode="json"),
-        "next_up": desk.next_up,
+        "next_up": desk.jobs.next_up,
         "lines": lines,
         "orders": orders,
     }
@@ -123,6 +123,8 @@ def desk_router(desk: Desk, way: WordsInUse) -> APIRouter:
                 await _taken(worker.resume())
             case "stop":
                 await _taken(worker.stop())
+            case "drop_next":
+                await _taken(desk.jobs.drop_next())
 
     @router.post("/words", status_code=204)
     async def words(chosen: Chosen) -> None:

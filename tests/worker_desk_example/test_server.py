@@ -79,6 +79,11 @@ def test_the_page_and_its_routes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
                 assert (await http.post("/api/press", json=body)).status_code == 204
                 await settle()
             assert (await _state(http))["job"]["state"] == "paused"
+            served.desk.jobs.next_up = "the dollar rate"
+            assert (await _state(http))["next_up"] == "the dollar rate"
+            for code in (204, 409):  # dropped, and then there is none
+                dropped = await http.post("/api/press", json={"what": "drop_next"})
+                assert dropped.status_code == code
             for what in ("resume", "stop"):
                 assert (await http.post("/api/press", json={"what": what})).status_code == 204
             assert (await http.post("/api/reset")).status_code == 204

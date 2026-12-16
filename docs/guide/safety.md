@@ -461,7 +461,9 @@ rules, to say why or ask for what is missing.
 - Observers get `GuardBlocked`, its `reason` `unsupported_claim` (the claim rule) or
   `unsupported_id` (the ID rule).
 - The talker's next turn holds a note that a sentence was held back, never the sentence; for a
-  claim, that it said an action was done that no record or status result holds.
+  claim, that it said an action was done that no record or status result holds. For an agent with a
+  board ([talker-and-worker.md](talker-and-worker.md)) this note and the next point's say instead
+  that a result of the board's note may be told, worded as how things stand now.
 - **A claim sent again** (`T2V_GUARD__RETRY_CLAIMS=true`, off by default): the turn's first
   claim the rule blocks is not answered with the notice. Nothing more of its model request is
   said, none of its tools runs, and the request is sent once more, with what it said before the

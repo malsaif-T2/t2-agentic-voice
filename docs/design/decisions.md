@@ -6134,6 +6134,12 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   more model request a turn); the note kept in the history (the model reads old states as news).
 - **Evidence:** plan 020 and its two critiques; `tests/worker_desk_example/test_whole_call.py`, the
   example over the real session, talker, tools and guard. No live call yet.
+- **Amended at plan 020's review** (2026-12-16): the notes the model reads of a claim held back say,
+  for an agent with a board, that the note's result is true and how to word it ("the table is
+  booked", «الطاولة محجوزة»), where they said "nothing is done until a result says so": that was
+  untrue here, and the passive («تم حجز الطاولة») is how a result is usually written. Rule A itself
+  is as it was. And `whole_command` joins the `languages` facade: a stop said over a reply is still
+  the voice's alone, so an app whose worker should pause too reads it as the session does.
 
 ## D-164 · Turns an app starts: `VoiceRuntime.live_call(call_id)` gives a `LiveCall` that has the talker speak up at a free moment (`speak_up`), answers words typed on the page (`typed`), and puts away a read-back that a button settled (`withdraw`); each says how its turn ended · 2026-12-16 · Accepted (the owner's "Yes, start it", 2026-12-16, on the proposal of plan 020; written from what was built, at the merge)
 
@@ -6174,3 +6180,8 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   `test_app_turns_end.py`, `test_typed_turns.py` and `test_withdraw.py`;
   `tests/worker_desk_example/test_whole_call.py`. No live call yet; the 5 s are the agent's value,
   for the owner's ear.
+- **Amended at plan 020's review** (2026-12-16): `failed` does not mean untold: the news may have been
+  heard before the model dropped or a later sentence was held back, so an app goes by `played`,
+  which now counts a sentence the guard held back as not heard. And typed words no longer stop a
+  confirmed action's outcome that has not sounded yet (point 5): it is said, then they are
+  answered, as after spoken words.

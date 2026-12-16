@@ -30,7 +30,8 @@ from t2_agentic_voice import (
     action,
 )
 
-from worker_desk_example.desk import Beside, Control, Desk
+from worker_desk_example.desk import Control, Desk
+from worker_desk_example.jobs import Beside, Which
 from worker_desk_example.shapes import RefusedError
 from worker_desk_example.words import Words
 
@@ -52,6 +53,15 @@ BesideField = Annotated[
         description=(
             "Only when a job is already under way, and only as they chose: replace, to cancel "
             "that job for this one; after, to do this one when it ends. Else ask."
+        )
+    ),
+]
+WhichField = Annotated[
+    Which,
+    Field(
+        description=(
+            "Which job they mean: current, the one under way; next, the one that starts after it, "
+            "which the note names; both, only when they want neither."
         )
     ),
 ]
@@ -180,6 +190,9 @@ def desk_tools(desk: Desk, words: Words) -> list[Tool | Action]:
     async def declined(ctx: CallContext) -> Answer:
         return await desk.decline(ctx)
 
+    async def cancelled(ctx: CallContext, which: WhichField = "current") -> Answer:
+        return await desk.cancel(ctx, which)
+
     return [
         _start(desk, words),
         _carrying(
@@ -204,5 +217,7 @@ def desk_tools(desk: Desk, words: Words) -> list[Tool | Action]:
         ),
         _control(desk, "pause", "Pause the job: they said stop or wait, and nothing more."),
         _control(desk, "resume", "Go on with the paused job."),
-        _control(desk, "stop", "Cancel the job for good: they said clearly to cancel it."),
+        _order(
+            "stop_task", "Cancel a job for good: they said clearly that they drop it.", cancelled
+        ),
     ]

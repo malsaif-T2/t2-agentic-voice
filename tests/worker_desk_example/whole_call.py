@@ -18,7 +18,7 @@ from typing import Any, Self
 from t2_agentic_voice import VoiceSettings
 from t2_agentic_voice.core.events import Event
 from t2_agentic_voice.core.settings.tts import LanguageTag
-from t2_agentic_voice.evals import FunctionLLM, ScriptedLLM, TextCall, is_consent_check
+from t2_agentic_voice.evals import FunctionLLM, Pause, ScriptedLLM, TextCall, is_consent_check
 from t2_agentic_voice.ports import ChatEvent, ChatRequest
 from worker_desk_example.agent import notices, talker
 from worker_desk_example.desk import OBSERVED, Desk
@@ -33,6 +33,10 @@ HELD = "the output guard held back"
 PROGRESS = "Still on it."
 DONE = "Okay, I'm on it."
 CHOICE = "Paused. Shall I cancel it, or carry on?"
+# One tool call of the model's: its name and its arguments.
+type Call = tuple[str, dict[str, Any]]
+# What it calls for each of the caller's lines: one tool, or several in one answer.
+type Orders = Mapping[str, Call | list[Call]]
 
 
 class CallClock:
@@ -51,20 +55,27 @@ class CallClock:
 
 class Model:
     """The talker's model (the module's docstring): `orders` maps the caller's words to the tool
-    it calls for them, each with its arguments; `says`, the words it says to others. `notes` keeps
-    each turn's message. `claims` has it word a piece of news as its own doing, until it is told
-    that a sentence of it was held back."""
+    it calls for them, each with its arguments, or to several; `says`, the words it says to
+    others. `notes` keeps each turn's message. `claims` has it word a piece of news as its own
+    doing, until it is told that a sentence of it was held back (`stubborn`: even then), and
+    `thinks_s` is how long it takes over each answer."""
 
     def __init__(
         self,
-        orders: Mapping[str, tuple[str, dict[str, Any]]],
+        orders: Orders,
         says: Mapping[str, str],
     ) -> None:
         self.orders, self.says = orders, says
         self.notes: list[str] = []
         self.claims: dict[str, str] = {}  # news it words as a claim of its own, at first
+        self.stubborn = False
+        self.thinks_s = 0.0
 
-    def __call__(self, request: ChatRequest) -> Sequence[ChatEvent]:
+    def __call__(self, request: ChatRequest) -> Sequence[ChatEvent | Pause]:
+        answer = self._answer(request)
+        return [Pause(self.thinks_s), *answer] if self.thinks_s else answer
+
+    def _answer(self, request: ChatRequest) -> Sequence[ChatEvent]:
         if is_consent_check(request):  # of an answer to a read-back no list places
             return ScriptedLLM.reply("change")
         now = next(m for m in reversed(request.messages) if m.role == "user").content
@@ -77,14 +88,15 @@ class Model:
         held = any(HELD in m.content for m in request.messages[-2:])  # sent again by the guard
         words = now.split(" [", 1)[0]
         if words in self.orders:
-            name, given = self.orders[words]
-            return ScriptedLLM.call_tool(name, **given)
+            asked_for = self.orders[words]
+            given = asked_for if isinstance(asked_for, list) else [asked_for]
+            return ScriptedLLM.call_tools(*given)
         if "Call approve_step" in self._untold(now):
             return ScriptedLLM.call_tool("approve_step")
         told = [self.says.get(words, ""), self._news(now)]
         text = " ".join(each for each in told if each)
         for news, claim in self.claims.items():
-            text = claim if news in text and not held else text
+            text = claim if news in text and (self.stubborn or not held) else text
         return ScriptedLLM.reply(text) if text else []
 
     @staticmethod
@@ -117,7 +129,7 @@ class DeskCall(TextCall):
     def __init__(
         self,
         *jobs: Iterable[Move],
-        orders: Mapping[str, tuple[str, dict[str, Any]]] | None = None,
+        orders: Orders | None = None,
         says: Mapping[str, str] | None = None,
         words: Words = DEFAULT,
         language: LanguageTag = "en",

@@ -153,6 +153,7 @@ $("text").addEventListener("keydown", (event) => {
   send();
 });
 for (const what of ["pause", "resume", "stop"]) $(what).addEventListener("click", () => press(what));
+$("drop-next").addEventListener("click", () => press("drop_next"));
 for (const way of WAYS) {
   $(`words-${way}`).addEventListener("click", async () => {
     if (way === state?.words) return;

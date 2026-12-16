@@ -11,10 +11,13 @@ the agent's languages do not write taken out or rewritten; and numbers, times, d
 of time and amounts said by register (`speak_number`'s `register`, `speak_time`, `speak_date`,
 `speak_duration`, `speak_amount`, each taking a `register` of "saudi" or "msa" for an Arabic
 reply), for the lines a team renders in code; and key combinations said as their keys
-(`speak_keys`) and capitals spelled (`spell_letters`, for a pronunciation map). Provisional
+(`speak_keys`) and capitals spelled (`spell_letters`, for a pronunciation map); and whether a
+whole turn is only a stop or a repeat request, as the session reads one (`whole_command`, on a
+language's `Words`), for an app whose worker a stop said over a reply is for too. Provisional
 (D-021). A facade: it only re-exports (ARCH-FACADE)."""
 
 from t2_agentic_voice.agent.language import register_of
+from t2_agentic_voice.domain.interruptions import whole_command
 from t2_agentic_voice.domain.text.arabic import normalize_arabic
 from t2_agentic_voice.domain.text.clauses import split_clauses
 from t2_agentic_voice.domain.text.digits import normalize_digits
@@ -56,4 +59,5 @@ __all__ = [
     "spelling_issues",
     "split_clauses",
     "whisper_prompt",
+    "whole_command",
 ]

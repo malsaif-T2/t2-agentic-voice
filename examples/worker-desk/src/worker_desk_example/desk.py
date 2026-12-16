@@ -1,12 +1,17 @@
 """The desk between the talker and the worker: code, no model (plan 020). It holds the one job and
-at most one that waits for it, and what the person was told.
+at most one that waits for it (jobs.py), and what the person was told.
 
 - **The board** (`board`, the agent's `VoiceAgent.board`): the job's true state, read for every
   turn (board.py). News leaves it when a reply that had it was really heard: a turn of ours by its
   end (bell.py), the person's own by `AgentSpeechEnded`, at least half played.
 - **Orders** go when the person's turn has really ended (orders.py), their words carried in the
-  way chosen (words.py). An answer is for the question that was open when the person began to
-  speak (chat.py); an old one is refused, and the talker asks the open one.
+  way chosen (words.py), with the pieces said before them that the talker read in the same message
+  (turns.py). An answer is for the question that was open when the person began to
+  speak (turns.py); an old one is refused, and the talker asks the open one.
+- **"Stop" alone pauses the job**, and the talker asks: cancel it, or carry on? Said in silence it
+  is the talker's (pause_task). Over a reply the library stops the voice and answers nothing, so
+  the desk pauses the job itself and has the talker ask (`_hold`). The page's button that stops
+  the voice leaves the job alone.
 - **The buttons and the text box** reach the worker directly; a step they settle is put away in the
   call too.
 
@@ -17,7 +22,6 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from contextlib import suppress
 from typing import Final, Literal
 
 from pydantic import JsonValue
@@ -28,14 +32,17 @@ from t2_agentic_voice.events import (
     CallEnded,
     CallStarted,
     Event,
+    Interrupted,
     UserTurnEnded,
 )
 
 from worker_desk_example.bell import TICK_S, Bell
 from worker_desk_example.board import cut, question_line, render, state_line, step_line
-from worker_desk_example.chat import HEARD, Chat, Turn, spoken_s
+from worker_desk_example.chat import HEARD, Chat
+from worker_desk_example.jobs import Beside, Jobs, Which
 from worker_desk_example.orders import Order, Orders
-from worker_desk_example.shapes import Clock, MachineClock, Open, RefusedError, Worker, WorkerEvent
+from worker_desk_example.shapes import Clock, MachineClock, Open, Worker, WorkerEvent
+from worker_desk_example.turns import Turns
 from worker_desk_example.words import Words, carried
 
 OBSERVED: Final[tuple[type[Event], ...]] = (
@@ -44,10 +51,10 @@ OBSERVED: Final[tuple[type[Event], ...]] = (
     AppTurnBegan,
     UserTurnEnded,
     AgentSpeechEnded,
+    Interrupted,
 )
-# What start_task does beside a job already under way.
-type Beside = Literal["ask", "replace", "after"]
-type Control = Literal["pause", "resume", "stop"]
+type Control = Literal["pause", "resume"]
+STOPPED: Final = "They said stop, so the job is paused. Ask them now: cancel it, or carry on?"
 
 
 class Desk:
@@ -59,10 +66,8 @@ class Desk:
     ) -> None:
         self.worker, self._clock, self._notices = worker, clock or MachineClock(), notices
         self.bell = Bell(self._clock, worker.snapshot)
-        self.chat, self.orders = Chat(), Orders(self._order_refused)
-        self.next_up: str | None = None
-        self._asked: list[tuple[int, float]] = []  # each question's number, and when it opened
-        self._untaken: str | None = None  # a new job's words, while the person chooses
+        self.chat, self.turns = Chat(), Turns(self._clock)
+        self.jobs, self.orders = Jobs(worker), Orders(self._order_refused)
         self._typed: set[int] = set()  # the call's turns that were typed
         self._settling: int | None = None  # the step a spoken yes is approving now
         worker.listen(self._happened)
@@ -78,13 +83,13 @@ class Desk:
         if ctx.app_turn:
             news, progress = self.bell.for_our_turn()
         else:
-            news, progress = self.bell.news.untold(), False
-            self._turn(ctx.heard).shown = frozenset(item.key for item in news)
+            news, progress = self.bell.untold(), False
+            self.turns.read(ctx.heard, (item.key for item in news))
         return render(
             self.worker.snapshot(),
             news=news,
             given=self.chat.given(),
-            next_up=self.next_up,
+            next_up=self.jobs.next_up,
             app_turn=ctx.app_turn,
             progress=progress,
         )
@@ -95,6 +100,7 @@ class Desk:
         """One of the call's events (`OBSERVED`), as the runtime's observers get them."""
         if isinstance(event, CallStarted):
             self.bell.call(event.call_id)
+            self.turns.call_began()
             self._typed.clear()
         elif event.call_id != self.bell.call_id:
             return  # an earlier call's: the newest has the desk
@@ -105,36 +111,58 @@ class Desk:
             if event.source == "typed":
                 self._typed.add(event.turn_id)
         elif isinstance(event, UserTurnEnded):
-            heard = event.heard.strip()
-            self.bell.person_spoke(heard=bool(heard))
-            if heard:
-                self.chat.said("person", self._how(event.turn_id), heard)
-                self._turn(event.heard).turn_id = event.turn_id
-            await self.orders.turn_ended(event.heard)
+            await self._person_ended(event)
         elif isinstance(event, AgentSpeechEnded):
-            self.bell.talker_spoke()
-            self.chat.said("talker", "spoken", event.text)
-            turn = self.chat.over(event.turn_id)
-            told = event.text.strip() not in self._notices | {""}  # a reply, not the error line
-            if turn is not None and told and event.played_fraction >= HEARD:
-                self.bell.news.told(turn.shown)
+            self._talker_ended(event)
+        elif isinstance(event, Interrupted):
+            await self._cut(event)
+
+    async def _cut(self, event: Interrupted) -> None:
+        """A reply was cut, its `AgentSpeechEnded` already here."""
+        if event.kind == "stop" and event.reason is not None:  # said: the button gives no reason
+            self.turns.cut()
+            await self._hold()
+        elif event.kind == "new_words":
+            turn = self.turns.went_on(event.turn_id)
+            if turn is not None and not self.orders.of(turn):
+                self.turns.piece(turn)
+
+    async def _person_ended(self, event: UserTurnEnded) -> None:
+        heard = event.heard.strip()
+        self.bell.person_spoke(heard=bool(heard))
+        self.chat.said("person", self._how(event.turn_id), heard)
+        self.turns.ended(heard, event.turn_id)
+        await self.orders.turn_ended(heard)
+        await self._hold()
+
+    async def _hold(self) -> None:
+        """Their "stop" cut a reply and no one answers it: the job is paused, and the talker asks
+        what now. Over a read-back it is the talker's, and the job stands still at its step."""
+        turn, job = self.turns.lone_stop(), self.jobs.under_way
+        if turn is None or job is None or job.state == "paused":
+            return
+        if job.open is not None and job.open.kind == "step" and not job.open.pays:
+            return
+        await self.orders.note(Order("pause_task", turn, turn.words, "", "", self.worker.pause))
+        self.bell.tell("paused", STOPPED)
+
+    def _talker_ended(self, event: AgentSpeechEnded) -> None:
+        said = event.text.strip()
+        self.bell.talker_spoke()
+        self.chat.said("talker", "spoken", said)
+        turn = self.turns.replied(event.turn_id, heard=bool(said) and event.played_fraction > 0)
+        told = said not in self._notices | {""}  # a reply, not the error line
+        if turn is not None and told and event.played_fraction >= HEARD:
+            self.bell.news.told(turn.shown)
 
     def _how(self, turn_id: int) -> Literal["spoken", "typed"]:
         return "typed" if turn_id in self._typed else "spoken"
 
-    def _turn(self, heard: str) -> Turn:
-        """The turn of these words: the one under way, or a new one, begun as long ago as they
-        took to say."""
-        turn = self.chat.turn(heard)
-        if turn is None:
-            began = self._clock.now() - spoken_s(heard)
-            asked = next((number for number, at in reversed(self._asked) if at <= began), None)
-            turn = self.chat.opened(Turn(heard, asked))
-        return turn
-
     # From the worker
 
     def _happened(self, event: WorkerEvent) -> None:
+        if event.kind != "paused":
+            self.bell.news.over("paused")  # it goes on, or is over
         if event.kind == "started":
             self.bell.job_began()
         elif event.kind in ("question", "approval"):
@@ -148,8 +176,8 @@ class Desk:
             goal = "" if job is None else cut(job.goal, 100)
             ended = "is done" if event.kind == "done" else "failed"
             self.bell.tell("end", f'The job "{goal}" {ended}. {cut(event.text, 300)}')
-        if event.kind in ("done", "failed", "stopped") and self.next_up is not None:
-            self.bell.spawn(self._start_next())
+        if event.kind in ("done", "failed", "stopped") and self.jobs.next_up is not None:
+            self.bell.spawn(self.jobs.begin_next())
 
     def _opened(self) -> None:
         job = self.worker.snapshot()
@@ -157,16 +185,10 @@ class Desk:
         if asked is None:
             return
         if asked.kind == "question":
-            self._asked.append((asked.number, self._clock.now()))
+            self.turns.question(asked.number)
             self.bell.tell("question", f"Ask them now {question_line(asked)}", asked.number)
         else:
             self.bell.tell("step", step_line(asked), asked.number)
-
-    async def _start_next(self) -> None:
-        request, self.next_up = self.next_up, None
-        if request is not None:
-            with suppress(RefusedError):  # another began meanwhile: the person's newer word
-                await self.worker.start(request)
 
     # From the talker
 
@@ -175,42 +197,27 @@ class Desk:
     ) -> dict[str, JsonValue]:
         """A new job; beside one under way it is refused, and cancels nothing, unless the person
         chose to have it instead of that one, or after it."""
-        job, heard = self.worker.snapshot(), ctx.heard
-        busy = job is not None and not job.over
-        if busy and beside == "ask":
-            self._untaken = heard
+        job, waits = self.jobs.under_way, self.jobs.next_up
+        heard, offered = self.turns.whole(ctx.heard), self.turns.of(ctx.heard).offered
+        if job is not None and beside == "ask":
+            self.turns.offer(ctx.heard)
             raise ToolError(
                 f"A job is under way, {state_line(job)} Nothing was changed. Ask them once: "
                 "instead of it, or after it? Then call start_task again with beside."
             )
-        if busy and beside == "after" and self.next_up is not None:
-            raise ToolError(f'One job already waits: "{cut(self.next_up, 100)}". Tell them.')
-        if busy and self._untaken not in (None, heard):
-            heard = f"{self._untaken}. {heard}"  # "after it" alone does not say what
+        if job is not None and beside == "after" and waits is not None:
+            raise ToolError(f'One job already waits: "{cut(waits, 100)}". Tell them.')
+        if job is not None and offered not in heard:
+            heard = f"{offered}. {heard}"  # "after it" alone does not say what
         request = carried(words, heard, message)
         return await self._order(
-            ctx, "start_task", message, request, lambda: self._begin(request, beside)
+            ctx, "start_task", message, request, lambda: self.jobs.begin(request, beside)
         )
-
-    async def _begin(self, request: str, beside: Beside) -> None:
-        job, self._untaken = self.worker.snapshot(), None
-        if job is not None and not job.over:
-            if beside == "ask":
-                raise RefusedError("another job had begun meanwhile")
-            if beside == "after":
-                self.next_up = request
-                return
-            waits, self.next_up = self.next_up, None  # still the one after the new one
-            await self.worker.stop()
-            await self.worker.start(request)
-            self.next_up = waits
-            return
-        await self.worker.start(request)
 
     async def change(self, ctx: CallContext, words: Words, message: str) -> dict[str, JsonValue]:
         """A change to the job under way."""
         self._under_way("No job is under way. For something new, call start_task.")
-        text = carried(words, ctx.heard, message)
+        text = carried(words, self.turns.whole(ctx.heard), message)
         return await self._order(
             ctx, "change_task", message, text, lambda: self.worker.change(text)
         )
@@ -218,12 +225,12 @@ class Desk:
     async def answer(self, ctx: CallContext, words: Words, message: str) -> dict[str, JsonValue]:
         """The answer to the open question, when it was open as the person began to speak."""
         asked = self._open("question", "No question is open. To pass something on: change_task.")
-        if self._turn(ctx.heard).question != asked.number:
+        if self.turns.of(ctx.heard).question != asked.number:
             raise ToolError(
                 "They began to speak before this question was asked, so this is no answer to it. "
                 f"Ask them now {question_line(asked)}"
             )
-        text = carried(words, ctx.heard, message)
+        text = carried(words, self.turns.whole(ctx.heard), message)
         return await self._order(
             ctx, "answer_question", message, text, lambda: self.worker.answer(asked.number, text)
         )
@@ -236,9 +243,21 @@ class Desk:
         )
 
     async def control(self, ctx: CallContext, what: Control) -> dict[str, JsonValue]:
-        """Pause, resume or cancel the job."""
+        """Pause the job, or go on with it."""
         self._under_way("No job is under way.")
+        self.bell.news.over("paused")  # the talker has their stop, or their answer to it
         return await self._order(ctx, f"{what}_task", "", "", getattr(self.worker, what))
+
+    async def cancel(self, ctx: CallContext, which: Which) -> dict[str, JsonValue]:
+        """Cancel the job under way, the one that waits for it, or both."""
+        if which == "next":
+            waits = self.jobs.next_up
+            if waits is None:
+                raise ToolError("No job waits after this one. Nothing was cancelled.")
+            return await self._order(ctx, "drop_next", "", "", lambda: self.jobs.drop_next(waits))
+        self._under_way("No job is under way.")
+        stop = self.worker.stop if which == "current" else self.jobs.stop_both
+        return await self._order(ctx, "stop_task", "", "", stop)
 
     def step_to_approve(self) -> Open:
         """The step a spoken yes may approve: the one that waits, unless it spends money."""
@@ -258,8 +277,7 @@ class Desk:
             self._settling = None
 
     def _under_way(self, otherwise: str) -> None:
-        job = self.worker.snapshot()
-        if job is None or job.over:
+        if self.jobs.under_way is None:
             raise ToolError(otherwise)
 
     def _open(self, kind: Literal["question", "step"], otherwise: str) -> Open:
@@ -277,9 +295,15 @@ class Desk:
         send: Callable[[], Awaitable[None]],
     ) -> dict[str, JsonValue]:
         """Note an order of this turn's, and say how the job stood as it was given."""
-        before = state_line(self.worker.snapshot())
-        order = Order(tool=tool, heard=ctx.heard, message=message, sent=sent, send=send)
-        await self.orders.note(order, ended=self._turn(ctx.heard).turn_id is not None)
+        before, turn = state_line(self.worker.snapshot()), self.turns.of(ctx.heard)
+
+        async def passed_on() -> None:
+            await send()
+            if sent:
+                self.turns.passed_on()
+
+        heard = self.turns.whole(ctx.heard) if sent else turn.words
+        await self.orders.note(Order(tool, turn, heard, message, sent, passed_on))
         return {"status": "passed on, not done yet", "job_before": before}
 
     def _order_refused(self, order: Order) -> None:
@@ -300,7 +324,7 @@ class Desk:
     async def typed(self, text: str, question: int | None = None) -> None:
         """Words typed on the page, `question` the one it showed as they were begun."""
         if self.bell.typed(text):  # a turn of the conversation, answered aloud
-            self.chat.opened(Turn(text, question))
+            self.turns.opened(text, question)
             return
         job = self.worker.snapshot()
         self.chat.said("person", "typed", text)
@@ -318,9 +342,10 @@ class Desk:
 
     async def start_over(self) -> None:
         """Forget the job, the conversation and the news: the next try starts clean."""
-        self.next_up = self._untaken = None
+        self.jobs.next_up = None
         await self.worker.aclose()
         self.chat, self.orders = Chat(), Orders(self._order_refused)
+        self.turns.call_began()
         self.bell.news.clear()
 
     async def aclose(self) -> None:

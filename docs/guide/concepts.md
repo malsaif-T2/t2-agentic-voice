@@ -683,9 +683,10 @@ if live is not None:
 
 The first two return an `AppTurnEnd` once the turn has ended. Its `how` is `said`; `silent`;
 `cut`, by a stop, new words or the call's end; `dropped`, before any of it was heard; or `failed`,
-the model or the voice. `played` is the share of the reply the caller heard, and `text` the
-clauses they heard any of. Count news as told when `how` is `said`, or `cut` with most of it
-`played`. A call that has ended answers `dropped` (or False), never an error.
+the model or the voice, or a sentence the output guard held back. `played` is the share of the
+reply the caller heard, a sentence held back counting as not heard, and `text` the clauses they
+heard any of. Count news as told when `how` is `said`, or when most of it was `played`, `cut` and
+`failed` too: the news may have been heard before the trouble. A call that has ended answers `dropped` (or False), never an error.
 
 These turns take numbers among the caller's. Observers get `AppTurnBegan` with the turn's
 `source` (`app` or `typed`), which the turn's record in the `CallReport` carries too; a turn the

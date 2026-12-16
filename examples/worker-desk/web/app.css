@@ -65,6 +65,8 @@ textarea { flex: 1; min-inline-size: 0; padding: 8px 10px; border: 1px solid var
 .message { color: var(--bad); font-size: 0.9rem; }
 .message:empty, .choices:empty { display: none; }
 
+.next { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+
 .chip { padding: 1px 10px; border-radius: 999px; background: var(--soft); font-size: 0.82rem; }
 .chip[data-state="waiting"], .chip[data-state="paused"] { background: var(--ask); }
 .chip[data-state="failed"], .chip[data-state="stopped"] { background: none; border: 1px solid var(--edge); color: var(--muted); }

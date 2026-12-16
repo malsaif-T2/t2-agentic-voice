@@ -1,7 +1,7 @@
 """The turns an app starts (plan 020): where a turn came from (`TurnSource`), and how one the app
 started ended (`AppTurnEnd`), as `LiveCall.speak_up` and `LiveCall.typed` (api/live_calls.py) tell
 it. An app marks its news as told only on an end that says the caller heard it, so the end says
-how much of the reply's audio really played, never that a reply was written.
+how much of the reply really played, never that a reply was written.
 """
 
 from __future__ import annotations
@@ -30,10 +30,13 @@ class AppTurnEnd(BaseModel):
     - `silent`: the talker had nothing to say.
     - `dropped`: nothing played: the caller spoke first (their own turn reads the same board), a
       stop came before the first sound, or the call was over.
-    - `failed`: the model or the voice failed, or the error notice was said in the reply's place.
+    - `failed`: the model or the voice failed, or the output guard held a sentence back, with the
+      error notice said or nothing. The caller may have heard the news before it, so `played` says
+      whether it was told, as for a reply cut.
 
-    `played` is the share of the reply's audio the caller heard, 0 to 1, and 0 when there was
-    none; `text` is what they heard of it ("" for nothing), call content, never logged."""
+    `played` is the share of the reply the caller heard, 0 to 1, and 0 when there was none: the
+    error notice is no part of it, and a sentence the guard held back counts as not heard. `text`
+    is what they heard of it ("" for nothing), call content, never logged."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 

@@ -18,6 +18,7 @@ from t2_agentic_voice.core.events import (
     Interrupted,
     UserTurnEnded,
 )
+from t2_agentic_voice.voice.session import read_back, yes_turns
 from t2_agentic_voice.voice.session.commands import ListenIn
 
 from tests.t2_agentic_voice.app_turn_fakes import app_turn_asked
@@ -33,6 +34,7 @@ from tests.t2_agentic_voice.voice.session.app_turn_support import (
 from tests.t2_agentic_voice.voice.session.overlap_support import two_step
 from tests.t2_agentic_voice.voice.session.read_back_support import (
     ACTION,
+    CONSENT,
     asked,
     read_whole,
     reads_back,
@@ -47,7 +49,13 @@ from tests.t2_agentic_voice.voice.session.session_support import (
     speaks,
 )
 from tests.t2_agentic_voice.voice.session.talker_support import AGENT, settle, talked
-from tests.t2_agentic_voice.voice.session.yes_support import FakeJobs
+from tests.t2_agentic_voice.voice.session.yes_support import (
+    OUTCOME,
+    FakeJobs,
+    FakeYesRule,
+    play_reply,
+    read_back_played,
+)
 
 TYPED = "only made-up brands"
 ANSWERED = AppTurnEnd(how="said", played=1.0, text=SAID)
@@ -168,6 +176,39 @@ def test_typed_while_a_read_back_waits_declines_it_and_is_answered_and_never_con
     assert [turn.words for turn in talker.turns[1:]] == [words, "yes send it"]
     declined = talker.turns[1].declined
     assert declined is not None and (declined.action, declined.kind) == (ACTION, kind)
+
+
+@pytest.mark.parametrize("typed", [False, True], ids=["spoken", "typed"])
+def test_words_before_an_outcomes_first_sound_never_take_it_away(
+    settings: VoiceSettings, monkeypatch: pytest.MonkeyPatch, typed: bool
+) -> None:
+    """The caller said yes and the write is done: how it ended is told once, whatever comes
+    before its first sound, and the new words are answered after it."""
+    monkeypatch.setattr(read_back, "consent_words", lambda code, **given: CONSENT)
+    monkeypatch.setattr(yes_turns, "decide", FakeYesRule())
+    io, session, talker = board_call(settings, reads_back, action_jobs=FakeJobs(seconds=2.0))
+
+    async def drive() -> None:
+        await read_back_played(io)
+        await io.turn_opened(1)
+        await heard(io, 1, "yes please, send it")
+        await play_reply(io, 2)  # the sending line
+        await io.clock.advance(2.0)
+        await settle()
+        if typed:
+            await app_turn_asked(io, TYPED)
+            await numbered(io, 2)
+        else:
+            await io.turn_opened(2)
+            await heard(io, 2, TYPED)
+        waiting = [reply.reply_id for reply in session.playback.in_progress()]
+        assert waiting == [3, 4]
+        for reply_id in waiting:
+            await play_reply(io, reply_id)
+
+    asyncio.run(drive())
+    assert [reply.text for reply in session.history.replies()[3:]] == [OUTCOME.text, SAID]
+    assert talker.turns[-1].cut_reply is None and emitted(io, Interrupted) == []
 
 
 def test_words_typed_in_arabic_are_answered_in_it_and_a_switch_typed_moves_the_call(
