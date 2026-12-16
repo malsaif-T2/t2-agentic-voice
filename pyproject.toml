@@ -213,6 +213,10 @@ cmd = "python -m agent_lab.server --env-file .env"
 help = "Serve the team-agent example, a help desk built with LangChain's create_agent given a voice by TeamAgent (D-150), with the dev page, on 127.0.0.1:7865, its keys from .env (extra arguments go to the server, e.g. --port 7866)"
 cmd = "python -m team_agent_example.server --env-file .env"
 
+[tool.poe.tasks.worker-desk]
+help = "Serve the worker-desk example, our talker in front of a pretend web agent, by voice and typing in one page (plan 020), on 127.0.0.1:7874, its keys from .env; calls and jobs spend (extra arguments go to the server, e.g. --words caller or --port 7875)"
+cmd = "python -m worker_desk_example.server --env-file .env"
+
 [tool.poe.tasks.lab-mcp]
 help = "Serve Agent Lab's demo MCP server, notes tools to try an MCP tool, a token and a write with no outside service, on 127.0.0.1:7864 (extra arguments go to the server: --token-file names the token's file, --notes-file the notes' file)"
 cmd = "python -m agent_lab.demo_mcp"

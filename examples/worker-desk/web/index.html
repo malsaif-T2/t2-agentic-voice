@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- The worker-desk example's page (app.js), served by worker_desk_example/server.py with the
+     library's page headers: no inline script or style. One conversation, spoken and typed, beside
+     the job it is about. Every text that changes is set with textContent; those marked data-text
+     come from texts.js, in the page's language. The empty icon spares the browser a request. -->
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Worker desk</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header class="bar">
+  <h1 data-text="title"></h1>
+  <p class="tag" data-text="pretend"></p>
+  <div class="pair" role="group" aria-label="Language">
+    <button type="button" id="in-ar" lang="ar" aria-pressed="false">عربي</button>
+    <button type="button" id="in-en" lang="en" aria-pressed="true">English</button>
+  </div>
+</header>
+
+<main class="desk">
+  <section class="talk" aria-labelledby="talk-title">
+    <div class="head">
+      <h2 id="talk-title" data-text="conversation"></h2>
+      <p id="state" class="state" role="status" data-state=""></p>
+    </div>
+    <ol id="lines" class="lines" aria-live="polite"></ol>
+    <p id="empty" class="empty" data-text="empty"></p>
+    <div class="say">
+      <p id="goes" class="goes"></p>
+      <div class="box">
+        <textarea id="text" rows="2" maxlength="4000" dir="auto" aria-labelledby="goes"></textarea>
+        <button type="button" id="send" data-text="send"></button>
+      </div>
+      <p id="message" class="message" role="alert"></p>
+      <div class="calls">
+        <button type="button" id="call" class="primary"></button>
+        <button type="button" id="quiet" data-text="quiet" hidden></button>
+      </div>
+    </div>
+  </section>
+
+  <section class="job" aria-labelledby="job-title">
+    <div class="head">
+      <h2 id="job-title" data-text="job"></h2>
+      <p id="job-state" class="chip" data-state="" hidden></p>
+    </div>
+    <p id="goal" class="goal" dir="auto"></p>
+    <div id="card" class="card" hidden></div>
+    <ol id="steps" class="steps"></ol>
+    <div id="result" class="result" hidden>
+      <h3 data-text="result"></h3>
+      <p id="result-text" dir="auto"></p>
+    </div>
+    <p id="next-up" class="next" dir="auto" hidden></p>
+    <div id="controls" class="controls" hidden>
+      <button type="button" id="pause" data-text="pause"></button>
+      <button type="button" id="resume" data-text="resume"></button>
+      <button type="button" id="stop" data-text="stop"></button>
+    </div>
+  </section>
+
+  <section class="ways" aria-labelledby="ways-title">
+    <div class="head">
+      <h2 id="ways-title" data-text="words"></h2>
+      <button type="button" id="reset" class="plain" data-text="reset"></button>
+    </div>
+    <div class="pair" role="group" aria-labelledby="ways-title">
+      <button type="button" id="words-caller" aria-pressed="false" data-text="caller"></button>
+      <button type="button" id="words-talker" aria-pressed="false" data-text="talker"></button>
+      <button type="button" id="words-both" aria-pressed="false" data-text="both"></button>
+    </div>
+    <p id="way" class="note"></p>
+    <ol id="orders" class="orders"></ol>
+  </section>
+</main>
+</body>
+</html>
