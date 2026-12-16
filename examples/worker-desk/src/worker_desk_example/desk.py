@@ -40,7 +40,8 @@ from worker_desk_example.bell import TICK_S, Bell
 from worker_desk_example.board import cut, question_line, render, state_line, step_line
 from worker_desk_example.chat import HEARD, Chat
 from worker_desk_example.jobs import Beside, Jobs, Which
-from worker_desk_example.orders import Order, Orders
+from worker_desk_example.news import MOST_TRIES
+from worker_desk_example.orders import PASSED_ON, STOPPED, Order, Orders
 from worker_desk_example.shapes import Clock, MachineClock, Open, Worker, WorkerEvent
 from worker_desk_example.turns import Turns
 from worker_desk_example.words import Words, carried, only_stop
@@ -54,14 +55,6 @@ OBSERVED: Final[tuple[type[Event], ...]] = (
     Interrupted,
 )
 type Control = Literal["pause", "resume"]
-# What each order's tool answers the talker: how things stand from now on, newer than the note.
-PASSED_ON: Final = {
-    "start_task": "Passed on. The job has just begun.",
-    "change_task": "Passed on. The job goes on with it; what it had asked before is dropped.",
-    "answer_question": "Passed on. That question is closed, and the job goes on.",
-    "decline_step": "Passed on. The step will not be done.",
-}
-STOPPED: Final = "They said stop, so the job is paused. Ask them now: cancel it, or carry on?"
 
 
 class Desk:
@@ -93,7 +86,8 @@ class Desk:
             news, progress = self.bell.for_our_turn()
         else:
             untold, progress = self.bell.untold(), False
-            news = [item for item in untold if item.kind != "question"]  # asked right after it
+            # A question is asked right after their turn, unless the bell gave up on it
+            news = [i for i in untold if i.kind != "question" or i.tries >= MOST_TRIES]
             unheard = len(news) < len(untold)
             self.turns.read(ctx.heard, (item.key for item in news))
             offered = self.turns.of(ctx.heard).offered
@@ -182,6 +176,8 @@ class Desk:
             self.bell.news.over("paused")  # it goes on, or is over
         if event.kind == "started":
             self.bell.job_began()
+        elif event.kind == "resumed":
+            self.ask_again()
         elif event.kind in ("question", "approval"):
             self._opened()
         elif event.kind == "closed" and event.ref is not None:
@@ -196,10 +192,15 @@ class Desk:
         if event.kind in ("done", "failed", "stopped") and self.jobs.next_up is not None:
             self.bell.spawn(self.jobs.begin_next())
 
+    def ask_again(self) -> None:
+        """What the job waits for, asked once more: they said to go on, and it cannot."""
+        if (job := self.jobs.under_way) is not None and job.open is not None:
+            self.bell.news.closed(job.open.number)
+            self._opened()
+
     def _opened(self) -> None:
         job = self.worker.snapshot()
-        asked = None if job is None else job.open
-        if asked is None:
+        if job is None or (asked := job.open) is None:
             return
         if asked.kind == "question":
             self.turns.question(asked.number)
@@ -214,19 +215,32 @@ class Desk:
     ) -> dict[str, JsonValue]:
         """A new job; beside one under way it is refused, and cancels nothing, unless the person
         chose to have it instead of that one, or after it."""
-        job, waits = self.jobs.under_way, self.jobs.next_up
+        job = self.jobs.under_way
         heard, offered = self.turns.whole(ctx.heard), self.turns.of(ctx.heard).offered
         if job is not None and beside == "ask":
-            self.turns.offer(ctx.heard)
+            self.turns.offer(ctx.heard, carried(words, heard, message))
+            self.only_said(ctx)  # the reply asks which, and tells no news
             raise ToolError(
                 f"A job is under way, {state_line(job)} Nothing was changed. Ask them once: "
                 "instead of it, or after it? In plain words, with no other tool."
             )
-        if job is not None and beside == "after" and waits is not None:
-            raise ToolError(f'One job already waits: "{cut(waits, 100)}". Tell them.')
-        if job is not None and offered not in heard:
+        if words == "caller" and offered not in heard:
             heard = f"{offered}. {heard}"  # "after it" alone does not say what
-        request = carried(words, heard, message)
+        return await self._begin(ctx, message, carried(words, heard, message), beside)
+
+    async def choose(self, ctx: CallContext, beside: Beside) -> dict[str, JsonValue]:
+        """The new job they were asked about, begun as they chose, in the words it was asked in."""
+        answer = await self._begin(ctx, "", self.turns.of(ctx.heard).offered, beside)
+        if beside == "after":
+            self.ask_again()
+        return answer
+
+    async def _begin(
+        self, ctx: CallContext, message: str, request: str, beside: Beside
+    ) -> dict[str, JsonValue]:
+        waits = self.jobs.next_up
+        if self.jobs.under_way is not None and beside == "after" and waits is not None:
+            raise ToolError(f'One job already waits: "{cut(waits, 100)}". Tell them.')
         return await self._order(
             ctx, "start_task", message, request, lambda: self.jobs.begin(request, beside)
         )
@@ -270,19 +284,6 @@ class Desk:
         self._under_way("No job is under way.")
         self.bell.news.over("paused")  # the talker has their stop, or their answer to it
         return await self._order(ctx, f"{what}_task", "", "", getattr(self.worker, what))
-
-    def second_thought(self, ctx: CallContext) -> bool:
-        """Whether to send the talker's words back to be thought over: once a turn, since a second
-        time would leave the person with no answer at all."""
-        turn = self.turns.of(ctx.heard)
-        first, turn.sent_back = not turn.sent_back, True
-        return first
-
-    def asked_which(self, ctx: CallContext) -> None:
-        """The talker asks, of a new job, "instead of it, or after it?": their next turn may be
-        that choice alone, so what they asked for is kept for it, as when `start` is refused."""
-        if self.jobs.under_way is not None and not self.turns.of(ctx.heard).offered:
-            self.turns.offer(ctx.heard)
 
     def only_said(self, ctx: CallContext) -> None:
         """The reply to this turn is the order's own line: no news was told in it, so what its

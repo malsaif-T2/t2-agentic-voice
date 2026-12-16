@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import pytest
 from t2_agentic_voice import AppTurnEnd, ToolError
-from worker_desk_example.desk import STOPPED
+from worker_desk_example.board import NEWS
+from worker_desk_example.orders import STOPPED
 from worker_desk_example.shapes import RefusedError, Snapshot
 from worker_desk_example.words import only_stop
 from worker_desk_example.worker import Ask, Finish, NeedsYes, Step
@@ -120,7 +121,7 @@ async def test_a_paused_job_asks_nothing_until_it_goes_on() -> None:
     await scene.ended("stop")
     await scene.pass_time(30)
     assert [note.endswith(STOPPED) for _, note in scene.live.rung] == [False, True]
-    assert "NOT TOLD YET" not in scene.board("hm")
+    assert NEWS not in scene.board("hm")
     await scene.worker.resume()
     await scene.pass_time(10)
     assert 'Ask them now question 1: "Which city?"' in scene.live.rung[-1][1]
@@ -134,7 +135,7 @@ async def test_what_the_paused_job_asked_is_not_told_once_it_went_on() -> None:
     await scene.ended("stop")
     assert STOPPED in scene.board("hm")
     await scene.worker.resume()
-    assert "NOT TOLD YET" not in scene.board("hm")
+    assert NEWS not in scene.board("hm")
 
 
 @pytest.mark.parametrize(

@@ -62,7 +62,8 @@ turn and the call as it was heard to the events the session plays, within the re
   each result has words to say, they are the reply's last: spoken clause by clause through the
   guard, as the model's own are, and no request follows, which saves the caller its wait. Words the
   request itself said already stand alone, so nothing is said twice. With a result that failed, or
-  has none, the model is asked as ever.
+  has none, the model is asked as ever; a `switch_language` beside them needs none. Words the guard
+  holds back are asked for again with no tool offered: the work is done, and must not be twice.
 - **Actions** (the design's 6.4 and 8.2). A request offers the agent's actions beside its tools
   (agent/prompt.py's `tool_definitions`). Rule C: once the model calls an action in a request, its
   text after the call is dropped, unspoken and unblocked, with what the splitter held. The call is
@@ -262,12 +263,13 @@ class Turn:
             if note not in self.memory.exchanges.get(self.turn.turn_id, ()):
                 self.memory.keep(self.turn.turn_id, [note])
         requests = tools_run = 0
+        only_words = False  # a tool's last words were held back: its work is done, never again
         warm: bool | None = None  # whether the turn's first request went out on a warm connection
         llm, retried = self.settings.llm, False
         most = llm.max_requests_per_turn  # one more for each clause held back (clause_gate.py)
         while requests < most:
             last = requests == most - 1
-            tools = () if last else self.offered()
+            tools = () if last or only_words else self.offered()
             build = partial(
                 request_of,
                 self.settings,
@@ -335,7 +337,7 @@ class Turn:
                 break
             if self.gate.questions.stopped:  # nothing more of the reply is said: no request
                 break
-            words = ending(results)
+            words = ending(answer.calls, results)
             if words is not None:
                 last_words = self._last(words)
                 for event in last_words:
@@ -343,7 +345,7 @@ class Turn:
                 if not any(isinstance(e, ClauseBlocked) and e.sent_again for e in last_words):
                     break
                 messages += self.gate.held_back()
-                most += 1
+                most, only_words = most + 1, True
         self.gate.questions.logged(call_id=self.ctx.call_id, turn_id=self.turn.turn_id)
         self.leak.logged(call_id=self.ctx.call_id, turn_id=self.turn.turn_id)
         _log.info(

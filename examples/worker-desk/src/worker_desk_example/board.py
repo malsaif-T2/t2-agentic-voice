@@ -40,6 +40,9 @@ CHOICE: Final = (
     "is enough of an answer (later, now, never mind, «بعده», «بداله», «لا خلاص»): choose_job. "
     "Anything else they say is answered as ever, and chooses nothing."
 )
+# News on the note of the person's own turn: a turn of ours tells it after their answer, so told
+# in both it would be heard twice.
+NEWS: Final = "NEW, and told by itself after your answer, so only say it if they ask about it"
 NOTHING: Final = "Nothing to tell: say nothing."
 
 
@@ -118,7 +121,8 @@ def render(
             lines.append(ANSWER)
         lines.append(UNSENT)
     if news:
-        lines.append(f"NOT TOLD YET: {cut(' '.join(item.text for item in news), 430)}")
+        mark = "NOT TOLD YET" if app_turn else NEWS
+        lines.append(f"{mark}: {cut(' '.join(item.text for item in news), 430)}")
     elif app_turn:
         lines.append(PROGRESS if progress else NOTHING)
     return cut_note("\n".join(lines))

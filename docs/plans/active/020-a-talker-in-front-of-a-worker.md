@@ -214,6 +214,18 @@ The seams, each with the side that fills it:
   an Arabic caller's spoken email moved the whole call to English, in any app of the library's
   (`short_reply`, domain/language_switch.py, now leaves addresses and words with digits out); the
   pretend agent's approvals read out every field for 20 s, and it asked for the same one twice.
+- 2026-12-16: **one independent review** of those changes, each finding tried by a second reader:
+  nine held, all mended with a test. In the library: a tool's last words held back by the guard are
+  asked for again with no tool offered (the order could go twice); a language switch beside a tool
+  keeps the tool's words (a caller asking for English heard the error line); one word beside a number
+  («أبغى 16GB») moves the call again, which the mending of the email had stopped. In the example: news
+  counted as told by a reply that never said it, a step or a result then told by no one; the open
+  question is asked again after "carry on" and after a choice; the new job is kept in the talker's
+  wording too, and through "sorry, what?"; a question cut three times is back on the note. One more,
+  a spelled-out address with more parts, was taken along. Measured after: facts and wishes 46 of 47
+  (the miss asked the right question in words), the choice 36 of 36, three whole conversations with
+  no doubled question and no made-up fact; one wish ("Only Lenovo") was first only acknowledged, and
+  passed on with the next answer.
 
 ## Decision log
 

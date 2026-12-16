@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Final, Literal
 
 from t2_agentic_voice import get_logger
 
@@ -28,6 +28,15 @@ Status = Literal["waiting", "sent", "dropped", "refused"]
 KEPT = 30
 
 log = get_logger(__name__)
+
+# What each order's tool answers the talker: how things stand from now on, newer than the note.
+PASSED_ON: Final = {
+    "start_task": "Passed on. The job has just begun.",
+    "change_task": "Passed on. The job goes on with it; what it had asked before is dropped.",
+    "answer_question": "Passed on. That question is closed, and the job goes on.",
+    "decline_step": "Passed on. The step will not be done.",
+}
+STOPPED: Final = "They said stop, so the job is paused. Ask them now: cancel it, or carry on?"
 
 
 @dataclass

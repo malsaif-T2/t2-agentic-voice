@@ -13,10 +13,11 @@ request in the call's current language (voice/stt_requests.py). `switch_to` then
 2. and the turn is a question or request, not a short reply: it holds at least `FEWEST_WORDS`
    words, and neither transcript is made only of `SHORT_REPLIES`: the yes rule's yes and no
    words, the listening sounds and the courtesies of both languages, in both scripts (how
-   Whisper writes «تمام» told English, "Tamam", or "okay" told Arabic, «اوكي»). What names no
-   language is left out of the count (`_NO_LANGUAGE`): an email or a web address, written or
-   spelled out ("noura at gmail dot com"), and any word with a digit in it. An Arabic caller's
-   spoken email, written "Faisal99@hotmail.com", moved a call to English (plan 020).
+   Whisper writes «تمام» told English, "Tamam", or "okay" told Arabic, «اوكي»). Nor does
+   a turn with nothing, or only a short reply, beside what is written alike in every language
+   (`_NO_LANGUAGE`): an address, written or spelled out ("noura at gmail dot com"), a number, a
+   model's name. An Arabic caller's spoken email, written "Faisal99@hotmail.com", moved a call to
+   English (plan 020); «أبغى 16GB» (I want 16GB) still moves one to Arabic.
 
 Then the turn's heard words are the detecting request's and the call's current language moves to
 that code; otherwise the transcript in the current language stands and nothing moves.
@@ -243,11 +244,11 @@ _ASKING: tuple[str, ...] = (
 )
 
 
-# What is written alike in every language: an address spelled out, then a word with a digit, an at
-# sign, a slash or a dot inside it.
+# What is written alike in every language: an address spelled out, capitals before a number ("RTX
+# 4060"), then a word with a digit, an at sign, a slash or a dot inside it.
 _NO_LANGUAGE = re.compile(
-    r"\S+ at \S+ dot \S+|\S*[\d@/]\S*|\S+\.\w\S*",
-    re.IGNORECASE,
+    r"(?:\S+ (?:dot|underscore|dash) )*\S+ at \S+(?:(?: dot \S+)+|\.\w\S*)"
+    r"|\b[A-Z]{2,5} (?=\S*\d)|\S*[\d@/]\S*|\S+\.\w\S*"
 )
 
 
@@ -272,10 +273,10 @@ class DetectRule:
 
 
 def short_reply(text: str) -> bool:
-    """Whether `text` is a short reply, never moving the call: fewer than `FEWEST_WORDS` words
-    that name a language, or only `SHORT_REPLIES` (the module's docstring)."""
+    """Whether `text` is a short reply, never moving the call: fewer than `FEWEST_WORDS` words, or
+    only `SHORT_REPLIES` and what names no language (the module's docstring)."""
     said = rule_form(_NO_LANGUAGE.sub(" ", text))
-    return len(said.split()) < FEWEST_WORDS or covered(text, SHORT_REPLIES)
+    return len(rule_form(text).split()) < FEWEST_WORDS or not said or covered(said, SHORT_REPLIES)
 
 
 def switch_to(

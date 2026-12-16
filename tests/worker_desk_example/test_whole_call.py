@@ -114,8 +114,8 @@ async def test_an_answer_begun_before_the_question_opened_is_refused_and_the_que
 @pytest.mark.parametrize(
     ("which", "goal", "waits"),
     [
-        ("after it", FIND, "what is the weather. that one"),
-        ("instead of it", "what is the weather. that one", None),
+        ("after it", FIND, "what is the weather"),
+        ("instead of it", "what is the weather", None),
         ("neither", FIND, None),
     ],
 )
@@ -138,6 +138,44 @@ async def test_the_choice_about_a_new_job_carries_what_was_asked(
         assert call.job.goal.startswith(goal)
         assert (call.desk.jobs.next_up or "").startswith(waits or "")
         assert (call.desk.jobs.next_up is None) == (waits is None)
+
+
+@in_a_loop
+async def test_a_step_is_told_after_a_reply_that_did_not_say_it() -> None:
+    """ "You're welcome" is heard with the step on its note, and the step still waits to be told."""
+    thanks = "thanks a lot for that"
+    talk = {"why": "greeting or thanks", "say": "You're welcome."}
+    orders = {**START, thanks: ("just_talk", talk)}
+    async with DeskCall([Step("Opening", 3), SEND], orders=orders) as call:
+        await call.user(FIND)
+        speaking = asyncio.ensure_future(call.user(thanks))
+        await call.advance(4)
+        await speaking
+        await call.advance(20)
+        assert call.told(SEND.text) == 1 and call.state == "waiting"
+
+
+@pytest.mark.parametrize("detour", [("wait", "carry on"), ("what is the weather", "that one")])
+@in_a_loop
+async def test_an_open_question_is_asked_again_when_they_say_to_go_on(
+    detour: tuple[str, str],
+) -> None:
+    orders = {
+        **START,
+        "wait": ("pause_task", {}),
+        "carry on": ("resume_task", {}),
+        "what is the weather": ("start_task", {"message": "what is the weather"}),
+        "that one": ("choose_job", {"which": "after it"}),
+    }
+    ask = Ask("Which colour do you want?")
+    async with DeskCall([ask], orders=orders) as call:
+        await call.user(FIND)
+        await call.advance(10)
+        assert call.told(ask.text) == 1
+        for words in detour:
+            await call.user(words)
+        await call.advance(60)
+        assert call.told(ask.text) == 2 and call.state == "waiting"
 
 
 @in_a_loop

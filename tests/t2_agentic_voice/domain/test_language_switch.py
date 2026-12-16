@@ -152,6 +152,7 @@ def test_a_spoken_switch_request_asks_for_its_language(text: str, asked: str | N
         "Faisal99@hotmail.com",  # an Arabic caller's spoken email, as Scribe writes it
         "faisal99@hotmail.com, 0547891234.",
         "noura at gmail dot com",
+        "noura dot ahmed at gmail.com",
         "https://forms.example.com/r/8842",
         "054 789 1234",
         "RTX 4060, 16GB",
@@ -164,3 +165,19 @@ def test_an_address_or_a_number_names_no_language(said: str) -> None:
 def test_a_request_with_an_address_in_it_still_moves_the_call() -> None:
     said = "My email is faisal99@hotmail.com"
     assert switch_to("ar", "English", codes=CODES, named_text=None, detected_text=said) == "en"
+
+
+@pytest.mark.parametrize(
+    ("said", "code"),
+    [
+        ("Order 12345", "en"),
+        ("Tomorrow 5pm", "en"),
+        ("Check jarir.com", "en"),
+        ("أبغى 16GB", "ar"),  # abgha: I want 16GB
+        ("بكم 4060؟", "ar"),  # bikam: how much is the 4060?
+        ("الساعة 5", "ar"),  # as-sa'a khams: at five
+    ],
+)
+def test_one_word_beside_a_number_still_names_its_language(said: str, code: str) -> None:
+    named = "ar" if code == "en" else "en"
+    assert switch_to(named, code, codes=CODES, named_text=None, detected_text=said) == code

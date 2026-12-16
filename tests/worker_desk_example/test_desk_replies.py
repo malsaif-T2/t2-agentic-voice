@@ -8,6 +8,8 @@ import asyncio
 
 import pytest
 from t2_agentic_voice import ToolError
+from worker_desk_example.board import NEWS
+from worker_desk_example.news import MOST_TRIES
 from worker_desk_example.tools import statements
 from worker_desk_example.worker import Ask, NeedsYes, Step
 
@@ -39,7 +41,7 @@ async def test_news_on_the_note_of_an_orders_own_line_is_still_to_tell() -> None
     scene.live.held = asyncio.Event()  # the call is busy with the person's turn
     await scene.worker.start("find a lamp")
     await scene.clock.advance(1)
-    assert "NOT TOLD YET" in scene.board("only black ones, please")
+    assert NEWS in scene.board("only black ones, please")
     scene.desk.only_said(scene.ctx("only black ones, please"))
     await scene.answered(await scene.ended("only black ones, please"), "Sure, only black ones.")
     assert len(scene.desk.bell.news.untold()) == 1
@@ -78,23 +80,37 @@ async def test_a_job_they_must_choose_about_is_kept_for_the_choice() -> None:
     scene = Scene([Step("Opening the shop", 30)])
     await scene.connect()
     await scene.worker.start("find a lamp")
-    scene.desk.asked_which(scene.ctx("what's the weather"))
+    ctx = scene.ctx("what's the weather")
+    with pytest.raises(ToolError, match="instead of it, or after it"):
+        await scene.desk.start(ctx, "both", "Find the weather in Riyadh", "ask")
     await scene.answered(await scene.ended("what's the weather"), "Instead of it, or after it?")
     note = scene.board("After it.")
-    assert 'of a new job, "what\'s the weather"' in note and "choose_job" in note
-    await scene.desk.start(scene.ctx("After it."), "caller", "", "after")
+    assert "of a new job, \"what's the weather" in note and "choose_job" in note
+    await scene.desk.choose(scene.ctx("After it."), "after")
     await scene.ended("After it.")
-    assert scene.desk.jobs.next_up == "what's the weather. After it."
+    asked = "what's the weather (The talker understood: Find the weather in Riyadh)"
+    assert scene.desk.jobs.next_up == asked
 
 
 @in_a_loop
 async def test_words_are_sent_back_once_a_turn() -> None:
     scene = Scene([])
     await scene.connect()
-    first, second = scene.ctx("hello"), scene.ctx("hello again")
-    assert scene.desk.second_thought(first) and not scene.desk.second_thought(first)
+    turns = scene.desk.turns
+    assert turns.send_back("hello") and not turns.send_back("hello")
     await scene.answered(await scene.ended("hello"), "Hi.")
-    assert scene.desk.second_thought(second)
+    assert turns.send_back("hello again")
+
+
+@in_a_loop
+async def test_a_question_the_bell_gave_up_on_is_back_on_the_persons_note() -> None:
+    scene = Scene([Ask("Which city?")])
+    await scene.worker.start("book a hotel")
+    await settle()
+    [item] = scene.desk.bell.news.untold()
+    item.tries = MOST_TRIES
+    note = scene.board("how is it going")
+    assert "Which city?" in note and "working on it" not in note
 
 
 @pytest.mark.parametrize(

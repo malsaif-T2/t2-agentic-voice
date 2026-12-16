@@ -27,7 +27,7 @@ from worker_desk_example.shapes import Snapshot
 from worker_desk_example.words import DEFAULT, Words
 from worker_desk_example.worker import Move, PretendWorker, ScriptedPlayer
 
-_UNTOLD = re.compile(r"NOT TOLD YET: (.*)\]$", re.DOTALL)
+_UNTOLD = re.compile(r"(?:NOT TOLD YET|NEW, [^:]*): (.*)\]$", re.DOTALL)
 # What the guard tells the model of a claim it held back, and of the rest of that answer.
 HELD = "the output guard held back"
 PROGRESS = "Still on it."

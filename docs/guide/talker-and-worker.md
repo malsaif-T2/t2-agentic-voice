@@ -60,8 +60,12 @@ The function takes a `BoardContext` (the caller, the call, the language, the wor
   why. Measured on 94 requests, 93 were then handled rightly, and none was answered from memory.
 - **Leave a question the caller has not heard off their own turn's note.** A model that read it there
   asked it over what they had just said. The example asks it in a turn of its own, right after.
-- **Put the news last**, under its own words ("NOT TOLD YET"). An agent with a board is told to
-  answer the caller first, then say what the note marks as not told; do not ask for another order.
+- **Put the news last**, under its own words. On a turn the talker starts, the example's note says
+  "NOT TOLD YET". On the caller's own turn it says the news is told right after, so the answer is
+  not mixed with it; count such news as told only when the reply was the one to tell it. A "you're
+  welcome" that had a waiting step on its note is not.
+- **Ask again after a detour.** When the caller says to go on, or chooses about another job, what the
+  work still waits for was asked long ago: the example asks it once more.
 - **Be quick.** The library waits 0.3 s for the note; a late one is left out of that turn.
 - Figures on the note may be spoken: they count as evidence for the output guard. A claim that
   something was done does not: if your agent declares an action, "I have booked your table" passes

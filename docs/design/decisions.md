@@ -6206,7 +6206,9 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
      once, clause by clause through the gate the model's own words pass (both rules of the output
      guard, the question limit, plain speech), and no request follows.
   3. Words the request itself said stand alone: nothing is said twice. With a failed result, or one
-     with no words, the model is asked as before. A clause held back is asked for again as before.
+     with no words, the model is asked as before, but the library's `switch_language` beside such a
+     tool needs none. Words held back by the guard are asked for again with no tool offered, since
+     the tool's work is done.
 - **Consequences:** a tool that does not set it changes nothing. The words are spoken when the call is
   whole, not as they stream, so it suits a line or two.
 - **Set aside:** forcing a tool call in the request (`tool_choice`): not needed, the prompt and the

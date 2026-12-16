@@ -144,9 +144,16 @@ class Turns:
         """An order took the words said so far."""
         self._pieces.clear()
 
-    def offer(self, heard: str) -> None:
-        """The new job asked for in the turn `heard` was refused, until they choose."""
-        self._offered = (self.of(heard), self.whole(heard))
+    def offer(self, heard: str, job: str) -> None:
+        """They are asked in the turn `heard` when to do the new `job`: kept for their answer."""
+        self._offered = (self.of(heard), job)
+
+    def send_back(self, heard: str) -> bool:
+        """Whether to send the talker's answer to the turn `heard` back to be thought over: once a
+        turn, since a second time would leave the person with no answer at all."""
+        turn = self.of(heard)
+        first, turn.sent_back = not turn.sent_back, True
+        return first
 
     def cut(self) -> None:
         """Their voice stopped a reply."""

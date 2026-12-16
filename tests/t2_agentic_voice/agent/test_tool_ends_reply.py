@@ -7,7 +7,9 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from t2_agentic_voice import Tool, ToolError, ToolResult
+from t2_agentic_voice import Tool, ToolError, ToolResult, VoiceSettings
+from t2_agentic_voice.agent.tool_calls import ending
+from t2_agentic_voice.domain.ports.chat_model import ToolCallRequest
 from t2_agentic_voice.testing.llm_fakes import ScriptedLLM
 from t2_agentic_voice.testing.text_call import TextCall
 
@@ -66,3 +68,33 @@ def test_a_number_no_one_gave_is_held_back_as_the_models_own_would_be() -> None:
         ScriptedLLM.reply("It is passed on."),
     )
     assert not any("4521887" in each for each in words)
+
+
+def test_words_held_back_are_asked_for_again_with_no_tool_so_the_work_is_not_done_twice() -> None:
+    llm = ScriptedLLM(
+        [
+            ScriptedLLM.call_tool("order", what="blue", say="Your order number is 4521887."),
+            ScriptedLLM.reply("It is passed on."),
+        ]
+    )
+    settings = VoiceSettings(env="test")
+    guard = settings.guard.model_copy(update={"retry_ids": True})
+
+    async def scene() -> None:
+        held = settings.model_copy(update={"guard": guard})
+        async with TextCall(AGENT_OF_ORDERS, llm=llm, settings=held, language="en") as call:
+            turn = await call.user("only blue ones")
+            turn.expect.said(contains="It is passed on.")
+        first, second = llm.requests
+        assert first.tools and not second.tools
+
+    asyncio.run(scene())
+
+
+def test_a_language_switch_beside_the_tool_leaves_its_words_the_last() -> None:
+    switch = ToolCallRequest(id="a", name="switch_language", arguments="{}")
+    order = ToolCallRequest(id="b", name="order", arguments="{}")
+    moved, said = ToolResult(data={"language": "en"}), ToolResult(say=LINE)
+    assert ending([switch, order], {"a": moved, "b": said}) == LINE
+    assert ending([switch], {"a": moved}) is None
+    assert ending([switch, order], {"a": ToolResult(ok=False), "b": said}) is None

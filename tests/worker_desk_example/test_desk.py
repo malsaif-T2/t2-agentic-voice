@@ -9,7 +9,7 @@ import asyncio
 
 import pytest
 from t2_agentic_voice import AppTurnEnd, ToolError
-from worker_desk_example.board import MOST, NOTHING, PROGRESS, status
+from worker_desk_example.board import MOST, NEWS, NOTHING, PROGRESS, status
 from worker_desk_example.shapes import RefusedError
 from worker_desk_example.worker import Ask, Finish, NeedsYes, Step
 
@@ -40,7 +40,7 @@ async def test_the_note_says_what_is_known_and_that_the_outcome_is_not() -> None
     note = scene.board("how is it going")
     assert '"find a lamp like https://shop.example/lamp under 200". working on it.' in note
     # How far it is, only for the one who asks: on the note, the talker says it in every reply.
-    assert "Comparing prices" not in note and "NOT TOLD YET" not in note
+    assert "Comparing prices" not in note and NEWS not in note
     asked = status(scene.worker.snapshot())
     assert "Last done: Opening the shop. Now: Comparing prices." in asked
     assert "No result yet" in asked
@@ -74,7 +74,7 @@ async def test_a_question_rings_at_once_and_is_told_once_heard() -> None:
     [(urgent, note)] = scene.live.rung
     assert urgent and 'Ask them now question 1: "Which city?"' in note
     after = scene.board("hm")
-    assert "NOT TOLD YET" not in after and "OPEN, told already: question 1" in after
+    assert NEWS not in after and "OPEN, told already: question 1" in after
     await scene.pass_time(60)
     assert len(scene.live.rung) == 1
 
@@ -109,7 +109,7 @@ async def test_only_what_was_heard_is_told(end: AppTurnEnd, told: bool) -> None:
     await scene.connect()
     await scene.desk.worker.start("find a lamp")
     await settle()
-    assert ("NOT TOLD YET" not in scene.board("hm")) is told
+    assert (NEWS not in scene.board("hm")) is told
     await scene.pass_time(10)
     assert len(scene.live.rung) == (1 if told else 2)
 
@@ -122,7 +122,7 @@ async def test_news_that_never_gets_told_stops_ringing_and_waits_for_the_person(
     await scene.desk.worker.start("find a lamp")
     await scene.pass_time(120)
     assert len(scene.live.rung) == 3
-    assert "NOT TOLD YET" in scene.board("so?")
+    assert NEWS in scene.board("so?")
 
 
 @in_a_loop
@@ -132,16 +132,16 @@ async def test_the_persons_own_turn_tells_the_news_when_its_reply_was_heard() ->
     scene.live.held = asyncio.Event()  # they are speaking: our turn waits
     await scene.desk.worker.start("find a lamp")
     await settle()
-    assert "NOT TOLD YET" in scene.board("so?")
+    assert NEWS in scene.board("so?")
     turn = await scene.ended("so?")
     await scene.answered(turn, ERROR_LINE)  # the model failed: nothing was told
-    assert "NOT TOLD YET" in scene.board("hello?")
+    assert NEWS in scene.board("hello?")
     turn = await scene.ended("hello?")
     await scene.answered(turn, "It is", played=0.2)
-    assert "NOT TOLD YET" in scene.board("what?")
+    assert NEWS in scene.board("what?")
     turn = await scene.ended("what?")
     await scene.answered(turn, "The lamp is 150 riyals.")
-    assert "NOT TOLD YET" not in scene.board("thanks")
+    assert NEWS not in scene.board("thanks")
 
 
 @in_a_loop

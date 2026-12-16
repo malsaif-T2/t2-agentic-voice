@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from t2_agentic_voice.actions.action_runner import ActionRunner
+from t2_agentic_voice.actions.language_tool import NAME as SWITCH
 from t2_agentic_voice.actions.runner import ToolRunner, failed_result
 from t2_agentic_voice.actions.tools import CallContext, Tool, ToolResult
 from t2_agentic_voice.agent.events import (
@@ -138,12 +139,14 @@ def exchange(calls: Sequence[ToolCallRequest], results: dict[str, ToolResult]) -
     ]
 
 
-def ending(results: Mapping[str, ToolResult]) -> str | None:
-    """The words that end the reply, when every one of `results` succeeded and has some
-    (`ToolResult.say`), each once; else None: the model is asked what to say."""
-    if not all(result.ok and result.say and result.say.strip() for result in results.values()):
+def ending(calls: Sequence[ToolCallRequest], results: Mapping[str, ToolResult]) -> str | None:
+    """The words that end the reply, when every one of the `results` of `calls` succeeded and has
+    some (`ToolResult.say`), each once; else None: the model is asked what to say. The library's
+    own language switch has none, and needs none beside a tool that does."""
+    given = [results[c.id] for c in calls if c.name != SWITCH or not results[c.id].ok]
+    if not all(result.ok and result.say and result.say.strip() for result in given):
         return None
-    lines = dict.fromkeys((result.say or "").strip() for result in results.values())
+    lines = dict.fromkeys((result.say or "").strip() for result in given)
     return " ".join(lines) or None
 
 

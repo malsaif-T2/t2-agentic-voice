@@ -198,10 +198,9 @@ def _start(desk: Desk, words: Words) -> Tool:
     return _order("start_task", description, worded)
 
 
-def _choose(desk: Desk, words: Words) -> Tool:
+def _choose(desk: Desk) -> Tool:
     async def chosen(ctx: CallContext, which: Choice, say: Spoken) -> ToolResult:
-        asked = desk.turns.of(ctx.heard).offered
-        if not asked:
+        if not desk.turns.of(ctx.heard).offered:
             raise ToolError("No new job waits for a choice. For a new one: start_task.")
         if which == "they said something else":
             raise ToolError(
@@ -209,9 +208,10 @@ def _choose(desk: Desk, words: Words) -> Tool:
                 "change_task for a wish, answer_question for the job's question."
             )
         if which == "neither":  # the job under way goes on, untouched
-            return ToolResult(data={"status": "the new job is dropped"}, say=say)
+            desk.ask_again()
+            return _said(desk, ctx, {"status": "the new job is dropped"}, say)
         beside: Beside = "after" if which == "after it" else "replace"
-        return _said(desk, ctx, await desk.start(ctx, words, asked, beside), say)
+        return _said(desk, ctx, await desk.choose(ctx, beside), say)
 
     return _order(
         "choose_job",
@@ -300,7 +300,7 @@ def desk_tools(desk: Desk, words: Words) -> list[Tool | Action]:
         return _said(desk, ctx, await desk.decline(ctx), say)
 
     async def cancelled(ctx: CallContext, say: Spoken, which: WhichField = "current") -> ToolResult:
-        if desk.turns.of(ctx.heard).offered and desk.second_thought(ctx):
+        if desk.turns.of(ctx.heard).offered and desk.turns.send_back(ctx.heard):
             raise ToolError(
                 "Nothing was cancelled. You had asked them about a new job: to drop that one, call "
                 "choose_job with neither. Only if they clearly cancel the job under way, call "
@@ -315,13 +315,16 @@ def desk_tools(desk: Desk, words: Words) -> list[Tool | Action]:
         return _said(desk, ctx, await desk.control(ctx, "resume"), say)
 
     async def talked(ctx: CallContext, why: Why, say: Talk) -> ToolResult:
-        if why == "anything else" and desk.second_thought(ctx):
+        if why == "anything else" and desk.turns.send_back(ctx.heard):
             raise ToolError(
                 "Not said. Something new to find or look up is start_task; a change or an answer "
                 "goes to change_task or answer_question."
             )
-        if why == "they choose between jobs":
-            desk.asked_which(ctx)
+        if why == "they choose between jobs" and desk.jobs.under_way is not None:
+            asked = desk.turns.of(ctx.heard).offered or desk.turns.whole(ctx.heard)
+            desk.turns.offer(ctx.heard, asked)  # asked again, it is still that job
+        if why != "the note has what they ask":
+            desk.only_said(ctx)
         return ToolResult(data={"status": "said"}, say=say.strip() or None)
 
     async def status_now(ctx: CallContext) -> Answer:
@@ -336,7 +339,7 @@ def desk_tools(desk: Desk, words: Words) -> list[Tool | Action]:
             model_line=False,
         ),
         _start(desk, words),
-        _choose(desk, words),
+        _choose(desk),
         _carrying(
             desk,
             words,
