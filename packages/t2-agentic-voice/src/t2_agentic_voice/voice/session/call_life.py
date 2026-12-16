@@ -31,6 +31,7 @@ from t2_agentic_voice.voice.session.commands import HangUp, ListenIn
 from t2_agentic_voice.voice.session.interrupter import Interrupter
 from t2_agentic_voice.voice.session.io import CallSetup, Commands
 from t2_agentic_voice.voice.session.limits import CallLimits, Limit
+from t2_agentic_voice.voice.session.pause_ask import PauseAsks
 from t2_agentic_voice.voice.session.read_back import Confirming
 from t2_agentic_voice.voice.session.read_back_wait import ReadBackWaits
 from t2_agentic_voice.voice.session.report import call_report, file_report
@@ -60,8 +61,10 @@ class CallLife:
         talking: Talking | None,
         guarded: Guarded,
         sync: Callable[[], Awaitable[None]],
+        pauses: PauseAsks | None = None,
     ) -> None:
         self._setup, self._commands, self._books = setup, commands, books
+        self._pauses = pauses  # the second look's requests (pause_ask.py)
         self._speaker, self._turns, self._confirming = speaker, turns, confirming
         self._interrupter, self._talking = interrupter, talking
         self._guarded, self._sync = guarded, sync
@@ -108,6 +111,8 @@ class CallLife:
         self._confirming.end()
         self.limits.stop()
         await self._interrupter.asks.end()
+        if self._pauses is not None:
+            await self._pauses.end()
         self._interrupter.yes_over.end()
         await self._speaker.cut(at)
         if self._talking is not None:

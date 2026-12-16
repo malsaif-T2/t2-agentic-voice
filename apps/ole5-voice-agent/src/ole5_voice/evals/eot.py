@@ -15,6 +15,10 @@ a dev run writes each result as it finishes (`results.jsonl`) and a progress lin
 and verdicts; a held-out run writes the paused requests' aggregates only, and its lines are
 counts. The scorecard is written whole at the end, and a run of the pipeline appends its history
 line (`run_lines.EotLine`), spending nothing; a `reference` run appends none.
+
+`--second-look` runs plan 018's arm instead (eot_look.py): each pause Smart Turn called
+unfinished looked at again by its words, on the dev split and the recorded calls `--calls`
+names, which spends (the speech-to-text at each stop, the model for the looks).
 """
 
 from __future__ import annotations
@@ -24,7 +28,7 @@ import asyncio
 import sys
 from collections.abc import AsyncIterator, Callable, Sequence
 from pathlib import Path
-from typing import Final, get_args
+from typing import TYPE_CHECKING, Final, get_args
 
 from t2_agentic_voice import T2VoiceError, VoiceSettings, configure_logging, evals, get_logger
 from t2_agentic_voice.evals import check_out, run_checkout, run_refused
@@ -56,6 +60,9 @@ from ole5_voice.evals.run_parts import (
     marked_end,
 )
 from ole5_voice.evals.runs import SCORECARD_FILE
+
+if TYPE_CHECKING:  # eot_look imports this module's constants: imported in `main`
+    from ole5_voice.evals.eot_look import Built, Looks
 
 ANSWERERS: Final = ("reference", "pipeline")
 LEAD_S: Final = 1.0  # digital silence before each clip (the registration's E)
@@ -91,10 +98,19 @@ def _parser() -> argparse.ArgumentParser:
     add("--audio", action="append", default=[], metavar="ROOT=FOLDER", help="an audio root")
     add("--out", type=Path, help="a new folder, outside the worktree, that git ignores")
     add("--note", help="why the run is made")
+    add("--second-look", action="store_true", help="the second look's arm (spends), not --answerer")
+    add("--calls", action="append", default=[], type=Path, help="a folder of recorded calls")
     return parser
 
 
 def _require(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    if args.second_look:
+        require(parser, args, ("split", "out", "note"))
+        if args.answerer is not None or args.split != "dev":
+            parser.error("--second-look is its own arm, on the dev split: no --answerer")
+        return
+    if args.calls:
+        parser.error("--calls are the second look's (--second-look)")
     require(parser, args, ("answerer", "split", "out", "note"))
     if args.secondary and (args.answerer != "pipeline" or args.split != "dev"):
         parser.error("--secondary is a dev run of the pipeline: its true ends are Silero's own")
@@ -308,15 +324,23 @@ def main(
     parts: Parts | None = None,
     turn_ends: TurnEnds = evals.turn_ends,
     append_line: AppendLine = history.append_line,
+    looks: Looks = evals.pause_looks,
+    built: Built | None = None,
 ) -> int:
-    """`uv run poe eot`: where the turns end on one split. 0 when the run is complete, 1 when it
-    is not (an interrupt), 2 when it is refused before any clip is fed."""
+    """`uv run poe eot`: where the turns end on one split, or with `--second-look` the second
+    look's arm (eot_look.py, through `looks` and the providers `built` gives). 0 when the run is
+    complete, 1 when it is not (an interrupt), 2 when it is refused before any clip is fed."""
+    from ole5_voice.evals import eot_look  # it imports this module's constants
+
     parser = _parser()
     args = parser.parse_args(argv)
     _require(parser, args)
     configure_logging(loggers=LOGGERS)
+    parts = Parts() if parts is None else parts
     try:
-        return _run(args, Parts() if parts is None else parts, turn_ends, append_line)
+        if args.second_look:
+            return eot_look.run(args, parts, looks, built or eot_look.providers)
+        return _run(args, parts, turn_ends, append_line)
     except T2VoiceError as error:
         log.error("eot_refused", code=error.code, message=error.message)
         return 2

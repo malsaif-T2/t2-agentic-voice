@@ -22,6 +22,7 @@ from t2_agentic_voice.voice.session.call import CallSession
 from t2_agentic_voice.voice.session.commands import (
     COMMANDS,
     Command,
+    EndPause,
     HangUp,
     HearOverlap,
     ListenIn,
@@ -66,6 +67,7 @@ ONE_OF_EACH: list[Command] = [
     Send(message=State(state="listening")),
     HangUp(reason="hangup"),
     ReadBackWait(waiting=True),
+    EndPause(turn_id=0, stopped_at=1.0),
 ]
 
 
@@ -192,6 +194,8 @@ def test_the_fake_io_hands_a_session_every_event_at_the_clocks_time(
         await io.turn_opened(1)
         await io.turn_held(1)
         await io.hold_resumed(1)
+        kept = Transcribed(turn_id=1, at=io.clock.now(), audio_s=0.5, sent_at=None, transcript=None)
+        await io.pause_words(1, kept, stopped_at=io.clock.now())
         with pytest.raises(RuntimeError, match="FIX: "):  # a failure, yet no request went
             await io.transcribed(1, None, failure="timeout", retryable=True)
         await io.transcribing(1)

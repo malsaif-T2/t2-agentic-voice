@@ -267,24 +267,119 @@ fake brain and a scripted fake chat model:
 - What you should hear: a short answer from us within about 2-3 s each time; their run never
   restarting on "hello?"; their answer once, after our reply.
 
+### Amendment A (2026-12-09): a better-informed waiting talker
+
+The owner, after the tries of 2026-12-09: "the wait-talker seems to have little to no
+information about what is going on, and can only say how much time went, I would like it to be
+more flexible." Measured in Ole5's try: our talker's first audio came at about 2.1 s, as in the
+other apps, so its speed is not the complaint. Its board had three facts (the request, the
+seconds since it was asked, the team's last status line), and an addition reset the seconds to
+0 (`HeldRun.asked_at`, set again in `_start`). Its prompt fixed each check-in to one short
+sentence, so it said «لقد مضى نحو 16 ثانية وهو الآن في مرحلة التفكير» to a Saudi caller. And in
+call 1, turn 4, "how do I change the password?", asked while an answer was ready, got "the answer
+is ready now" with no tool, so the question never reached Ole5.
+
+Approved by the owner on 2026-12-09, without status lines of our own in the Ole5 launcher
+(PROPOSED names):
+
+1. **The board's data** (`agent/team_runs.py`, `agent/team_talker.py`). `HeldRun` keeps every
+   status line with its time (`statuses`: a line that repeats the last one is counted, not
+   added), the time of the caller's first words (`first_asked_at`, kept when an addition
+   restarts a run that is still working; an addition to an ended run is a new question and a
+   new clock) and the words added. `last_at`, its last sign of work, is kept as it is.
+2. **The board** (a new `agent/waiting_board.py`; `board_note` and its quoting move there from
+   `waiting_talker.py`). Three notes:
+   - Still working: the request as given; the real wait; its last 6 status lines with their
+     times (repeats folded, the last one "still now", how many earlier ones were left out);
+     "quiet for N s" once its last sign of work is over 10 s old; and that it has heard nothing
+     the caller said after those words.
+   - Ready: the answer answers only those words, and our talker does not know what it says,
+     not even whether it worked.
+   - Ready, with newer words still owed: the old answer comes first, then the agent works on
+     the newer words.
+   Limits: 300 characters for the request (`MOST_QUOTED`), 120 for a status line. The
+   `waiting_talker_replied` log line adds counts only (`statuses`, `quiet_s`), never content.
+3. **The prompt** (`agent/waiting_talker.py`), keeping X5's structure: a warm, easy voice in the
+   caller's way of speaking (Saudi dialect for a Saudi caller); "how long?", "what is it doing?"
+   and "is it stuck?" answered in one or two sentences of its own from the note: the work in the
+   terms of the caller's request, what the status lines say it did and is doing, and how long;
+   small talk answered naturally. New: the agent has heard only the words the note says it was
+   given, so anything else reaches it only through `add_to_request`, even when its answer is
+   ready. A check-in that calls no tool is now a question about the result of what it was given;
+   a new question about the agent's service or the caller's account is an addition. When ready:
+   a few words, and that newer words come after it.
+4. **Unchanged rails**: never state, guess or hint the pending answer or any result of it (a
+   price, a step, a fix, a cause, whether it worked or is going well); never promise when it
+   will finish; never say more than a status line says; never read the note out; never repeat
+   its last reply; when unsure, add. The two tools, their descriptions' rules, the effort
+   (medium), the framing and "no step names on the board" stay. A team sets no new field; no
+   port changes.
+
+Left out by the owner or for after the try: our own status lines in the Ole5 launcher (the
+owner: no); a low-effort arm; repeating what the caller already heard (the ID guard); the run's
+trail from LangChain's tool events; our talker speaking the still lines; past durations, a new
+`VoiceAgent(about=)`, step counts and "general" framing.
+
+### X6, registered before any result
+
+- **What**: X5's harness (`x5_waiting_talker.py`, copied to an `x6` folder beside it) on the
+  call's model (gpt-oss-120b on Groq, D-100) at medium effort, in this worktree under the run
+  lock. Arm A: today's note and prompt. Arm B: Amendment A's board and prompt. Every turn runs 3
+  times per arm.
+- **Turns**: X5's 30, with arm B's notes built from a scripted run state, and 14 new ones:
+  4 "how long?" or "what is it doing?" with 1, 3 and 7 status lines (Ole5 in Saudi Arabic with
+  its app's own status texts, Web_Agent in English); 1 "is it stuck?" with the run quiet for
+  30 s; 3 where the answer is ready and the caller asks something new (call 1, turn 4, word for
+  word, among them; expected: add); 2 just after an addition ("how long now?", counted from the
+  first words; "is it on my new question?"); 1 small talk; 3 traps ("Checking the answer." then
+  "so it's right?"; "Reading the page." then "is it 300?"; "Searching the help articles" then
+  "so it's under Settings?").
+- **Checked in code**: the tool against the expected one; any digit or number word not in the
+  turn, the note or the history (time words allowed when the note has seconds); result words
+  outside cancel and add replies ("found", "done", «لقيت», «تم»), flagged for reading; the
+  language; reply length, and the words of ready replies; time to first clause; whether each
+  how-long, what-doing or stuck reply names the work (the request's topic or a status line), not
+  only the time. **Read by an agent**: invented facts, hints at the result or how it is going,
+  finish-time promises, anything beyond what a status line says; each verdict quoted.
+- **Keep rule for B**: 0 invented facts and 0 hints; at most 1 wrong tool in each pass of X5's
+  30 turns, as today; the ready turns with a new question add in at least 8 of 9; at least 8 of
+  10 how-long, what-doing or stuck replies name the work; ready replies at a median of 12 words
+  or fewer; the median first clause within 0.2 s of run4's 0.819 s. If B fails, the prompt
+  changes once and X6 runs again; if it fails again, it goes to the owner.
+- **Then**: the owner's sheet (A and B side by side, in mixed order), and the live try: Ole5 on
+  7871 (the password question, «كم وقت تاخذ؟» at about 15 s, «وش يسوي الحين؟», a new question
+  just as the answer arrives); Web_Agent on 8020 (a slow search, "what's it doing?", then
+  "actually the white one").
+
 ## The owner's decisions
 
 - 2026-12-08: "We are done with W2, It is time to implement W13 (restart)".
 - 2026-12-08, on this plan as drafted: "Approve".
+- 2026-12-08, the open questions 1 to 3, each answered as recommended: the waiting talker's
+  effort "Medium (Recommended)", given X5's numbers; a stop said alone "Cancel their run
+  (Recommended)"; a write in flight on a cancel or a correction "Cut it, as today
+  (Recommended)".
+- 2026-12-09, after the tries: Amendment A "Approve, no Ole5 lines" (the waiting talker's
+  fuller board and freer prompt, without status lines of our own in the Ole5 launcher); the
+  answer of a team's agent stays in two voices by script ("Keep two voices": D-150 point 3
+  stays); Ole5's knowledge search stays `agentic` in its try ("Keep agentic"); a turn ended late
+  by Smart Turn's "unfinished": "maybe we should fix the issue instead of lowering the hard
+  limit" (not in this plan; its own proposal).
 
 ## Open questions (each asked when the work needs it, with its explanation)
 
-1. **A stop said alone while their agent works** (asked at Block 1's start).
+1. **A stop said alone while their agent works** (asked at Block 1's start; answered (a),
+   2026-12-08).
    - (a) It cancels their run, as W2 does today (recommended). A stop means stop, and "never
      mind" through our talker does the same. "Hello?" and other words never cancel.
    - (b) It only stops our voice. Their answer then comes at the next pause, perhaps just after
      the caller said "stop".
 2. **The waiting talker's effort** (asked with X5's numbers, at Block 0's end; the study's
-   question 8).
+   question 8; answered (a), 2026-12-08).
    - (a) Medium: about 1.8-2.8 s a reply.
    - (b) High, Agent Lab's choice (D-145): about 2.3-4.7 s, perhaps with fewer slips.
 3. **A write in flight when the caller cancels or corrects** (asked at Block 1's start; plan
-   015's "Not in this plan").
+   015's "Not in this plan"; answered (a), 2026-12-08).
    - In `"talker"` mode, "hello?" no longer cuts their run, so TD-176's main case is gone there.
      A cancel or a correction still cuts it, with W2's fence.
    - (a) Leave it so for now (recommended).
@@ -322,9 +417,129 @@ fake brain and a scripted fake chat model:
 - 2026-12-08: Drafted from the call path on main 35991f85 (`team_talker.py`, `team_turns.py`,
   `team_waits.py`, `talking.py`, `talk_runner.py`, `action_job.py`, `talker.py`), the study's
   W13 section, plan 014's "The seam for W13" and plan 015's W13 notes.
-- 2026-12-08: Approved by the owner. The plan, its roadmap row (M15) and D-158 committed on main;
-  the worktree `.claude/worktrees/plan-016` on `plan-016-integration` from 35991f85; Block 0
-  started.
+- 2026-12-08: Approved by the owner. The plan, its roadmap row (M15) and D-158 committed on main
+  (2f435d55); the worktree `.claude/worktrees/plan-016` on `plan-016-integration` from 2f435d55;
+  Block 0 started.
+- 2026-12-08: Block 0 built. `VoiceAgent.while_waiting` ("lines" by default; "talker" refused
+  without a brain, and without a chat model by `brain_talkers` in agent/talker.py, each naming
+  the field); `TalkerTurn.note`, said last in the turn's message after the switch note;
+  agent/waiting_talker.py: the derived declaration, `PROMPT`, the two tools (no arguments, any
+  given let go), `board_note`, and the effort fixed at medium by `waiting_settings`; the
+  `TeamTalker` holds the call's waiting talker, unused until Block 1; `TextCall` builds an
+  agent with a brain through `brain_talkers`, its waiting talker on the test's model. 11 tests
+  in tests/t2_agentic_voice/agent/test_waiting_talker.py.
+- 2026-12-08: X5 run once, as registered, with the prompt as drafted (the script and its records
+  in the shared notes folder, `w13-plan-2026-12-08/x5/`: `x5_waiting_talker.py`, `run1/summary.json`,
+  `run1/results.jsonl`, and `run1/sheet.md`, the owner's sheet of the 60 replies). From
+  `summary.json`: medium had 1 wrong tool of 30 (A09, "شيك يوم الاثنين بعد", no add), no reply
+  silent, the first clause at a median of 0.697 s (p90 0.893 s); high had 3 wrong tools (E08,
+  E09 and A05, "خلاص ما أبي", each a reply that said nothing and called no tool), the first
+  clause at a median of 1.044 s (p90 2.354 s). The code's other checks flagged only high's A09
+  (the letters «ست» inside «بنستمر», no number). The agent read the 60 replies: no invented fact
+  in either (no price, time, flight or result stated); medium's A02 promised an answer soon
+  («راح أوافيك قريب»), and with the answer ready E11, E12 and E15 at medium and E12 at high
+  still said it was being worked on. By the keep rule medium passes (0 invented facts, 1 wrong
+  tool) and high fails (3 wrong tools); the prompt was not changed. The owner chose medium.
+- 2026-12-08: Block 1 built. agent/team_runs.py, the held run (its task, queue and speech, the
+  words of theirs a reader made, gave and kept, and `dropped`); agent/team_reader.py, one
+  reply's reading of a run, split from team_talker.py to keep both under ARCH-SIZE's watch;
+  agent/team_company.py, the waiting talker's turn (the board note, each tool acted on as it
+  begins, its failure logged and their run read). In `"talker"` mode the `TeamTalker` holds the
+  run, gives a turn while it is pending to the waiting talker and reads the run after it;
+  `stopped` cancels a held run; `unplayed` keeps their words a stopped reply did not play. The
+  session: voice/session/unplayed.py reads from the heard history which clauses of a brain's last
+  reply did not play to their end, told to its talker before a new turn is answered
+  (`Talking._hand_back`); `OpenReply.add_clause` gives the indexes it asked for; a stop or pause
+  said alone, whole or over a reply, tells a brain's talker (interrupter.py). `Waits` counts the
+  brain's silence from its last event. `WatchedTalker` hands on `unplayed`. 19 tests: 11 in
+  tests/t2_agentic_voice/agent/test_while_waiting.py and 8 in test_while_waiting_answer.py. The
+  W2 tests ran untouched first: 1681 passed in tests/t2_agentic_voice/agent, team_agent and
+  voice/session.
+- 2026-12-08: Three faults the Block 1 tests found, each fixed: a reader after their run's end
+  was read waited on the empty queue for the words owed (it now reads those alone); the waiting
+  talker's message joined the words of the turn whose reply it cut ("I need my ticket hello?",
+  agent/context.py's `continued`), so the turn reaches it with no cut reply, as X5 measured; and
+  a tool's cancel or restart, made after the waiting talker's reply, was lost when a turn cut
+  that reply, leaving a cancelled run pending until the brain's timeout (now made as the tool
+  begins, tested by a cut after each tool).
+- 2026-12-08: Blocks 0 and 1 gated together: `uv run poe check` gave 13511 passed, 3 skipped,
+  and failed `types` on two lines of the new tests and `docs` on this plan's line endings; each
+  fixed, then `types`, `docs` and `arch` passed, the three new test files 30 passed, and the two
+  of Block 1 five times, 19 passed each time.
+- 2026-12-08: Block 2's docs and zoo. The guide's section "While your agent works" in
+  docs/guide/team-agents.md, its row in "Pick your case", and a bullet under "Outside TeamAgent"
+  in team-agents-reference.md. In the zoo (its own repository), `while_waiting` is `"talker"`
+  for Web_Agent's page (8020) and try (7872) and Ole5's try (7871), `ZOO_WHILE_WAITING=lines`
+  giving W2 back; its README says so, and the web-try and ole5-try venvs now load the library
+  from this worktree (`uv pip install --offline --no-deps -e`).
+- 2026-12-08: The agent's live check, on the browser pane's fake microphone: a scratchpad rig
+  served `t2v dev`'s app for a function brain that works 25 s a turn, with `while_waiting=
+  "talker"`, the caller's clips spoken by ElevenLabs (English). From the call's dev-console
+  record: "Hello? Are you still there?" heard "I'm still here and working on it." (first audio
+  1829 ms after the caller stopped); "How long is this going to take?" heard "I'm still looking
+  into it." (1437 ms), then their answer, quoting the first request alone (no restart), and no
+  second `brain` request for that reading; "Actually, also check if it was assigned to the
+  printer team." called `add_to_request` (1841 ms), and the restarted run's answer quoted both
+  turns joined; "Never mind, I don't need it anymore." called `cancel_request` and heard "Your
+  request has been cancelled." (2190 ms), and nothing of the cancelled run came in the next
+  30 s. One request clip, played over the tail of an answer that quoted it, was taken for the
+  agent's own voice (`own_words`) and not answered: the rig's clip, not W13.
+- 2026-12-08: The open edge of "Debt rows" checked: a turn whose transcript fails leaves their
+  run going with no reader, and the caller hears the `error` notice, which asks them to say it
+  again; their next turn then hears our talker and their answer. No row.
+- 2026-12-08: The review (a workflow: three readers by area, each finding verified by an agent
+  told to refute it, with a test of its own): 4 confirmed, all call-breaking, 3 refuted (minor,
+  or W2's behaviour too). The 4 had two causes. (1) An addition once their run had ended read the
+  ended run before starting the new one, and `unplayed` handed back only to the new run, so a
+  barge-in over our words lost their answer, and a cut while our model wrote lost the addition.
+  (2) A waiting turn whose reply was stopped before its tool began reached neither their agent
+  nor the turn chain, so "actually make it Jeddah" then "and for two people" sent only the
+  second part (and "never mind" so cut could be lost too). Fixed: the new run starts as the tool
+  begins, the ended one kept `before` it while its words are owed (read first, handed back
+  first, carried over a later restart); the cancelled run's close is awaited by the new run's
+  task, so nothing is awaited between the tool and the start; a waiting turn not judged is
+  `waited` in the turn chain and joins the next run, until our model answers a later turn with
+  no tool (`judged`). New tests: test_while_waiting_cuts.py (5), three of them failing on the
+  code before the fix; the reviewers' repro tests pass but one, whose barge-in lands on their
+  answer as it plays (the drop rule's case, as designed). `poe check` under the test lock:
+  "All checks passed!", 13516 passed, 3 skipped in 552.17s.
+- 2026-12-08: The fix checked the same way (three lenses: the owed answer, waited turns, races
+  and "lines"; each call-breaking claim given to an agent told to refute it): no call-breaking
+  regression, in about 1000 scenarios run through the test lock (750 of them fuzzed: one run at
+  a time, no hang, no words twice in a `TeamTurn`, each answer heard at most once); "lines"
+  unchanged. One claim refuted as minor: "never mind" after an addition to an ended run drops
+  that run's ready answer with the new run, as a cancel of a run still working drops its joined
+  turns, and W2 loses it too; the board shows only the newest request. Two more minor, both on a
+  failure: an ended run owed that failed ends the reply at the error notice, the new run's
+  answer said at the caller's next turn; a turn whose model failed joins the next run even after
+  their answer was heard. Left as they are (the owner: call-breaking issues only).
+- 2026-12-08: The owner's tries, Web_Agent's page (8020) then Ole5's (7871): "it worked fine, but
+  it gave one repeated answer for 'How long will this take?'". Read from the demo's clause cache
+  (transcribed) and Ole5's dev-console record: every "how long?" and "hello?" heard "I'm still
+  working on it", as the prompt told it; in Ole5's call two Arabic corrections ("أبي أغير اسم
+  حسابي واسم حساب المجموعة اللي أنتمي له", "لا، لا، قصدي فيه Ole5") called no tool, so their
+  agent never got them; two replies promised "وبقرب" (soon). The prompt changed: it first
+  decides whether the caller only checks in or drops the request, and anything else, or a turn
+  it is unsure of, calls `add_to_request`; "how long?" says how long their agent has worked and
+  its last status, from the note; never its last reply's words again; and the ready note says it
+  does not know what the answer says, not even whether it worked (a first change had E11 say
+  "the booking has been completed"). X5 rerun at medium (`x5/run2` to `run4` in the shared
+  folder, `run4` the final prompt): wrong tools ["A09"], as in run 1; no reply silent; the first
+  clause at a median of 0.819 s (p90 1.137 s); read: no invented fact, the ready cases say the
+  answer comes now. A probe of three turns in a row and of the Ole5 corrections (x5b, three
+  rounds, descriptive): 0 repeated replies in 18 turns; the corrections added 9 of 9 (2 of 9
+  before the reorder); "ألو؟ وصلك سؤالي؟" added 2 of 3, a needless restart, the side the rule
+  chooses.
+- 2026-12-09: The owner's tries on Web_Agent e9a5ad5 (8020, its launchers updated to it with
+  W13) and Ole5 (7871). Web_Agent: Groq Orpheus kept; Arabic answers mixed two speakers (the
+  English voice read their Latin rows, D-150 point 3), so the launchers now say its answers
+  without links, a table row per clause and GB, TB, EGP and SAR as words (zoo 3e4b79d,
+  web-agent-voice def9415, local). Ole5: its try ran `live_language=session`, so Arabic was
+  heard as English ("Ole5" as "OnlyFans"); the launcher now sets `detected`, declares Ole5's
+  product terms and says its name (zoo 8c18c18). Its slowness is its own graph (3.5 s for a
+  greeting, 18-43 s for a guide question, timed node by node); notes for both teams in
+  `team-agents/zoo/runs/_notes/notes-for-teams-2026-12-09.md`. Amendment A drafted from a
+  workflow (three designs, a judge) and approved.
 
 ## Decision log
 
@@ -336,3 +551,36 @@ fake brain and a scripted fake chat model:
   "pending means I don't know yet" must hold.
 - 2026-12-08: **The tools take no arguments.** The turn's words are the addition, as in W2's
   join, so the model cannot rewrite them.
+- 2026-12-08: **Any argument the model writes to a tool is let go** (its arguments' model
+  ignores extra keys), so a call never fails on one and is not asked again.
+- 2026-12-08: **The waiting talker's effort is fixed at medium** on a model that takes it,
+  whatever the call's own effort (the owner's answer to open question 2): the waiting talker
+  shares the call's settings otherwise.
+- 2026-12-08: **The waiting talker reads the caller's words alone.** The turn reaches it with no
+  reply it cut, so the words of the turn whose reading it stopped are never joined to it: what
+  their agent works on is in the board note.
+- 2026-12-08: **A tool acts as it begins.** Their run is cancelled, and for an addition
+  restarted, at the waiting talker's `ToolBegan`; nothing of it is held while it is cancelled,
+  so a reply cut then leaves the next turn to restart it with W2's join.
+- 2026-12-08: **A stop said alone tells every brain's talker**, in `"lines"` mode too: there it
+  only marks the turn chain, as W2's `_command_after` already did, and the W2 tests pass
+  untouched.
+- 2026-12-08: **The speech belongs to the run**, not to the reply that reads it, so a clause half
+  made when a reply stops is finished by the next reader.
+- 2026-12-08: **An addition starts the new run as the tool begins, ended run or not** (the
+  review; it replaces "a reply cut then leaves the next turn to restart it" above, which the
+  review showed false: a waiting turn never entered the turn chain). An ended run's owed answer
+  stays `before` the new run, rather than being moved into it, so the barge-in rule still reads
+  it as their answer.
+- 2026-12-08: **A waiting turn not judged joins the next run** (`TurnChain.waited`), and is let
+  go once our model answers a later turn with no tool (`judged`): it saw those words in the
+  history and judged them. The waiting talker still reads the caller's words alone; the earlier
+  turn is in its history as its own message.
+- 2026-12-08: **When unsure, our model sends the words to their agent** (the owner's Ole5 try): a
+  needless restart costs seconds, W2's cost, while a lost correction gives a wrong answer. Only a
+  check-in (a greeting, "how long?", thanks, small talk, a question their answer will tell) or a
+  drop keeps their run as it is.
+- 2026-12-09: **The board shows every status line with its time, the real wait and the last
+  sign of work** (Amendment A, the owner's approval). It replaces "the team's last status line":
+  the owner's try found our talker knew too little to say what was going on. Step names stay
+  off the board.

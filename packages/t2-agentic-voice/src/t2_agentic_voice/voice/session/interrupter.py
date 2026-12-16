@@ -113,6 +113,9 @@ class Interrupter(OverlapActs):
         )
         self._talker = setup.talker is not None
         self._brain = setup.agent.brain is not None  # D-150
+        # A stop said alone tells a brain's talker, as the client's Stop does (D-158).
+        stopped = getattr(setup.talker, "stopped", None) if self._brain else None
+        self._stop_said: Callable[[], None] = stopped if callable(stopped) else _nothing
         self.asks = OverlapAsks(setup, books, guarded=guarded, over=over, decide=self.model_said)
         self._held: dict[TurnId, tuple[TurnLog, HeardWords | None, Transcribed]] = {}
         self.yes_over = YesOverQuestion(
@@ -215,6 +218,8 @@ class Interrupter(OverlapActs):
             return
         self._recorder.line(event.at, "command", turn_id=turn.turn_id, command=command)
         await self._stop_earlier(turn, command, event.at)
+        if command == "stop":
+            self._stop_said()
         if read_back is not None:
             await self._read_again(turn, read_back.plan, event.at)
         elif command == "repeat":
@@ -320,6 +325,8 @@ class Interrupter(OverlapActs):
         stop = heard is not None and self.command(heard) == "stop"
         stop = stop and not self._confirming.declines(turn.turn_id)  # a read-back's: answered
         if plan is not None or (state is not None and not failed and (heard is None or stop)):
+            if stop and plan is None:
+                self._stop_said()
             self._turns.ended(turn, "command")
             self._turns.settle(turn)
             return
@@ -338,3 +345,7 @@ class Interrupter(OverlapActs):
         if quiet and self._overlaps.open_turns:
             return None
         return self._confirming.receipt(speech_at=speech_at, undecided=self._overlaps.undecided)
+
+
+def _nothing() -> None:
+    """No talker to tell of a stop said alone."""

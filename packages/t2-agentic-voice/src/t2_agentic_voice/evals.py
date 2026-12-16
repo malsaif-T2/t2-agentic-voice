@@ -4,7 +4,9 @@ file-fed pipeline, where a call's turns end and how long each step of an echo ca
 003's decision log), with the phrase audio an echo call plays (`PhraseAudio`, which the `stores`
 facade's `PhraseCache` meets); and the replay of a clip over a reply (`AudioCall`, the design's
 9.5), each overlap's verdict, requests and stop time (plan 005), or of a clip as a turn,
-its time to first audio (`TurnReplay`); and the call held in text
+its time to first audio (`TurnReplay`); and the second look at a pause Smart Turn called
+unfinished, each clip a call with its words heard and judged (`pause_looks`, plan 018); and the
+call held in text
 (`TextCall`, the design's 9.2) with the fakes it runs on (the fake chat models, their script's
 steps and pauses, and the failure of a script that ran out), what each of its turns did, as
 data (plan 006), and `ActionSafetySuite` (the design's 9.3), until the testing kit is a public
@@ -53,6 +55,8 @@ from t2_agentic_voice.testing.llm_fakes import (
     ScriptStep,
 )
 from t2_agentic_voice.testing.paced_chat import PacedChat
+from t2_agentic_voice.testing.pause_looks import LookCalls, pause_looks
+from t2_agentic_voice.testing.pause_reads import LookedClip, LookedPause, LookedTurn, ModelAsk
 from t2_agentic_voice.testing.repeats import (
     Repeat,
     cut_reply_share,
@@ -108,7 +112,12 @@ __all__ = [
     "LanguageChoice",
     "LanguageTurn",
     "Limits",
+    "LookCalls",
+    "LookedClip",
+    "LookedPause",
+    "LookedTurn",
     "MinutePacer",
+    "ModelAsk",
     "ModelPacer",
     "ModelSpend",
     "ModelUse",
@@ -149,6 +158,7 @@ __all__ = [
     "id_recall",
     "inspect_checkout",
     "is_consent_check",
+    "pause_looks",
     "repeats_cut_reply",
     "requests_today",
     "run_checkout",

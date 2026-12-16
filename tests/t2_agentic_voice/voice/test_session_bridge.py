@@ -12,6 +12,7 @@ from t2_agentic_voice.voice.protocol import Duck, Hangup, State, wire
 from t2_agentic_voice.voice.session.commands import (
     COMMANDS,
     Command,
+    EndPause,
     HangUp,
     HearOverlap,
     ListenIn,
@@ -251,6 +252,7 @@ def test_every_command_of_the_session_has_its_case(caplog: pytest.LogCaptureFixt
         send=lambda message: _noted(done, "Send"),
         hang_up=lambda reason: done.append("HangUp"),
         wait=lambda waiting: done.append(f"ReadBackWait {waiting}"),
+        end_pause=lambda turn_id, stopped_at: done.append(f"EndPause {turn_id}"),
     )
     samples: list[Command] = [
         ListenIn(language="en"),
@@ -259,6 +261,7 @@ def test_every_command_of_the_session_has_its_case(caplog: pytest.LogCaptureFixt
         StopSpeaking(reply_id=0),
         Send(message=Duck(level=0.25)),
         ReadBackWait(waiting=True),
+        EndPause(turn_id=0, stopped_at=1.0),
         HangUp(reason="hangup"),
     ]
     assert {type(sample) for sample in samples} == set(COMMANDS)
@@ -268,7 +271,7 @@ def test_every_command_of_the_session_has_its_case(caplog: pytest.LogCaptureFixt
             await commands.run(sample)
 
     asyncio.run(run_pipeline([bridge, Tail()], feed))
-    assert done == ["ListenIn", "HearOverlap", "Send", "ReadBackWait True", "HangUp"]
+    assert done == ["ListenIn", "HearOverlap", "Send", "ReadBackWait True", "EndPause 0", "HangUp"]
     assert events.asked == events.dropped == {(0, 0)}
     lines = [r.getMessage() for r in caplog.records]
     assert "command_after_end" not in lines and "command_failed" not in lines

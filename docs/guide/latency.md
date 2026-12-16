@@ -68,11 +68,15 @@ result, before step 5.
   default). The turn's speech goes to speech-to-text as the speech detector hears the caller
   stop, Smart Turn's time before its verdict (on the flight agent's calls of 2026-11-17, about
   230 ms at the median), so the transcript is in hand that much sooner on every turn. Its answer
-  is kept only when Smart Turn then calls the turn complete; when it calls the pause unfinished,
-  or the caller speaks again, its answer is never used, and the next pause sends again with the
-  whole turn. The dropped request is left to run out, never cancelled, since a request cancelled
-  in flight closes its connection and the next one would pay a new handshake. So each turn's words are answered once, and a pause
-  Smart Turn calls unfinished costs one more speech-to-text request. Under
+  is kept when Smart Turn then calls the turn complete, and through a pause it calls unfinished:
+  when the caller says nothing more and the silence ends the turn, the turn's words are that
+  request's, in hand at its end, with no second request (plan 018's Fix 1), unless it failed
+  by then: the end sends the turn's own request, as before. When the caller
+  speaks again its answer is never used, and the next pause sends again with the whole turn.
+  The dropped request is left to run out, never cancelled, since a request cancelled in flight
+  closes its connection and the next one would pay a new handshake. So each turn's words are
+  answered once, and a pause Smart Turn calls unfinished costs one more speech-to-text request
+  only when the caller goes on. Under
   `stt.live_language = "classified"` the turn's language is decided at the stop, so the
   classifier's verdict has Smart Turn's time less to come. It needs a hold
   (`turns.complete_hold_ms` above 0).
@@ -161,6 +165,13 @@ result, before step 5.
   turn said while an action's read-back awaits its answer waits that long instead, so a
   shorter fallback for every other turn does not cut "yes, [pause] but change ..." after the
   yes; it needs the hold after "complete" above 0.
+- **The second look at an unfinished pause** (`T2V_TURNS__SECOND_LOOK=true`, off by default;
+  it needs the early start from the detector's stop). At `turns.second_look_ms` (1.2 s) of
+  silence, the words that request heard are read: heard as nothing, or plainly complete by the
+  word lists or the call's chat model (within 1 s), they end the turn then instead of at the
+  silence limit: a finished "Thank you." Smart Turn called unfinished ends about 1.8 s sooner
+  under the default 3 s limit when the lists decide, less the model's time when it does
+  ([concepts.md](concepts.md), "The end of a turn"; D-159).
 - **Smart Turn's own time.** Each judgement is logged as `smart_turn_judged`: the verdict, the
   model's own time (`model_ms`, Pipecat's measure) and where the rest went (the wait for the
   model's thread, the audio joined in it, the event loop taking the verdict back). On an idle

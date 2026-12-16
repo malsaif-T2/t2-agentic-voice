@@ -4277,7 +4277,7 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
 
 - **Context:** the whole-call study of 2026-11-17 (the owner's five calls, 58 turns, mean time to first audio 2.93 s; search turns 4.3 s, held back by a progress line said late and long) ranked these by time saved per hour; the owner said "Yes, start them" on 2026-11-17. Each library change is a setting, off by default, which the flight app turns on (GP-18).
 - **Decision:**
-  - The held request sent at the speech detector's stop (plan 010's 2.2). New setting `turns.early_at_stop`, off by default. Off, a talker call's held speech-to-text request goes at Smart Turn's verdict, as today. On, in a call with a talker and under the hold (Smart Turn on, complete_hold_ms above 0; voice/turns.py's `stops_early`), the turn's speech so far goes as the speech detector's stop reaches the bridge, Smart Turn's time before its verdict (live, p50 about 232 ms and p95 about 265 ms on the owner's calls of 2026-11-17). Its `Transcribing` is handed at once and counted. Its answer is kept unhanded until the verdict (voice/stt_held.py). Complete: `TurnHeld`, then the answer as the turn's `held` transcript, and no second request. Unfinished: turn_hold.py's `HeldTurnStop` signals it (`TurnUnfinishedFrame`, pushed only with this setting). The request is cancelled and its answer never handed, the language decided at the stop is undone, and the next stop sends again with all the turn's speech. Speech resumed in the hold cancels it as today. A turn marked an overlap sends none, and one marked after its stop drops it. A turn's words are therefore answered once. A pause Smart Turn calls unfinished costs one more request (two under `detected`). Under `classified` the turn's language is decided at the stop. The call report names the language of the request the turn used (turn_book.py). Turn ends are unchanged. The flight app turns it on. It is kept on plan 010's rule for 2.2: E's cut-offs unchanged (true by construction, since no turn end moves) and live first audio by kind, each n, against the 2026-11-17 chain.
+  - The held request sent at the speech detector's stop (plan 010's 2.2). New setting `turns.early_at_stop`, off by default. Off, a talker call's held speech-to-text request goes at Smart Turn's verdict, as today. On, in a call with a talker and under the hold (Smart Turn on, complete_hold_ms above 0; voice/turns.py's `stops_early`), the turn's speech so far goes as the speech detector's stop reaches the bridge, Smart Turn's time before its verdict (live, p50 about 232 ms and p95 about 265 ms on the owner's calls of 2026-11-17). Its `Transcribing` is handed at once and counted. Its answer is kept unhanded until the verdict (voice/stt_held.py). Complete: `TurnHeld`, then the answer as the turn's `held` transcript, and no second request. Unfinished: turn_hold.py's `HeldTurnStop` signals it (`TurnUnfinishedFrame`, pushed only with this setting). The request is cancelled and its answer never handed, the language decided at the stop is undone, and the next stop sends again with all the turn's speech. *Amended 2026-12-09, plan 018's Fix 1* (the owner, told that a turn the silence then ended sent the same audio again, its words the same 0.55-0.76 s later: "Why is it throwed in first place? is it because the first one is not as accurate or because a bug in our code? if is the second fix it"; it was our code's, the case where the caller does not go on left unhandled): "is cancelled" was never so, the request was dropped unhanded and ran out, its connection kept warm (voice/stt_held.py). Now it is kept, still unhanded, and the language decided at the stop undone. When the turn then closes with no speech after that stop (its end by the silence: Smart Turn's fallback, the stop timeout or a read-back's longer wait), the turn's own transcript is that request's answer, with no second request, and the language it named is decided again (under `detected` or `hinted`, its answer's move holds as a turn's own would); the call report times its speech-to-text from the close (`Transcribed.kept`). Speech after the stop leaves it unused, and the next stop sends again with all the turn's speech, as before. A streamed call's close takes the stop's commit the same way (D-122). So an unfinished pause costs one more request only when the caller goes on. Speech resumed in the hold cancels it as today. A turn marked an overlap sends none, and one marked after its stop drops it. A turn's words are therefore answered once. That one more request, when the caller goes on, is two under `detected`. A request at the stop that failed (a timeout, a refusal) by the close is never reused (the review of 2026-12-09): the close sends the turn's own request, as before, its language decided as any close's; one still in flight at the close is taken as it comes, its failure then the turn's, as a held request's is. Under `classified` the turn's language is decided at the stop. The call report names the language of the request the turn used (turn_book.py). Turn ends are unchanged. The flight app turns it on. It is kept on plan 010's rule for 2.2: E's cut-offs unchanged (true by construction, since no turn end moves) and live first audio by kind, each n, against the 2026-11-17 chain.
   - The early start for a turn held over a reply in progress (TD-117; plan 010's 2.2). New setting `session.early_over_reply`, off by default. Off, as today: a turn held while a reply to an earlier turn is in progress starts no talker early, and `answer` stops that reply at the turn's end (D-070's note). On, such a turn's held words, when they are words, are no stop said whole, and are not the yes rule's, stop that reply first in the hold, as `answer` would. The talker then starts on the call as it stands, reading the reply as cut and its turn as rolled back, and nothing plays before the hold ends. Speech resumed in the hold drops the early work, the earlier reply staying stopped, and the turn is answered once, whole. While the call is confirming a read-back, no early start. Overlap turns are unchanged. The flight app turns it on. It pays only with `turns.early_at_stop`: without it the held transcript lands after the hold's end anyway. Kept on the same rule as 2.2: first audio of the turns answered over a reply in progress, with n.
 - **Consequences:** nothing changes with the settings off. Measured live on the flight agent's next calls (the dev console's TurnMetrics: ttfa_ms, llm_first_token_ms and the new smart_turn_judged lines), before and after.
 
@@ -5829,6 +5829,11 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
      stopped them, are handed back by the session and said by the next reply, the cut clause
      again whole; once their run has ended and part of its answer was heard, the rest is dropped,
      as in W2.
+  5. Nothing is lost to a cut of our talker's reply (plan 016's review): an addition once their
+     run has ended starts the new run as the tool begins, the ended run's answer said and handed
+     back before it; a turn our talker did not judge, its reply stopped before a tool began or
+     its model failed, joins the next run as a cancelled run's turn does, so a correction said
+     in two parts reaches their agent whole, until our talker answers a later turn with no tool.
 - **Consequences:** a team's call keeps their run through "hello?" and "how long?"; our model
   speaks in their call, which W2 never did, bounded by its prompt, its two tools and X5's keep
   rule (0 invented facts, at most 1 wrong tool in 30 turns). TD-176's main case (a restart on any
@@ -5839,6 +5844,70 @@ twice; DOC-REF: every `D-NNN` cited anywhere is a heading here), so keep its sha
   before the model; our talker answering from the call's history; LangGraph's step names on the
   board; the muted run, unless open question 3 says otherwise.
 - **Evidence:** plan 016; the study of 2026-11-30 ("W13"); plan 014's and plan 015's W13 notes.
+
+## D-159 · A second look at a pause Smart Turn called unfinished, by its words: the lists, then the call's chat model within 1 s, at 1.2 s of silence (`turns.second_look`, off by default) · 2026-12-09 · Accepted (the owner's "Yes at 1.2 s", 2026-12-09, approving plan 018's Fix 2; a library setting, off by default until the plan's keep rule, GP-18)
+
+- **Context:** Smart Turn judges each pause once, from the sound alone. When it calls a pause
+  unfinished, the turn ends only at the silence limit, 2.2 to 3.2 s after the caller stopped
+  against about 0.95 s for other turns. The study of 2026-12-09 (630 live turns of every app
+  from 2026-11-18 to 2026-12-09) found 52 (8.3%) ended so, mostly short set phrases (yes or no
+  30%, thanks 25%, greetings 18%), and in all 52 the caller said nothing more. Lowering the
+  threshold or the limit was turned down ("fix the issue instead of lowering the hard limit",
+  2026-12-09): those verdicts are mostly confident (median p 0.13), and a lower limit cuts real
+  mid-sentence pauses. Plan 018's Fix 1 (D-120's amendment) keeps the request sent at the
+  detector's stop, so the pause's words are in hand.
+- **Decision** (plan 018's Fix 2):
+  - Two settings, `turns.second_look` (false) and `turns.second_look_ms` (1200, above 0). On,
+    it needs `turns.early_at_stop`, whose request's words it reads: a load refuses it otherwise
+    (one `ConfigurationError` naming `T2V_TURNS__SECOND_LOOK`). Like the early start, it acts
+    only in a call with a talker, Smart Turn and a hold.
+  - The look's time: 1.2 s after the speech detector's stop, the owner's choice, past every
+    mid-sentence pause of the golden set (all resumed within 0.82 s). Its words are the kept
+    request's answer, waited for when it is late (voice/stt_look.py, handed as the new
+    `PauseWords` event, never as a `Transcribed`). Speech that starts again drops the look, and
+    so do the turn's close and the call's end.
+  - The verdict (voice/session/pause_ask.py): words that are text from silence (D-063's
+    `from_silence`, with the call's filter settings; words with no letter always) end the turn,
+    heard as nothing; then domain/pause_words.py's lists, English and Arabic, Saudi forms among
+    them: complete (a question mark after a word that is no number, or a greeting, thanks, a
+    yes or no or a goodbye said whole, hesitations, "please", "oh" and "well" allowed among
+    them) ends the turn; open (trailing off, a comma, a hyphen, a hesitation, "and", "well",
+    "oh", a preposition, an article, digits being read, a question mark after them or not, or a
+    request to wait) keeps waiting. The lists are the fast path only (D-069, D-082: lists plus
+    a model's judgement): what they leave goes to the call's chat model on the overlap's path
+    (domain/pause_check.py: gpt-oss-120b at low effort, the end of the agent's last line and
+    the caller's words as data, within 1 s on the call's clock), and only its `complete` ends
+    the turn. Its `open`, a failure, a timeout, a failed request, no chat model: the silence
+    limit stays the last resort, as before.
+  - Never while a read-back awaits its answer (D-119's longer wait is the rule then), never for
+    an overlap, never for a turn dropped or closed. The session asks with the new `EndPause`
+    command, naming the pause by its stop's time; the Pipecat side ends the turn at once only
+    while it is still at that pause with no speech since (`TurnSTTBridge.paused`, then
+    turn_hold.py's `PauseEnd`, which ends it as the longer wait does), so new speech always
+    wins. The turn's own transcript is then the kept request's, as after any silence close
+    (Fix 1).
+  - Each look is logged once (`second_look`: its way, `list`, `model`, `empty`, `kept` or
+    `failed`, whether it asked to end the turn (`end_asked`), `look_ms`, `words_late_ms`,
+    `model_ms`), the Pipecat side's answer as `second_look_end`, the words only at DEBUG under
+    `logging.content` (dev only; docs/SECURITY.md, invariant 8), and a line in the recording
+    when it is kept. An end asked for has its outcome in the recording too, once known
+    (`second_look_end`, `ended`: the turn then closed at that pause, or not, the caller having
+    gone on), so a refused end never reads as a close in the keep rule's count (the review of
+    2026-12-09). The look at a request that failed is the `failed` way, never words: it keeps
+    the wait, and the close then sends the turn's own request (D-120's amendment).
+- **Consequences:** nothing changes with the setting off. On, a finished turn Smart Turn called
+  unfinished ends at 1.2 s of silence instead of the limit (about 1.8 s sooner under the 3 s
+  default when the lists decide), at the cost of a model request for words the lists leave. A
+  mid-sentence pause longer than 1.2 s whose words read complete is cut: the plan's keep rule
+  (at most 1 cut in about 20 second-look closes on the owner's recorded tries) decides before
+  it is proposed for flight, Agent Lab or Web_Agent. Not built: Smart Turn judging the pause
+  again from the sound alone (the study's third fix).
+- **Evidence:** plan 018 (the study of late turn ends, its measurement registered before any
+  result); the owner's words of 2026-12-09 quoted above and in the plan; the tests
+  `tests/t2_agentic_voice/domain/test_pause_words.py`, `test_pause_check.py`,
+  `tests/t2_agentic_voice/voice/session/test_pause_ask.py`, `tests/t2_agentic_voice/voice/
+  test_stt_look.py`, `test_turn_hold_look.py`, `test_pipeline_look.py` and
+  `tests/t2_agentic_voice/core/test_settings_second_look.py`.
 
 ## D-160 · Nearfield, a small near-voice model, as a noise switch on the speech detector's audio alone: the library's `nearfield` extra (v2.3.1 from its git tag), owned by `voice`, off by default; the level gate hears the audio before it · 2026-12-10 · Accepted (the owner's "Build the switch", 2026-12-10, on the agent's proposal); amended by D-161 (the whole call hears Nearfield's output, 2026-12-13)
 

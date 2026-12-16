@@ -2,10 +2,11 @@
 each way a call follows the caller's language (`stt.live_language`): under `classified` the
 turn's language is decided at the stop, undone when Smart Turn calls the pause unfinished, and
 decided again at the next stop with the verdict that came meanwhile; under `detected` a long
-turn's request goes twice at the stop, both dropped at once by an unfinished pause (running out
-unhanded, so the dropped pair moves nothing), and the kept pair's detected language moves the
-call; under `hinted` the kept answer's move holds for the turn's reuse of it, the dropped answer
-moving nothing. Each turn's words are answered once."""
+turn's request goes twice at the stop, both left unused once the caller speaks after an
+unfinished pause (running out unhanded, so that pair moves nothing), and the used pair's detected
+language moves the call; under `hinted` the used answer's move holds for the turn's reuse of it,
+the unused answer moving nothing. Each turn's words are answered once (a close by the silence
+after an unfinished pause: test_stt_kept_at_stop.py)."""
 
 from __future__ import annotations
 

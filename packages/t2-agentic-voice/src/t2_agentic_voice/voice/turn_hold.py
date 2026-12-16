@@ -41,13 +41,23 @@ event (session_events.py's `TurnHeld` and `HoldResumed`), in a call with a talke
 (stt_bridge.py's `early`). A hold the turn's end dropped otherwise (the stop timeout) or the
 cleanup signals nothing. With `tell_unfinished` (`turns.early_at_stop`, plan 010's 2.2, where the
 bridge sends the held request at the detector's stop), a pause Smart Turn judges unfinished is
-signalled too (`TurnUnfinishedFrame`, behind the detector's stop), so that request is dropped.
+signalled too (`TurnUnfinishedFrame`, behind the detector's stop), so that request is kept for
+the turn's close by the silence, with the language decided at the stop undone until then
+(stt_held.py; plan 018's Fix 1).
+
+The second look (`turns.second_look`, plan 018's Fix 2, D-159): with a `PauseEnd` given, a pause
+Smart Turn judges unfinished, while no read-back awaits its answer, may be ended later from
+outside (`PauseEnd.end`, the session's `EndPause` once the pause's words read complete or as
+nothing: voice/stt_look.py, voice/session/pause_ask.py), at once, as the longer wait ends it.
+Speech that starts again, the turn's end and the cleanup forget the pause, and `end` then does
+nothing.
 """
 
 from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -85,13 +95,30 @@ class LongerWait:
     on: bool = False
 
 
+class PauseEnd:
+    """What ends the open turn at a pause Smart Turn judged unfinished (the module's second
+    look): bound to the call's `HeldTurnStop`, whose `end` says whether it ended it."""
+
+    def __init__(self) -> None:
+        self._end: Callable[[], bool] | None = None
+
+    def bind(self, end: Callable[[], bool]) -> None:
+        """The strategy's own end of a pause."""
+        self._end = end
+
+    def end(self) -> bool:
+        """End the turn at its pause, when one is open to end; whether it did."""
+        return self._end is not None and self._end()
+
+
 # Pipecat 1.15.0 leaves the base's `__init_subclass__`, `handle_user_turn_stopped` and `cleanup`
 # unannotated, so subclassing it and calling them are untyped calls to mypy (the ignores below).
 class HeldTurnStop(TurnAnalyzerUserTurnStopStrategy):  # type: ignore[no-untyped-call]
     """Pipecat's stop strategy on a turn analyzer, its verdict that a pause ends the turn held
     `hold_s` seconds (above 0) and dropped when the caller speaks again within them, an
-    unfinished pause ended at `longer`'s seconds while it is on, and signalled with
-    `tell_unfinished` (the module's docstring); the other arguments are Pipecat's."""
+    unfinished pause ended at `longer`'s seconds while it is on, signalled with
+    `tell_unfinished`, and open to `look`'s end otherwise (the module's docstring); the other
+    arguments are Pipecat's."""
 
     def __init__(
         self,
@@ -99,13 +126,18 @@ class HeldTurnStop(TurnAnalyzerUserTurnStopStrategy):  # type: ignore[no-untyped
         hold_s: float,
         longer: LongerWait | None = None,
         tell_unfinished: bool = False,
+        look: PauseEnd | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
         self.hold_s, self.longer, self.tell_unfinished = hold_s, longer, tell_unfinished
+        self.look = look
         self._at_stop = False  # handling the detector's stop, where the verdict is reported
         self._hold: asyncio.Task[None] | None = None
-        self._late: asyncio.Task[None] | None = None  # a read-back's answer's longer end
+        self._late: asyncio.Task[None] | None = None  # a longer end, or the second look's
+        self._paused = False  # a pause judged unfinished that the second look may end
+        if look is not None:
+            look.bind(self._end_pause)
 
     @property
     def decision_scheduled(self) -> bool:
@@ -118,6 +150,7 @@ class HeldTurnStop(TurnAnalyzerUserTurnStopStrategy):  # type: ignore[no-untyped
         longer one first; a pause judged unfinished is signalled with `tell_unfinished`, and
         while `longer` is on ends at its time."""
         if isinstance(frame, VADUserStartedSpeakingFrame):
+            self._paused = False
             await self._drop_late()
             if self._hold is not None:
                 await self._drop_hold()
@@ -139,6 +172,7 @@ class HeldTurnStop(TurnAnalyzerUserTurnStopStrategy):  # type: ignore[no-untyped
             self._late = self.task_manager.create_task(
                 self._end_late(left), f"{self}::read_back_wait"
             )
+        self._paused = self.look is not None and unfinished and self._late is None
 
     async def report_user_turn_stopped(
         self, *, enable_user_speaking_frames: bool | None = None, confirms_speculation: bool = False
@@ -170,12 +204,14 @@ class HeldTurnStop(TurnAnalyzerUserTurnStopStrategy):  # type: ignore[no-untyped
 
     async def handle_user_turn_stopped(self) -> None:
         """A turn ended otherwise (the stop timeout, say) holds no end of its own any more."""
+        self._paused = False
         await self._drop_hold()
         await self._drop_late()
         await super().handle_user_turn_stopped()  # type: ignore[no-untyped-call]
 
     async def cleanup(self) -> None:
         """Pipecat's cleanup, a held end and a longer one dropped first."""
+        self._paused = False
         await self._drop_hold()
         await self._drop_late()
         await super().cleanup()  # type: ignore[no-untyped-call]
@@ -195,8 +231,18 @@ class HeldTurnStop(TurnAnalyzerUserTurnStopStrategy):  # type: ignore[no-untyped
         if hold is not None:
             await self.task_manager.cancel_task(hold)
 
+    def _end_pause(self) -> bool:
+        """The second look's end of an unfinished pause, at once, when one is open (no speech
+        since, no hold, no longer end due); whether it ended it."""
+        if not self._paused or self._hold is not None or self._late is not None:
+            return False
+        self._paused = False
+        self._late = self.task_manager.create_task(self._end_late(0.0), f"{self}::second_look")
+        return True
+
     async def _end_late(self, left: float) -> None:
-        """End the turn `left` seconds from now, whatever Smart Turn said (the longer wait)."""
+        """End the turn `left` seconds from now, whatever Smart Turn said (the longer wait; at
+        once, the second look's end)."""
         await asyncio.sleep(max(0.0, left))
         self._late = None  # before the report, whose turn end comes back to `_drop_late`
         await super().report_user_turn_stopped()

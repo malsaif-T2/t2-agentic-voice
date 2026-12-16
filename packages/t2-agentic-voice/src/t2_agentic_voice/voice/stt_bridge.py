@@ -30,8 +30,12 @@ is counted in the audio held, never on the clock, which the turn analyzer stalls
 
 With `early` (a call with a talker: plan 006's early start), a turn that is no overlap sends
 its `held` request at its hold, which the turn's own `Transcribed` reuses when no speech followed
-it, or with `at_stop` (`turns.early_at_stop`) at the detector's stop, kept only when Smart Turn
-then calls the turn complete: stt_held.py's `HeldRequests`.
+it, or with `at_stop` (`turns.early_at_stop`) at the detector's stop, kept when Smart Turn then
+calls the turn complete, or through a pause it calls unfinished for a close with no speech since,
+which takes it as the turn's own (`kept`) unless it failed by then: stt_held.py's
+`HeldRequests`. With `look_s` too (`turns.second_look`), such a pause's kept words are handed to
+the session `look_s` after that stop, once they came (`PauseWords`), and the session may end the
+turn then (`paused` says whether it still may): stt_look.py's `PauseLooks`.
 
 Every request is stt_requests.py's: each names the language `languages` gives it, with its
 Whisper prompt (`call_prompts`), and under `detect` a turn's own, held and whole-overlap ones
@@ -73,6 +77,7 @@ from t2_agentic_voice.voice.session.session_events import Transcribed, TurnClose
 from t2_agentic_voice.voice.session_bridge import EventStream
 from t2_agentic_voice.voice.stt_held import HeldRequests
 from t2_agentic_voice.voice.stt_language import TurnLanguages
+from t2_agentic_voice.voice.stt_look import PauseLooks
 from t2_agentic_voice.voice.stt_requests import SwitchRule
 from t2_agentic_voice.voice.stt_streamed import call_requests
 from t2_agentic_voice.voice.stt_turn import HeldOverlap, HeldTurn
@@ -105,7 +110,8 @@ class TurnSTTBridge(STTService):
     Whisper prompt of each language (`call_prompts`; none by default); `languages`, each turn's
     language (no classifier by default); `detect`, a long turn's second request or each
     turn's answer read for a move; `at_stop`, the held request sent at the detector's stop;
-    `streaming`, the call heard over a stream where it can be (the module's)."""
+    `streaming`, the call heard over a stream where it can be; `look_s`, the second look's
+    seconds after an unfinished pause's stop, with `at_stop` (the module's)."""
 
     def __init__(
         self,
@@ -120,6 +126,7 @@ class TurnSTTBridge(STTService):
         detect: SwitchRule | None = None,
         at_stop: bool = False,
         streaming: bool = False,
+        look_s: float | None = None,
     ) -> None:
         super().__init__(
             audio_passthrough=False,
@@ -154,6 +161,9 @@ class TurnSTTBridge(STTService):
             self, self._requests, events, languages, early=early, trail_s=trail_s, at_stop=at_stop
         )
         self._dropped, self._early = False, early
+        self._looks: PauseLooks | None = None
+        if look_s is not None and self._holds.at_stop:
+            self._looks = PauseLooks(events, seconds=look_s)
 
     @property
     def supports_ttfs(self) -> bool:
@@ -224,6 +234,7 @@ class TurnSTTBridge(STTService):
         now, turn = self._events.clock.now(), self._turn
         self.stream.saw(frame)
         if isinstance(frame, VADUserStartedSpeakingFrame):
+            self._drop_look()
             self._speech_at = now - frame.start_secs
             self._speech_from = self._held - self._bytes(frame.start_secs)
             if turn is not None:
@@ -243,6 +254,23 @@ class TurnSTTBridge(STTService):
             await self._holds.hold(turn, now, began=isinstance(frame, TurnHeldFrame))
         elif isinstance(frame, TurnUnfinishedFrame) and turn is not None:
             self._holds.unfinished(turn)
+            if self._looks is not None:
+                self._looks.unfinished(turn, self._stopped_at)
+
+    def paused(self, turn_id: int, stopped_at: float) -> bool:
+        """Whether the open turn is `turn_id`, still at the pause the detector heard begin at
+        `stopped_at`, with its request kept and no speech since: the second look may end it."""
+        turn = self._turn
+        return (
+            turn is not None
+            and turn.turn_id == turn_id
+            and self._stopped_at == stopped_at
+            and turn.kept() is not None
+        )
+
+    def _drop_look(self) -> None:
+        if self._looks is not None:
+            self._looks.drop()
 
     def _bytes(self, seconds: float) -> int:
         """How many bytes of the caller's audio last `seconds`."""
@@ -263,14 +291,18 @@ class TurnSTTBridge(STTService):
 
     def _close(self, turn: HeldTurn, now: float) -> None:
         self._turn = None
+        self._drop_look()
         ended = now if self._stopped_at is None else self._stopped_at
         self._events.hand(TurnClosed(turn_id=turn.turn_id, at=now, speech_ended_at=ended))
         if turn.overlap is not None and turn.overlap.part is None:  # no stop came since marked
             self._send_overlap(turn, turn.overlap)
-        self._languages.closed(turn, self.sample_rate)
         reused = turn.reused()
+        kept = None if reused is not None else self._holds.kept(turn)  # never one that failed
+        self._languages.closed(turn, self.sample_rate)
         if reused is not None:
             request = self._requests.reuse(reused, "turn")
+        elif kept is not None:
+            request = self._requests.reuse(kept, "turn", kept=True)
         else:
             audio = turn.request(int(TRAIL_S * self.sample_rate) * 2)
             voiced_s, overlap = turn.voiced_s(self.sample_rate), turn.overlap is not None
@@ -299,6 +331,7 @@ class TurnSTTBridge(STTService):
         """The call has ended: drop the audio held, never sending it, and cancel every request
         in flight."""
         self._dropped = True
+        self._drop_look()
         self._turn = self._last = None
         self._preroll.clear()
         await self._requests.drop()  # the call's stream closed with them

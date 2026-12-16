@@ -174,11 +174,11 @@ class SttRequests:
         return self._track(asked)
 
     def reuse(
-        self, source: asyncio.Task[Transcribed], part: TranscriptPart
+        self, source: asyncio.Task[Transcribed], part: TranscriptPart, *, kept: bool = False
     ) -> asyncio.Task[Transcribed]:
         """`source`'s result again, once it came, as the turn's `part`, with no request, on a
-        task of its own."""
-        return self._track(self._reused(source, part))
+        task of its own; `kept`, it is the request an unfinished pause kept (stt_held.py)."""
+        return self._track(self._reused(source, part, kept=kept))
 
     def _track(self, work: Coroutine[Any, Any, Transcribed]) -> asyncio.Task[Transcribed]:
         """Run `work` on a task of its own, cancelled at the call's end."""
@@ -292,8 +292,11 @@ class SttRequests:
             log.warning("stt_detect_failed", turn_id=turn_id, kind=failure)
         return transcript
 
-    async def _reused(self, source: asyncio.Task[Transcribed], part: TranscriptPart) -> Transcribed:
-        heard = replace(await asyncio.shield(source), part=part, at=self._events.clock.now())
+    async def _reused(
+        self, source: asyncio.Task[Transcribed], part: TranscriptPart, *, kept: bool
+    ) -> Transcribed:
+        came = await asyncio.shield(source)
+        heard = replace(came, part=part, at=self._events.clock.now(), kept=kept)
         moved = None if heard.transcript is None else heard_code(heard.transcript.language)
         if heard.switched and part == "turn" and moved is not None:
             self._languages.listen_in(moved)

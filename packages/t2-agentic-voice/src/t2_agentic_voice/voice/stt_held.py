@@ -14,15 +14,23 @@ Turn's time before its verdict, the turn's language decided then (`languages`): 
 is handed as it goes, its answer kept unhanded (`HeldTurn.ahead`). When Smart Turn calls the turn
 complete, `TurnHeld` is handed and that request is the turn's `held` one, its `Transcribed` handed
 as it comes, or at once when it came already; no request goes then. When Smart Turn calls the
-pause unfinished (turn_hold.py's `TurnUnfinishedFrame`), the request is dropped, its answer never
-handed, the language decided at the stop undone, and the next stop sends again with all the
-turn's speech; speech resumed in the hold drops it, the `held` request that reuses it cancelled,
-as above. A turn marked an overlap sends none, and one marked after its stop drops it. So a
-turn's words are answered once: by the request its hold kept, or by its own. A dropped request is
-never cancelled: it runs out unhanded, so its connection goes back to the provider's pool warm
-for the next request (an HTTP/1.1 request cancelled in flight closes its connection, and the next
-would pay a new handshake), and the call's end cancels it if it is still in flight
-(`SttRequests.drop`).
+pause unfinished (turn_hold.py's `TurnUnfinishedFrame`), the request is kept, still unhanded, and
+the language decided at the stop undone (plan 018's Fix 1, amending D-120, which dropped it). When
+the turn then closes with no speech after that stop (its end by the silence: Smart Turn's own
+fallback, the controller's stop timeout or a read-back's longer wait), its own `Transcribed` is
+that request's result, with no request (`kept`), marked `kept` so the call report times it from
+the close, and the language it named is decided again (`TurnLanguages.kept`; under a switch rule
+the reuse moves the call as a turn's own request would, stt_requests.py). One that failed by then
+is never reused: the close sends the turn's own request, its language decided as any close's (one
+still in flight is taken, its failure then the turn's, as a hold's is). Speech after the stop
+leaves it unused: the next stop drops it and sends again with all the turn's speech, and a close
+with no stop since sends the turn's own request. Speech resumed in the hold drops it, the `held`
+request that reuses it cancelled, as above. A turn marked an overlap sends none, and one marked
+after its stop drops it. So a turn's words are answered once: by the request its hold kept, by
+the one its unfinished pause kept, or by its own. A dropped request is never cancelled: it runs
+out unhanded, so its connection goes back to the provider's pool warm for the next request (an
+HTTP/1.1 request cancelled in flight closes its connection, and the next would pay a new
+handshake), and the call's end cancels it if it is still in flight (`SttRequests.drop`).
 """
 
 from __future__ import annotations
@@ -65,16 +73,27 @@ class HeldRequests:
         answer kept for Smart Turn's verdict (the module's)."""
         if not self.at_stop or turn.overlap is not None or turn.held is not None:
             return
-        self._drop_ahead(turn)  # never so: each verdict keeps or drops the one before
+        self._drop_ahead(turn)  # one an unfinished pause kept: speech came since
         self._languages.held(turn, self._processor.sample_rate, began=True)
         turn.ahead, turn.ahead_starts = self._send(turn, hand=False), turn.starts
 
     def unfinished(self, turn: HeldTurn) -> None:
-        """Smart Turn called the turn's pause unfinished: the request sent at its stop dropped,
-        never answering, and the language decided then undone (the module's)."""
+        """Smart Turn called the turn's pause unfinished: the request sent at its stop kept,
+        unhanded, for a close with no speech since (`kept`), and the language decided then
+        undone (the module's)."""
         if turn.ahead is not None:
-            self._drop_ahead(turn)
-            self._languages.held(turn, self._processor.sample_rate, began=False)
+            self._languages.unfinished(turn)
+
+    def kept(self, turn: HeldTurn) -> asyncio.Task[Transcribed] | None:
+        """The turn closes and no hold took a request: the one sent at its last stop, kept
+        through a pause Smart Turn called unfinished, when no speech followed it and it has not
+        failed (one still in flight is taken as it is), the language it named decided again;
+        None when the turn needs a request of its own (the module's)."""
+        ahead = turn.kept()
+        if ahead is None or _failed(ahead):
+            return None
+        self._languages.kept(turn)
+        return ahead
 
     async def hold(self, turn: HeldTurn, now: float, *, began: bool) -> None:
         """The turn's hold began (its `held` request sent, or the one sent at its stop kept) or
@@ -112,3 +131,12 @@ class HeldRequests:
         """The request sent at the turn's stop dropped, if any: never cancelled, it runs out
         unhanded, its connection kept warm, and the call's end cancels it (the module's)."""
         turn.ahead = None
+
+
+def _failed(request: asyncio.Task[Transcribed]) -> bool:
+    """Whether `request` is done with no answer to reuse: failed, raised or cancelled."""
+    if not request.done():
+        return False
+    if request.cancelled() or request.exception() is not None:
+        return True
+    return request.result().failure is not None

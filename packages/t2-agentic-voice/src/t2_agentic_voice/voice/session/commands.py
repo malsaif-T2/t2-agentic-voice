@@ -113,7 +113,19 @@ class ReadBackWait:
     waiting: bool
 
 
-Command = ListenIn | HearOverlap | Speak | StopSpeaking | Send | HangUp | ReadBackWait
+@dataclass(frozen=True, kw_only=True)
+class EndPause:
+    """End the caller's turn `turn_id` now, at the pause Smart Turn called unfinished that began
+    at `stopped_at` (its `PauseWords`' time, which names the pause), whose words the second look
+    judged complete or heard as nothing (`turns.second_look`, plan 018's Fix 2; pause_ask.py),
+    its kept request then its own answer. Carried out only while that turn is still open at that
+    pause, with no speech since; otherwise nothing."""
+
+    turn_id: TurnId
+    stopped_at: float
+
+
+Command = ListenIn | HearOverlap | Speak | StopSpeaking | Send | HangUp | ReadBackWait | EndPause
 COMMANDS: tuple[type[Command], ...] = (
     ListenIn,
     HearOverlap,
@@ -122,4 +134,5 @@ COMMANDS: tuple[type[Command], ...] = (
     Send,
     HangUp,
     ReadBackWait,
+    EndPause,
 )

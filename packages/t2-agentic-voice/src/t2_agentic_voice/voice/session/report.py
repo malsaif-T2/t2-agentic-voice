@@ -70,7 +70,8 @@ class TurnLog:
     the detector's stop came, `stop_delay_s` after the speech's true end), when Smart Turn
     called it complete (`complete_at`, as its hold began) and when it closed, when its
     transcript came (and its `held` request's, `held_heard_at`, which a turn whose speech did
-    not go on takes as its own: plan 006's early start), what was heard and what the caller
+    not go on takes as its own: plan 006's early start; `kept`, it took the request an
+    unfinished pause kept, voice/stt_held.py), what was heard and what the caller
     heard said back (the heard history's), the reply that answers it, and how it ended (`fate`,
     the heard history's). A `dropped` one began over the agent's speech under
     `interruptions.mode = "drop"`, an `overlap` under `two_step` (overlap.py), over the reply
@@ -96,6 +97,7 @@ class TurnLog:
     closed_at: float | None = None
     held_heard_at: float | None = None
     requested: bool = False
+    kept: bool = False
     transcribed_at: float | None = None
     heard: str = ""
     said: str = ""
@@ -150,15 +152,19 @@ class TurnLog:
         first audio queued when the output tapped none), to its first progress line's, to the
         browser's playback, to the chat model's first token, to the turn's close and to Smart
         Turn's "complete"; from the detector's stop as it came to the transcript (when a request
-        went, or its `held` request's that it took as its own); and the reply's first request to
-        its first audio."""
+        went, or its `held` request's that it took as its own), or from the turn's close when it
+        took the request an unfinished pause kept (`kept`), so the silence that closed it is
+        not counted; and the reply's first request to its first audio."""
         end = self.speech_ended_at
         spoken = self.spoken_at
         tts_ms = None if self.tts_first_audio_s is None else self.tts_first_audio_s * 1000
         heard = self.first_audible_at if self.audio_seen else self.first_audio_at
         progress = self.progress_audible_at if self.audio_seen else self.progress_at
+        stt_ms = _ms(self.transcribed_at if self.requested else self.held_heard_at, end)
+        if self.kept:
+            stt_ms = _ms(self.transcribed_at, self.closed_at)
         return TurnTimes(
-            stt_ms=_ms(self.transcribed_at if self.requested else self.held_heard_at, end),
+            stt_ms=stt_ms,
             ttfa_ms=_ms(heard, spoken),
             llm_first_token_ms=_ms(self.first_token_at, spoken),
             tts_first_audio_ms=tts_ms,

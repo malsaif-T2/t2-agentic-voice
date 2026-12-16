@@ -9,13 +9,16 @@ fallback end of a turn; and one tuned, a hold of 600 ms after Smart Turn's "comp
 1.11 asks for 1,800 ms with today's 3 s kept while a read-back awaits its answer, Q9), and Smart
 Turn's model runs on one thread (`smart_turn_threads`), as it always has. `early_at_stop` is off,
 so a talker call's held request goes at Smart Turn's verdict, as it always has (plan 010's 2.2
-sends it at the detector's stop). Each move of a default is a behaviour change, made only on a
-registered measurement (the design's 5.4; GP-18).
+sends it at the detector's stop). `second_look` is off, so a pause Smart Turn calls unfinished
+waits for the silence limit, as it always has (plan 018's Fix 2 reads its words at
+`second_look_ms`, D-159; on, it needs `early_at_stop`, a load refusing it otherwise). Each move
+of a default is a behaviour change, made only on a registered measurement (the design's 5.4;
+GP-18).
 """
 
 from __future__ import annotations
 
-from pydantic import Field
+from pydantic import Field, ValidationInfo, field_validator
 
 from t2_agentic_voice.core.settings.base import Group
 
@@ -83,12 +86,42 @@ class TurnSettings(Group):
         default=False,
         description=(
             "Whether, in a call with a talker, a turn's speech so far goes to speech-to-text as "
-            "the speech detector hears it stop, Smart Turn's time before its verdict: kept only "
-            "when Smart Turn calls the turn finished, dropped when it calls the pause unfinished "
-            "or the caller speaks again, the next pause sending again. Needs complete_hold_ms "
-            "above 0. Off: the request goes at Smart Turn's verdict."
+            "the speech detector hears it stop, Smart Turn's time before its verdict: kept when "
+            "Smart Turn calls the turn finished, and through a pause it calls unfinished for the "
+            "turn's end by the silence when the caller says nothing more; dropped when the "
+            "caller speaks again, the next pause sending again. Needs complete_hold_ms above 0. "
+            "Off: the request goes at Smart Turn's verdict."
         ),
     )
+    second_look: bool = Field(
+        default=False,
+        description=(
+            "Whether a pause Smart Turn calls unfinished is looked at again by its words, "
+            "second_look_ms after the speech detector heard it: words heard as nothing, or "
+            "plainly complete (the word lists, then the call's chat model within 1 s), end the "
+            "turn then; anything else, a failure or a timeout leaves the silence limit. Never "
+            "while a read-back awaits its answer, never for an overlap. Needs early_at_stop, "
+            "whose request's words it reads. Off: such a pause waits for the silence limit."
+        ),
+    )
+    second_look_ms: int = Field(
+        default=1200,
+        gt=0,
+        description=(
+            "How long after the speech detector's stop the second look reads the words of a "
+            "pause Smart Turn called unfinished: past the pauses inside a request that the "
+            "golden set holds (all under 0.82 s)."
+        ),
+    )
+
+    @field_validator("second_look")
+    @classmethod
+    def _reads_the_stops_words(cls, value: bool, info: ValidationInfo) -> bool:
+        """The second look reads the request sent at the detector's stop: `early_at_stop`."""
+        if value and not info.data.get("early_at_stop", False):
+            raise ValueError("needs turns.early_at_stop on, whose request's words it reads")
+        return value
+
     smart_turn_stop_ms: int = Field(
         default=3000,
         gt=0,

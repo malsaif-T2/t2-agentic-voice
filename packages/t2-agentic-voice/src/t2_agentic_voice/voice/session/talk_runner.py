@@ -20,7 +20,13 @@ from __future__ import annotations
 from collections.abc import AsyncIterator, Awaitable, Callable
 from functools import partial
 
-from t2_agentic_voice.agent.talker import ModelReplied, ModelRequested, Talker, TalkerEvent
+from t2_agentic_voice.agent.talker import (
+    ModelReplied,
+    ModelRequested,
+    SpokenClause,
+    Talker,
+    TalkerEvent,
+)
 from t2_agentic_voice.core.conversation import TalkerTurn
 from t2_agentic_voice.core.errors import ProviderError
 from t2_agentic_voice.core.logging import get_logger
@@ -64,6 +70,8 @@ class TalkRunner:
             stream = self._talker.reply(turn, scope=talk.scope)  # a team's may raise here
             async for event in stream:
                 at = self._clock.now()
+                if isinstance(event, SpokenClause):  # each, for unplayed.py
+                    talk.spoken.append(event)
                 if talk.held:
                     talk.pending.append((event, at))
                 else:

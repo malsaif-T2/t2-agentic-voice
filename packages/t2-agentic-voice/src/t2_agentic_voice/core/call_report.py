@@ -82,7 +82,9 @@ class TurnTimes(_Frozen):
     began (`turn_complete_ms`, in a call with a talker, for a turn said while the agent was
     silent). From the detector's stop as it came, to the transcript (`stt_ms`: the turn's own
     request's, or its held request's when it took that one as its own, in a call with a
-    talker); and from a text-to-speech request to its first audio (`tts_first_audio_ms`)."""
+    talker; from the turn's close instead when it took the request sent at the detector's stop
+    through a pause Smart Turn called unfinished, `turns.early_at_stop`'s); and from a
+    text-to-speech request to its first audio (`tts_first_audio_ms`)."""
 
     ttfa_ms: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     stt_ms: float | None = Field(default=None, ge=0, allow_inf_nan=False)

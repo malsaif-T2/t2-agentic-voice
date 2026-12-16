@@ -64,8 +64,7 @@ from t2_agentic_voice.actions.action_runner import ActionRunner
 from t2_agentic_voice.actions.agent_tools import action_runner, actions_of, talker_tools
 from t2_agentic_voice.actions.memory_outbox import MemoryOutbox
 from t2_agentic_voice.actions.record import ActionRecord
-from t2_agentic_voice.agent.talker import Talker, TalkerCall, talker_factory
-from t2_agentic_voice.agent.team_talker import team_talkers
+from t2_agentic_voice.agent.talker import Talker, TalkerCall, brain_talkers, talker_factory
 from t2_agentic_voice.core.clock import SYSTEM_CLOCK, Clock
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.events import Event
@@ -145,8 +144,8 @@ class TextCall:
     def _talker(self, call: TalkerCall, settings: VoiceSettings, clock: Clock) -> Talker:
         """The call's talker, built as the runtime builds it (agent/talker.py's `talker_factory`):
         the test's model, the tools through the recording runner, and the actions' runner."""
-        if self.agent.brain is not None:
-            return team_talkers(self.agent, settings.words)(call, clock)
+        if self.agent.brain is not None:  # its waiting talker, if any, on the test's model
+            return brain_talkers(self.agent, settings, self.llm)(call, clock)
         if self.llm is None:
             raise TypeError("A text call of an agent with no brain needs its chat model: llm=...")
         build = talker_factory(self.agent, settings, self.llm, self._actions, runner=self._runner)

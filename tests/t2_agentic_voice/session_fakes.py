@@ -48,6 +48,7 @@ from t2_agentic_voice.voice.session.session_events import (
     Ending,
     FromClient,
     HoldResumed,
+    PauseWords,
     SessionEvent,
     Synthesizing,
     Transcribed,
@@ -259,9 +260,11 @@ class FakeSessionIO:
         retryable: bool = False,
         part: TranscriptPart = "turn",
         switched: bool = False,
+        kept: bool = False,
     ) -> Transcribed:
         """The turn's transcript of `part`, `text` heard in `language` (a detecting request's,
-        moving the call, when `switched`), its request's audio billed as Groq bills it; or
+        moving the call, when `switched`; the request an unfinished pause kept, when `kept`),
+        its request's audio billed as Groq bills it; or
         None, with `failure` when the request failed and with no request otherwise. A request
         that went is the turn's last `Transcribing` of `part`, which gives the result its audio
         and when it went, or for the `turn` part of an overlap's turn with none of its own, the
@@ -293,7 +296,14 @@ class FakeSessionIO:
             retryable=retryable,
             part=part,
             switched=switched,
+            kept=kept,
         )
+        return await self._hand(event)
+
+    async def pause_words(self, turn_id: int, words: Transcribed, stopped_at: float) -> PauseWords:
+        """The second look's `words` of the turn's pause from `stopped_at`, due now (plan 018)."""
+        now = self.clock.now()
+        event = PauseWords(turn_id=turn_id, at=now, stopped_at=stopped_at, due_at=now, words=words)
         return await self._hand(event)
 
     def _sent(self, turn_id: int, part: TranscriptPart) -> list[Transcribing]:

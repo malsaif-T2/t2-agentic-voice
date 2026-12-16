@@ -69,7 +69,7 @@ from t2_agentic_voice.voice.transport import (
 )
 from t2_agentic_voice.voice.tts_bridge import ClauseTTSBridge
 from t2_agentic_voice.voice.tts_stream import call_stream
-from t2_agentic_voice.voice.turn_hold import LongerWait
+from t2_agentic_voice.voice.turn_hold import LongerWait, PauseEnd
 from t2_agentic_voice.voice.turns import stops_early, turn_processors
 
 log = get_logger(__name__)
@@ -116,6 +116,8 @@ class CallPipeline:
         near = near_tap(noise, call_id=setup.call_id)  # its Nearfield, when on (D-161)
         detector = noise_detector(detector, noise, turns, call_id=setup.call_id, near=near)
         at_stop = early and stops_early(turns, analyzer)  # its request at the stop (plan 010's 2.2)
+        looks = turns.second_look and at_stop  # the second look (plan 018's Fix 2)
+        self.pause_end = PauseEnd() if looks else None
         self.stt_bridge = TurnSTTBridge(
             stt=stt,
             events=events,
@@ -127,6 +129,7 @@ class CallPipeline:
             detect=detect_rule(setup.agent, setup.settings),
             at_stop=at_stop,
             streaming=setup.settings.stt.streaming,  # a stream where it can be (plan 010's 5.1)
+            look_s=turns.second_look_ms / 1000 if looks else None,
         )
         bridge = SessionBridge(events)
         timeout_s, streamed = setup.settings.tts.timeout_s, setup.settings.tts.stream_replies
@@ -144,10 +147,13 @@ class CallPipeline:
             send=self._send,
             hang_up=self._hung_up,
             wait=self._wait,
+            end_pause=self._end_pause,
             record=record,
         )
         longer, unfinished = self.longer, at_stop  # each unfinished pause told to the bridge
-        vad, user_turns = turn_processors(detector, analyzer, turns, longer, unfinished=unfinished)
+        vad, user_turns = turn_processors(
+            detector, analyzer, turns, longer, unfinished=unfinished, look=self.pause_end
+        )
         processors: list[FrameProcessor] = [] if input is None else [input]
         stopped, resumed = self._nearfield_stopped, self._nearfield_resumed
         steps = noise_steps(noise, near, stopped=stopped, resumed=resumed)
@@ -234,6 +240,12 @@ class CallPipeline:
     def _wait(self, waiting: bool) -> None:
         if self.longer is not None:
             self.longer.on = waiting
+
+    def _end_pause(self, turn_id: int, stopped_at: float) -> None:
+        """The second look's `EndPause`: the turn ends now when it is still open at that pause."""
+        pause_end, bridge = self.pause_end, self.stt_bridge
+        ended = pause_end is not None and bridge.paused(turn_id, stopped_at) and pause_end.end()
+        log.info("second_look_end", call_id=self.setup.call_id, turn_id=turn_id, ended=ended)
 
     def _hung_up(self, reason: EndReason) -> None:
         self._hung_up_now.set()

@@ -776,12 +776,30 @@ then ending a median of 0.94 s after the caller's own end on dev (D-067). With a
 costs less than it adds: the transcription and the talker's first request start as the hold
 begins, and only the reply waits for its end ([latency.md](latency.md), "The early start"); with
 `T2V_TURNS__EARLY_AT_STOP=true` the transcription starts at the speech detector's stop instead,
-kept only when Smart Turn calls the turn complete. An app that wants a turn to end at Smart
-Turn's verdict sets no hold:
+kept when Smart Turn calls the turn complete, and through a pause it calls unfinished for a turn
+the silence then ends with no more speech, whose words are then in hand at its end. An app that
+wants a turn to end at Smart Turn's verdict sets no hold:
 
 ```bash
 T2V_TURNS__COMPLETE_HOLD_MS=0
 ```
+
+Smart Turn hears only the sound, and on 630 live turns it called 52 finished ones unfinished,
+mostly short ("Thank you.", "No.", a greeting), so the agent waited out the whole silence limit
+before answering. With `T2V_TURNS__SECOND_LOOK=true` (off by default; it needs
+`T2V_TURNS__EARLY_AT_STOP=true`), such a pause is looked at again by its words,
+`turns.second_look_ms` (1.2 s) after the speech detector heard the caller stop: past every pause
+inside a request on the golden set, which all resumed within 0.82 s (D-159). Words heard as
+nothing ("Text from silence", above) end the turn then, as nothing heard; words that are plainly
+complete end it too: a question, or a greeting, thanks, a yes or a no, or a goodbye said whole,
+in English or Arabic. Words that plainly go on (they end in "and", a preposition, a comma, a
+hesitation, digits being read, or ask to wait: "give me a second", «لحظة») keep waiting. What the
+word lists leave, the call's chat model judges in at most 1 s, on the overlap judge's path, from
+the agent's last line and the caller's words: only its "complete" ends the turn, and its "open",
+a failure or a timeout leave the silence limit, as before. Speech that starts again cancels the
+look, and it never acts while a read-back awaits its answer or on speech over the agent. Each
+look is logged as `second_look` (its way: `list`, `model`, `empty`, `kept` or `failed`, and its
+times), its words only under `logging.content`.
 
 ## Choosing the mode
 
@@ -834,3 +852,4 @@ T2V_TURNS__COMPLETE_HOLD_MS=0
 | `T2V_STT__SEND_PROMPT` | true | Each request sends Whisper the prompt of its language: your vocabulary, then the command words ([languages.md](languages.md)) |
 | `T2V_TURNS__VAD_STOP_MS` | 200 | The pause that ends speech, which a turn's end and an overlap's request wait on |
 | `T2V_TURNS__COMPLETE_HOLD_MS` | 600 | The hold after Smart Turn's "complete" |
+| `T2V_TURNS__SECOND_LOOK`, `__SECOND_LOOK_MS` | false, 1200 | Whether a pause Smart Turn calls unfinished is looked at again by its words, and when ("The end of a turn", above) |

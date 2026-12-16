@@ -16,7 +16,11 @@ code) every request names the session's language (`ListenIn`), `session`.
   when it was decided and the speech held then (run H's record, testing/turn_languages.py): the
   held request and the turn's own name the same, so a reused held result agrees with it. A verdict
   not in by then is `late`, and the turn keeps the current language. Speech resumed in the
-  hold cancels the decision, and the next hold decides again.
+  hold cancels the decision, and the next hold decides again. Under `turns.early_at_stop` the
+  decision is made at the detector's stop; a pause Smart Turn calls unfinished undoes it
+  (`unfinished`), and when the turn's close takes the request sent at that stop (stt_held.py) the
+  same decision is made again (`kept`), never a new one, so the turn's language is the one its
+  words were asked in.
 - **Overlaps.** Every request of a turn marked an overlap (`hear_overlap`), its `window` and
   `overlap` parts and its own, names the current language, `overlap`, whatever verdict is in
   hand, their timing being the two-step rule's (D-061), so a turn is sent in one language.
@@ -47,6 +51,7 @@ from t2_agentic_voice.domain.ports.language_classifier import (
 )
 from t2_agentic_voice.domain.ports.speech_to_text import AudioClip
 from t2_agentic_voice.domain.turn_language import (
+    LanguageChoice,
     LanguageRule,
     Verdict,
     choose_language,
@@ -100,6 +105,7 @@ class _Turn:
     decided: Named | None = None
     before: str | None = None  # the current language before the decision moved it
     overlap: bool = False
+    undone: Named | None = None  # the decision an unfinished pause undid (`kept` makes it again)
 
 
 def turn_languages(
@@ -175,6 +181,30 @@ class TurnLanguages:
             self._decide(state, turn, sample_rate)
         elif not began and state.decided is not None:
             self._undo(state)
+
+    def unfinished(self, turn: HeldTurn) -> None:
+        """Smart Turn called the pause at the turn's stop unfinished: the decision made there
+        undone, and kept for the turn's close (`kept`)."""
+        if self._classifier is None or turn.overlap is not None:
+            return
+        state = self._turn(turn.turn_id)
+        if state.decided is not None:
+            state.undone = state.decided
+            self._undo(state)
+
+    def kept(self, turn: HeldTurn) -> None:
+        """The turn's close takes the request sent at its last stop, kept through a pause Smart
+        Turn called unfinished: the decision `unfinished` undid made again, the current
+        language moved as it moved then."""
+        if self._classifier is None or turn.overlap is not None:
+            return
+        state = self._turn(turn.turn_id)
+        named, state.undone = state.undone, None
+        if named is None or state.decided is not None or state.overlap:
+            return
+        state.before, state.decided = self._current, named
+        choice = LanguageChoice(language=named.language, by=named.by)
+        self._current = current_after(self._current, choice)
 
     def overlap(self, turn_id: int) -> None:
         """The session marked the turn an overlap: every request of it names the current

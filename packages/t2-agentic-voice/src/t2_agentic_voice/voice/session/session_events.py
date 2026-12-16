@@ -117,8 +117,11 @@ class Transcribed:
     `at`; None when none went); `at`, when the answer came; `part`, which of the turn's requests
     it answers (an overlap's turn may reuse its `overlap` transcript as its `turn`'s, with no
     request: io.py's overlaps); `source`, where the words came from, `typed` only in a test's
-    text call; and `switched`, whether its words are a detecting request's in another of the
-    agent's languages, which the call moves to (voice/stt_requests.py)."""
+    text call; `switched`, whether its words are a detecting request's in another of the
+    agent's languages, which the call moves to (voice/stt_requests.py); and `kept`, whether they
+    are the request's sent at the detector's last stop and kept through a pause Smart Turn called
+    unfinished, which the turn's close took with no request (voice/stt_held.py), so its time is
+    counted from the close."""
 
     turn_id: TurnId
     at: float
@@ -130,6 +133,24 @@ class Transcribed:
     part: TranscriptPart = "turn"
     source: HeardSource = "speech_to_text"
     switched: bool = False
+    kept: bool = False
+
+
+@dataclass(frozen=True, kw_only=True)
+class PauseWords:
+    """The second look at a pause of the open turn `turn_id` that Smart Turn called unfinished
+    (`turns.second_look`, plan 018's Fix 2; voice/stt_look.py): `words`, the answer of the
+    request sent at the detector's stop at `stopped_at` and kept for the turn's close, never
+    handed as a `Transcribed` here (its close hands it, as its own); `due_at`, when the look came
+    due, `turns.second_look_ms` after that stop; `at`, when the words were in hand, at once or
+    once they came. Handed only while the turn is open with no speech since that pause; the
+    session may answer it with `EndPause`."""
+
+    turn_id: TurnId
+    at: float
+    stopped_at: float
+    due_at: float
+    words: Transcribed
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -249,6 +270,7 @@ SessionEvent = (
     | TurnClosed
     | Transcribing
     | Transcribed
+    | PauseWords
     | Synthesizing
     | ClauseQueued
     | ClausePlayed
@@ -267,6 +289,7 @@ SESSION_EVENTS: tuple[type[SessionEvent], ...] = (
     TurnClosed,
     Transcribing,
     Transcribed,
+    PauseWords,
     Synthesizing,
     ClauseQueued,
     ClausePlayed,
