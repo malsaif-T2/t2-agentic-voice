@@ -1,6 +1,6 @@
 """The app's side of a `TextCall` (testing/text_app.py; plan 020): `speak_up`, `typed` and
-`withdraw` on the real session, with the tests' scripted talker: each returns the session's own answer, each
-app's turn is read as any other, and a note the board gave counts as evidence. What the library's
+`withdraw` on the real session, with the tests' scripted talker: each returns the session's own
+answer, each app's turn is read as any other, and a note the board gave counts as evidence. What the library's
 own talker makes of a board is its own tests'."""
 
 from __future__ import annotations

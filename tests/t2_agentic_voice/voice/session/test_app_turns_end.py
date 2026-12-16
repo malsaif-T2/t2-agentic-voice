@@ -1,6 +1,6 @@
 """How a turn the app started is told to have ended (voice/session/app_turns.py's `end_of`; plan
-020): "said" only when its own words played whole, since an app then counts its news as told. The traps of
-the critique's 3.3: a reply with no clause, one stopped before its first sound, one whose model or
+020): "said" only when its own words played whole, since an app then counts its news as told.
+The traps of the critique's 3.3: a reply with no clause, one stopped before its first sound, one whose model or
 voice failed, and the error notice, none of which was news heard. Nothing to tell is silence; a
 speak-up that fails before a word says nothing, since no one asked; typed words that fail are told.
 And at the call's end every one asked for is told its end, once."""
