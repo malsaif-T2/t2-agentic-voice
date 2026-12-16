@@ -47,6 +47,10 @@ waits on it.
 With `streaming` (plan 010's 5.1) and no `detect` or classifier, a provider that streams hears
 the call over one stream (stt_stream.py), committed by a streamed turn's requests (stt_streamed).
 
+A turn the app starts (`open_turn`, plan 020: typed words, or the talker speaking up) takes the
+call's next number here too, so no two turns share one, or is refused while a turn of the caller's
+is open; it holds no audio and sends no request.
+
 `drop` ends the call's side here (io.py's end): the held audio is dropped, never flushed, and
 every request in flight cancelled, a part's included, its `Transcribing` already handed, every
 classification in flight, and the stream. A muted service holds no audio (`STTMuteFrame`).
@@ -73,7 +77,12 @@ from pipecat.services.stt_service import STTService
 from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.domain.ports.speech_to_text import SpeechToText
 from t2_agentic_voice.voice.pipecat_events import FailureReport
-from t2_agentic_voice.voice.session.session_events import Transcribed, TurnClosed, TurnOpened
+from t2_agentic_voice.voice.session.session_events import (
+    AppTurnOpened,
+    Transcribed,
+    TurnClosed,
+    TurnOpened,
+)
 from t2_agentic_voice.voice.session_bridge import EventStream
 from t2_agentic_voice.voice.stt_held import HeldRequests
 from t2_agentic_voice.voice.stt_language import TurnLanguages
@@ -199,6 +208,15 @@ class TurnSTTBridge(STTService):
         else:
             log.warning("overlap_turn_unknown", turn_id=turn_id)
             self._requests.send(turn_id, b"", "overlap")
+
+    def open_turn(self) -> None:
+        """Number a turn the app starts, or refuse it (`OpenAppTurn`; the module's)."""
+        if self._dropped:
+            return
+        turn_id = self._next_turn if self._turn is None else None
+        if turn_id is not None:
+            self._next_turn += 1
+        self._events.hand(AppTurnOpened(turn_id=turn_id, at=self._events.clock.now()))
 
     async def run_stt(self, audio: bytes) -> AsyncGenerator[Frame | None, None]:
         """Nothing: only the base's `process_audio_frame` calls it, which the bridge replaces."""

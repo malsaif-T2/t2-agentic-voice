@@ -23,6 +23,8 @@ What it does, and where each part is:
   start in Smart Turn's hold and its reply kept behind a newer turn included. An action's
   read-back, the confirming state and its receipt are read_back.py's, the caller's answer to it
   yes_turns.py's, and a confirmed action's job and outcome action_job.py's.
+- **The turns the app starts** (plan 020), typed words and the talker speaking up, and a read-back
+  the app withdraws, are app_turns.py's.
 - **Speaking** is speaker.py's (each reply clause by clause, each notice, a stop, a repeat), and
   the replies as they play playback.py's. It tells the caller of a failure and of an end it chose
   with the call language's notices (domain/declaration.py's `NoticeKind`): `error` after a turn
@@ -44,10 +46,12 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from functools import partial
 
+from t2_agentic_voice.core.app_turns import DROPPED
 from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.core.yes_inputs import HeardWords
 from t2_agentic_voice.voice import protocol as wire
 from t2_agentic_voice.voice.session import session_events as on
+from t2_agentic_voice.voice.session.app_turns import AppTurns
 from t2_agentic_voice.voice.session.books import CallBooks
 from t2_agentic_voice.voice.session.call_life import CallLife
 from t2_agentic_voice.voice.session.commands import ListenIn
@@ -121,6 +125,20 @@ class CallSession:
             over=self._over,
             guarded=self._guarded,
         )
+        self._app_turns = AppTurns(
+            setup,
+            commands,
+            books,
+            speaker=self._speaker,
+            turns=self._turns,
+            confirming=self._confirming,
+            interrupter=self._interrupter,
+            talking=self._talking,
+            answer=self._answer,
+            guarded=self._guarded,
+            sync=self._sync_state,
+            over=self._over,
+        )
         self._close = CallLife(
             setup,
             commands,
@@ -133,6 +151,7 @@ class CallSession:
             guarded=self._guarded,
             sync=self._sync_state,
             pauses=self._pauses,
+            app_turns=self._app_turns,
         )
         self._limits = self._close.limits
 
@@ -161,6 +180,10 @@ class CallSession:
                 self._usage.transcribing(event)
             elif isinstance(event, on.Synthesizing):
                 self._speaker.synthesizing(event)
+            elif isinstance(event, on.AppTurnAsked):
+                event.ended(DROPPED)
+            elif isinstance(event, on.WithdrawAsked):
+                event.done(False)
             return
         self._recorder.take(event)
         match event:
@@ -175,6 +198,7 @@ class CallSession:
             case on.TurnOpened():
                 self._limits.heard(event.at)
                 over = self._turns.opened(event)
+                await self._app_turns.opened(self._turns.turn(event.turn_id), event.at)
                 if over is not None:
                     await self._interrupter.opened(event, over)
                 elif self._talking is not None:
@@ -226,6 +250,14 @@ class CallSession:
             case on.FromClient(message=wire.Playback(event="started") as played):
                 reply = self._playback.reply(played.reply_id)
                 self._turns.browser_played(reply, played.clause, event.at)
+            case on.AppTurnAsked():
+                if event.words is not None:
+                    self._limits.heard(event.at)
+                self._app_turns.asked(event)
+            case on.AppTurnOpened():
+                await self._app_turns.begin(event)
+            case on.WithdrawAsked():
+                await self._app_turns.withdraw(event)
             case on.TransportFailure():
                 self._events.transport(event.stage)
                 await self._close.end("transport", event.at, tell=False)
@@ -278,12 +310,19 @@ class CallSession:
         await self._interrupter.asks.stopped(at)
 
     async def _reply_ended(self, reply: Reply) -> None:
-        """A reply ended, however (the speaker's word): its turn settles, a brain's answer starts
-        the time with nothing heard again (D-150), and an `ended` notice ends the call."""
+        """A reply ended, however (the speaker's word): its turn settles, the app told when it
+        began it; a brain's answer, or one of a board's that sounded, starts the time with nothing
+        heard again (D-150, plan 020), and an `ended` notice ends the call."""
         self._turns.reply_ended(reply)
         self._confirming.reply_ended(reply)
-        brain = self._setup.agent.brain is not None
-        if brain and reply.kind == "answer" and reply.ended_at is not None:
+        self._app_turns.reply_ended(reply)
+        agent = self._setup.agent
+        spoke = agent.board is not None and reply.started_at is not None
+        if (
+            (agent.brain is not None or spoke)
+            and reply.kind == "answer"
+            and reply.ended_at is not None
+        ):
             self._limits.answered(reply.ended_at)
         if reply.notice == "ended" and reply.ended_at is not None:
             await self._close.end(self._close.ending or "max_call", reply.ended_at, tell=True)
@@ -308,12 +347,14 @@ class CallSession:
 
     async def _sync_state(self) -> None:
         """After each step: a yes held over a closing question answered (interrupter.py), an
-        action's outcome due said (action_job.py), then the client told what the agent does."""
+        action's outcome due said (action_job.py), a turn the app asked for begun (app_turns.py),
+        then the client told what the agent does."""
         if self._close.ended is None and self._close.connected:
             if (code := self._setup.now.untold()) is not None:  # the talker's tool moved the call
                 await self._commands.run(ListenIn(language=code))
             if self._talking is not None:  # a yes over a closing question first (D-116)
                 await self._interrupter.flush(now := self._setup.clock.now())
                 await self._talking.yes.flush(now)
+            await self._app_turns.flush(self._setup.clock.now())
             confirming = await self._close.waits.tell(self._confirming.active)  # read_back_wait.py
             await self._speaker.show_state(awaited=self._turns.awaited, confirming=confirming)

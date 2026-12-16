@@ -20,10 +20,12 @@ from pathlib import Path
 from pydantic import JsonValue, ValidationError
 
 from t2_agentic_voice.agent.language import tag_of
+from t2_agentic_voice.core.app_turns import AppTurnSource, TurnSource
 from t2_agentic_voice.core.conversation import TurnFate
 from t2_agentic_voice.core.errors import ProviderErrorKind
 from t2_agentic_voice.core.events import (
     AgentSpeechEnded,
+    AppTurnBegan,
     CallEnded,
     CallReport,
     CallStarted,
@@ -87,7 +89,8 @@ class TurnLog:
     turn_book.py keeps them. `reply_language`: the tag its talker's reply began in (talking.py),
     and `spoken_languages` each tag its clauses were said in, each once, in order
     (talker_play.py). `warm_connection`: whether its first chat request went out on a
-    kept-alive connection, None when the model does not say (talker_play.py)."""
+    kept-alive connection, None when the model does not say (talker_play.py). `source`: the
+    caller's speech, or a turn the app started (app_turns.py)."""
 
     turn_id: TurnId
     speech_at: float | None = None
@@ -128,6 +131,7 @@ class TurnLog:
     reply_language: LanguageTag | None = None
     spoken_languages: tuple[LanguageTag, ...] = ()
     warm_connection: bool | None = None
+    source: TurnSource = "speech"
 
     @property
     def transcribed(self) -> bool:
@@ -191,6 +195,7 @@ class TurnLog:
             unfinished=self.unfinished,
             warm_connection=self.warm_connection,
             times=self.times(),
+            source=self.source,
         )
 
     def outcome(self) -> dict[str, str | bool | int | float]:
@@ -206,6 +211,8 @@ class TurnLog:
         found |= {f"turn.{name}": value for name, value in times.items()}
         if self.warm_connection is not None:
             found["turn.warm_connection"] = self.warm_connection
+        if self.source != "speech":
+            found["turn.source"] = self.source
         if self.stray_characters:
             found["turn.stray_characters"] = self.stray_characters
             found["turn.stray_scripts"] = ",".join(self.stray_scripts)
@@ -271,6 +278,11 @@ class CallEvents:
         at = self._clock.wall()
         self._emit(CallStarted(call_id=self._id, at=at))
         return at
+
+    def began(self, turn_id: TurnId, source: AppTurnSource) -> None:
+        """The app started the turn (app_turns.py): its `AppTurnBegan`."""
+        at = self._clock.wall()
+        self._emit(AppTurnBegan(call_id=self._id, turn_id=turn_id, at=at, source=source))
 
     def heard(self, turn_id: TurnId, heard: str, played: str | None = None) -> None:
         at = self._clock.wall()

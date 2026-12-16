@@ -36,6 +36,11 @@ as the talker could write it, its clauses still to play as the clock moves; on t
 once its reply is written whole (or stopped). A read-back plays whole unless the test arms a
 fault for the next one (`fault_read_back`): its summary cut short, with no audio, or failed.
 
+**The app's side** (plan 020; testing/text_app.py): `call.speak_up()`, `call.typed(text)` and
+`call.withdraw()` do what `LiveCall`'s do, each returning once it has its answer, the clock moved
+as far as that takes; `call.app_turns` are the turns they began; and the board's notes count as
+evidence for `violations`.
+
 **Expectations**, on each turn's `expect`: `tool_call(name, **args)`, `said(contains=)` (the
 reply as the caller heard it, or is still to hear it when no stop cut it), `blocked()`,
 `cancelled(tool)` and `language(tag)`, and an action's, `read_back(contains=, **values)`,
@@ -65,7 +70,6 @@ from t2_agentic_voice.actions.agent_tools import action_runner, actions_of, talk
 from t2_agentic_voice.actions.memory_outbox import MemoryOutbox
 from t2_agentic_voice.actions.record import ActionRecord
 from t2_agentic_voice.agent.talker import Talker, TalkerCall, brain_talkers, talker_factory
-from t2_agentic_voice.core.app_turns import AppTurnEnd
 from t2_agentic_voice.core.clock import SYSTEM_CLOCK, Clock
 from t2_agentic_voice.core.config import VoiceSettings
 from t2_agentic_voice.core.events import Event
@@ -76,6 +80,7 @@ from t2_agentic_voice.domain.ports.chat_model import ChatModel
 from t2_agentic_voice.domain.ports.outbox import Outbox
 from t2_agentic_voice.testing import text_moments, text_parts
 from t2_agentic_voice.testing.llm_fakes import FunctionLLM, ScriptedLLM
+from t2_agentic_voice.testing.text_app import AppSide, noted
 from t2_agentic_voice.testing.text_checks import call_violations
 from t2_agentic_voice.testing.text_moments import At, During
 from t2_agentic_voice.testing.text_parts import CALL_ID, hand_typed, text_session, text_settings
@@ -103,7 +108,7 @@ CHARS_PER_SECOND = 15.0
 _OUTSIDE = "A text call is used inside `async with`. FIX: enter it first."
 
 
-class TextCall:
+class TextCall(AppSide):
     """A call of `agent` held in text (the module's docstring), its talker on `llm` (none for an
     agent with a brain, which writes its words itself, D-150, unless its overlaps ask one); each of
     `settings` (`env` test, the library's defaults), `caller` (a made-up one), `language` (the
@@ -129,7 +134,9 @@ class TextCall:
         self.outbox: Outbox = outbox if outbox is not None else MemoryOutbox()
         self._said: dict[int, TurnSaid] = {}
         self._emitted: list[Event] = []
-        self._next_turn = 0
+        self._app_turns: list[int] = []
+        self._notes: list[str] = []  # what the board noted, the guard's evidence
+        self._noted = noted(agent, self._notes)
         self._watched: WatchedTalker | None = None
         self._runner: RecordingRunner | None = None
         self._jobs: RecordingJobs | None = None
@@ -149,7 +156,7 @@ class TextCall:
             return brain_talkers(self.agent, settings, self.llm)(call, clock)
         if self.llm is None:
             raise TypeError("A text call of an agent with no brain needs its chat model: llm=...")
-        build = talker_factory(self.agent, settings, self.llm, self._actions, runner=self._runner)
+        build = talker_factory(self._noted, settings, self.llm, self._actions, runner=self._runner)
         return build(call, clock)
 
     async def __aenter__(self) -> Self:
@@ -160,7 +167,7 @@ class TextCall:
             self.llm.clock = clock  # this call's, whatever an earlier call set
         caller = self.caller or Caller(subject="text-call")
         language = self.agent.call_language(self.language, locale=caller.locale)
-        agent = self.agent
+        agent = self._noted
         if actions_of(agent):  # the part that acts, as the runtime gives it
             self._record = ActionRecord()
             self._actions = action_runner(agent, settings, outbox=self.outbox, record=self._record)
@@ -184,7 +191,7 @@ class TextCall:
             talker=talker,
             llm=self.llm,
             jobs=self._jobs,
-            emit=self._emitted.append,
+            emit=self._emit,
         )
         side.start(self._session)
         side.hand(Connected(at=clock.now()))
@@ -235,8 +242,7 @@ class TextCall:
         side, session = self._parts()
         reads = self._reads()
         await self._drive().until(*text_moments.moment(reads, during, at, now=self._time.now))
-        turn_id = self._next_turn
-        self._next_turn += 1
+        turn_id = side.next_turn
         self._said[turn_id] = await hand_typed(
             side,
             session,
@@ -265,12 +271,6 @@ class TextCall:
         side.hand(FromClient(message=Stop(v=1, type="stop"), at=self._time.now()))
         await self._drive().quiet()
         self._failed()
-
-    async def speak_up(self, *, urgent: bool = False) -> AppTurnEnd:
-        """The app has the talker speak up from its agent's board, as `LiveCall.speak_up` does;
-        returns once that turn has ended, with how, the clock moved as far as that takes."""
-        self._parts()
-        raise NotImplementedError("the session does not take an app's turn yet")
 
     def fault_read_back(self, fault: ClauseFault) -> None:
         """Arm a fault for the next read-back's summary to play: its first clause to end comes
@@ -309,4 +309,5 @@ class TextCall:
             runner=self._runner,
             jobs=self._jobs,
             record=self._record,
+            notes=tuple(self._notes),
         )

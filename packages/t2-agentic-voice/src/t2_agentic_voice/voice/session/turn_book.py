@@ -25,12 +25,15 @@ in it, each request of a turn that is no overlap names it anew (`turns.early_at_
 each stop). It is traced on the turn's speech-to-text span, with the verdict's share for a
 classified turn only, and named in the call report (report.py).
 
+A turn the app started (`began`, plan 020: app_turns.py) is kept the same, with its source.
+
 A turn's time to first audio (plan 006), its reply's first audible frame sent, is turn_audio.py's
 (`TurnAudio`, the base of `TurnBook`).
 """
 
 from __future__ import annotations
 
+from t2_agentic_voice.core.app_turns import AppTurnSource
 from t2_agentic_voice.core.conversation import TurnFate
 from t2_agentic_voice.core.events import TurnId
 from t2_agentic_voice.core.yes_inputs import HeardWords
@@ -89,6 +92,32 @@ class TurnBook(TurnAudio):
         turn.overlap = over is not None and self._two_step
         self._trace.turn_opened(event.turn_id)
         return over if turn.overlap else None
+
+    def began(
+        self,
+        turn_id: TurnId,
+        *,
+        source: AppTurnSource,
+        at: float,
+        asked_at: float | None = None,
+        heard: HeardWords | None = None,
+    ) -> TurnLog:
+        """A turn the app started (plan 020) begins at `at`, closed and heard at once, with no
+        request: its source told first, then for a typed one its words `heard`. A typed turn's
+        times are counted from `asked_at`, when its words came; the app's own has none."""
+        turn = self.turn(turn_id)
+        turn.source, turn.closed, turn.stop_delay_s = source, True, 0.0
+        turn.closed_at = turn.transcribed_at = at
+        turn.speech_ended_at = asked_at
+        self._trace.turn_opened(turn_id)
+        self._events.began(turn_id, source)
+        turn.heard = "" if heard is None else heard.text
+        self._recorder.line(at, "app_turn", turn_id=turn_id, source=source, text=turn.heard)
+        if heard is not None:
+            turn.speech_at = heard.speech_at
+            self._history.heard(heard)
+            self._events.heard(turn_id, turn.heard)
+        return turn
 
     def closed(self, event: TurnClosed) -> None:
         turn = self.turn(event.turn_id)

@@ -74,7 +74,8 @@ class Talk:
     early start began it (`early`), the language it is said in (its last clause's, else its
     turn's), the wait for its progress line (`waiting`: talking.py's progress line), and, for a
     brain's reply, each clause the talker gave (`spoken`) and the indexes the voice was asked for
-    of each played (`asked`, by the clause's id; unplayed.py)."""
+    of each played (`asked`, by the clause's id; unplayed.py). `app` marks the talker speaking up
+    (app_turns.py), which no one asked anything of."""
 
     turn_id: TurnId
     words: str
@@ -92,6 +93,7 @@ class Talk:
     waiting: asyncio.Task[None] | None = None
     spoken: list[SpokenClause] = field(default_factory=list)
     asked: dict[int, tuple[ClauseIndex, ...]] = field(default_factory=dict)
+    app: bool = False
 
     @property
     def held(self) -> bool:
@@ -120,12 +122,15 @@ class TalkPlayer:
 
     async def tell(self, talk: Talk, reply: OpenReply, at: float) -> None:
         """The caller told the reply failed, once a reply, in its language (its last clause's,
-        else its turn's)."""
+        else its turn's); but a speak-up that had said nothing fails in silence, marked told all
+        the same, since the app that asked for it is told (app_turns.py)."""
         await self._told(talk, reply, talk.language or self._setup.language.tag, at)
 
     async def _told(self, talk: Talk, reply: OpenReply, tag: LanguageTag, at: float) -> None:
         if not talk.told:
             talk.told = True
+            if talk.app and not talk.said:
+                return
             language = language_of(self._setup, tag)
             cut = talk.said and self._setup.agent.brain is None  # a brain's: always `error`
             line = language.notices["cut_off" if cut else "error"]
@@ -181,8 +186,9 @@ class TalkPlayer:
                     log.warm_connection = event.warm_connection
                 self._stray(log, event)
             case ReplyDone():
-                if not talk.said and self._setup.agent.brain is None:  # an empty answer, or one
-                    await self.tell(talk, reply, at)  # cut before a word: never silence (D-153)
+                silent = self._setup.agent.brain is not None or talk.app  # D-153; nothing to tell
+                if not talk.said and not silent:  # an empty answer, or one cut before a word
+                    await self.tell(talk, reply, at)
                 await reply.finish(at)
 
     async def own(self, talk: Talk, line: MadeLine, tag: LanguageTag, at: float) -> None:

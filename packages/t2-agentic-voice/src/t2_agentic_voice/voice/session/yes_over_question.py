@@ -1,7 +1,8 @@
 """A yes said over the question that ends a reply (D-116, the owner's ruling of 2026-11-17, "Any
 yes books"), for interrupter.py, only under `interruptions.answer_yes_over_question`, off by
 default (GP-18): any agent's yes/no question with no read-back, the lean flight agent's "Shall I
-book it?" among them. For an agent with a brain (D-150) it is always on, with any words (below).
+book it?" among them. For an agent with a brain (D-150), or with a board (plan 020), it is always
+on, with any words (below).
 
 - **Held** (`hold`). A turn the agent's voice went on over (a go-on overlap: interrupter.py's
   `_hand_over`), that is not the read-back's yes rule's (read_back_heard.py's `takes` is asked
@@ -49,6 +50,8 @@ book it?" among them. For an agent with a brain (D-150) it is always on, with an
   a listening sound after a word keeps it. The rest is as above: what lets one go, the question
   that ends the reply, the first turn a reply at most. Answered, the words go to their agent as
   the next turn: a user message after a text question, through their `answer` after a pause.
+- **An agent with a board** (plan 020) is held to the same: its talker asks its worker's questions,
+  which city or which name, whose answer is a word on no yes list.
 """
 
 from __future__ import annotations
@@ -76,8 +79,9 @@ from t2_agentic_voice.voice.session.session_events import Transcribed
 from t2_agentic_voice.voice.session.turn_book import TurnBook
 
 _log = get_logger(__name__)
-# The rule's reasons to go on for the caller's own words, which a brain's question holds.
-_BRAIN_HELD: frozenset[VerdictReason] = frozenset(
+# The rule's reasons to go on for the caller's own words, which a brain's question holds, and a
+# board's.
+_ANY_WORDS: frozenset[VerdictReason] = frozenset(
     {"listening", "short_output", "too_few_words", "model"}
 )
 
@@ -128,8 +132,9 @@ class YesOverQuestion:
         self._setup, self._playback, self._turns = setup, playback, turns
         self._follows, self._answer = follows, answer
         self._guarded, self._sync, self._clock = guarded, sync, setup.clock
-        self._brain = setup.agent.brain is not None  # any words, always (D-155)
-        self._on = setup.settings.interruptions.answer_yes_over_question or self._brain
+        agent = setup.agent  # any words, always (D-155; plan 020)
+        self._any = agent.brain is not None or agent.board is not None
+        self._on = setup.settings.interruptions.answer_yes_over_question or self._any
         self._wait_s = setup.settings.turns.vad_start_ms / 1000 + LAG_S
         self._held: list[Held] = []
         self._answered: set[ReplyId] = set()
@@ -146,13 +151,13 @@ class YesOverQuestion:
     ) -> bool:
         """Whether `turn`, its overlap's `verdict` to go on, its words `heard` in `event` as
         the agent's lines `played` were heard, is held until its reply ends (the module's
-        Held, and for an agent with a brain any words of the caller's own); a yes begun before
+        Held, and for an agent with a brain or a board any of the caller's own); a yes begun before
         words that let one go is not (the module's Dropped)."""
         reply_id = turn.over_reply
         if not self._on or heard is None or reply_id is None or event.failure is not None:
             return False
-        if self._brain:
-            if verdict.reason not in _BRAIN_HELD:
+        if self._any:
+            if verdict.reason not in _ANY_WORDS:
                 return False
         elif verdict.reason == "own_words" or not question_yes(
             heard.text, self._words(heard), played=played
@@ -162,7 +167,7 @@ class YesOverQuestion:
         if later is not None and (speech_at is None or speech_at < later):
             self._line("question_yes_let_go", turn, why="words")
             return False
-        if self._brain and verdict.reason != "listening" and speech_at is not None:
+        if self._any and verdict.reason != "listening" and speech_at is not None:
             self._let_go(speech_at)  # the caller's later word takes an earlier one back
         self._held.append(Held(turn=turn, heard=heard, event=event, reply_id=reply_id))
         self._line("question_yes_held", turn)
@@ -238,6 +243,11 @@ class YesOverQuestion:
         for held in answer:
             turn = self._follows.pending(held.turn)
             await self._answer(turn, held.heard, replace(held.event, at=at))
+
+    @property
+    def holding(self) -> bool:
+        """Whether a turn is held, still to be answered or let go."""
+        return bool(self._held)
 
     def end(self) -> None:
         """The call ended: nothing held is answered."""

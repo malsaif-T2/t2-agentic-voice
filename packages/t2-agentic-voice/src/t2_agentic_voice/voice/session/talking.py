@@ -67,6 +67,9 @@ voice/session/call.py.
   stop cancels a chat model's word on it still awaited (yes_ask.py). The outcome of a confirmed
   action's write is said at a turn boundary (action_job.py's `flush`).
 
+- **Speaking up** (plan 020; app_turns.py): `speak_up` runs the talker on a turn no one said, as any
+  reply; one with nothing to say is silence, and so is one that fails before a word.
+
 At the call's end, the talker of an agent with a brain is closed (its `aclose`: the brain's run
 cancelled, its memory of the call forgotten), awaited at most `CLOSE_WAIT_S` on the call's clock,
 one still running then left to end on its own (D-150). It is told of the client's stop too (its
@@ -192,6 +195,24 @@ class Talking(KeptReplies):
         talk = Talk(turn_id=turn.turn_id, words=heard.text, scope=reply.scope, reply=reply)
         talk.kept_for = self._newer(turn.turn_id)
         self._start(talk, handed)
+
+    async def speak_up(self, turn: TurnLog, at: float) -> None:
+        """The talker speaks up from its agent's board in `turn`, begun by the app with no reply
+        in progress (the module's Speaking up)."""
+        handed = TalkerTurn(
+            turn_id=turn.turn_id,
+            words="",
+            conversation=self._history.conversation(before=turn.turn_id),
+            app=True,
+        )
+        reply = await self._speaker.open_reply(at, turn_id=turn.turn_id, unasked=True)
+        turn.reply_id = reply.reply_id
+        talk = Talk(turn_id=turn.turn_id, words="", scope=reply.scope, reply=reply, app=True)
+        self._start(talk, handed)
+
+    def talk(self, turn_id: TurnId) -> Talk | None:
+        """The talker's run for the turn `turn_id`; None when it had none."""
+        return self._talks.get(turn_id)
 
     async def hold(self, turn_id: TurnId, *, held: bool) -> None:
         """Smart Turn called the turn complete (`held`), so its `held` transcript may start the

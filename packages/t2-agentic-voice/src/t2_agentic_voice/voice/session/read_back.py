@@ -26,7 +26,8 @@ call's confirming state, and the only place a `ReadBackReceipt` is built, from t
   (`handed`). A repeat request over it, or said whole while it is confirming, has the session
   say it again (`again`; read_back_moved.py's `read_again`), the earlier one void. Other words
   over the closing question are the yes rule's. The client's `stop` while it plays, its reply
-  ending before its summary played whole, and the call's end end it too.
+  ending before its summary played whole, the app's withdrawal (`withdrawn`), and the call's end
+  end it too.
 - **The receipt** (`receipt`), built only when the yes rule is called: what it stands for, and
   when each part of the read-back played or could first be heard, are read_back_times.py's.
 - **The answer** (yes_turns.py). A turn whose speech began once the summary's last clause played
@@ -176,6 +177,17 @@ class Confirming(ReadBackTimes):
         or the call's end."""
         self.read_back = None
         self._follow_ups.clear()
+
+    def withdrawn(self) -> tuple[Reply, ...] | None:
+        """The app withdraws the read-back that waits (`LiveCall.withdraw`, plan 020): confirming
+        ends, nothing declined and no move of its flow, as at the client's stop; the replies that
+        read it and asked it again, None when none waited."""
+        read_back = self.read_back
+        if read_back is None:
+            return None
+        found = [self._playback.reply(i) for i in (read_back.reply_id, *self._follow_ups)]
+        self.finish()
+        return tuple(reply for reply in found if reply is not None)
 
     def asks_again(self) -> bool:
         """The caller's answer to the current read-back was unclear: whether it is asked again,

@@ -34,7 +34,8 @@ class TextReads:
     """What a text call's turns are read from: its session, its side, the turns said, what it
     watched of its talker and its tools (none for a call of the echo), and for an agent with
     actions, the part that acts as the session handed it each job (`jobs`) and the call's
-    record of completed actions (`record`), None for an agent with none."""
+    record of completed actions (`record`), None for an agent with none; and what its board
+    noted (`notes`), none for an agent with no board."""
 
     session: CallSession
     side: TextSide
@@ -43,3 +44,4 @@ class TextReads:
     runner: RecordingRunner | None
     jobs: RecordingJobs | None = None
     record: ActionRecord | None = None
+    notes: tuple[str, ...] = ()

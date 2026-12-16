@@ -83,6 +83,7 @@ from t2_agentic_voice.voice.session.session_events import (  # noqa: E402 - afte
     Transcribed,
     TransportFailure,
 )
+from t2_agentic_voice.voice.talkers import TalkerFactory  # noqa: E402 - after quiet_pipecat()
 
 # The tone detector's start and stop delays: short, so a test's turns are short.
 START_S, STOP_S = 0.1, 0.2
@@ -224,9 +225,10 @@ def voice_calls(
     incomplete: int = 0,
     script: Script | None = None,
     speech_detector: Callable[[], VADAnalyzer] = ToneVAD,
+    talker: TalkerFactory | None = None,
 ) -> Built:
     """voice's entry point of the fakes: the tone detector, a pause analyzer per call (each
-    kept), and the script's sessions."""
+    kept), the script's sessions, and, for an agent that runs one, its calls' `talker`."""
     phrases = FakePhrases.of(agent)
     script = script or Script(phrases)
     emitted: list[Event] = []
@@ -248,6 +250,7 @@ def voice_calls(
         emit=emitted.append,
         speech_detector=speech_detector,
         turn_analyzer=analyzer,
+        talker=talker,
     )
     calls.script = script
     return Built(calls, stt, tts, phrases, script, emitted, analyzers)
