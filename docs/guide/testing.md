@@ -128,7 +128,9 @@ your own (`caller=`, "The caller", below); its language is the agent's first unl
 
 The last three are your app's side of the call ([concepts.md](concepts.md), "Turns your app
 starts"). `speak_up` and `typed` move the clock until their turn has ended and return its
-`AppTurnEnd`; `call.app_turns` holds those turns, each read as the one `user` returns. The board's
+`AppTurnEnd`. Code of yours that holds a `LiveCall` is given `call.live` in its place: the same
+methods, which only wait, so it runs beside the test as it would beside a call, and the test moves
+the clock. `call.app_turns` holds those turns, each read as the one `user` returns. The board's
 notes count as evidence in `call.violations`, as they do for the output guard.
 
 A turn's speech takes its length at `chars_per_second`, then the speech detector's stop delay

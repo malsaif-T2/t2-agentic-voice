@@ -68,7 +68,8 @@ voice/session/call.py.
   action's write is said at a turn boundary (action_job.py's `flush`).
 
 - **Speaking up** (plan 020; app_turns.py): `speak_up` runs the talker on a turn no one said, as any
-  reply; one with nothing to say is silence, and so is one that fails before a word.
+  reply, in the language the call is held in now, when the call may move (call_language.py); one
+  with nothing to say is silence, and so is one that fails before a word.
 
 At the call's end, the talker of an agent with a brain is closed (its `aclose`: the brain's run
 cancelled, its memory of the call forgotten), awaited at most `CLOSE_WAIT_S` on the call's clock,
@@ -199,9 +200,11 @@ class Talking(KeptReplies):
     async def speak_up(self, turn: TurnLog, at: float) -> None:
         """The talker speaks up from its agent's board in `turn`, begun by the app with no reply
         in progress (the module's Speaking up)."""
+        now = self._setup.now
         handed = TalkerTurn(
             turn_id=turn.turn_id,
             words="",
+            language=now.primary if now.moves else None,
             conversation=self._history.conversation(before=turn.turn_id),
             app=True,
         )

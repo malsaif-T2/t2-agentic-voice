@@ -38,8 +38,9 @@ fault for the next one (`fault_read_back`): its summary cut short, with no audio
 
 **The app's side** (plan 020; testing/text_app.py): `call.speak_up()`, `call.typed(text)` and
 `call.withdraw()` do what `LiveCall`'s do, each returning once it has its answer, the clock moved
-as far as that takes; `call.app_turns` are the turns they began; and the board's notes count as
-evidence for `violations`.
+as far as that takes; `call.live` is what the app's own code is given in `LiveCall`'s place, its
+methods only waiting while the test moves the clock; `call.app_turns` are the turns they began; and
+the board's notes count as evidence for `violations`.
 
 **Expectations**, on each turn's `expect`: `tool_call(name, **args)`, `said(contains=)` (the
 reply as the caller heard it, or is still to hear it when no stop cut it), `blocked()`,

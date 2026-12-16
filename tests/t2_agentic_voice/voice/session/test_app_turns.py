@@ -73,6 +73,27 @@ def test_a_speak_up_in_silence_is_the_talkers_own_turn_and_is_said(
     assert session._turns.turn(0).outcome()["turn.source"] == "app"
 
 
+def test_it_is_in_the_language_the_caller_moved_the_call_to(settings: VoiceSettings) -> None:
+    """In a call whose language moves, a speak-up names the one it is held in now, since it has no
+    words to read one from; in one that never moves it names none (the test above)."""
+    stt = settings.stt.model_copy(update={"live_language": "detected"})
+    io, _session, talker = board_call(settings.model_copy(update={"stt": stt}), language="ar-SA")
+
+    async def drive() -> None:
+        await greeted(io)
+        await io.turn_opened(0)
+        await io.turn_closed(0)
+        await io.transcribing(0)
+        await io.transcribed(0, "how is it going with my job", language="en", switched=True)
+        await settle()
+        await clause(io, 1)
+        await app_turn_asked(io)
+        await numbered(io, 1)
+
+    asyncio.run(drive())
+    assert [(turn.app, turn.language) for turn in talker.turns] == [(False, "en"), (True, "en")]
+
+
 def test_it_waits_for_the_callers_turn_and_for_the_reply_to_it(settings: VoiceSettings) -> None:
     io, _session, talker = board_call(settings)
 

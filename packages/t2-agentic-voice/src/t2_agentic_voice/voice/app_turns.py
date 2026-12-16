@@ -32,7 +32,7 @@ async def app_turn(
         )
     asked: asyncio.Future[AppTurnEnd] = asyncio.get_running_loop().create_future()
     now = pipeline.setup.clock.now()
-    pipeline.events.hand(AppTurnAsked(at=now, words=words, urgent=urgent, ended=_tells(asked)))
+    pipeline.events.hand(AppTurnAsked(at=now, words=words, urgent=urgent, ended=tells(asked)))
     return await _answered(asked, pipeline, over=DROPPED)
 
 
@@ -41,11 +41,11 @@ async def withdraw(pipeline: CallPipeline | None) -> bool:
     if pipeline is None or pipeline.ending:
         return False
     asked: asyncio.Future[bool] = asyncio.get_running_loop().create_future()
-    pipeline.events.hand(WithdrawAsked(at=pipeline.setup.clock.now(), done=_tells(asked)))
+    pipeline.events.hand(WithdrawAsked(at=pipeline.setup.clock.now(), done=tells(asked)))
     return await _answered(asked, pipeline, over=False)
 
 
-def _tells[T](asked: asyncio.Future[T]) -> Callable[[T], None]:
+def tells[T](asked: asyncio.Future[T]) -> Callable[[T], None]:
     """What hands `asked` its answer, once, and nothing to an asker gone meanwhile."""
 
     def told(answer: T) -> None:

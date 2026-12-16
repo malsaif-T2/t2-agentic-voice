@@ -52,9 +52,16 @@ The function takes a `BoardContext` (the caller, the call, the language, the wor
   The more a board says, the more a model guesses from it.
 - **Say what is not known.** While the job runs, the example's note says "No result yet: you do not
   know the outcome."
-- **Put the news last**, under its own words ("NOT TOLD YET"), and have the prompt say it first.
+- **Put the news last**, under its own words ("NOT TOLD YET"). An agent with a board is told to
+  answer the caller first, then say what the note marks as not told; do not ask for another order.
 - **Be quick.** The library waits 0.3 s for the note; a late one is left out of that turn.
-- Figures on the note may be spoken: they count as evidence for the output guard.
+- Figures on the note may be spoken: they count as evidence for the output guard. A claim that
+  something was done does not: if your agent declares an action, "I have booked your table" passes
+  only when an action of this call did it, and a result your worker reached by itself, or after a
+  button, leaves no such record. So have the prompt say results as they are ("the table is
+  booked"), and write the note the same way. A claim that slips through is held back and the model
+  asked again with `guard.retry_claims`, as the example has it; without that setting the
+  sentence is simply not said.
 
 ## Speaking first
 
@@ -134,5 +141,8 @@ numbered events and a snapshot.
 
 ## Testing with no key
 
-The desk is plain code: the example's tests run it on a scripted job, a clock of their own and a
-fake call, and its tools in `TextCall` ([testing.md](testing.md)).
+The desk is plain code, so most of the example's tests run it on a scripted job with a fake call.
+The whole path is a `TextCall` ([testing.md](testing.md)): the real talker, tools and guard, on a
+fake model, with `call.live` given to the desk where the server gives it `runtime.live_call`. There
+the news is told by itself, a question is answered, a step is approved by voice and by button, and
+each is checked to be said once.
