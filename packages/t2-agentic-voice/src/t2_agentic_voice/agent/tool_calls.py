@@ -26,6 +26,10 @@ replies (`Memory`).
   being read back (`READ_BACK`); a refusal goes back to the model as a tool's result does. One
   action a request: a second in the same request is refused unasked (`ONE_AT_A_TIME`). Nothing
   here confirms an action: only the yes rule, over heard words, issues one (invariant 1).
+- **On a turn the app started** (plan 020, `unasked`) no one asked for anything, so a tool that
+  does not say it only reads (`Tool.read_only`) is refused (`UNASKED`), though the model was not
+  offered it: one it remembers from the call is a call away. An action still goes to its
+  read-back, which asks the caller.
 - **Framed.** A result goes back to the model as JSON inside the data frame the prompt names
   (`<data tool="...">`, agent/prompt.py), its `<` escaped, so no text in it can close the frame.
 """
@@ -71,6 +75,8 @@ READ_BACK = (
     "and the system says how it ended"
 )
 ONE_AT_A_TIME = "one action at a time: call it again once the caller has answered the first"
+# And of a tool that may write, called on a turn the app started.
+UNASKED = "not done: no one asked for it; only the caller's words may start this tool"
 
 
 @dataclass
@@ -79,7 +85,8 @@ class Memory:
     hold: the tool calls and results of its last `KEPT_TURNS` turns, its developer notes, the
     evidence its tools gave, the evidence of claims each action's `reports_on` tools gave
     (`reports`, by the action's name), the results of each tool that declares claims which did
-    what they say (`done`, by the tool's name), and the tools left to finish after their
+    what they say (`done`, by the tool's name), the notes of the app's board it was given
+    (`boards`, plan 020; each is in `evidence` too), and the tools left to finish after their
     reply."""
 
     exchanges: dict[TurnId, list[ChatMessage]] = field(default_factory=dict)
@@ -87,7 +94,14 @@ class Memory:
     evidence: list[str] = field(default_factory=list)
     reports: dict[str, list[str]] = field(default_factory=dict)
     done: dict[str, list[str]] = field(default_factory=dict)
+    boards: list[str] = field(default_factory=list)
     finishing: set[asyncio.Future[ToolResult]] = field(default_factory=set)
+
+    def read_board(self, note: str) -> None:
+        """Keep `note`, the board's (agent/board_reader.py), as the guard's evidence, once."""
+        if note not in self.boards:
+            self.boards.append(note)
+            self.evidence.append(note)
 
     def keep(self, turn_id: TurnId, messages: Sequence[ChatMessage]) -> None:
         """Keep `messages`, the calls and results of the turn `turn_id`."""
@@ -137,7 +151,8 @@ class ToolCalls:
     whether the output guard passes a card, by its tool's name; `actions`, the agent's action
     runner, when it declares any; `register`, the caller's over the call, which an action's
     lines are read in; `lines`, the model's own progress lines, under
-    `session.model_progress_line`; `plan`, the read-back an action call gave in this reply."""
+    `session.model_progress_line`; `unasked`, whether the app started the turn; `plan`, the
+    read-back an action call gave in this reply."""
 
     def __init__(
         self,
@@ -152,11 +167,12 @@ class ToolCalls:
         actions: ActionRunner | None = None,
         register: Register = "saudi",
         lines: ToolLines | None = None,
+        unasked: bool = False,
     ) -> None:
         self.runner, self.ctx, self.clock, self.scope = runner, ctx, clock, scope
         self.memory, self.turn_id, self.shown = memory, turn_id, shown
         self.actions, self.wording = actions, wording(ctx.language, register)
-        self.lines = lines
+        self.lines, self.unasked = lines, unasked
         self.progress_said = False
         self.plan: ReadBackPlan | None = None
 
@@ -211,9 +227,13 @@ class ToolCalls:
 
     def _started(self, call: ToolCallRequest) -> asyncio.Future[ToolResult]:
         """The call's run, started at once: in the reply's scope, but for a tool whose barge-in
-        is `finish`, whose task the talker holds itself."""
+        is `finish`, whose task the talker holds itself; refused when no one asked for it."""
+        tool = self.runner.tool(call.name)
+        if self.unasked and tool is not None and not tool.read_only:
+            refused = _given(failed_result(UNASKED, "unasked"))
+            return self.scope.start(refused, name=f"tool-{call.name}")
         work = self.runner.run(call, self.ctx, clock=self.clock)
-        if _finishes(self.runner.tool(call.name)):
+        if _finishes(tool):
             task = asyncio.ensure_future(work)
             self.memory.finishing.add(task)
             task.add_done_callback(self.memory.finishing.discard)

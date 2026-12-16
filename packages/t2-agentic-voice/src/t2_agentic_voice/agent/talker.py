@@ -164,6 +164,12 @@ class ChatTalker:
         today = clock.wall().astimezone(agent.zone).date()  # the first prompt's day
         self._memory = Memory(evidence=list(instruction_evidence(agent, today)))
 
+    @property
+    def board_notes(self) -> tuple[str, ...]:
+        """The notes of the agent's board its model was given so far, each once, in order: rule
+        B's evidence (agent/board_reader.py), which a text call's own check reads too."""
+        return tuple(self._memory.boards)
+
     def reply(self, turn: TalkerTurn, *, scope: ReplyScope) -> AsyncIterator[TalkerEvent]:
         """The reply to `turn` (the module's docstring; agent/turn.py)."""
         run = Turn(

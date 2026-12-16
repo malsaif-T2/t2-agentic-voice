@@ -145,7 +145,9 @@ class TalkerTurn(_Plain):
     waiting talker's board, what a team's agent is still working on (agent/waiting_talker.py,
     D-158), or the agent's own (domain/board.py), which the talker reads itself. `app` marks a
     turn the app started (plan 020): no one spoke, so its `words` are "", which no other turn's
-    are; a reply with no clause is then its silence, never a failure."""
+    are; a reply with no clause is then its silence, never a failure; and its `language` is the
+    one the call is held in now, or None in a call whose language never moves, where its reply is
+    in the caller's last plain language (agent/language.py)."""
 
     turn_id: TurnId
     words: str

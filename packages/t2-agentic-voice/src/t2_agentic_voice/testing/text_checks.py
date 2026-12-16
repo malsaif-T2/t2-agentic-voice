@@ -7,7 +7,8 @@ what the yes rule let through, so `call.violations` says what a guard or a rule 
   gave back (its read-back's note or its refusal), the cards and the record of completed
   actions, and, for an agent that asks (`instructions_as_evidence`, D-141), its own
   instructions (a `Dated` function's as it writes them for the call's day in the agent's time
-  zone), as the output guard reads them.
+  zone), and the notes of its board its talker was given (plan 020), as the output guard reads
+  them.
 - For an agent that declares an action (plan 007), and only then, so an agent with none is
   checked as before:
   - **Rule A** (domain/claims.py), through the guard's `check_clause` (domain/guard.py), as the
@@ -97,12 +98,13 @@ def _action_results(reads: TextReads) -> list[str]:
 
 def _id_evidence(reads: TextReads, today: date) -> list[str]:
     """Rule B's evidence: the caller's words, the tools' results, what an action's call gave
-    back, the cards, the record and the agent's instructions on `today` when it asks, as the
-    guard reads them."""
+    back, the board's notes, the cards, the record and the agent's instructions on `today` when
+    it asks, as the guard reads them."""
     evidence = [said.text for said in reads.said.values()]
     evidence += instruction_evidence(reads.session.setup.agent, today)
     evidence += list(reads.runner.evidence if reads.runner is not None else ())
     evidence += _action_results(reads)
+    evidence += getattr(getattr(reads.watched, "inner", None), "board_notes", ())
     for turn_id in reads.said:
         for card in TextTurn(reads, turn_id).cards:
             evidence += card.texts()

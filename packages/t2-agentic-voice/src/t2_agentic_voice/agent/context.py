@@ -16,6 +16,9 @@ caller heard it, built from the `Conversation` the session hands with each turn
   the talker answers in its own words, and after a correction it may call the action again
   with the new draft (the owner's ruling, plan 007). The talker keeps that note beside the
   turn for the turns after it.
+- **A turn the app started** (`TalkerTurn.app`, plan 020) has no words: its message says so and
+  what to do with the app's note that ends it (`NO_ONE_SPOKE`), and in the history of the turns
+  after it, only its reply and its tool calls stand.
 - **A turn split by a pause** reads as one (the owner's ruling of 2026-11-12, after the live call
   `LTLrFU`: "what tickets submitted with my", a pause, "email", answered as a question about
   email). When the caller's words stop the reply to their turn before it before any of that
@@ -70,6 +73,12 @@ from t2_agentic_voice.domain.ports.chat_model import ChatMessage
 
 # The notes the model reads beside the caller's words and its own.
 WENT_ON = "[said over your reply, which went on]"
+# The message of a turn the app started, which its note (agent/board_reader.py) follows.
+NO_ONE_SPOKE = (
+    "[No one spoke: you speak first now, because of the news in the note after this. Say what it "
+    "marks as not told yet, in one or two short sentences, or call the action it asks for. If "
+    "nothing in it is new to the caller, write nothing at all.]"
+)
 BLOCKED = (
     "Note: the output guard held back a sentence of the reply to this turn, unspoken: it gave "
     "an ID-shaped number that no tool result or caller's words held. Never say such a number."
@@ -227,7 +236,8 @@ def kept_of(
 
 def turn_message(turn: TalkerTurn) -> ChatMessage:
     """The turn answered now, its words whole, after those of the turns it goes on with
-    (`continued`), then what it was said over and what it cut, and the read-back it declined."""
+    (`continued`), then what it was said over and what it cut, and the read-back it declined;
+    `NO_ONE_SPOKE` in the place of the words for one the app started."""
     heard = {reply.reply_id: said(reply) is not None for reply in turn.conversation.replies}
     joined = [past.words for past in continued(turn)]
     over, cut = turn.over_reply, turn.cut_reply
@@ -243,7 +253,8 @@ def turn_message(turn: TalkerTurn) -> ChatMessage:
             notes.append(f"[it stopped your reply {cut} before any of it was heard]")
     if turn.declined is not None:
         notes.append(declined_note(turn.declined))
-    return ChatMessage.user(" ".join([*joined, turn.words, *notes]))
+    words = NO_ONE_SPOKE if turn.app else turn.words
+    return ChatMessage.user(" ".join([*joined, words, *notes]))
 
 
 def without_calls(messages: Sequence[ChatMessage]) -> list[ChatMessage]:

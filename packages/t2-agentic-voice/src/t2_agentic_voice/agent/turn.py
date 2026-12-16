@@ -13,6 +13,14 @@ turn and the call as it was heard to the events the session plays, within the re
   offers the agent's tools, the last none, so the turn ends in words, told so and holding the
   results with the calls that asked for them dropped (agent/context.py's `without_calls`); a tool
   call the last one makes anyway is not run.
+- **The board** (plan 020), for an agent that has one: read once, before the first request
+  (agent/board_reader.py), its note ending the turn's own message and joining the evidence below.
+- **A turn the app started** (`TalkerTurn.app`, plan 020): no one spoke, so its message says that
+  (agent/context.py), and it offers the agent's actions, which ask the caller, and the tools that
+  say they only read. A reply with no clause is its silence: `ReplyDone` alone, and no request at
+  all when there is no note, since the talker then has nothing to tell and would make it up. The
+  rules of plain speech, below, hold on it whatever the setting: a model told to write nothing
+  often writes a mark or a word in brackets instead, which would be spoken.
 - **Speech as it is written** (each request's answer streamed by agent/turn_answer.py). Each piece
   the model writes, and each tool call's arguments, are filtered first (agent/stray_script.py: no
   script the agent's languages do not write), so all that follows reads one text; a clause the
@@ -95,6 +103,7 @@ from t2_agentic_voice.actions.language_tool import switched_to
 from t2_agentic_voice.actions.record import ActionRecord
 from t2_agentic_voice.actions.runner import ToolRunner
 from t2_agentic_voice.actions.tools import ToolResult
+from t2_agentic_voice.agent.board_reader import noted
 from t2_agentic_voice.agent.clause_gate import ClauseGate
 from t2_agentic_voice.agent.clause_voice import arabic_tag
 from t2_agentic_voice.agent.context import call_context, continued, declined_note, history
@@ -122,6 +131,7 @@ from t2_agentic_voice.core.conversation import TalkerTurn
 from t2_agentic_voice.core.identity import Caller
 from t2_agentic_voice.core.logging import get_logger
 from t2_agentic_voice.core.settings.tts import LanguageTag
+from t2_agentic_voice.domain.board import Board, BoardContext
 from t2_agentic_voice.domain.declaration import VoiceAgent
 from t2_agentic_voice.domain.ports.chat_model import ChatMessage, ChatModel, ToolSchema
 
@@ -149,6 +159,9 @@ class Turn:
         record: ActionRecord | None = None,
     ) -> None:
         self.agent, self.model, self.runner = agent, model, runner
+        if turn.app:  # plain speech (the module's docstring)
+            guarded = settings.guard.model_copy(update={"plain_speech": True})
+            settings = settings.model_copy(update={"guard": guarded})
         self.settings, self.clock, self.memory = settings, clock, memory
         self.turn, self.scope, self.actions = turn, scope, actions
         spoken = [language.tag for language in agent.languages]
@@ -205,17 +218,23 @@ class Turn:
             actions=actions,
             register=self.register,
             lines=self.lines,
+            unasked=turn.app,
         )
 
     def offered(self) -> tuple[ToolSchema, ...]:
         """The tools a request offers (agent/prompt.py's `tool_definitions`), each with a
         progress line offered the model's own line, in the reply's language and register, under
         `session.model_progress_line`."""
-        tools = tool_definitions(self.runner, self.actions)
+        tools = tool_definitions(self.runner, self.actions, unasked=self.turn.app)
         return tools if self.lines is None else self.lines.schemas(tools, self.language)
 
     async def events(self) -> AsyncGenerator[TalkerEvent, None]:
         """The reply's events, in order, ending with `ReplyDone` unless cancelled."""
+        if self.agent.board is not None:
+            self.turn = await self._noted(self.agent.board)
+        if self.turn.app and self.turn.note is None:  # nothing to tell
+            yield ReplyDone()
+            return
         named = frozenset(r for r in (self.turn.over_reply, self.turn.cut_reply) if r is not None)
         today = self.clock.wall().astimezone(self.agent.zone).date()  # in the agent's zone
         prompt = self.prompted(language=self.language, today=today)
@@ -323,6 +342,17 @@ class Turn:
             warm_connection=warm,
         )
         yield ReplyDone(unsaid_clauses=self.gate.questions.unsaid)
+
+    async def _noted(self, board: Board) -> TalkerTurn:
+        """The turn with the note of the agent's `board` (agent/board_reader.py)."""
+        ctx = BoardContext(
+            caller=self.ctx.caller,
+            call_id=self.ctx.call_id,
+            language=self.language,
+            heard=self.turn.words,
+            app_turn=self.turn.app,
+        )
+        return await noted(self.turn, board, ctx, clock=self.clock, memory=self.memory)
 
     def _moved(self, tag: LanguageTag) -> None:
         """The reply goes on in `tag`, which the `switch_language` tool moved it to: its clauses

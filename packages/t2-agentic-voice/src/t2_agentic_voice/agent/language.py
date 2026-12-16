@@ -44,6 +44,9 @@ Saudi, MSA and English turns, each answered in its own.
   language section and its line after a tool result then ask for that register in either Arabic
   tag (agent/prompt.py, D-141). Run K's first dev round: 8 of 10 MSA callers were answered in
   Saudi when the model alone told them apart.
+- **A turn the app started** (`TalkerTurn.app`, plan 020) has no words to read: it is answered in
+  the language the session names, the one the call is held in now, or, when it names none (a call
+  whose language never moves), in the caller's last plain language, as a held turn is.
 - **The wording** of an action's lines (`wording`): an `ar-SA` reply to an MSA caller reads an
   action's texts in `ar`, its MSA ones (domain/action_declaration.py's `read_in`), and the
   library's own lines in MSA, the owner's ruling of 2026-11-10; it is still spoken in `ar-SA`,
@@ -103,11 +106,13 @@ def reply_language(
     """The tag the reply to `turn` is in, in a call held in `call` by an agent that speaks
     `spoken` (the module's docstring); the language the turn asked the call to move to, when it
     asked for one the agent speaks (`TalkerTurn.asked`); for a short turn the session holds
-    (`TalkerTurn.hold_language`), the caller's last plain language (`_last_plain`)."""
+    (`TalkerTurn.hold_language`), and for one the app started that names no language, the caller's
+    last plain language (`_last_plain`)."""
     asked = next((tag for tag in spoken if tag == turn.asked), None)
     if asked is not None:
         return asked
-    last = _last_plain(turn) if turn.hold_language and _short(turn.words) else None
+    held = turn.hold_language or (turn.app and turn.language is None)
+    last = _last_plain(turn) if held and _short(turn.words) else None
     if last is not None:
         return tag_of(last, call=call, spoken=spoken)
     heard = heard_code(turn.language)

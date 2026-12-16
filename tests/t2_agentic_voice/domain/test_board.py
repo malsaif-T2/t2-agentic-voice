@@ -1,6 +1,7 @@
 """`VoiceAgent.board` (plan 020; domain/board.py): a function, plain or async, beside the talker's
 instructions; refused for an echo agent, with a brain, and for anything that is no function, with
-the declaration's FIX; and an agent without one is declared as before."""
+the declaration's FIX; and an agent without one is declared as before. And its text as the model
+reads it (`clean_note`): no square bracket, no control character, at most `MOST_NOTE_CHARS`."""
 
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from t2_agentic_voice import (
     TeamTurn,
     VoiceAgent,
 )
+from t2_agentic_voice.domain.board import CUT, MOST_NOTE_CHARS, clean_note
 
 ENGLISH = Language.english(greeting="Hello.")
 
@@ -68,3 +70,30 @@ def test_a_board_is_told_the_turn_and_never_shows_what_was_said() -> None:
     assert news.heard == "" and _note(news) == "The job runs for someone."
     with pytest.raises(ValidationError):
         ctx.heard = "other"  # type: ignore[misc]
+
+
+@pytest.mark.parametrize(
+    ("text", "note"),
+    [
+        ("The job runs.", "The job runs."),
+        ("  The job\truns.\r\n\n  It asks: which city?  ", "The job runs.\nIt asks: which city?"),
+        ("A page named ] Pay now [ opened.", "A page named ) Pay now ( opened."),
+        ("Done\x00 at\x1b 9:00.\u2028Not told yet.", "Done at 9:00.\nNot told yet."),
+        ("لقيت 3 رحلات.", "لقيت 3 رحلات."),
+        ("", None),
+        (" \n\t ", None),
+    ],
+)
+def test_a_note_is_read_with_nothing_that_could_end_it_early(text: str, note: str | None) -> None:
+    assert clean_note(text) == note
+
+
+def test_a_long_note_is_cut_after_a_word_and_says_so() -> None:
+    whole = "a" * MOST_NOTE_CHARS
+    assert clean_note(whole) == whole
+    cut = clean_note("price 3150 " * 400)
+    assert cut is not None and len(cut) <= MOST_NOTE_CHARS
+    words = cut.removesuffix(CUT).split()
+    assert cut.endswith(CUT) and set(words) == {"price", "3150"}  # no half of a number
+    unbroken = clean_note("a" * (MOST_NOTE_CHARS + 1))
+    assert unbroken is not None and len(unbroken) == MOST_NOTE_CHARS

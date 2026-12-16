@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field, ValidationError
 from t2_agentic_voice.actions.tools import CallContext, Tool, from_caller, tool
 from t2_agentic_voice.core.errors import ConfigurationError
 from t2_agentic_voice.core.identity import Caller
+from t2_agentic_voice.domain.action_declaration import Claims
 
 CALLER = Caller(
     subject="made-up-subject", display_name="Made Up", locale="ar-SA", attributes={"team": "it"}
@@ -232,3 +233,15 @@ def test_a_tool_given_whole_whose_signature_cannot_be_read_runs_with_no_context(
     ctx = CallContext(caller=CALLER, call_id="call-1", language="en")
     request = ToolCallRequest(id="c-1", name="unreadable", arguments='{"query": "x"}')
     assert asyncio.run(runner.run(request, ctx, clock=FakeClock())).data == "x"
+
+
+def test_a_tool_says_that_it_only_reads_and_one_with_claims_may_not() -> None:
+    """`read_only` (plan 020): not said unless the team says it, and never of a tool that declares
+    what its write did."""
+    assert not lookup_device.read_only
+    assert Tool.from_function(list_requests, description="List.", read_only=True).read_only
+    with pytest.raises(ConfigurationError, match="read-only") as refused:
+        tool(description="Save it.", claims=Claims({"en": ["saved"]}), read_only=True)(
+            list_requests
+        )
+    assert refused.value.details == {"field": "read_only"} and "FIX: " in refused.value.message

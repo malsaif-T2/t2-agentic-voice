@@ -108,8 +108,8 @@ def said_now(
     spoken: Sequence[LanguageTag],
 ) -> ChatMessage:
     """The message of `turn` answered now (`turn_message`) by an agent that speaks `spoken`, its
-    switch note, if any, then the turn's own `note`, if any (the waiting talker's board, D-158),
-    last."""
+    switch note, if any, then the turn's own `note`, if any (the waiting talker's board, D-158,
+    or the agent's, agent/board_reader.py), last."""
     message = turn_message(turn)
     note = switch_note(turn, language, register, settings, spoken=spoken)
     notes = [each for each in (note, turn.note) if each is not None]
